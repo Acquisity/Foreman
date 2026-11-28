@@ -667,8 +667,8 @@ await inPool(batches, async (batch, index) => {
  * RETRY_LIMIT of them run, worst first, so a run that rewrites every section
  * stays inside the workflow's time limit. A retry's section replaces the
  * earlier one when it drops fewer of main's labels, or drops none the earlier
- * one kept in more words (retryKeeps). While the section stays behind main its retry
- * output is stored under its own call and reused without counting toward
+ * one kept in more words (retryKeeps). While the section stays behind main its
+ * retry output is stored under its own call and reused without counting toward
  * RETRY_LIMIT, so a rerun with the same docs makes no call for it and leaves
  * its section as it was, and past the limit the next run takes the next worst. A new article whose retry call fails
  * keeps its batch section but stays out of the cache, so the next run tries it
@@ -735,7 +735,9 @@ await inPool(shortened, async (article) => {
       )
     ) {
       distilled.set(article.slug, section);
-      if (out.fresh) {
+      // A stored retry that a changed keep rule now takes changes the section
+      // with no fresh call, and the PR body must still name it (ENG-21597).
+      if (section !== before && !rewritten.includes(article.slug)) {
         rewritten.push(article.slug);
       }
     }
