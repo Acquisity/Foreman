@@ -666,8 +666,8 @@ await inPool(batches, async (batch, index) => {
  * main's length, with main's section as a reference (ENG-21319), and at most
  * RETRY_LIMIT of them run, worst first, so a run that rewrites every section
  * stays inside the workflow's time limit. A retry's section replaces the
- * earlier one only when it drops no label the earlier one kept, and fewer of
- * main's labels or more words. While the section stays behind main its retry
+ * earlier one when it drops fewer of main's labels, or drops none the earlier
+ * one kept in more words (retryKeeps). While the section stays behind main its retry
  * output is stored under its own call and reused without counting toward
  * RETRY_LIMIT, so a rerun with the same docs makes no call for it and leaves
  * its section as it was, and past the limit the next run takes the next worst. A new article whose retry call fails
