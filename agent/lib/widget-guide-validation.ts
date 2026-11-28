@@ -169,15 +169,17 @@ export const lostGround = (loss: AnswerLoss): boolean =>
   loss.dropped.length > 0 || loss.now < loss.was * SHRUNK_SHARE;
 
 /**
- * A retry's section replaces the earlier one when it drops no label the
- * earlier one kept, and drops fewer of main's labels or as many in more words.
+ * A retry's section replaces the earlier one when it drops fewer of main's
+ * labels, even some the earlier one kept (ENG-21597), or drops none the earlier
+ * one kept in more words, so an even swap of one label for another never wins.
  */
 export const retryKeeps = (
   before: Pick<AnswerLoss, "dropped" | "now">,
   after: Pick<AnswerLoss, "dropped" | "now">
 ): boolean =>
-  after.dropped.every((label) => before.dropped.includes(label)) &&
-  (after.dropped.length < before.dropped.length || after.now > before.now);
+  after.dropped.length < before.dropped.length ||
+  (after.dropped.every((label) => before.dropped.includes(label)) &&
+    after.now > before.now);
 
 const BLOCK_SCALAR = /^[>|][+-]?$/u;
 const INDENTED = /^[ \t]/u;
