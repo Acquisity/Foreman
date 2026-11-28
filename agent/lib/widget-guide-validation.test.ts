@@ -224,11 +224,15 @@ test("a label is kept whatever punctuation sits inside its closing quote", () =>
   assert.deepEqual(answerLosses(regenerated, main, sources)[0].dropped, []);
 });
 
-test("a retry is kept when it drops fewer of main's labels, or as many in more words, and never a label the earlier one kept", () => {
+test("a retry is kept when it drops fewer of main's labels, or the same ones in more words", () => {
   const thin = { dropped: ["Send later", "Power dialler"], now: 107 };
   assert.equal(retryKeeps(thin, { dropped: ["Power dialler"], now: 90 }), true);
   assert.equal(retryKeeps(thin, { dropped: [], now: 224 }), true);
-  assert.equal(retryKeeps(thin, { dropped: ["Allow texts"], now: 183 }), false);
+  assert.equal(retryKeeps(thin, { dropped: ["Allow texts"], now: 183 }), true);
+  assert.equal(
+    retryKeeps(thin, { dropped: ["Send later", "Allow texts"], now: 300 }),
+    false
+  );
   assert.equal(
     retryKeeps(thin, {
       dropped: ["Send later", "Allow texts", "Load more"],
@@ -238,4 +242,15 @@ test("a retry is kept when it drops fewer of main's labels, or as many in more w
   );
   assert.equal(retryKeeps(thin, { ...thin, now: 108 }), true);
   assert.equal(retryKeeps(thin, thin), false);
+});
+
+test("a retry that wins back most of main's labels is kept though it drops a few the first try kept (ENG-21597)", () => {
+  const first = {
+    dropped: Array.from({ length: 32 }, (_, i) => `main label ${i}`),
+    now: 126,
+  };
+  assert.equal(
+    retryKeeps(first, { dropped: ["Call", "Text", "Phone"], now: 237 }),
+    true
+  );
 });
