@@ -291,9 +291,10 @@ test("a long report cut to fit loses its oldest text, never the newest additions
 
 test("a Support report as Foreman stores it, its addition mark first, names its chat; another chat's report with this chat only in a later addition does not", async () => {
   let created = "";
+  const underscored = { ...scope, organizationSlug: "acme_co-TfQ3_" };
   await saveSupportReport(
     "ENG-1",
-    supportReportContent(scope, "handoff", ["## Conversation"]),
+    supportReportContent(underscored, "handoff", ["## Conversation"]),
     { key: "5ed29f7f-0acc-4c13-8dc2-da9fc66cadda", text: "unused" },
     scope,
     linear({
@@ -303,17 +304,16 @@ test("a Support report as Foreman stores it, its addition mark first, names its 
       },
     }).request
   );
+  // The same report as Linear stores it: asterisk bullets, escaped underscores.
+  const stored = created.replaceAll("\n- ", "\n* ").replaceAll("_", "\\_");
+  assert.ok(stored.includes("(acme\\_co-TfQ3\\_)"));
   const other = "0b3a6f2e-1c4d-4e5f-8a9b-7c6d5e4f3a2b";
   const { request } = linear({
     SupportChatTickets: {
       attachmentsForURL: {
         nodes: [
           linkNode("ENG-1", created),
-          // The same report after Linear stores it: asterisk bullets, an escaped slug.
-          linkNode(
-            "ENG-2",
-            created.replaceAll("\n- ", "\n* ").replace("_", "\\_")
-          ),
+          linkNode("ENG-2", stored),
           linkNode(
             "ENG-3",
             `${additionMark("run-0")}\n\n${verifiedScopeSection({ ...scope, conversationId: other }, "bug")}\n\n${additionMark("run-1")}\n\n${verifiedScopeSection(scope, "bug")}`

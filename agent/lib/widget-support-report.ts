@@ -178,9 +178,10 @@ const TAKEN = /conflict on insert of Document/u;
 /** Create, or read and update: three requests at most. */
 const REPORT_WRITE_MS = 30_000;
 
+const MARK_OPEN = "<!-- support-report-addition ";
+
 /** The line that marks one filing's addition, so a retried filing adds nothing twice. */
-export const additionMark = (key: string) =>
-  `<!-- support-report-addition ${key} -->`;
+export const additionMark = (key: string) => `${MARK_OPEN}${key} -->`;
 
 const unsaved = (conversationId: string) => {
   logOpsEvent("widget.ticket.report_unsaved", { conversationId }, console.warn);
@@ -328,13 +329,9 @@ interface LinkedResponse {
 const FEEDBACK_LINE =
   /<!-- chat-widget-feedback conversation=([\w-]{1,128}) message=([\w-]{1,128}) /u;
 
-/**
- * The verified scope a Support report opens with (verifiedScopeSection), up to
- * its conversation line, after the addition mark `saveSupportReport` writes
- * first; only the opening counts, never the report text after it.
- */
+/** The verified scope a Support report opens with (verifiedScopeSection), up to its conversation line; only the opening counts, never the report text after it. */
 const REPORT_CONVERSATION =
-  /^(?:<!-- support-report-addition \S{1,200} -->\n\n)?## Verified scope\n\n(?:[-*] [^\n]*\n){0,4}?[-*] Support conversation: ([0-9a-f-]{36})\n/u;
+  /^## Verified scope\n\n(?:[-*] [^\n]*\n){0,4}?[-*] Support conversation: ([0-9a-f-]{36})\n/u;
 
 /**
  * The chat a ticket's own Support report names in its verified scope. Linear
@@ -342,8 +339,14 @@ const REPORT_CONVERSATION =
  * whoever marks it (ENG-21101), so a Support chat link alone can sit on a
  * shared ticket that belongs to another customer; the report stays put.
  */
-const reportConversation = (content: string | null | undefined) =>
-  REPORT_CONVERSATION.exec(content ?? "")?.[1];
+const reportConversation = (content: string | null | undefined) => {
+  const report = content ?? "";
+  // saveSupportReport creates a report with its first filing's addition mark above the scope (ENG-21878).
+  const opening = report.startsWith(MARK_OPEN)
+    ? report.slice(report.indexOf("\n\n") + 2)
+    : report;
+  return REPORT_CONVERSATION.exec(opening)?.[1];
+};
 
 /** Every ticket Foreman linked to this conversation's support chat. */
 export async function linkedTickets(
@@ -358,9 +361,13 @@ export async function linkedTickets(
     signal
   );
   const seen = new Set<string>();
+  let foremanLinked = false;
   const tickets = attachmentsForURL.nodes.flatMap(({ issue, ...link }) => {
+    if (!(issue && isSupportChatLink(link))) {
+      return [];
+    }
+    foremanLinked = true;
     if (
-      !(issue && isSupportChatLink(link)) ||
       seen.has(issue.identifier) ||
       reportConversation(issue.documents.nodes[0]?.content) !== conversationId
     ) {
@@ -382,12 +389,7 @@ export async function linkedTickets(
     ];
   });
   // Every Foreman link on the chat disowned is how a drift in the report check shows (ENG-21878).
-  if (
-    tickets.length === 0 &&
-    attachmentsForURL.nodes.some(
-      ({ issue, ...link }) => issue && isSupportChatLink(link)
-    )
-  ) {
+  if (foremanLinked && tickets.length === 0) {
     logOpsEvent(
       "widget.ticket.links_unowned",
       { conversationId },
