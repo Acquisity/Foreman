@@ -318,6 +318,15 @@ test("a Support report as Foreman stores it, its addition mark first, names its 
             "ENG-3",
             `${additionMark("run-0")}\n\n${verifiedScopeSection({ ...scope, conversationId: other }, "bug")}\n\n${additionMark("run-1")}\n\n${verifiedScopeSection(scope, "bug")}`
           ),
+          // A broken mark, or a mark with more text before its blank line, is not skipped.
+          linkNode(
+            "ENG-4",
+            `<!-- support-report-addition run-0\n\n${verifiedScopeSection(scope, "bug")}`
+          ),
+          linkNode(
+            "ENG-5",
+            `${additionMark("run-0")}\nmore\n\n${verifiedScopeSection(scope, "bug")}`
+          ),
         ],
       },
     },

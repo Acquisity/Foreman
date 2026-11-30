@@ -179,9 +179,12 @@ const TAKEN = /conflict on insert of Document/u;
 const REPORT_WRITE_MS = 30_000;
 
 const MARK_OPEN = "<!-- support-report-addition ";
+const MARK_CLOSE = " -->";
+/** A filing's key: a run id, a ticket identifier or a problem report's ids, never whitespace. */
+const MARK_KEY = /^\S+$/u;
 
 /** The line that marks one filing's addition, so a retried filing adds nothing twice. */
-export const additionMark = (key: string) => `${MARK_OPEN}${key} -->`;
+export const additionMark = (key: string) => `${MARK_OPEN}${key}${MARK_CLOSE}`;
 
 const unsaved = (conversationId: string) => {
   logOpsEvent("widget.ticket.report_unsaved", { conversationId }, console.warn);
@@ -341,11 +344,21 @@ const REPORT_CONVERSATION =
  */
 const reportConversation = (content: string | null | undefined) => {
   const report = content ?? "";
-  // saveSupportReport creates a report with its first filing's addition mark above the scope (ENG-21878).
-  const opening = report.startsWith(MARK_OPEN)
-    ? report.slice(report.indexOf("\n\n") + 2)
-    : report;
-  return REPORT_CONVERSATION.exec(opening)?.[1];
+  return REPORT_CONVERSATION.exec(report.slice(leadingMarkLength(report)))?.[1];
+};
+
+/**
+ * How much of a report its one leading addition mark and blank line take:
+ * saveSupportReport creates a report with its first filing's mark above the
+ * scope (ENG-21878). Anything else at the start is not skipped.
+ */
+const leadingMarkLength = (report: string) => {
+  const end = report.indexOf(`${MARK_CLOSE}\n\n`);
+  return end > MARK_OPEN.length &&
+    report.startsWith(MARK_OPEN) &&
+    MARK_KEY.test(report.slice(MARK_OPEN.length, end))
+    ? end + MARK_CLOSE.length + 2
+    : 0;
 };
 
 /** Every ticket Foreman linked to this conversation's support chat. */
