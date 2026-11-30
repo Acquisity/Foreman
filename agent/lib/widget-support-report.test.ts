@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { verifiedWidgetContext as scope } from "./widget.fixture.js";
 import { parseWidgetFeedbackMarker } from "./widget-feedback.js";
 import {
+  additionMark,
   fitReport,
   legacyFeedbackTicket,
   linkedTickets,
@@ -286,4 +287,70 @@ test("a long report cut to fit loses its oldest text, never the newest additions
   assert.ok(kept.includes("support-report-addition next"));
   // The oldest addition's text is what gives way.
   assert.ok(kept.split("o").length - 1 < 40_000);
+});
+
+test("a Support report as Foreman stores it, its addition mark first, names its chat; another chat's report with this chat only in a later addition does not", async () => {
+  let created = "";
+  const underscored = { ...scope, organizationSlug: "acme_co-TfQ3_" };
+  await saveSupportReport(
+    "ENG-1",
+    supportReportContent(underscored, "handoff", ["## Conversation"]),
+    { key: "5ed29f7f-0acc-4c13-8dc2-da9fc66cadda", text: "unused" },
+    scope,
+    linear({
+      SupportReportCreate: (variables: Record<string, unknown>) => {
+        created = (variables.input as { content: string }).content;
+        return { documentCreate: { success: true } };
+      },
+    }).request
+  );
+  // The same report as Linear stores it: asterisk bullets, escaped underscores.
+  const stored = created.replaceAll("\n- ", "\n* ").replaceAll("_", "\\_");
+  assert.ok(stored.includes("(acme\\_co-TfQ3\\_)"));
+  const other = "0b3a6f2e-1c4d-4e5f-8a9b-7c6d5e4f3a2b";
+  const { request } = linear({
+    SupportChatTickets: {
+      attachmentsForURL: {
+        nodes: [
+          linkNode("ENG-1", created),
+          linkNode("ENG-2", stored),
+          linkNode(
+            "ENG-3",
+            `${additionMark("run-0")}\n\n${verifiedScopeSection({ ...scope, conversationId: other }, "bug")}\n\n${additionMark("run-1")}\n\n${verifiedScopeSection(scope, "bug")}`
+          ),
+          // A broken mark, or a mark with more text before its blank line, is not skipped.
+          linkNode(
+            "ENG-4",
+            `<!-- support-report-addition run-0\n\n${verifiedScopeSection(scope, "bug")}`
+          ),
+          linkNode(
+            "ENG-5",
+            `${additionMark("run-0")}\nmore\n\n${verifiedScopeSection(scope, "bug")}`
+          ),
+        ],
+      },
+    },
+  });
+  assert.deepEqual(
+    (await linkedTickets(scope.conversationId, signal, request)).map(
+      ({ identifier }) => identifier
+    ),
+    ["ENG-1", "ENG-2"]
+  );
+});
+
+test("a chat whose Foreman links all fail the report check is logged, so a drift in the check shows in the logs", async (t) => {
+  const warned: unknown[] = [];
+  t.mock.method(console, "warn", (line: unknown) => warned.push(line));
+  const { request } = linear({
+    SupportChatTickets: {
+      attachmentsForURL: { nodes: [linkNode("ENG-1", "## Report")] },
+    },
+  });
+  assert.deepEqual(
+    await linkedTickets(scope.conversationId, signal, request),
+    []
+  );
+  assert.equal(warned.length, 1);
+  assert.ok(String(warned[0]).includes("widget.ticket.links_unowned"));
 });

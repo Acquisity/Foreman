@@ -178,9 +178,13 @@ const TAKEN = /conflict on insert of Document/u;
 /** Create, or read and update: three requests at most. */
 const REPORT_WRITE_MS = 30_000;
 
+const MARK_OPEN = "<!-- support-report-addition ";
+const MARK_CLOSE = " -->";
+/** A filing's key: a run id, a ticket identifier or a problem report's ids, never whitespace. */
+const MARK_KEY = /^\S+$/u;
+
 /** The line that marks one filing's addition, so a retried filing adds nothing twice. */
-export const additionMark = (key: string) =>
-  `<!-- support-report-addition ${key} -->`;
+export const additionMark = (key: string) => `${MARK_OPEN}${key}${MARK_CLOSE}`;
 
 const unsaved = (conversationId: string) => {
   logOpsEvent("widget.ticket.report_unsaved", { conversationId }, console.warn);
@@ -338,8 +342,24 @@ const REPORT_CONVERSATION =
  * whoever marks it (ENG-21101), so a Support chat link alone can sit on a
  * shared ticket that belongs to another customer; the report stays put.
  */
-const reportConversation = (content: string | null | undefined) =>
-  REPORT_CONVERSATION.exec(content ?? "")?.[1];
+const reportConversation = (content: string | null | undefined) => {
+  const report = content ?? "";
+  return REPORT_CONVERSATION.exec(report.slice(leadingMarkLength(report)))?.[1];
+};
+
+/**
+ * How much of a report its one leading addition mark and blank line take:
+ * saveSupportReport creates a report with its first filing's mark above the
+ * scope (ENG-21878). Anything else at the start is not skipped.
+ */
+const leadingMarkLength = (report: string) => {
+  const end = report.indexOf(`${MARK_CLOSE}\n\n`);
+  return end > MARK_OPEN.length &&
+    report.startsWith(MARK_OPEN) &&
+    MARK_KEY.test(report.slice(MARK_OPEN.length, end))
+    ? end + MARK_CLOSE.length + 2
+    : 0;
+};
 
 /** Every ticket Foreman linked to this conversation's support chat. */
 export async function linkedTickets(
@@ -354,9 +374,13 @@ export async function linkedTickets(
     signal
   );
   const seen = new Set<string>();
-  return attachmentsForURL.nodes.flatMap(({ issue, ...link }) => {
+  let foremanLinked = false;
+  const tickets = attachmentsForURL.nodes.flatMap(({ issue, ...link }) => {
+    if (!(issue && isSupportChatLink(link))) {
+      return [];
+    }
+    foremanLinked = true;
     if (
-      !(issue && isSupportChatLink(link)) ||
       seen.has(issue.identifier) ||
       reportConversation(issue.documents.nodes[0]?.content) !== conversationId
     ) {
@@ -377,6 +401,15 @@ export async function linkedTickets(
       },
     ];
   });
+  // Every Foreman link on the chat disowned is how a drift in the report check shows (ENG-21878).
+  if (foremanLinked && tickets.length === 0) {
+    logOpsEvent(
+      "widget.ticket.links_unowned",
+      { conversationId },
+      console.warn
+    );
+  }
+  return tickets;
 }
 
 const LEGACY_FEEDBACK = `query LegacyFeedbackTicket($id: String!) {
