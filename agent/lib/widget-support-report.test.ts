@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { verifiedWidgetContext as scope } from "./widget.fixture.js";
 import { parseWidgetFeedbackMarker } from "./widget-feedback.js";
 import {
+  additionMark,
   fitReport,
   legacyFeedbackTicket,
   linkedTickets,
@@ -286,4 +287,45 @@ test("a long report cut to fit loses its oldest text, never the newest additions
   assert.ok(kept.includes("support-report-addition next"));
   // The oldest addition's text is what gives way.
   assert.ok(kept.split("o").length - 1 < 40_000);
+});
+
+test("a Support report as Foreman stores it, its addition mark first, names its chat; another chat's report with this chat only in a later addition does not", async () => {
+  let created = "";
+  await saveSupportReport(
+    "ENG-1",
+    supportReportContent(scope, "handoff", ["## Conversation"]),
+    { key: "5ed29f7f-0acc-4c13-8dc2-da9fc66cadda", text: "unused" },
+    scope,
+    linear({
+      SupportReportCreate: (variables: Record<string, unknown>) => {
+        created = (variables.input as { content: string }).content;
+        return { documentCreate: { success: true } };
+      },
+    }).request
+  );
+  const other = "0b3a6f2e-1c4d-4e5f-8a9b-7c6d5e4f3a2b";
+  const { request } = linear({
+    SupportChatTickets: {
+      attachmentsForURL: {
+        nodes: [
+          linkNode("ENG-1", created),
+          // The same report after Linear stores it: asterisk bullets, an escaped slug.
+          linkNode(
+            "ENG-2",
+            created.replaceAll("\n- ", "\n* ").replace("_", "\\_")
+          ),
+          linkNode(
+            "ENG-3",
+            `${additionMark("run-0")}\n\n${verifiedScopeSection({ ...scope, conversationId: other }, "bug")}\n\n${additionMark("run-1")}\n\n${verifiedScopeSection(scope, "bug")}`
+          ),
+        ],
+      },
+    },
+  });
+  assert.deepEqual(
+    (await linkedTickets(scope.conversationId, signal, request)).map(
+      ({ identifier }) => identifier
+    ),
+    ["ENG-1", "ENG-2"]
+  );
 });
