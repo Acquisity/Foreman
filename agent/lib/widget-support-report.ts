@@ -328,9 +328,13 @@ interface LinkedResponse {
 const FEEDBACK_LINE =
   /<!-- chat-widget-feedback conversation=([\w-]{1,128}) message=([\w-]{1,128}) /u;
 
-/** The verified scope a Support report opens with (verifiedScopeSection), up to its conversation line; only the opening counts, never the report text after it. */
+/**
+ * The verified scope a Support report opens with (verifiedScopeSection), up to
+ * its conversation line, after the addition mark `saveSupportReport` writes
+ * first; only the opening counts, never the report text after it.
+ */
 const REPORT_CONVERSATION =
-  /^## Verified scope\n\n(?:[-*] [^\n]*\n){0,4}?[-*] Support conversation: ([0-9a-f-]{36})\n/u;
+  /^(?:<!-- support-report-addition \S{1,200} -->\n\n)?## Verified scope\n\n(?:[-*] [^\n]*\n){0,4}?[-*] Support conversation: ([0-9a-f-]{36})\n/u;
 
 /**
  * The chat a ticket's own Support report names in its verified scope. Linear
@@ -354,7 +358,7 @@ export async function linkedTickets(
     signal
   );
   const seen = new Set<string>();
-  return attachmentsForURL.nodes.flatMap(({ issue, ...link }) => {
+  const tickets = attachmentsForURL.nodes.flatMap(({ issue, ...link }) => {
     if (
       !(issue && isSupportChatLink(link)) ||
       seen.has(issue.identifier) ||
@@ -377,6 +381,20 @@ export async function linkedTickets(
       },
     ];
   });
+  // Every Foreman link on the chat disowned is how a drift in the report check shows (ENG-21878).
+  if (
+    tickets.length === 0 &&
+    attachmentsForURL.nodes.some(
+      ({ issue, ...link }) => issue && isSupportChatLink(link)
+    )
+  ) {
+    logOpsEvent(
+      "widget.ticket.links_unowned",
+      { conversationId },
+      console.warn
+    );
+  }
+  return tickets;
 }
 
 const LEGACY_FEEDBACK = `query LegacyFeedbackTicket($id: String!) {

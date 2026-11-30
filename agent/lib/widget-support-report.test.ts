@@ -329,3 +329,19 @@ test("a Support report as Foreman stores it, its addition mark first, names its 
     ["ENG-1", "ENG-2"]
   );
 });
+
+test("a chat whose Foreman links all fail the report check is logged, so a drift in the check shows in the logs", async (t) => {
+  const warned: unknown[] = [];
+  t.mock.method(console, "warn", (line: unknown) => warned.push(line));
+  const { request } = linear({
+    SupportChatTickets: {
+      attachmentsForURL: { nodes: [linkNode("ENG-1", "## Report")] },
+    },
+  });
+  assert.deepEqual(
+    await linkedTickets(scope.conversationId, signal, request),
+    []
+  );
+  assert.equal(warned.length, 1);
+  assert.ok(String(warned[0]).includes("widget.ticket.links_unowned"));
+});
