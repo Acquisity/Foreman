@@ -29,6 +29,7 @@ import {
   recentWidgetTurns,
   type WidgetOutcome,
   type WidgetRun,
+  type WidgetTicketReceipt,
 } from "./widget-run-store.js";
 import { requireWidgetContext, type WidgetContext } from "./widget-scope.js";
 import { type fileTicketFor, fileWidgetTicket } from "./widget-ticket.js";
@@ -71,6 +72,10 @@ export const FEATURE_LOGGED =
  * role may file one: it needs no look into the workspace. True once Linear has
  * the report; a failed filing leaves the answer as it is.
  */
+/** The ask and its context together stay well inside the 16,000-character ticket write. */
+const FEATURE_WORDS = 4000;
+const FEATURE_CONTEXT = 6000;
+
 export async function fileFeatureRequest(
   scope: WidgetContext,
   ask: { latest: string; turns?: Turns },
@@ -81,26 +86,35 @@ export async function fileFeatureRequest(
   if (!file) {
     return false;
   }
-  const words = ask.latest.trim();
-  // "Please add that" names the feature only with the turns before it.
-  const earlier = (ask.turns ?? [])
-    .slice(-4)
-    .map(
-      (turn) =>
-        `- ${turn.role === "customer" ? "Customer" : "Support"}: ${turn.text.trim()}`
-    );
+  const words = ask.latest.trim().slice(0, FEATURE_WORDS);
+  const quoted = words
+    .split("\n")
+    .map((line) => `> ${line}`)
+    .join("\n");
+  // "Please add that" names the feature only with the turns the router read
+  // before it, kept to the newest that fit beside the ask.
+  const earlier: string[] = [];
+  let room = FEATURE_CONTEXT;
+  for (const turn of [...(ask.turns ?? [])].reverse()) {
+    const line = `- ${turn.role === "customer" ? "Customer" : "Support"}: ${turn.text.trim().replace(/\s+/gu, " ")}`;
+    if (line.length > room) {
+      break;
+    }
+    room -= line.length + 1;
+    earlier.unshift(line);
+  }
   const context = earlier.length
     ? `\n\nEarlier in the chat:\n${earlier.join("\n")}`
     : "";
   const filed = await file(
     scope,
     {
-      body: `The customer asked for something Acquisity does not do yet:\n\n${words}${context}`,
+      body: `The customer asked for something Acquisity does not do yet:\n\n${quoted}${context}`,
       entry: "handoff",
       feature: true,
       report: [
         "## Customer's ask",
-        words,
+        quoted,
         ...(earlier.length
           ? ["## Earlier in the chat", earlier.join("\n")]
           : []),
@@ -261,6 +275,31 @@ export const handoffFindings = (
  * record that ticket, so Acquisity keeps it on the chat. A blocked reply files
  * its ticket in `ticketInsteadOfBlock`.
  */
+/**
+ * The ticket an answer is about, a case before a feature request filed beside
+ * it, and whether the feature request is all that was filed (ENG-22153): then
+ * the reply says nobody answers here.
+ */
+function answeredTicket(
+  filedTicket: HandoffTicketRef | undefined,
+  ticket: (HandoffTicketRef & { feature?: true }) | null | undefined,
+  receipt: WidgetTicketReceipt | null | undefined
+): { feature: boolean; filed: HandoffTicketRef | undefined } {
+  const caseReceipt =
+    receipt && !("feature" in receipt && receipt.feature) ? receipt : null;
+  const filed =
+    filedTicket ??
+    (ticket && !ticket.feature
+      ? { id: ticket.id, url: ticket.url }
+      : undefined) ??
+    (caseReceipt ? ticketRef(caseReceipt) : undefined) ??
+    (ticket ? { id: ticket.id, url: ticket.url } : undefined);
+  return {
+    feature: !(filedTicket || caseReceipt) && Boolean(ticket?.feature),
+    filed,
+  };
+}
+
 export async function withAnswerLine(
   result: WidgetOutcome,
   findings: WidgetFindings,
@@ -278,8 +317,9 @@ export async function withAnswerLine(
     return { findings, result };
   }
   // An unreadable receipt counts as none; it must not fail an allowed reply.
+  // A feature request's tool result leaves an earlier case receipt to find.
   const receipt =
-    filedTicket || ticket
+    filedTicket || (ticket && !ticket.feature)
       ? null
       : await read?.(run.scope, run.id, signal).catch((error) => {
           if (signal.aborted) {
@@ -287,23 +327,16 @@ export async function withAnswerLine(
           }
           return null;
         });
-  const filed =
-    filedTicket ??
-    (ticket ? { id: ticket.id, url: ticket.url } : undefined) ??
-    (receipt ? ticketRef(receipt) : undefined);
-  // A feature request goes to the grouping, not to a person who answers here.
-  // Only when the ticket this line is about is the feature request: a case filed beside one still gets it.
-  let feature = false;
-  if (!filedTicket && ticket) {
-    feature = Boolean(ticket.feature || findings.ticket?.featureRequest);
-  } else if (!filedTicket) {
-    feature = Boolean(receipt && "feature" in receipt && receipt.feature);
-  }
+  const { feature, filed } = answeredTicket(filedTicket, ticket, receipt);
   return filed
     ? {
         // A ticket filed earlier in the turn, such as for a toggled ask for a
         // person, is recorded here; one the findings already carry stays.
-        findings: findings.ticket ? findings : { ...findings, ticket: filed },
+        // A case ticket replaces a feature request the findings carried, since the reply is about the case.
+        findings:
+          findings.ticket && !(findings.ticket.featureRequest && !feature)
+            ? findings
+            : { ...findings, ticket: filed },
         result: {
           ...result,
           message: feature

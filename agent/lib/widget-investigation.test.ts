@@ -1205,7 +1205,7 @@ test("a member's ticket request that also asks for a feature files both, and the
     });
   };
   deps.answerChat = () => Promise.resolve(kbAnswer);
-  await receiveWidgetMessage(
+  const response = await receiveWidgetMessage(
     request({
       ...start,
       history: [
@@ -1229,6 +1229,10 @@ test("a member's ticket request that also asks for a feature files both, and the
   assert.ok(
     feature.report.join("\n").includes("Can Acquisity send SMS alerts?")
   );
+  assert.ok(feature.report.join("\n").includes("> Please add that"));
+  // The case's acknowledgement also says the feature request was passed on.
+  const body = (await response.json()) as { message: string };
+  assert.ok(body.message.endsWith(FEATURE_LOGGED), body.message);
 });
 
 test('a follow-up reaches the router and the fast lane with the earlier turns, so "that" can be resolved', async (t) => {

@@ -1474,10 +1474,13 @@ function frontDoorReplies(
   route: WidgetRoute,
   why: FrontDoorTicket | null,
   signal: AbortSignal,
-  deps: WidgetDependencies
+  deps: WidgetDependencies,
+  logged: (message: string) => Promise<string> = (message) =>
+    Promise.resolve(message)
 ) {
   const log = { conversationId: scope.conversationId, runId: run.id };
-  const complete = (
+  // Every answer here says so when the turn also filed a feature request.
+  const complete = async (
     message: string,
     reason: string,
     citations: KbAnswer["citations"],
@@ -1485,7 +1488,13 @@ function frontDoorReplies(
   ) =>
     deps.complete(
       run.id,
-      { citations, decision: "allow", message, reason, status: "completed" },
+      {
+        citations,
+        decision: "allow",
+        message: await logged(message),
+        reason,
+        status: "completed",
+      },
       findings,
       // No session exists on this lane, so the run id is the fencing session id.
       run.id
@@ -1632,7 +1641,7 @@ async function answerFromKnowledgeBase(
     const why: FrontDoorTicket | null =
       needs === "member" && !deps.fileTicket ? null : needs;
     const logged = async (message: string) =>
-      !why && (await feature) ? `${message}\n\n${FEATURE_LOGGED}` : message;
+      (await feature) ? `${message}\n\n${FEATURE_LOGGED}` : message;
     if (why && !(route.refund || route.ticket)) {
       // Only a turn that files and answers gets the notification exception. Every other draft is unchanged.
       drafting.abort();
@@ -1651,7 +1660,8 @@ async function answerFromKnowledgeBase(
       route,
       why,
       signal,
-      deps
+      deps,
+      logged
     );
     // A teammate's run that asks for a person is answered by the teammate's own
     // inbox. The note says why nothing was looked up.
@@ -1663,7 +1673,7 @@ async function answerFromKnowledgeBase(
     }
     if (draft && !(route.refund || route.ticket)) {
       const answer = await draft;
-      return reply(await logged(answer.message), "kb", answer.citations);
+      return reply(answer.message, "kb", answer.citations);
     }
     drafting.abort();
     const requested = await requestReply(route, helpCenterOnly, {
@@ -1681,7 +1691,7 @@ async function answerFromKnowledgeBase(
       undefined,
       customer
     );
-    return reply(await logged(answer.message), "kb", answer.citations);
+    return reply(answer.message, "kb", answer.citations);
   } finally {
     // The turn ends only once the feature report has landed or failed, whichever way it was answered.
     await feature?.catch(() => false);
