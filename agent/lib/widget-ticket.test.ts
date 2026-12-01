@@ -152,6 +152,52 @@ test("a report on a Foreman reply goes to the chat widget project", async () => 
   });
 });
 
+test("a feature request waits in Backlog for the feature grouping, undelegated, in only that shape", async () => {
+  const [call] = await withTransport(() =>
+    createWidgetTicket(ctx(), {
+      body: "Report",
+      kind: "feature",
+      title: "Text alerts on lead replies",
+    })
+  );
+  assertWidgetWire(call);
+  assert.deepEqual(call?.[2], {
+    assignee: "James Keeble",
+    description: `Report\n\n${POINTER}`,
+    labels: ["Feature Request", "Needs grouping"],
+    links: link(),
+    state: "Backlog",
+    team: "Engineering Team",
+    title: "Text alerts on lead replies",
+  });
+  const refused = (error: { code?: string }) =>
+    error.code === "customer_scope_required";
+  const feature = {
+    assignee: "James Keeble",
+    description: "x",
+    labels: ["Feature Request", "Needs grouping"],
+    links: link(),
+    state: "Backlog",
+    team: "Engineering Team",
+    title: "Unsafe",
+  };
+  const calls = await withTransport(async () => {
+    // Delegated, so triage would route it; one label short; or in Triage.
+    for (const unsafe of [
+      { ...feature, delegate: WIDGET_TICKET_OWNER.delegate },
+      { ...feature, labels: ["Feature Request"] },
+      { ...feature, state: "Triage" },
+    ]) {
+      // biome-ignore lint/performance/noAwaitInLoops: each refusal is checked in turn.
+      await assert.rejects(
+        invokeProvider(ctx(), WIDGET_TICKET_PATH, unsafe),
+        refused
+      );
+    }
+  });
+  assert.equal(calls.length, 0);
+});
+
 test("a widget session cannot shape the ticket write itself", async () => {
   const refused = (error: { code?: string; dispatched?: unknown }) =>
     error.code === "customer_scope_required" && error.dispatched === false;

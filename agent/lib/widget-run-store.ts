@@ -54,6 +54,7 @@ export type WidgetRun = z.infer<typeof widgetRunSchema>;
 export const widgetTicketReceiptSchema = z.union([
   z.object({
     existing: z.boolean(),
+    feature: z.literal(true).optional(),
     identifier: z.string().regex(/^ENG-\d+$/u),
     refund: z.boolean(),
     url: z.string().url().max(500),

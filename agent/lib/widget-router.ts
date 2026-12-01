@@ -44,6 +44,8 @@ export const HUMAN_REQUEST_SCORE = 0.6;
 const TICKET_REQUEST = 0.5;
 /** At or above this, the customer asked for a refund. */
 const REFUND_REQUEST = 0.5;
+/** At or above this, the customer asked for something Acquisity does not do (ENG-22153). Not yet measured against real asks. */
+const FEATURE_REQUEST = 0.5;
 /** At or above this, the customer asked to cancel their plan or account. */
 const CANCEL_REQUEST = 0.5;
 /** At or above this, the customer is reporting a bug, and the app asks for a screen recording. */
@@ -186,6 +188,13 @@ const ASKS_FOR_ACTION = {
 } as const;
 
 const QUESTIONS = {
+  // Asked in the same request, so it costs nothing. A feature request is filed
+  // for Fixy's #feature-requests grouping (ENG-22153).
+  asks_for_feature: {
+    instructions:
+      "The customer asks for something Acquisity does not do today: a new feature, integration, setting or option they want added, or asks whether it could be built. Asking how to use or find something the product already has, reporting something that is broken, asking for a refund or a ticket, or asking about a feature that is turned off for their workspace or plan is NOT this.",
+    type: "noul",
+  },
   asks_for_human: {
     instructions:
       "The customer explicitly requests a conversation with a human support representative, or asks for their question to be escalated or passed on to a person. Asking for a bug report or ticket for engineering is not this. Asking where to find or how to use a named product feature (such as Niche Researcher or AI SDR) is not a request for a person.",
@@ -249,6 +258,7 @@ const { reports_double_charge: _onlyEscalating, ...WITHOUT_DOUBLE_CHARGE } =
 
 const responseSchema = z.object({
   answers: z.object({
+    asks_for_feature: z.object({ noul: z.number().min(0).max(1) }).optional(),
     asks_for_human: z.object({ noul: z.number().min(0).max(1) }),
     asks_for_refund: z.object({ noul: z.number().min(0).max(1) }).optional(),
     asks_for_ticket: z.object({ noul: z.number().min(0).max(1) }).optional(),
@@ -270,6 +280,8 @@ export interface WidgetRoute {
   cancel?: boolean;
   /** Why Jev gave no route, for the log: a fixed code and the time it took. */
   failure?: string;
+  /** The customer asked for something Acquisity does not do, which is filed as a feature request. */
+  feature?: boolean;
   /** Scored and below the bar: the customer has said nothing they need beyond a person. */
   noNeed?: boolean;
   /** A message in the turn is only an ask for a person (`PERSON_ASK`), whatever Jev scored. */
@@ -412,6 +424,7 @@ async function scoreWidgetMessage(
       (escalatesToFixy() &&
         flag(answers.reports_double_charge?.noul, REFUND_REQUEST));
     const ticket = flag(answers.asks_for_ticket?.noul, TICKET_REQUEST);
+    const feature = flag(answers.asks_for_feature?.noul, FEATURE_REQUEST);
     // With escalation off a cancel changes nothing, so the old person-ask
     // invitation still stands.
     const cancel =
@@ -421,12 +434,14 @@ async function scoreWidgetMessage(
       source: "jev",
       ...(flag(answers.reports_bug?.noul, BUG_REPORT) ? { bug: true } : {}),
       ...(cancel ? { cancel: true } : {}),
-      // A refund, cancel or ticket ask is a need, whatever states_need scored.
+      ...(feature ? { feature: true } : {}),
+      // A refund, cancel, ticket or feature ask is a need, whatever states_need scored.
       ...(answers.states_need &&
       !(
         refund ||
         cancel ||
         ticket ||
+        feature ||
         flag(answers.states_need.noul, NEED_STATED)
       )
         ? { noNeed: true }
@@ -504,7 +519,7 @@ export function logRouteDecision(
   logOpsEvent("widget.router.decision", {
     conversationId: fields.conversationId,
     decision: route.source,
-    message: `human=${route.asksForHuman.toFixed(2)}${route.refund ? " refund" : ""}${route.cancel ? " cancel" : ""}${route.ticket ? " ticket" : ""}${route.bug ? " bug" : ""}${route.recording ? " recording" : ""}${route.noNeed ? " no_need" : ""}${route.personAsk ? " person_ask" : ""}${route.failure ? ` ${route.failure}` : ""}`,
+    message: `human=${route.asksForHuman.toFixed(2)}${route.refund ? " refund" : ""}${route.cancel ? " cancel" : ""}${route.feature ? " feature" : ""}${route.ticket ? " ticket" : ""}${route.bug ? " bug" : ""}${route.recording ? " recording" : ""}${route.noNeed ? " no_need" : ""}${route.personAsk ? " person_ask" : ""}${route.failure ? ` ${route.failure}` : ""}`,
     runId: fields.runId,
   });
 }

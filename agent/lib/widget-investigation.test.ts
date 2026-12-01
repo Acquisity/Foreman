@@ -10,7 +10,7 @@ import {
 } from "./widget-egress.js";
 import { WorkspaceAccessDenied } from "./widget-evidence.js";
 import type { WidgetFindings } from "./widget-findings.js";
-import { ANSWER_HERE, UNFILED_LINE } from "./widget-handoff.js";
+import { ANSWER_HERE, FEATURE_LOGGED, UNFILED_LINE } from "./widget-handoff.js";
 import {
   failWidgetRun,
   finishWidgetRun,
@@ -1143,6 +1143,96 @@ test("with the guide lane on, a person, a refund or a ticket request bypasses th
       aborted
     );
   }
+});
+
+test("a feature ask in ordinary chat files its feature request beside the answer, for any role, and says so only once filed", async (t) => {
+  enabled(t);
+  const feature = () =>
+    Promise.resolve({ asksForHuman: 0, feature: true, source: "jev" as const });
+  for (const [role, fails, message] of [
+    ["member", false, `${kbAnswer.message}\n\n${FEATURE_LOGGED}`],
+    ["owner", false, `${kbAnswer.message}\n\n${FEATURE_LOGGED}`],
+    ["owner", true, kbAnswer.message],
+  ] as const) {
+    const { deps } = dependencies();
+    const { fileTicket, filed } = ticketFiler(fails);
+    deps.route = feature;
+    deps.fileTicket = fileTicket;
+    deps.answerChat = () => Promise.resolve(kbAnswer);
+    // biome-ignore lint/performance/noAwaitInLoops: each case needs its own fresh run.
+    const response = await receiveWidgetMessage(
+      request({
+        ...start,
+        message_id: crypto.randomUUID(),
+        question: "Can you add SMS alerts when a lead replies?",
+      }),
+      noWork(),
+      200,
+      () => Promise.resolve({ ...scope, role }),
+      deps
+    );
+    const body = (await response.json()) as Record<string, unknown>;
+    assert.equal(body.message, message);
+    assert.equal(filed.length, 1);
+    assert.deepEqual(
+      {
+        feature: (filed[0] as { feature?: true }).feature,
+        summary: filed[0]?.summary,
+      },
+      { feature: true, summary: "Can you add SMS alerts when a lead replies?" }
+    );
+  }
+});
+
+test("a member's ticket request that also asks for a feature files both, and the report carries the earlier turns", async (t) => {
+  enabled(t);
+  const { deps } = dependencies();
+  const filed: { feature?: true; report: string[] }[] = [];
+  deps.route = () =>
+    Promise.resolve({
+      asksForHuman: 0,
+      feature: true,
+      source: "jev" as const,
+      ticket: true,
+    });
+  deps.fileTicket = (_scope, input) => {
+    filed.push(input);
+    return Promise.resolve({
+      existing: false,
+      identifier: `ENG-${filed.length}`,
+      refund: false,
+      url: `https://linear.app/acquisity/issue/ENG-${filed.length}/x`,
+    });
+  };
+  deps.answerChat = () => Promise.resolve(kbAnswer);
+  const response = await receiveWidgetMessage(
+    request({
+      ...start,
+      history: [
+        { role: "customer", text: "Can Acquisity send SMS alerts?" },
+        { role: "assistant", text: "Not today." },
+      ],
+      message_id: crypto.randomUUID(),
+      question: "Please add that, and open a ticket for my broken inbox",
+    }),
+    noWork(),
+    200,
+    () => Promise.resolve({ ...scope, role: "member" }),
+    deps
+  );
+  const feature = filed.find((input) => input.feature);
+  assert.ok(feature, "the feature request is filed");
+  assert.ok(
+    filed.some((input) => !input.feature),
+    "the case ticket is filed too"
+  );
+  assert.ok(
+    feature.report.join("\n").includes("Can Acquisity send SMS alerts?")
+  );
+  assert.ok(feature.report.join("\n").includes("> Please add that"));
+  // The case's acknowledgement also says the feature request was passed on.
+  const body = (await response.json()) as { message: string };
+  assert.ok(body.message.endsWith(FEATURE_LOGGED), body.message);
 });
 
 test('a follow-up reaches the router and the fast lane with the earlier turns, so "that" can be resolved', async (t) => {

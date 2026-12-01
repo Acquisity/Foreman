@@ -48,7 +48,9 @@ import { parseFindings, type WidgetFindings } from "./widget-findings.js";
 import {
   ANSWER_HERE,
   completeInvite,
+  FEATURE_LOGGED,
   type FrontDoorTicket,
+  fileFeatureRequest,
   followUpNote,
   frontDoorTicket,
   type HandoffTicketRef,
@@ -134,6 +136,11 @@ import {
 } from "./widget-service-secret.js";
 import { conversationTicketNote, fileTicketFor } from "./widget-ticket.js";
 import type { TicketNote } from "./widget-ticket-followup.js";
+import {
+  filedTicketResult,
+  laterTicket,
+  withFiledTicket,
+} from "./widget-ticket-result.js";
 import { readsTimeline, withTimeline } from "./widget-timeline.js";
 
 const scopeFields = {
@@ -335,44 +342,6 @@ const messageText = (data: unknown): string | null => {
   return trimmed ? trimmed.slice(0, TEXT_MAX) : null;
 };
 
-/** `refund` is ours alone: the findings contract carries only the id and url. */
-const TICKET_URL =
-  /^https:\/\/linear\.app\/acquisity\/issue\/(ENG-\d+)(?:[/?#]|$)/u;
-const ticketOutput = z.object({
-  identifier: z.string(),
-  refund: z.boolean().optional(),
-  url: z.string(),
-});
-
-/**
- * The ticket widget_file_ticket returned, read from the tool's own result. A
- * filed ticket is never left to the write-up: ENG-14067 was filed, the prose said
- * only "ticket filed", and the customer was told it could not be opened.
- */
-export function filedTicketResult(result: unknown): FiledTicket | null {
-  const action = result as {
-    isError?: boolean;
-    kind?: string;
-    output?: unknown;
-    toolName?: string;
-  } | null;
-  if (
-    action?.kind !== "tool-result" ||
-    action.isError ||
-    action.toolName !== "widget_file_ticket"
-  ) {
-    return null;
-  }
-  const parsed = ticketOutput.safeParse(action.output);
-  if (!parsed.success) {
-    return null;
-  }
-  const { identifier, refund, url } = parsed.data;
-  return TICKET_URL.exec(url)?.[1] === identifier
-    ? { id: identifier, url: url.slice(0, 500), ...(refund ? { refund } : {}) }
-    : null;
-}
-
 /**
  * The readings a tool computed, read from its own result. The write-up can doubt
  * a reading (ENG-15044: ...49GFMPB and ...G6PZ3P each set theirs aside in 3 of 3
@@ -470,31 +439,6 @@ export const withReadings = (
   };
 };
 
-/**
- * The tool's own result outranks whatever the write-up or the model pass said
- * about a ticket: with no filed ticket, a claimed one is dropped so the customer
- * is never told one was filed. A filed refund ticket is the handoff to billing,
- * so the customer gets a reply saying so instead of a handoff to a person.
- */
-const withFiledTicket = (
-  ticket: FiledTicket | null | undefined,
-  findings: WidgetFindings | null
-): WidgetFindings | null => {
-  if (!findings) {
-    return findings;
-  }
-  if (!ticket) {
-    const { ticket: _claimed, ...unfiled } = findings;
-    return unfiled;
-  }
-  const { refund, ...filed } = ticket;
-  return {
-    ...findings,
-    ...(refund ? { needsHuman: false } : {}),
-    ticket: filed,
-  };
-};
-
 interface Recorded {
   asked: string | null;
   gaps: CapabilityGap[];
@@ -530,7 +474,7 @@ const recorded = (result: unknown, so: Recorded): Recorded => {
         gathering(action.toolName)),
     readings: [...so.readings, ...toolReadings(result)],
     refused: latestRefusals(so.refused, readRefusal(result)),
-    ticket: filedTicketResult(result) ?? so.ticket,
+    ticket: laterTicket(so.ticket, filedTicketResult(result)),
     vouched: addVouched(so.vouched, workspaceReadIdentifiers(result)),
   };
 };
@@ -1530,10 +1474,13 @@ function frontDoorReplies(
   route: WidgetRoute,
   why: FrontDoorTicket | null,
   signal: AbortSignal,
-  deps: WidgetDependencies
+  deps: WidgetDependencies,
+  logged: (message: string) => Promise<string> = (message) =>
+    Promise.resolve(message)
 ) {
   const log = { conversationId: scope.conversationId, runId: run.id };
-  const complete = (
+  // Every answer here says so when the turn also filed a feature request.
+  const complete = async (
     message: string,
     reason: string,
     citations: KbAnswer["citations"],
@@ -1541,7 +1488,13 @@ function frontDoorReplies(
   ) =>
     deps.complete(
       run.id,
-      { citations, decision: "allow", message, reason, status: "completed" },
+      {
+        citations,
+        decision: "allow",
+        message: await logged(message),
+        reason,
+        status: "completed",
+      },
       findings,
       // No session exists on this lane, so the run id is the fencing session id.
       run.id
@@ -1679,58 +1632,70 @@ async function answerFromKnowledgeBase(
     drafting.abort();
     return completeInvite(run, scope, deps);
   }
-  // No filer wired, as in a replay harness: a member's turn stays an ordinary answer.
-  const why: FrontDoorTicket | null =
-    needs === "member" && !deps.fileTicket ? null : needs;
-  if (why && !(route.refund || route.ticket)) {
-    // Only a turn that files and answers gets the notification exception. Every other draft is unchanged.
+  // A feature ask is filed whatever else the turn does; only an answer that files nothing else says so.
+  const feature = route.feature
+    ? fileFeatureRequest(scope, ask, run.id, signal, deps.fileTicket)
+    : null;
+  try {
+    // No filer wired, as in a replay harness: a member's turn stays an ordinary answer.
+    const why: FrontDoorTicket | null =
+      needs === "member" && !deps.fileTicket ? null : needs;
+    const logged = async (message: string) =>
+      (await feature) ? `${message}\n\n${FEATURE_LOGGED}` : message;
+    if (why && !(route.refund || route.ticket)) {
+      // Only a turn that files and answers gets the notification exception. Every other draft is unchanged.
+      drafting.abort();
+      Object.assign(customer, { ticketFiling: true });
+      draft = deps.answerChat?.(
+        { ...ask, recordingOffered: false },
+        log,
+        customer,
+        signal
+      );
+    }
+    const { complete, file, reply } = frontDoorReplies(
+      run,
+      scope,
+      ask,
+      route,
+      why,
+      signal,
+      deps,
+      logged
+    );
+    // A teammate's run that asks for a person is answered by the teammate's own
+    // inbox. The note says why nothing was looked up.
+    const handoff =
+      person && !why ? requestedHumanHandoff(run, route, deps) : null;
+    if (handoff) {
+      drafting.abort();
+      return handoff;
+    }
+    if (draft && !(route.refund || route.ticket)) {
+      const answer = await draft;
+      return reply(answer.message, "kb", answer.citations);
+    }
     drafting.abort();
-    Object.assign(customer, { ticketFiling: true });
-    draft = deps.answerChat?.(
+    const requested = await requestReply(route, helpCenterOnly, {
+      complete,
+      file,
+      reply,
+    });
+    if (requested !== undefined) {
+      return requested;
+    }
+    const answer = await deps.answerKb(
+      // Every writer is told the button does not show, so none mentions it.
       { ...ask, recordingOffered: false },
       log,
-      customer,
-      signal
+      undefined,
+      customer
     );
-  }
-  const { complete, file, reply } = frontDoorReplies(
-    run,
-    scope,
-    ask,
-    route,
-    why,
-    signal,
-    deps
-  );
-  // A teammate's run that asks for a person is answered by the teammate's own
-  // inbox. The note says why nothing was looked up.
-  const handoff =
-    person && !why ? requestedHumanHandoff(run, route, deps) : null;
-  if (handoff) {
-    drafting.abort();
-    return handoff;
-  }
-  if (draft && !(route.refund || route.ticket)) {
-    const answer = await draft;
     return reply(answer.message, "kb", answer.citations);
+  } finally {
+    // The turn ends only once the feature report has landed or failed, whichever way it was answered.
+    await feature?.catch(() => false);
   }
-  drafting.abort();
-  const requested = await requestReply(route, helpCenterOnly, {
-    complete,
-    file,
-    reply,
-  });
-  if (requested !== undefined) {
-    return requested;
-  }
-  const answer = await deps.answerKb(
-    // Every writer is told the button does not show, so none mentions it.
-    { ...ask, recordingOffered: false },
-    log,
-    undefined,
-    customer
-  );
-  return reply(answer.message, "kb", answer.citations);
 }
 
 /**

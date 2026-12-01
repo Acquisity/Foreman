@@ -29,6 +29,7 @@ import {
   recentWidgetTurns,
   type WidgetOutcome,
   type WidgetRun,
+  type WidgetTicketReceipt,
 } from "./widget-run-store.js";
 import { requireWidgetContext, type WidgetContext } from "./widget-scope.js";
 import { type fileTicketFor, fileWidgetTicket } from "./widget-ticket.js";
@@ -60,6 +61,77 @@ const FILING_ROOM_MS = 35_000;
 /** Fixed wording, so no model promises a person, a time or anything beyond where the answer will arrive. */
 export const ANSWER_HERE =
   "I've passed this to our team, and their answer will come here in this chat.";
+
+/** Fixed wording after an answer whose feature request was filed (ENG-22153): passed on, with no promise it will be built. */
+export const FEATURE_LOGGED =
+  "I've passed this to our product team as a feature request.";
+
+/**
+ * A front-door ask for something Acquisity does not do, filed as the
+ * conversation's feature request for Fixy's #feature-requests grouping. Any
+ * role may file one: it needs no look into the workspace. True once Linear has
+ * the report; a failed filing leaves the answer as it is.
+ */
+/** The ask and its context together stay well inside the 16,000-character ticket write. */
+const FEATURE_WORDS = 4000;
+const FEATURE_CONTEXT = 6000;
+
+export async function fileFeatureRequest(
+  scope: WidgetContext,
+  ask: { latest: string; turns?: Turns },
+  runId: string,
+  signal: AbortSignal,
+  file: WidgetDependencies["fileTicket"]
+): Promise<boolean> {
+  if (!file) {
+    return false;
+  }
+  const words = ask.latest.trim().slice(0, FEATURE_WORDS);
+  const quoted = words
+    .split("\n")
+    .map((line) => `> ${line}`)
+    .join("\n");
+  // "Please add that" names the feature only with the turns the router read
+  // before it, kept to the newest that fit beside the ask.
+  const earlier: string[] = [];
+  let room = FEATURE_CONTEXT;
+  for (const turn of [...(ask.turns ?? [])].reverse()) {
+    const line = `- ${turn.role === "customer" ? "Customer" : "Support"}: ${turn.text.trim().replace(/\s+/gu, " ")}`;
+    if (line.length > room) {
+      break;
+    }
+    room -= line.length + 1;
+    earlier.unshift(line);
+  }
+  const context = earlier.length
+    ? `\n\nEarlier in the chat:\n${earlier.join("\n")}`
+    : "";
+  const filed = await file(
+    scope,
+    {
+      body: `The customer asked for something Acquisity does not do yet:\n\n${quoted}${context}`,
+      entry: "handoff",
+      feature: true,
+      report: [
+        "## Customer's ask",
+        quoted,
+        ...(earlier.length
+          ? ["## Earlier in the chat", earlier.join("\n")]
+          : []),
+      ],
+      summary: words,
+      title: words.replace(/\s+/gu, " ").slice(0, 120),
+    },
+    signal,
+    runId
+  ).catch((error: unknown) => {
+    if (signal.aborted) {
+      throw error;
+    }
+    return null;
+  });
+  return Boolean(filed && "identifier" in filed && !("error" in filed));
+}
 
 /** Fixed wording after an answer whose filing failed, so the customer knows nothing was passed on. */
 export const UNFILED_LINE =
@@ -203,12 +275,37 @@ export const handoffFindings = (
  * record that ticket, so Acquisity keeps it on the chat. A blocked reply files
  * its ticket in `ticketInsteadOfBlock`.
  */
+/**
+ * The ticket an answer is about, a case before a feature request filed beside
+ * it, and whether the feature request is all that was filed (ENG-22153): then
+ * the reply says nobody answers here.
+ */
+function answeredTicket(
+  filedTicket: HandoffTicketRef | undefined,
+  ticket: (HandoffTicketRef & { feature?: true }) | null | undefined,
+  receipt: WidgetTicketReceipt | null | undefined
+): { feature: boolean; filed: HandoffTicketRef | undefined } {
+  const caseReceipt =
+    receipt && !("feature" in receipt && receipt.feature) ? receipt : null;
+  const filed =
+    filedTicket ??
+    (ticket && !ticket.feature
+      ? { id: ticket.id, url: ticket.url }
+      : undefined) ??
+    (caseReceipt ? ticketRef(caseReceipt) : undefined) ??
+    (ticket ? { id: ticket.id, url: ticket.url } : undefined);
+  return {
+    feature: !(filedTicket || caseReceipt) && Boolean(ticket?.feature),
+    filed,
+  };
+}
+
 export async function withAnswerLine(
   result: WidgetOutcome,
   findings: WidgetFindings,
   filedTicket: HandoffTicketRef | undefined,
   run: Pick<WidgetRun, "id" | "scope">,
-  ticket: HandoffTicketRef | null | undefined,
+  ticket: (HandoffTicketRef & { feature?: true }) | null | undefined,
   read: WidgetDependencies["readTicket"],
   signal: AbortSignal,
   history: Turns
@@ -220,8 +317,9 @@ export async function withAnswerLine(
     return { findings, result };
   }
   // An unreadable receipt counts as none; it must not fail an allowed reply.
+  // A feature request's tool result leaves an earlier case receipt to find.
   const receipt =
-    filedTicket || ticket
+    filedTicket || (ticket && !ticket.feature)
       ? null
       : await read?.(run.scope, run.id, signal).catch((error) => {
           if (signal.aborted) {
@@ -229,18 +327,21 @@ export async function withAnswerLine(
           }
           return null;
         });
-  const filed =
-    filedTicket ??
-    (ticket ? { id: ticket.id, url: ticket.url } : undefined) ??
-    (receipt ? ticketRef(receipt) : undefined);
+  const { feature, filed } = answeredTicket(filedTicket, ticket, receipt);
   return filed
     ? {
         // A ticket filed earlier in the turn, such as for a toggled ask for a
         // person, is recorded here; one the findings already carry stays.
-        findings: findings.ticket ? findings : { ...findings, ticket: filed },
+        // A case ticket replaces a feature request the findings carried, since the reply is about the case.
+        findings:
+          findings.ticket && !(findings.ticket.featureRequest && !feature)
+            ? findings
+            : { ...findings, ticket: filed },
         result: {
           ...result,
-          message: withAnswerHere(result.message, history),
+          message: feature
+            ? result.message
+            : withAnswerHere(result.message, history),
           reason: `${TICKET_INSTEAD} ${result.reason}`,
         },
       }
@@ -464,12 +565,14 @@ const investigatorDependencies = {
  */
 export async function fileInvestigatorTicket(
   ctx: ProviderContext,
-  input: { summary: string; title: string },
+  input: { featureRequest?: boolean; summary: string; title: string },
   overrides: Partial<typeof investigatorDependencies> = {}
 ) {
   const deps = { ...investigatorDependencies, ...overrides };
+  const feature = input.featureRequest ? { feature: true as const } : {};
   if (isLiveActive()) {
     return await deps.file(ctx, {
+      ...feature,
       body: input.summary,
       entry: "tool",
       report: [],
@@ -495,10 +598,13 @@ export async function fileInvestigatorTicket(
     ...(turns?.history.length ? { history: turns.history } : {}),
     latest:
       turns?.question ?? "(The customer's latest message could not be read.)",
-    why: "Foreman's investigation found something the team needs to act on.",
+    why: input.featureRequest
+      ? "The customer asked for something Acquisity does not do yet: a feature request for the product team, not a fault to fix."
+      : "Foreman's investigation found something the team needs to act on.",
   };
   const draft = await deps.draft(facts, ctx.abortSignal);
   return await deps.file(ctx, {
+    ...feature,
     body: handoffTicketBody(draft, facts, scope, new Date()),
     entry: "tool",
     report: handoffReport(facts),

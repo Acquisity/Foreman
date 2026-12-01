@@ -621,11 +621,21 @@ interface Plan {
 
 type FunctionTool = NonNullable<Params["tools"]>[number];
 
+/**
+ * Whether this turn already filed its ticket. A feature request (ENG-22153)
+ * doesn't count, so a fault in the same message can still be filed.
+ */
+const filedTicket = (reads: Read[]) =>
+  reads.some(
+    (read) =>
+      read.tool === TICKET_TOOL && !read.input.includes('"featureRequest":true')
+  );
+
 /** The ticket tool is listed, within budget, and no ticket was filed this turn. */
 const canFile = (params: Params, reads: Read[]) =>
   withinBudget(TICKET_TOOL, reads.length) &&
   (params.tools ?? []).some((tool) => tool.name === TICKET_TOOL) &&
-  !reads.some((read) => read.tool === TICKET_TOOL);
+  !filedTicket(reads);
 /** The write-up note for a pick that forced nothing. */
 const writeUp = (action: NextAction["action"]) =>
   action === "read" || action === "ticket" ? "finish" : action;
@@ -743,8 +753,7 @@ export function widgetNextActionMiddleware(
     const allowed = (tool: string) =>
       withinBudget(tool, reads.length) &&
       (tool === TICKET_TOOL
-        ? (action === "finish" || action === "human") &&
-          !reads.some((read) => read.tool === TICKET_TOOL)
+        ? (action === "finish" || action === "human") && !filedTicket(reads)
         : action === "finish" && ARTICLE_TOOLS.has(tool));
     return offer(
       {

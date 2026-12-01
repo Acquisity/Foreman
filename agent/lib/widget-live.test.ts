@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import ticketDefinition from "../tools/widget_file_ticket.js";
 import { verifiedWidgetContext as fixture } from "./widget.fixture.js";
-import { filedTicketResult } from "./widget-investigation.js";
 import {
   driftVerdict,
   gapSentences,
@@ -20,6 +19,7 @@ import {
   verifyLiveServer,
 } from "./widget-live-policy.js";
 import { widgetAuth } from "./widget-scope.js";
+import { filedTicketResult } from "./widget-ticket-result.js";
 
 const LOCAL_ONLY = /local-only/;
 const LOOPBACK = /loopback/;
