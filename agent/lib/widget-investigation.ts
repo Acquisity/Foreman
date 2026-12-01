@@ -48,7 +48,9 @@ import { parseFindings, type WidgetFindings } from "./widget-findings.js";
 import {
   ANSWER_HERE,
   completeInvite,
+  FEATURE_LOGGED,
   type FrontDoorTicket,
+  fileFeatureRequest,
   followUpNote,
   frontDoorTicket,
   type HandoffTicketRef,
@@ -1717,9 +1719,16 @@ async function answerFromKnowledgeBase(
     drafting.abort();
     return handoff;
   }
+  // A feature ask from a turn that files nothing else is filed beside the answer.
+  const feature =
+    route.feature && !why && !route.refund && !route.ticket
+      ? fileFeatureRequest(scope, ask, run.id, signal, deps.fileTicket)
+      : null;
+  const logged = async (message: string) =>
+    (await feature) ? `${message}\n\n${FEATURE_LOGGED}` : message;
   if (draft && !(route.refund || route.ticket)) {
     const answer = await draft;
-    return reply(answer.message, "kb", answer.citations);
+    return reply(await logged(answer.message), "kb", answer.citations);
   }
   drafting.abort();
   const requested = await requestReply(route, helpCenterOnly, {
@@ -1737,7 +1746,7 @@ async function answerFromKnowledgeBase(
     undefined,
     customer
   );
-  return reply(answer.message, "kb", answer.citations);
+  return reply(await logged(answer.message), "kb", answer.citations);
 }
 
 /**

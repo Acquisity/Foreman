@@ -61,6 +61,48 @@ const FILING_ROOM_MS = 35_000;
 export const ANSWER_HERE =
   "I've passed this to our team, and their answer will come here in this chat.";
 
+/** Fixed wording after an answer whose feature request was filed (ENG-22153): passed on, with no promise it will be built. */
+export const FEATURE_LOGGED =
+  "I've passed this to our product team as a feature request.";
+
+/**
+ * A front-door ask for something Acquisity does not do, filed as the
+ * conversation's feature request for Fixy's #feature-requests grouping. Any
+ * role may file one: it needs no look into the workspace. True once Linear has
+ * the report; a failed filing leaves the answer as it is.
+ */
+export async function fileFeatureRequest(
+  scope: WidgetContext,
+  ask: { latest: string },
+  runId: string,
+  signal: AbortSignal,
+  file: WidgetDependencies["fileTicket"]
+): Promise<boolean> {
+  if (!file) {
+    return false;
+  }
+  const words = ask.latest.trim();
+  const filed = await file(
+    scope,
+    {
+      body: `The customer asked for something Acquisity does not do yet:\n\n${words}`,
+      entry: "handoff",
+      feature: true,
+      report: ["## Customer's ask", words],
+      summary: words,
+      title: words.replace(/\s+/gu, " ").slice(0, 120),
+    },
+    signal,
+    runId
+  ).catch((error: unknown) => {
+    if (signal.aborted) {
+      throw error;
+    }
+    return null;
+  });
+  return Boolean(filed && "identifier" in filed && !("error" in filed));
+}
+
 /** Fixed wording after an answer whose filing failed, so the customer knows nothing was passed on. */
 export const UNFILED_LINE =
   "I couldn't pass this to our team just now. Send your message again and I'll try once more.";
@@ -208,7 +250,7 @@ export async function withAnswerLine(
   findings: WidgetFindings,
   filedTicket: HandoffTicketRef | undefined,
   run: Pick<WidgetRun, "id" | "scope">,
-  ticket: HandoffTicketRef | null | undefined,
+  ticket: (HandoffTicketRef & { feature?: true }) | null | undefined,
   read: WidgetDependencies["readTicket"],
   signal: AbortSignal,
   history: Turns
@@ -233,6 +275,10 @@ export async function withAnswerLine(
     filedTicket ??
     (ticket ? { id: ticket.id, url: ticket.url } : undefined) ??
     (receipt ? ticketRef(receipt) : undefined);
+  // A feature request goes to the grouping, not to a person who answers here.
+  const feature = Boolean(
+    ticket?.feature || (receipt && "feature" in receipt && receipt.feature)
+  );
   return filed
     ? {
         // A ticket filed earlier in the turn, such as for a toggled ask for a
@@ -240,7 +286,9 @@ export async function withAnswerLine(
         findings: findings.ticket ? findings : { ...findings, ticket: filed },
         result: {
           ...result,
-          message: withAnswerHere(result.message, history),
+          message: feature
+            ? result.message
+            : withAnswerHere(result.message, history),
           reason: `${TICKET_INSTEAD} ${result.reason}`,
         },
       }

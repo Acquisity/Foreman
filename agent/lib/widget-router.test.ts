@@ -37,6 +37,7 @@ describe("routeWidgetMessage", () => {
     const body = JSON.parse((sent as { body: string }).body);
     assert.equal(body.state, "why did my campaign stop?");
     assert.deepEqual(Object.keys(body.questions).sort(), [
+      "asks_for_feature",
       "asks_for_human",
       "asks_for_refund",
       "asks_for_ticket",
@@ -101,6 +102,7 @@ describe("routeWidgetMessage", () => {
         fetch: () =>
           Promise.resolve(
             jevReply({
+              asks_for_feature: { noul: 0.7 },
               asks_for_refund: { noul: 0.93 },
               asks_for_ticket: { noul: 0.6 },
               offers_recording: { noul: 0.96 },
@@ -110,8 +112,14 @@ describe("routeWidgetMessage", () => {
       }
     );
     assert.deepEqual(
-      [flagged.bug, flagged.recording, flagged.refund, flagged.ticket],
-      [true, true, true, true]
+      [
+        flagged.bug,
+        flagged.feature,
+        flagged.recording,
+        flagged.refund,
+        flagged.ticket,
+      ],
+      [true, true, true, true, true]
     );
     const below = await routeWidgetMessage(
       "how do I record a video in the app builder",
@@ -120,6 +128,7 @@ describe("routeWidgetMessage", () => {
         fetch: () =>
           Promise.resolve(
             jevReply({
+              asks_for_feature: { noul: 0.4 },
               asks_for_refund: { noul: 0.4 },
               asks_for_ticket: { noul: 0.4 },
               offers_recording: { noul: 0.25 },
@@ -129,8 +138,8 @@ describe("routeWidgetMessage", () => {
       }
     );
     assert.deepEqual(
-      [below.bug, below.recording, below.refund, below.ticket],
-      [undefined, undefined, undefined, undefined]
+      [below.bug, below.feature, below.recording, below.refund, below.ticket],
+      [undefined, undefined, undefined, undefined, undefined]
     );
   });
 
@@ -171,6 +180,7 @@ describe("routeWidgetMessage", () => {
       "asks_for_refund",
       "asks_to_cancel",
       "asks_for_ticket",
+      "asks_for_feature",
     ]) {
       // biome-ignore lint/performance/noAwaitInLoops: two independent asks.
       const route = await routeWidgetMessage("refund me, I need a person", {

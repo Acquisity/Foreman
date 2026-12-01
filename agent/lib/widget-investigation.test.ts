@@ -10,7 +10,7 @@ import {
 } from "./widget-egress.js";
 import { WorkspaceAccessDenied } from "./widget-evidence.js";
 import type { WidgetFindings } from "./widget-findings.js";
-import { ANSWER_HERE, UNFILED_LINE } from "./widget-handoff.js";
+import { ANSWER_HERE, FEATURE_LOGGED, UNFILED_LINE } from "./widget-handoff.js";
 import {
   failWidgetRun,
   finishWidgetRun,
@@ -1141,6 +1141,45 @@ test("with the guide lane on, a person, a refund or a ticket request bypasses th
     assert.deepEqual(
       signals.map((signal) => signal?.aborted),
       aborted
+    );
+  }
+});
+
+test("a feature ask in ordinary chat files its feature request beside the answer, for any role, and says so only once filed", async (t) => {
+  enabled(t);
+  const feature = () =>
+    Promise.resolve({ asksForHuman: 0, feature: true, source: "jev" as const });
+  for (const [role, fails, message] of [
+    ["member", false, `${kbAnswer.message}\n\n${FEATURE_LOGGED}`],
+    ["owner", false, `${kbAnswer.message}\n\n${FEATURE_LOGGED}`],
+    ["owner", true, kbAnswer.message],
+  ] as const) {
+    const { deps } = dependencies();
+    const { fileTicket, filed } = ticketFiler(fails);
+    deps.route = feature;
+    deps.fileTicket = fileTicket;
+    deps.answerChat = () => Promise.resolve(kbAnswer);
+    // biome-ignore lint/performance/noAwaitInLoops: each case needs its own fresh run.
+    const response = await receiveWidgetMessage(
+      request({
+        ...start,
+        message_id: crypto.randomUUID(),
+        question: "Can you add SMS alerts when a lead replies?",
+      }),
+      noWork(),
+      200,
+      () => Promise.resolve({ ...scope, role }),
+      deps
+    );
+    const body = (await response.json()) as Record<string, unknown>;
+    assert.equal(body.message, message);
+    assert.equal(filed.length, 1);
+    assert.deepEqual(
+      {
+        feature: (filed[0] as { feature?: true }).feature,
+        summary: filed[0]?.summary,
+      },
+      { feature: true, summary: "Can you add SMS alerts when a lead replies?" }
     );
   }
 });
