@@ -277,7 +277,9 @@ export async function withAnswerLine(
     (receipt ? ticketRef(receipt) : undefined);
   // A feature request goes to the grouping, not to a person who answers here.
   const feature = Boolean(
-    ticket?.feature || (receipt && "feature" in receipt && receipt.feature)
+    ticket?.feature ||
+      findings.ticket?.featureRequest ||
+      (receipt && "feature" in receipt && receipt.feature)
   );
   return filed
     ? {

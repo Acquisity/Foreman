@@ -38,6 +38,8 @@ export const findingsSchema = z.strictObject({
   report: z.string().min(1).max(1000),
   ticket: z
     .strictObject({
+      /** Set by Foreman's code from the tool's result: a feature request for the product team's grouping (ENG-22153). */
+      featureRequest: z.literal(true).optional(),
       id: z.string().regex(/^ENG-\d+$/),
       url: z.string().url().max(500),
     })

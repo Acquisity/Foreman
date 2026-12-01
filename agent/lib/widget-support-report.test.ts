@@ -223,6 +223,51 @@ test("a feedback ticket linked to the chat names the reply its first report is a
   );
 });
 
+test("a linked Feature Request reads as a feature request with its title and whether it still waits for grouping", async () => {
+  const report = verifiedScopeSection(scope, "tool");
+  const node = (identifier: string, labels: string[], type: string) => {
+    const linked = linkNode(identifier, report);
+    return {
+      ...linked,
+      issue: {
+        ...linked.issue,
+        labels: { nodes: labels.map((name) => ({ id: name, name })) },
+        project: null,
+        state: { type },
+        title: `Ask on ${identifier}`,
+      },
+    };
+  };
+  const { request } = linear({
+    SupportChatTickets: {
+      attachmentsForURL: {
+        nodes: [
+          node("ENG-7", ["Feature Request", "Needs grouping"], "backlog"),
+          node("ENG-8", ["Feature Request", "Declined"], "canceled"),
+        ],
+      },
+    },
+  });
+  assert.deepEqual(await linkedTickets(scope.conversationId, signal, request), [
+    {
+      grouping: true,
+      identifier: "ENG-7",
+      kind: "feature",
+      stateType: "backlog",
+      title: "Ask on ENG-7",
+      url: "https://linear.app/acquisity/issue/ENG-7/x",
+    },
+    {
+      grouping: false,
+      identifier: "ENG-8",
+      kind: "feature",
+      stateType: "canceled",
+      title: "Ask on ENG-8",
+      url: "https://linear.app/acquisity/issue/ENG-8/x",
+    },
+  ]);
+});
+
 test("an earlier feedback ticket counts only in the Chat Widget project, for this chat and reply", async () => {
   const issue = (
     description: string,

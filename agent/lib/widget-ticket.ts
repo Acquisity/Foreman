@@ -162,6 +162,22 @@ async function legacyTickets(
 /** A ticket someone cancelled or closed as a duplicate no longer covers this conversation. */
 const CLOSED_UNDONE = new Set(["canceled", "duplicate"]);
 
+/**
+ * A feature request counts while the grouping sweep reads it, as Fixy's
+ * feature-report.ts counts it: open, or Canceled and still Needs grouping. A
+ * shipped one is finished, so a new ask files a new report rather than
+ * reopening it.
+ */
+const featureOpen = ({ grouping, stateType }: ConversationTicket) =>
+  stateType === "canceled"
+    ? grouping === true
+    : !["completed", "duplicate"].includes(stateType);
+
+/** One feature request per ask: a repeat of the same title joins it, a different ask files its own. */
+const sameAsk = (a: string, b: string) =>
+  a.replace(/\s+/gu, " ").trim().toLowerCase() ===
+  b.replace(/\s+/gu, " ").trim().toLowerCase();
+
 /** The case first, then the refund: a follow-up with no named kind is most often about the product. */
 const KIND_ORDER: TicketKind[] = ["case", "refund"];
 
@@ -203,9 +219,10 @@ export async function conversationTickets(
   const deps = { ...ticketDependencies, ...overrides };
   const scope = requireWidgetContext(ctx.session?.auth.initiator);
   const open = (tickets: ConversationTicket[]) =>
-    tickets.filter(
-      ({ kind, stateType }) =>
-        kind !== "feedback" && !CLOSED_UNDONE.has(stateType)
+    tickets.filter((ticket) =>
+      ticket.kind === "feature"
+        ? featureOpen(ticket)
+        : ticket.kind !== "feedback" && !CLOSED_UNDONE.has(ticket.stateType)
     );
   const linked = open(await deps.linked(scope.conversationId, ctx.abortSignal));
   if (wanted && linked.some(({ kind }) => kind === wanted)) {
@@ -314,8 +331,11 @@ async function addToTicket(
   const adopted = kind === "feedback" && existing.reported === undefined;
   if (key && !adopted) {
     await deps.followUp(
-      // A report on a Foreman reply only adds to its ticket, whatever its state.
-      kind === "feedback" ? { ...existing, stateType: "started" } : existing,
+      // A report on a Foreman reply, or a feature request the sweep groups, only
+      // adds to its ticket, whatever its state.
+      kind === "feedback" || kind === "feature"
+        ? { ...existing, stateType: "started" }
+        : existing,
       withoutIds(input.body),
       key,
       ctx.abortSignal,
@@ -355,6 +375,29 @@ async function createTicket(
   }
 }
 
+/** The chat's ticket this filing adds to, if it has one: per reply for feedback, per ask for a feature request, else per kind. */
+async function existingFor(
+  ctx: ProviderContext,
+  scope: WidgetContext,
+  input: WidgetTicketInput,
+  kind: TicketKind | "bug",
+  deps: TicketDependencies
+): Promise<ConversationTicket | undefined> {
+  if (kind === "feedback") {
+    return input.feedback
+      ? await feedbackTicket(scope, input.feedback, ctx.abortSignal, deps)
+      : undefined;
+  }
+  if (kind === "feature") {
+    const title = withoutIds(input.title);
+    return (await conversationTickets(ctx, "feature", deps)).find(
+      (ticket) =>
+        ticket.kind === "feature" && sameAsk(ticket.title ?? "", title)
+    );
+  }
+  return await conversationTicket(ctx, kind === "bug" ? "case" : kind, deps);
+}
+
 /**
  * File this verified conversation's ticket for this kind of work, or return
  * the one it already has. Every widget ticket is filed here: the
@@ -385,13 +428,15 @@ export async function fileWidgetTicket(
       ? await deps.readReceipt(scope, runId, ctx.abortSignal)
       : null;
     // A run files once: a second ask of another kind files on the next message.
-    if (saved) {
+    // A feature request is outside that rule, so it never takes a fault's place
+    // in a mixed turn; its own lookup keeps it to one report per ask.
+    if (saved && !input.feature) {
       return saved;
     }
     // The ticket exists once Linear confirms it, so a failed receipt save
     // must not turn it into an unconfirmed outcome.
     const confirm = async (receipt: WidgetTicketReceipt) => {
-      if (runId) {
+      if (runId && !input.feature) {
         await deps
           .saveReceipt(scope, runId, receipt, ctx.abortSignal)
           .catch((error) => {
@@ -423,11 +468,7 @@ export async function fileWidgetTicket(
         },
         scope
       );
-    const existing =
-      kind === "feedback"
-        ? input.feedback &&
-          (await feedbackTicket(scope, input.feedback, ctx.abortSignal, deps))
-        : await conversationTicket(ctx, kind === "bug" ? "case" : kind, deps);
+    const existing = await existingFor(ctx, scope, input, kind, deps);
     const outcome = existing
       ? await addToTicket(ctx, input, existing, kind, key, deps)
       : await createTicket(ctx, input, kind, deps);
@@ -502,7 +543,12 @@ export async function conversationTicketNote(
     );
     const notes = await Promise.all(
       KIND_ORDER.flatMap((kind) => {
-        const ticket = tickets.find((found) => found.kind === kind);
+        // A case relabelled as a feature request still answers "any news?".
+        const ticket =
+          tickets.find((found) => found.kind === kind) ??
+          (kind === "case"
+            ? tickets.find((found) => found.kind === "feature")
+            : undefined);
         return ticket ? [deps.note(ticket.identifier, bounded)] : [];
       })
     );

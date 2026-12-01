@@ -49,7 +49,7 @@ const LINEAR_TICKET_MAX_BYTES = 64 * 1024;
 /** The Foreman Linear agent: delegating a ticket to it opens Foreman's triage session. */
 export const FOREMAN_LINEAR_AGENT = "d5325c6f-fbc8-451e-9fed-358667e58ad3";
 
-/** Every widget ticket is Aaron's, with the work delegated to the Foreman Linear agent. */
+/** Every triaged widget ticket is Aaron's, with the work delegated to the Foreman Linear agent. A feature request is the exception (FEATURE_TICKET). */
 export const WIDGET_TICKET_OWNER = {
   assignee: SUPPORT_OWNER,
   delegate: FOREMAN_LINEAR_AGENT,
@@ -321,20 +321,16 @@ export async function describeProvider(ctx: ProviderContext, path: string) {
 }
 
 /** Where each kind of widget ticket lands, and who holds it, beside the team every one shares. */
+const TRIAGED = { ...WIDGET_TICKET_OWNER, state: "Triage" } as const;
 const KIND_FIELDS: Record<TicketKind | "bug", Record<string, unknown>> = {
-  bug: { labels: [BUG_LABEL], ...WIDGET_TICKET_OWNER, state: "Triage" },
-  case: { ...WIDGET_TICKET_OWNER, state: "Triage" },
+  bug: { ...TRIAGED, labels: [BUG_LABEL] },
+  case: TRIAGED,
   feature: { ...FEATURE_TICKET, labels: [...FEATURE_TICKET.labels] },
-  feedback: {
-    project: WIDGET_FEEDBACK_PROJECT_ID,
-    ...WIDGET_TICKET_OWNER,
-    state: "Triage",
-  },
+  feedback: { ...TRIAGED, project: WIDGET_FEEDBACK_PROJECT_ID },
   refund: {
+    ...TRIAGED,
     labels: [...REFUND_TICKET.labels],
     project: REFUND_TICKET.project,
-    ...WIDGET_TICKET_OWNER,
-    state: "Triage",
   },
 };
 
