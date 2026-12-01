@@ -335,10 +335,11 @@ const messageText = (data: unknown): string | null => {
   return trimmed ? trimmed.slice(0, TEXT_MAX) : null;
 };
 
-/** `refund` is ours alone: the findings contract carries only the id and url. */
+/** `refund` and `feature` are ours alone: the findings contract carries only the id and url. */
 const TICKET_URL =
   /^https:\/\/linear\.app\/acquisity\/issue\/(ENG-\d+)(?:[/?#]|$)/u;
 const ticketOutput = z.object({
+  feature: z.literal(true).optional(),
   identifier: z.string(),
   refund: z.boolean().optional(),
   url: z.string(),
@@ -367,9 +368,14 @@ export function filedTicketResult(result: unknown): FiledTicket | null {
   if (!parsed.success) {
     return null;
   }
-  const { identifier, refund, url } = parsed.data;
+  const { feature, identifier, refund, url } = parsed.data;
   return TICKET_URL.exec(url)?.[1] === identifier
-    ? { id: identifier, url: url.slice(0, 500), ...(refund ? { refund } : {}) }
+    ? {
+        id: identifier,
+        url: url.slice(0, 500),
+        ...(refund ? { refund } : {}),
+        ...(feature ? { feature } : {}),
+      }
     : null;
 }
 
@@ -474,7 +480,8 @@ export const withReadings = (
  * The tool's own result outranks whatever the write-up or the model pass said
  * about a ticket: with no filed ticket, a claimed one is dropped so the customer
  * is never told one was filed. A filed refund ticket is the handoff to billing,
- * so the customer gets a reply saying so instead of a handoff to a person.
+ * and a filed feature request the handoff to the product team's grouping, so
+ * the customer gets a reply saying so instead of a handoff to a person.
  */
 const withFiledTicket = (
   ticket: FiledTicket | null | undefined,
@@ -487,10 +494,10 @@ const withFiledTicket = (
     const { ticket: _claimed, ...unfiled } = findings;
     return unfiled;
   }
-  const { refund, ...filed } = ticket;
+  const { feature, refund, ...filed } = ticket;
   return {
     ...findings,
-    ...(refund ? { needsHuman: false } : {}),
+    ...(refund || feature ? { needsHuman: false } : {}),
     ticket: filed,
   };
 };

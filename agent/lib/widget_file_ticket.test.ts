@@ -69,6 +69,11 @@ test("an old ticket holds a refund only in the Support project with the Refund l
   );
   assert.equal(await legacyKind("ENG-1", reading(SUPPORT, [])), "case");
   assert.equal(await legacyKind("ENG-1", reading(CHAT_WIDGET, [])), "feedback");
+  // Foreman's triage, or a widget filing, labels a feature request by name.
+  assert.equal(
+    await legacyKind("ENG-1", reading(null, ["Feature Request"])),
+    "feature"
+  );
   assert.equal(
     await legacyKind("ENG-1", {
       client: () => Promise.resolve({ data: null, status: 500 }),
@@ -443,6 +448,59 @@ test("a second refund ask lands on the chat's refund ticket, which is routed to 
   );
   assert.equal("identifier" in filed && filed.identifier, "ENG-21");
   assert.equal("refund" in filed && filed.refund, true);
+});
+
+test("a feature request beside the chat's bug ticket files its own report, never asking the refund check, and a second ask joins it", async (t) => {
+  t.mock.method(globalThis, "fetch", () =>
+    Promise.reject(new Error("unexpected transport"))
+  );
+  const kinds: string[] = [];
+  const feature = {
+    ...ask("Can it text me when a lead replies?"),
+    feature: true as const,
+  };
+  const deps = (linked: LinkedTicket[]) => ({
+    create: (_ctx: unknown, input: { kind: string }) => {
+      kinds.push(input.kind);
+      return created("ENG-22")();
+    },
+    followUp: () => Promise.resolve(),
+    linked: () => Promise.resolve(linked),
+    readReceipt: async () => null,
+    refund: () => assert.fail("a feature request is never a refund"),
+    report: () => Promise.resolve(true),
+    saveReceipt: () => Promise.resolve(),
+    search: () =>
+      Promise.resolve({ createdAfter: null, issues: [], truncated: false }),
+  });
+  const filed = await fileTicketFor(
+    scope,
+    feature,
+    new AbortController().signal,
+    "cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd",
+    deps([linkedTicket("ENG-20", "case")]) as never
+  );
+  assert.deepEqual(filed, {
+    existing: false,
+    feature: true,
+    identifier: "ENG-22",
+    refund: false,
+    url: "https://linear.app/acquisity/issue/ENG-22/x",
+  });
+  assert.deepEqual(kinds, ["feature"]);
+  const again = await fileTicketFor(
+    scope,
+    feature,
+    new AbortController().signal,
+    "edededed-eded-4ded-8ded-edededededed",
+    deps([
+      linkedTicket("ENG-20", "case"),
+      linkedTicket("ENG-22", "feature"),
+    ]) as never
+  );
+  assert.equal("identifier" in again && again.identifier, "ENG-22");
+  assert.equal("feature" in again && again.feature, true);
+  assert.deepEqual(kinds, ["feature"]);
 });
 
 test("a run files once: its saved receipt is returned before any refund check", async (t) => {

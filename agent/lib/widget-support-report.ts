@@ -1,5 +1,6 @@
 import { acquisityOrigin } from "./acquisity-origin.js";
 import { logOpsEvent } from "./ops-log.js";
+import { FEATURE_REQUEST_LABEL } from "./owner-map.js";
 import type { WidgetContext } from "./widget-scope.js";
 import { commentIdFor, linearAppRequest } from "./widget-ticket-followup.js";
 import { WIDGET_SCOPE_NOTICE } from "./widget-ticket-marker.js";
@@ -267,10 +268,11 @@ export interface LinkedTicket {
 
 /**
  * The independent work a chat can hold: an engineering or support case, a
- * refund in billing's queue, and feedback on a Foreman reply. A chat with a
+ * refund in billing's queue, feedback on a Foreman reply, and a feature
+ * request for Fixy's #feature-requests grouping (ENG-22153). A chat with a
  * bug and a refund gets one of each, never one hiding the other.
  */
-export type TicketKind = "case" | "feedback" | "refund";
+export type TicketKind = "case" | "feature" | "feedback" | "refund";
 
 /**
  * Where a widget refund request lands: the Support project with the Refund
@@ -287,11 +289,14 @@ export const WIDGET_FEEDBACK_PROJECT_ID =
   "84ab288a-6a7b-4316-ab6f-f67809a40211";
 
 export const ticketKind = (issue: {
-  labels: { nodes: { id: string }[] };
+  labels: { nodes: { id: string; name?: string }[] };
   project: { id: string } | null;
 }): TicketKind => {
   if (issue.project?.id === WIDGET_FEEDBACK_PROJECT_ID) {
     return "feedback";
+  }
+  if (issue.labels.nodes.some(({ name }) => name === FEATURE_REQUEST_LABEL)) {
+    return "feature";
   }
   return issue.project?.id === REFUND_TICKET.projectId &&
     issue.labels.nodes.some(({ id }) => id === REFUND_TICKET.labels[0])
@@ -304,7 +309,7 @@ const LINKED = `query SupportChatTickets($url: String!) {
     nodes {
       title url
       issue {
-        identifier url state { type } project { id } labels { nodes { id } }
+        identifier url state { type } project { id } labels { nodes { id name } }
         documents(first: 1, filter: { title: { eq: "${SUPPORT_REPORT_TITLE}" } }) { nodes { content } }
       }
     }
@@ -319,7 +324,7 @@ interface LinkedResponse {
       issue: {
         documents: { nodes: { content: string | null }[] };
         identifier: string;
-        labels: { nodes: { id: string }[] };
+        labels: { nodes: { id: string; name: string }[] };
         project: { id: string } | null;
         state: { type: string };
         url: string;

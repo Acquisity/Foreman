@@ -464,12 +464,14 @@ const investigatorDependencies = {
  */
 export async function fileInvestigatorTicket(
   ctx: ProviderContext,
-  input: { summary: string; title: string },
+  input: { featureRequest?: boolean; summary: string; title: string },
   overrides: Partial<typeof investigatorDependencies> = {}
 ) {
   const deps = { ...investigatorDependencies, ...overrides };
+  const feature = input.featureRequest ? { feature: true as const } : {};
   if (isLiveActive()) {
     return await deps.file(ctx, {
+      ...feature,
       body: input.summary,
       entry: "tool",
       report: [],
@@ -495,10 +497,13 @@ export async function fileInvestigatorTicket(
     ...(turns?.history.length ? { history: turns.history } : {}),
     latest:
       turns?.question ?? "(The customer's latest message could not be read.)",
-    why: "Foreman's investigation found something the team needs to act on.",
+    why: input.featureRequest
+      ? "The customer asked for something Acquisity does not do yet: a feature request for the product team, not a fault to fix."
+      : "Foreman's investigation found something the team needs to act on.",
   };
   const draft = await deps.draft(facts, ctx.abortSignal);
   return await deps.file(ctx, {
+    ...feature,
     body: handoffTicketBody(draft, facts, scope, new Date()),
     entry: "tool",
     report: handoffReport(facts),

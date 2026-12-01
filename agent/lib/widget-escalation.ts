@@ -239,6 +239,7 @@ export async function markToggledRefund(
 
 /** A ticket the turn filed, with whether it went to billing as a refund. */
 export type FiledTicket = NonNullable<WidgetFindings["ticket"]> & {
+  feature?: true;
   refund?: true;
 };
 

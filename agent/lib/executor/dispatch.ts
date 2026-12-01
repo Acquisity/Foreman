@@ -8,7 +8,13 @@ import {
   migrationScopeBlock,
   slackThreadPermalink,
 } from "../migration-ticket-scope.js";
-import { BUG_LABEL, FALLBACK_OWNER, SUPPORT_OWNER } from "../owner-map.js";
+import {
+  BUG_LABEL,
+  FALLBACK_OWNER,
+  FEATURE_REQUEST_LABEL,
+  NEEDS_GROUPING_LABEL,
+  SUPPORT_OWNER,
+} from "../owner-map.js";
 import { supportOperationPolicy } from "../support/policy.js";
 import { isTriageReplay } from "../triage-replay/mode.js";
 import { isQuestionsOnly } from "../trust.js";
@@ -47,6 +53,18 @@ export const FOREMAN_LINEAR_AGENT = "d5325c6f-fbc8-451e-9fed-358667e58ad3";
 export const WIDGET_TICKET_OWNER = {
   assignee: SUPPORT_OWNER,
   delegate: FOREMAN_LINEAR_AGENT,
+} as const;
+
+/**
+ * A widget feature request (ENG-22153) waits in Backlog for Fixy's grouping
+ * sweep, which puts it under a master in #feature-requests. It is not
+ * delegated, so Foreman's triage never routes it, and it is James's, as the
+ * feature requests triage routes are.
+ */
+const FEATURE_TICKET = {
+  assignee: FALLBACK_OWNER,
+  labels: [FEATURE_REQUEST_LABEL, NEEDS_GROUPING_LABEL],
+  state: "Backlog",
 } as const;
 
 /**
@@ -140,6 +158,18 @@ const widgetLinearTicketInput = z.union([
   z.strictObject({
     ...widgetTicketShape,
     project: z.literal(WIDGET_FEEDBACK_PROJECT_ID),
+  }),
+  z.strictObject({
+    assignee: z.literal(FEATURE_TICKET.assignee),
+    description: triageTicketShape.description,
+    labels: z.tuple([
+      z.literal(FEATURE_TICKET.labels[0]),
+      z.literal(FEATURE_TICKET.labels[1]),
+    ]),
+    links: widgetTicketShape.links,
+    state: z.literal(FEATURE_TICKET.state),
+    team: triageTicketShape.team,
+    title: triageTicketShape.title,
   }),
 ]);
 
@@ -290,12 +320,22 @@ export async function describeProvider(ctx: ProviderContext, path: string) {
   return executorTransport.describe(wire, path);
 }
 
-/** Where each kind of widget ticket lands, beside the team, state and owner every one shares. */
+/** Where each kind of widget ticket lands, and who holds it, beside the team every one shares. */
 const KIND_FIELDS: Record<TicketKind | "bug", Record<string, unknown>> = {
-  bug: { labels: [BUG_LABEL] },
-  case: {},
-  feedback: { project: WIDGET_FEEDBACK_PROJECT_ID },
-  refund: { labels: [...REFUND_TICKET.labels], project: REFUND_TICKET.project },
+  bug: { labels: [BUG_LABEL], ...WIDGET_TICKET_OWNER, state: "Triage" },
+  case: { ...WIDGET_TICKET_OWNER, state: "Triage" },
+  feature: { ...FEATURE_TICKET, labels: [...FEATURE_TICKET.labels] },
+  feedback: {
+    project: WIDGET_FEEDBACK_PROJECT_ID,
+    ...WIDGET_TICKET_OWNER,
+    state: "Triage",
+  },
+  refund: {
+    labels: [...REFUND_TICKET.labels],
+    project: REFUND_TICKET.project,
+    ...WIDGET_TICKET_OWNER,
+    state: "Triage",
+  },
 };
 
 /**
@@ -312,7 +352,6 @@ export async function createWidgetTicket(
     LINEAR_TICKET_PATH,
     {
       ...KIND_FIELDS[input.kind],
-      ...WIDGET_TICKET_OWNER,
       description: `${input.body}\n\n${SUPPORT_REPORT_POINTER}`,
       links: [
         {
@@ -320,7 +359,6 @@ export async function createWidgetTicket(
           url: supportChatUrl(scope.conversationId),
         },
       ],
-      state: "Triage",
       team: "Engineering Team",
       title: input.title,
     },

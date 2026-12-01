@@ -85,6 +85,7 @@ export const existingTicket = (
   issue: Pick<ConversationTicket, "identifier" | "kind" | "url">
 ) => ({
   existing: true,
+  ...(issue.kind === "feature" ? { feature: true as const } : {}),
   identifier: issue.identifier,
   refund: issue.kind === "refund",
   url: issue.url,
@@ -258,6 +259,8 @@ export interface WidgetTicketInput {
   /** The plain body, with no ids and no code block. */
   body: string;
   entry: WidgetEntry;
+  /** A request for something the product does not do (ENG-22153): filed for the feature grouping, never classified. */
+  feature?: true;
   /**
    * For a customer's Report a problem: the reply it is about ("none" for the
    * whole chat), and the ticket Acquisity filed for that reply before
@@ -275,7 +278,7 @@ export interface WidgetTicketInput {
   title: string;
 }
 
-/** The kind a filing is, before anything is read: a bug, a report on a reply, or a refund or other case. */
+/** The kind a filing is, before anything is read: a bug, a report on a reply, a feature request, or a refund or other case. */
 const filingKind = async (
   input: WidgetTicketInput,
   refund: TicketDependencies["refund"],
@@ -286,6 +289,9 @@ const filingKind = async (
   }
   if (input.entry === "problem") {
     return "feedback";
+  }
+  if (input.feature) {
+    return "feature";
   }
   if (input.refund) {
     return "refund";
@@ -337,6 +343,7 @@ async function createTicket(
   try {
     return {
       existing: false,
+      ...(kind === "feature" ? { feature: true as const } : {}),
       refund: kind === "refund",
       ...confirmedIssue(result.data),
     };
