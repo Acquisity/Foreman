@@ -1184,6 +1184,53 @@ test("a feature ask in ordinary chat files its feature request beside the answer
   }
 });
 
+test("a member's ticket request that also asks for a feature files both, and the report carries the earlier turns", async (t) => {
+  enabled(t);
+  const { deps } = dependencies();
+  const filed: { feature?: true; report: string[] }[] = [];
+  deps.route = () =>
+    Promise.resolve({
+      asksForHuman: 0,
+      feature: true,
+      source: "jev" as const,
+      ticket: true,
+    });
+  deps.fileTicket = (_scope, input) => {
+    filed.push(input);
+    return Promise.resolve({
+      existing: false,
+      identifier: `ENG-${filed.length}`,
+      refund: false,
+      url: `https://linear.app/acquisity/issue/ENG-${filed.length}/x`,
+    });
+  };
+  deps.answerChat = () => Promise.resolve(kbAnswer);
+  await receiveWidgetMessage(
+    request({
+      ...start,
+      history: [
+        { role: "customer", text: "Can Acquisity send SMS alerts?" },
+        { role: "assistant", text: "Not today." },
+      ],
+      message_id: crypto.randomUUID(),
+      question: "Please add that, and open a ticket for my broken inbox",
+    }),
+    noWork(),
+    200,
+    () => Promise.resolve({ ...scope, role: "member" }),
+    deps
+  );
+  const feature = filed.find((input) => input.feature);
+  assert.ok(feature, "the feature request is filed");
+  assert.ok(
+    filed.some((input) => !input.feature),
+    "the case ticket is filed too"
+  );
+  assert.ok(
+    feature.report.join("\n").includes("Can Acquisity send SMS alerts?")
+  );
+});
+
 test('a follow-up reaches the router and the fast lane with the earlier turns, so "that" can be resolved', async (t) => {
   enabled(t);
   const history = [

@@ -136,7 +136,11 @@ import {
 } from "./widget-service-secret.js";
 import { conversationTicketNote, fileTicketFor } from "./widget-ticket.js";
 import type { TicketNote } from "./widget-ticket-followup.js";
-import { filedTicketResult, withFiledTicket } from "./widget-ticket-result.js";
+import {
+  filedTicketResult,
+  laterTicket,
+  withFiledTicket,
+} from "./widget-ticket-result.js";
 import { readsTimeline, withTimeline } from "./widget-timeline.js";
 
 const scopeFields = {
@@ -470,7 +474,7 @@ const recorded = (result: unknown, so: Recorded): Recorded => {
         gathering(action.toolName)),
     readings: [...so.readings, ...toolReadings(result)],
     refused: latestRefusals(so.refused, readRefusal(result)),
-    ticket: filedTicketResult(result) ?? so.ticket,
+    ticket: laterTicket(so.ticket, filedTicketResult(result)),
     vouched: addVouched(so.vouched, workspaceReadIdentifiers(result)),
   };
 };
@@ -1619,65 +1623,69 @@ async function answerFromKnowledgeBase(
     drafting.abort();
     return completeInvite(run, scope, deps);
   }
-  // No filer wired, as in a replay harness: a member's turn stays an ordinary answer.
-  const why: FrontDoorTicket | null =
-    needs === "member" && !deps.fileTicket ? null : needs;
-  if (why && !(route.refund || route.ticket)) {
-    // Only a turn that files and answers gets the notification exception. Every other draft is unchanged.
+  // A feature ask is filed whatever else the turn does; only an answer that files nothing else says so.
+  const feature = route.feature
+    ? fileFeatureRequest(scope, ask, run.id, signal, deps.fileTicket)
+    : null;
+  try {
+    // No filer wired, as in a replay harness: a member's turn stays an ordinary answer.
+    const why: FrontDoorTicket | null =
+      needs === "member" && !deps.fileTicket ? null : needs;
+    const logged = async (message: string) =>
+      !why && (await feature) ? `${message}\n\n${FEATURE_LOGGED}` : message;
+    if (why && !(route.refund || route.ticket)) {
+      // Only a turn that files and answers gets the notification exception. Every other draft is unchanged.
+      drafting.abort();
+      Object.assign(customer, { ticketFiling: true });
+      draft = deps.answerChat?.(
+        { ...ask, recordingOffered: false },
+        log,
+        customer,
+        signal
+      );
+    }
+    const { complete, file, reply } = frontDoorReplies(
+      run,
+      scope,
+      ask,
+      route,
+      why,
+      signal,
+      deps
+    );
+    // A teammate's run that asks for a person is answered by the teammate's own
+    // inbox. The note says why nothing was looked up.
+    const handoff =
+      person && !why ? requestedHumanHandoff(run, route, deps) : null;
+    if (handoff) {
+      drafting.abort();
+      return handoff;
+    }
+    if (draft && !(route.refund || route.ticket)) {
+      const answer = await draft;
+      return reply(await logged(answer.message), "kb", answer.citations);
+    }
     drafting.abort();
-    Object.assign(customer, { ticketFiling: true });
-    draft = deps.answerChat?.(
+    const requested = await requestReply(route, helpCenterOnly, {
+      complete,
+      file,
+      reply,
+    });
+    if (requested !== undefined) {
+      return requested;
+    }
+    const answer = await deps.answerKb(
+      // Every writer is told the button does not show, so none mentions it.
       { ...ask, recordingOffered: false },
       log,
-      customer,
-      signal
+      undefined,
+      customer
     );
-  }
-  const { complete, file, reply } = frontDoorReplies(
-    run,
-    scope,
-    ask,
-    route,
-    why,
-    signal,
-    deps
-  );
-  // A teammate's run that asks for a person is answered by the teammate's own
-  // inbox. The note says why nothing was looked up.
-  const handoff =
-    person && !why ? requestedHumanHandoff(run, route, deps) : null;
-  if (handoff) {
-    drafting.abort();
-    return handoff;
-  }
-  // A feature ask from a turn that files nothing else is filed beside the answer.
-  const feature =
-    route.feature && !why && !route.refund && !route.ticket
-      ? fileFeatureRequest(scope, ask, run.id, signal, deps.fileTicket)
-      : null;
-  const logged = async (message: string) =>
-    (await feature) ? `${message}\n\n${FEATURE_LOGGED}` : message;
-  if (draft && !(route.refund || route.ticket)) {
-    const answer = await draft;
     return reply(await logged(answer.message), "kb", answer.citations);
+  } finally {
+    // The turn ends only once the feature report has landed or failed, whichever way it was answered.
+    await feature?.catch(() => false);
   }
-  drafting.abort();
-  const requested = await requestReply(route, helpCenterOnly, {
-    complete,
-    file,
-    reply,
-  });
-  if (requested !== undefined) {
-    return requested;
-  }
-  const answer = await deps.answerKb(
-    // Every writer is told the button does not show, so none mentions it.
-    { ...ask, recordingOffered: false },
-    log,
-    undefined,
-    customer
-  );
-  return reply(await logged(answer.message), "kb", answer.citations);
 }
 
 /**

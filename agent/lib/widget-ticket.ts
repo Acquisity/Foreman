@@ -424,13 +424,14 @@ export async function fileWidgetTicket(
     .optional()
     .parse(ctx.session?.auth.current?.attributes?.widgetRunId);
   try {
-    const saved = runId
-      ? await deps.readReceipt(scope, runId, ctx.abortSignal)
-      : null;
+    const saved =
+      runId && !input.feature
+        ? await deps.readReceipt(scope, runId, ctx.abortSignal)
+        : null;
     // A run files once: a second ask of another kind files on the next message.
     // A feature request is outside that rule, so it never takes a fault's place
     // in a mixed turn; its own lookup keeps it to one report per ask.
-    if (saved && !input.feature) {
+    if (saved) {
       return saved;
     }
     // The ticket exists once Linear confirms it, so a failed receipt save

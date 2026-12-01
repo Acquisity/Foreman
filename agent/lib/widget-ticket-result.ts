@@ -16,6 +16,16 @@ const ticketOutput = z.object({
 });
 
 /**
+ * Of two tickets one turn filed, the one the reply and handoff are about: a
+ * feature request never displaces a case or refund ticket filed beside it.
+ */
+export const laterTicket = (
+  earlier: FiledTicket | null,
+  later: FiledTicket | null
+): FiledTicket | null =>
+  later && !(later.feature && earlier && !earlier.feature) ? later : earlier;
+
+/**
  * The ticket widget_file_ticket returned, read from the tool's own result. A
  * filed ticket is never left to the write-up: ENG-14067 was filed, the prose said
  * only "ticket filed", and the customer was told it could not be opened.

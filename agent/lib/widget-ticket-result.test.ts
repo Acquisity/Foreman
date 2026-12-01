@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { composerInput } from "./widget-egress.js";
 import type { WidgetFindings } from "./widget-findings.js";
-import { filedTicketResult, withFiledTicket } from "./widget-ticket-result.js";
+import {
+  filedTicketResult,
+  laterTicket,
+  withFiledTicket,
+} from "./widget-ticket-result.js";
 
 const URL = "https://linear.app/acquisity/issue/ENG-22/x";
 const findings = (needsHuman: boolean): WidgetFindings =>
@@ -52,4 +56,13 @@ test("a filed feature request reaches the composer as one, and keeps the person 
     ).featureRequest,
     undefined
   );
+});
+
+test("a feature request filed after a case or refund in the same turn never takes its place", () => {
+  const bug = { id: "ENG-20", url: URL };
+  const feature = { feature: true as const, id: "ENG-22", url: URL };
+  assert.equal(laterTicket(bug, feature), bug);
+  assert.equal(laterTicket(feature, bug), bug);
+  assert.equal(laterTicket(null, feature), feature);
+  assert.equal(laterTicket(bug, null), bug);
 });

@@ -73,7 +73,7 @@ export const FEATURE_LOGGED =
  */
 export async function fileFeatureRequest(
   scope: WidgetContext,
-  ask: { latest: string },
+  ask: { latest: string; turns?: Turns },
   runId: string,
   signal: AbortSignal,
   file: WidgetDependencies["fileTicket"]
@@ -82,13 +82,29 @@ export async function fileFeatureRequest(
     return false;
   }
   const words = ask.latest.trim();
+  // "Please add that" names the feature only with the turns before it.
+  const earlier = (ask.turns ?? [])
+    .slice(-4)
+    .map(
+      (turn) =>
+        `- ${turn.role === "customer" ? "Customer" : "Support"}: ${turn.text.trim()}`
+    );
+  const context = earlier.length
+    ? `\n\nEarlier in the chat:\n${earlier.join("\n")}`
+    : "";
   const filed = await file(
     scope,
     {
-      body: `The customer asked for something Acquisity does not do yet:\n\n${words}`,
+      body: `The customer asked for something Acquisity does not do yet:\n\n${words}${context}`,
       entry: "handoff",
       feature: true,
-      report: ["## Customer's ask", words],
+      report: [
+        "## Customer's ask",
+        words,
+        ...(earlier.length
+          ? ["## Earlier in the chat", earlier.join("\n")]
+          : []),
+      ],
       summary: words,
       title: words.replace(/\s+/gu, " ").slice(0, 120),
     },
@@ -276,11 +292,13 @@ export async function withAnswerLine(
     (ticket ? { id: ticket.id, url: ticket.url } : undefined) ??
     (receipt ? ticketRef(receipt) : undefined);
   // A feature request goes to the grouping, not to a person who answers here.
-  const feature = Boolean(
-    ticket?.feature ||
-      findings.ticket?.featureRequest ||
-      (receipt && "feature" in receipt && receipt.feature)
-  );
+  // Only when the ticket this line is about is the feature request: a case filed beside one still gets it.
+  let feature = false;
+  if (!filedTicket && ticket) {
+    feature = Boolean(ticket.feature || findings.ticket?.featureRequest);
+  } else if (!filedTicket) {
+    feature = Boolean(receipt && "feature" in receipt && receipt.feature);
+  }
   return filed
     ? {
         // A ticket filed earlier in the turn, such as for a toggled ask for a

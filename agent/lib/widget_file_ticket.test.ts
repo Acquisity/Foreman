@@ -473,6 +473,7 @@ const featureDeps = (
   const seen = {
     created: [] as string[],
     followedUp: [] as { identifier: string; stateType: string }[],
+    read: 0,
     saved: 0,
   };
   const deps = {
@@ -488,7 +489,10 @@ const featureDeps = (
       return Promise.resolve();
     },
     linked: () => Promise.resolve(linked),
-    readReceipt: async () => saved,
+    readReceipt: () => {
+      seen.read += 1;
+      return Promise.resolve(saved);
+    },
     refund: () => assert.fail("a feature request is never a refund"),
     report: () => Promise.resolve(true),
     saveReceipt: () => {
@@ -605,6 +609,7 @@ test("in a mixed turn a feature request neither takes the run's receipt nor save
   );
   assert.equal("identifier" in filed && filed.identifier, "ENG-22");
   assert.equal(seen.saved, 0);
+  assert.equal(seen.read, 0);
 });
 
 test("a run files once: its saved receipt is returned before any refund check", async (t) => {
