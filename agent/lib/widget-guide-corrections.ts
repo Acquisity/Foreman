@@ -141,7 +141,7 @@ const AUTOPILOT_NEVER_ASKS = new RegExp(
 
 /** The always-asks list, on one line or a line and the list under it; the AI SDR item is a lead's question. */
 const ALWAYS_ASKS =
-  /\balways asks?\b(?=[\s\S]{0,300}\bguest)(?=[\s\S]{0,300}\bown mailbox\b)(?=[\s\S]{0,300}\bbug reports?\b)(?=[\s\S]{0,300}\b(?:leads?|questions?)\b[^\n]{0,40}\bAI SDR\b)/iu;
+  /\b(?:always asks?|asks? first)\b(?=[\s\S]{0,300}\bguest)(?=[\s\S]{0,300}\b(?:own|your)[- ]mailbox\b)(?=[\s\S]{0,300}\bbug reports?\b)(?=[\s\S]{0,300}(?:\b(?:leads?|questions?)\b[^\n]{0,40}\bAI SDR\b|\bAI SDR\b[^\n]{0,20}\b(?:leads?|questions?)\b))/iu;
 /** The Acquisity Agent's one Keep going case: a background job's ask to pause. */
 const BACKGROUND_PAUSE = new RegExp(
   CLAUSE +
@@ -149,12 +149,21 @@ const BACKGROUND_PAUSE = new RegExp(
     IN_CLAUSE(String.raw`\bpaus`),
   "imu"
 );
+/**
+ * Every other Acquisity Agent ask waits: said outright, or by "only" on the
+ * background pause case, as run 46981675804's sections said it (ENG-22613).
+ */
+const OTHERS_WAIT = new RegExp(
+  CLAUSE +
+    `(?:${IN_CLAUSE(String.raw`\b(?:(?:every|all|any) other|others)\b`)}${IN_CLAUSE(String.raw`\bwait`)}|${IN_CLAUSE(String.raw`\bonly\b`)}${IN_CLAUSE(String.raw`\bbackground\b`)}${IN_CLAUSE(String.raw`\bpaus`)})`,
+  "imu"
+);
 /** The Cold Email Agent's Keep going exceptions. */
 const CLEAR_OUT_AND_LOCKED_WAIT = new RegExp(
   CLAUSE +
-    IN_CLAUSE(String.raw`\bclear(?:s|ing)? out old leads\b`) +
+    IN_CLAUSE(String.raw`\bclear(?:s|ing)?(?: out)? old leads\b`) +
     IN_CLAUSE(String.raw`\blocked\b`) +
-    IN_CLAUSE(String.raw`\bwait`),
+    IN_CLAUSE(String.raw`\b(?:wait|except)`),
   "imu"
 );
 /**
@@ -164,19 +173,32 @@ const CLEAR_OUT_AND_LOCKED_WAIT = new RegExp(
 const KEEP_GOING_UNSCOPED =
   /^(?=[^{\n]*Keep going)(?=[^{\n]*(?<!(?:\bnever|\bnot|n['’]t)\s(?:\w+\s)?)\b(?:proceeds?|goes ahead|go ahead|acts? on (?:an? |the |any )?asks?)\b)(?![^{\n]*(?:\n[^{\n]*)?(?:\bpaus|\bbackground\b|\bclear(?:s|ing)? out\b|\blocked\b))/imu;
 
-const CANT_UNLESS_PAUSED = String.raw`(?:^|[.;])(?![^.;{\n]*\b(?:paus|error|disconnect))[^.;{\n]*\b(?:can[’']?t|cannot|not|don[’']?t|doesn[’']?t|won[’']?t)\b(?!\s+(?:need|have to|wait|only|just)\b)[^.;{\n]*`;
-
 /**
- * A clause saying an inbox can't join a live campaign or send campaign emails,
- * unless it is about a paused or errored one: in these articles every other
- * such inbox is a done-for-you one, which can (ENG-22613).
+ * A done-for-you inbox said to be kept out of a live campaign, campaign
+ * sending or launch, which the Help Centre says it can join while it warms up
+ * (ENG-22613). "They" or "it" counts in a clause not about another status.
  */
-const DFY_CANT_SEND = [
+const DFY_SUBJECT = String.raw`(?:${IN_CLAUSE(String.raw`\b(?:DFY|done-for-you|warming[- ]up)\b`)}|(?![^.;\n]*\b(?:paus|error|verif|unknown|disconnect))${IN_CLAUSE(String.raw`\b(?:they|it)\b`)})`;
+const KEPT_OUT = String.raw`\b(?:can[’']?t|cannot|can not|unable|not able|aren[’']?t|isn[’']?t|won[’']?t|never|not allowed|don[’']?t|doesn[’']?t)\b(?!\s+(?:need|have to|wait|prevent|stop|block|only|just)\b)[^.;,\n]*(?:\b(?:live|running|active|launched) campaigns?\b|\bcampaigns? (?:that[’']?s|that is|that are) (?:already )?(?:live|running)\b|\bsend (?:any )?campaign|\blaunch)`;
+const DFY_KEPT_OUT = [
+  new RegExp(CLAUSE + DFY_SUBJECT + IN_CLAUSE(KEPT_OUT), "imu"),
   new RegExp(
-    String.raw`${CANT_UNLESS_PAUSED}\b(?:(?:live|running|active|launched) campaigns?|campaigns? (?:that[’']?s|that is|that are) (?:already )?(?:live|running))`,
+    CLAUSE +
+      IN_CLAUSE(String.raw`\b(?:DFY|done-for-you|warming[- ]up)\b`) +
+      IN_CLAUSE(
+        String.raw`\blaunch(?:es|ing)? (?:is |are )?blocked\b|\bblock(?:s|ed)? (?:the )?launch`
+      ),
     "imu"
   ),
-  new RegExp(String.raw`${CANT_UNLESS_PAUSED}\bsend (?:any )?campaign`, "imu"),
+];
+
+/**
+ * Pausing the inbox itself, which stops its warmup, where the Help Centre says
+ * to pause it from campaigns and leave warmup running (ENG-22613).
+ */
+const PAUSE_INBOX_ITSELF = [
+  /\bpause (?:the |this |that |those |these |your )?(?:inbox(?:es)?|it|them)\b(?!\s+(?:\w+\s+){0,2}(?:from|in)\s+(?:all\s+|every\s+|its\s+|their\s+|the\s+)?campaigns?\b)/iu,
+  /\bpause\b(?!\s+(?:\w+\s+){0,3}(?:from|in)\s+(?:all\s+|every\s+|its\s+|their\s+|the\s+)?campaigns?\b|\s+campaign)[^.;{\n]*\b(?:keep|leave)\b[^.;{\n]*\bwarm-?up\b/iu,
 ];
 
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
@@ -283,16 +305,19 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   },
   {
     note: "A done-for-you inbox can send campaign emails straight away, while it warms up: you can add it to a campaign and launch, or add it to a campaign that's already live. Never say a DFY inbox, warming up or not, can't join a live campaign or send campaign emails.",
-    reject: DFY_CANT_SEND,
+    reject: DFY_KEPT_OUT,
     slugs: ["cold-email-agent/email-accounts/dfy-warmup-and-reconnect-errors"],
   },
-  { reject: DFY_CANT_SEND, slugs: ["cold-email-agent/faq/email-accounts"] },
+  { reject: DFY_KEPT_OUT, slugs: ["cold-email-agent/faq/email-accounts"] },
   {
     note: "When the warm-up score drops, pause the inbox from all campaigns and leave warmup running. Never say to pause the inbox itself: a paused inbox stops warmup too.",
-    reject: [
-      /\bpause\b(?![^.;{\n]*\b(?:from|campaigns?)\b)[^.;{\n]*\b(?:keep|leave)\b[^.;{\n]*\bwarm-?up\b/iu,
-    ],
+    reject: PAUSE_INBOX_ITSELF,
     slugs: ["cold-email-agent/email-accounts/warmup"],
+  },
+  {
+    note: 'Quote the alert levels as the article does, "Poor" and "Good". Only an alert that names inboxes has a "Pause" button. Say plainly that there\'s no screen to set up pause rules yet; never cite "the guide" as a source. Replies and bounces count only once a domain has sent 300 emails, but an inbox with a warm-up score under 98 is flagged whatever the sends.',
+    reject: [/\bthe guide says\b/iu],
+    slugs: ["cold-email-agent/deliverability/alerts-and-pausing"],
   },
   {
     note: 'A domain can be assigned to one website at a time. You change or disconnect a domain yourself under "Manage domain" ("Change website", "Disconnect"). This article says nothing about support, counties or lead location.',
@@ -398,12 +423,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
       ALWAYS_ASKS,
       /"Create webhook"/u,
       BACKGROUND_PAUSE,
-      new RegExp(
-        CLAUSE +
-          IN_CLAUSE(String.raw`\b(?:every|all|any) other\b`) +
-          IN_CLAUSE(String.raw`\bwait`),
-        "imu"
-      ),
+      OTHERS_WAIT,
       CLEAR_OUT_AND_LOCKED_WAIT,
       /\b(?:7|seven) days\b/iu,
       /Ask every time/u,
