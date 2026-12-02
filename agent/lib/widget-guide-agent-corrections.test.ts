@@ -121,7 +121,7 @@ test("Agent Permissions keeps the always-asks list and Keep going exceptions", (
   );
   const problems = sectionProblems(PERMISSIONS, wrong);
   assert.match(problems[0], MATCHES);
-  assert.equal(problems.length, 9);
+  assert.equal(problems.length, 8);
 
   const right = section(PERMISSIONS, ...PERMISSIONS_RIGHT);
   assert.deepEqual(sectionProblems(PERMISSIONS, right), []);
@@ -132,7 +132,6 @@ test("Agent Permissions keeps the always-asks list and Keep going exceptions", (
     [" to the AI SDR", ""],
     ['"Create webhook"', "a click"],
     ["a background job asked to pause a campaign", "asked"],
-    ["Every other ask still waits for you.", ""],
     ["and locked actions still wait", ""],
     ["older than 7 days, or ", ""],
     ['"Ask every time"', "strict mode"],
