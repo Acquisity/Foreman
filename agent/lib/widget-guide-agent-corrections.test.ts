@@ -4,6 +4,7 @@ import { checkedGuideCall } from "./widget-guide-cache.js";
 import {
   checkSummary,
   refuseSummaryLines,
+  retryWords,
   sectionProblems,
   summaryOutcome,
 } from "./widget-guide-corrections.js";
@@ -357,4 +358,25 @@ test("the Help Centre's own background-pause wording passes", () => {
     assert.notEqual(text, right, from);
     assert.deepEqual(sectionProblems(PERMISSIONS, text), [], to);
   }
+});
+
+// Run 46987590156 asked Foreman#468's Agent Permissions retry for 62 words
+// (main's section was 46), and each try that fit dropped main's tabs and
+// presets or a fact ENG-22458 requires (ENG-22623). These lines are that run's
+// tries and run 46981675804's Keep going line, put together.
+test("a corrected article's retry has room for main's facts and the correction's", () => {
+  const both = [
+    '- "Ask me first": asks before changes. "Co-pilot" (default): asks before credits, deletes. "Autopilot": acts freely.',
+    '- Any preset always asks: guest meetings, own-mailbox email, bug reports, AI SDR lead answers; new webhook waits for "Create webhook".',
+    '- "All agents", "Acquisity Agent" (only you), "Cold Email Agent" (Owners, Admins), "AI SDR".',
+    "- Hidden from Clients.",
+    RUN_46981675804[0][1],
+  ];
+  assert.deepEqual(
+    sectionProblems(PERMISSIONS, section(PERMISSIONS, ...both)),
+    []
+  );
+  const words = both.join(" ").split(/\s+/u).length;
+  assert.ok(retryWords(PERMISSIONS, 46) >= words, `${words} words`);
+  assert.equal(retryWords("crm/deals", 46), 46);
 });
