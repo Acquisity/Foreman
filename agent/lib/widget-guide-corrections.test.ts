@@ -877,6 +877,8 @@ test("the log of a refused distillation shows each refused section's text", () =
 });
 
 const WARMUP = "cold-email-agent/email-accounts/warmup";
+const ALREADY_LIVE = /already live/u;
+const OLD_DFY_RULE = /warming up can[’']?t/u;
 
 // Wrong lines are Foreman#468's at its 81b8a281bb07 regeneration (ENG-22613),
 // which the ENG-21290 note wrote back in after the Help Centre changed at
@@ -904,10 +906,7 @@ test("a DFY inbox, warming up or not, can join a live campaign", () => {
       DFY,
       section(DFY, "- While warming up, it can't join a running campaign yet."),
     ],
-    [
-      DFY,
-      section(DFY, '- "Warming up" inboxes won\'t send campaign emails.'),
-    ],
+    [DFY, section(DFY, '- "Warming up" inboxes won\'t send campaign emails.')],
   ];
   for (const [slug, text] of wrong) {
     assert.notDeepEqual(sectionProblems(slug, text), [], text);
@@ -943,7 +942,8 @@ test("a DFY inbox, warming up or not, can join a live campaign", () => {
     kept: { cannot: [lines[2]], who: [] },
     refused: lines.slice(0, 2),
   });
-  assert.doesNotMatch(correctionNotes(DFY)[0], /can[’']?t/u);
+  assert.match(correctionNotes(DFY)[0], ALREADY_LIVE);
+  assert.doesNotMatch(correctionNotes(DFY)[0], OLD_DFY_RULE);
   assert.deepEqual(correctionNotes(INBOX_FAQ), []);
 });
 
@@ -954,7 +954,11 @@ test("a dropped warmup score pauses the inbox from campaigns, not the inbox", ()
     "- Pause the inbox and leave warmup running.",
   ];
   for (const line of wrong) {
-    assert.notDeepEqual(sectionProblems(WARMUP, section(WARMUP, line)), [], line);
+    assert.notDeepEqual(
+      sectionProblems(WARMUP, section(WARMUP, line)),
+      [],
+      line
+    );
   }
   const right = section(
     WARMUP,

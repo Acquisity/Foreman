@@ -164,6 +164,20 @@ const CLEAR_OUT_AND_LOCKED_WAIT = new RegExp(
 const KEEP_GOING_UNSCOPED =
   /^(?=[^{\n]*Keep going)(?=[^{\n]*(?<!(?:\bnever|\bnot|n['’]t)\s(?:\w+\s)?)\b(?:proceeds?|goes ahead|go ahead|acts? on (?:an? |the |any )?asks?)\b)(?![^{\n]*(?:\n[^{\n]*)?(?:\bpaus|\bbackground\b|\bclear(?:s|ing)? out\b|\blocked\b))/imu;
 
+/**
+ * A clause saying an inbox can't join a live campaign or send campaign emails,
+ * unless it is about a paused or errored one: in these articles every other
+ * such inbox is a done-for-you one, which can (ENG-22613).
+ */
+const NOT_PAUSED = String.raw`(?:^|[.;])(?![^.;{\n]*\b(?:paus|error|disconnect))[^.;{\n]*\b(?:can[’']?t|cannot|not|don[’']?t|doesn[’']?t|won[’']?t)\b(?!\s+(?:need|have to|wait|only|just)\b)[^.;{\n]*`;
+const DFY_CANT_SEND = [
+  new RegExp(
+    String.raw`${NOT_PAUSED}\b(?:(?:live|running|active|launched) campaigns?|campaigns? (?:that[’']?s|that is|that are) (?:already )?(?:live|running))`,
+    "imu"
+  ),
+  new RegExp(String.raw`${NOT_PAUSED}\bsend (?:any )?campaign`, "imu"),
+];
+
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   {
     note: `${CREDITS_NOTE} Domains are $18/year only when pre-warmed, so keep "Pre-warmed" on that price.`,
@@ -267,14 +281,17 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["ai-website-builder/credits-and-limits"],
   },
   {
-    note: "Only a DFY inbox still warming up can't be added to a live campaign. Say warming up in the same sentence as any line saying a DFY inbox can't join a live campaign.",
+    note: "A done-for-you inbox can send campaign emails straight away, while it warms up: you can add it to a campaign and launch, or add it to a campaign that's already live. Never say a DFY inbox, warming up or not, can't join a live campaign or send campaign emails.",
+    reject: DFY_CANT_SEND,
+    slugs: ["cold-email-agent/email-accounts/dfy-warmup-and-reconnect-errors"],
+  },
+  { reject: DFY_CANT_SEND, slugs: ["cold-email-agent/faq/email-accounts"] },
+  {
+    note: "When the warm-up score drops, pause the inbox from all campaigns and leave warmup running. Never say to pause the inbox itself: a paused inbox stops warmup too.",
     reject: [
-      /(?:^|[.;])(?![^.;{\n]*\bwarm)[^.;{\n]*(?:\b(?:DFY|done-for-you)\b[^.;{\n]*\b(?:can[’']?t|cannot|not|don[’']?t|doesn[’']?t)\b|\b(?:can[’']?t|cannot|don[’']?t|do not)\s+(?:add|use)\s+(?:any |a )?(?:DFY|done-for-you)\b)[^.;{\n]*\b(?:(?:live|running|active|launched) campaign|campaign (?:that[’']?s|that is) (?:already )?live)/imu,
+      /\bpause\b(?![^.;{\n]*\b(?:from|campaigns?)\b)[^.;{\n]*\b(?:keep|leave)\b[^.;{\n]*\bwarm-?up\b/iu,
     ],
-    slugs: [
-      "cold-email-agent/faq/email-accounts",
-      "cold-email-agent/email-accounts/dfy-warmup-and-reconnect-errors",
-    ],
+    slugs: ["cold-email-agent/email-accounts/warmup"],
   },
   {
     note: 'A domain can be assigned to one website at a time. You change or disconnect a domain yourself under "Manage domain" ("Change website", "Disconnect"). This article says nothing about support, counties or lead location.',
