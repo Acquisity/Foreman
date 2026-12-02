@@ -444,6 +444,10 @@ test('"cannot skip asking" and "old-lead clearing" pass, and their opposites are
       "continues except old-lead clearing, locked actions",
       "continues locked actions after a day, except old-lead clearing",
     ],
+    [
+      "bug reports, AI SDR lead answers;",
+      "bug reports, but can skip asking for AI SDR lead answers;",
+    ],
   ]) {
     const text = right.replace(from, to);
     assert.notEqual(text, right, from);
@@ -464,11 +468,22 @@ test("the role summary must keep the Cold Email Agent tab's roles and Clients no
     ]),
     []
   );
-  assert.equal(
-    missingWho([
+  for (const wrong of [
+    [
       '- The "Cold Email Agent" tab is for Admins only.',
       '- Clients can see "Agent permissions".',
-    ]).length,
-    2
+    ],
+    [
+      '- The "Cold Email Agent" tab is for Owners only, while Admins can use other tabs.',
+      '- Clients can see "Agent permissions" but can\'t change settings.',
+    ],
+  ]) {
+    assert.equal(missingWho(wrong).length, 2, wrong[0]);
+  }
+  assert.deepEqual(
+    missingWho([
+      '- The "Cold Email Agent" tab is for Owners, Admins; Clients don\'t see "Agent permissions".',
+    ]),
+    []
   );
 });

@@ -146,6 +146,8 @@ const AUTOPILOT_NEVER_ASKS = new RegExp(
 
 /** Not after never, not or -n't, so "doesn't ask first" is no always-asks line. */
 const NOT_NEGATED = String.raw`(?<!(?:\bnever|\bnot|n['’]t)\s(?:\w+\s)?)`;
+/** A character of a "cannot skip asking" list: within its clause, before any exemption. */
+const IN_LIST = String.raw`(?:(?!\b(?:but|except|unless|apart from|can skip|go(?:es)? ahead)\b)[^.;\n])`;
 /** The four always-asks items, each within `gap` of the claim, the AI SDR item's words within `near`. */
 const ALWAYS_ASKED_ITEMS = (gap: string, near: string) =>
   String.raw`(?=${gap}\bguest)(?=${gap}\b(?:own[- ]mailbox|your mailbox)\b)(?=${gap}\bbug reports?\b)` +
@@ -159,7 +161,7 @@ const ALWAYS_ASKED_ITEMS = (gap: string, near: string) =>
 const ALWAYS_ASKS = new RegExp(
   String.raw`^(?=[^\n]*\b(?:always|(?:every|each|any) (?:preset|setting)|all (?:presets|settings))\b)[^\n]*?` +
     String.raw`(?:${NOT_NEGATED}\b(?:always asks?|asks? first)\b${ALWAYS_ASKED_ITEMS(String.raw`[\s\S]{0,300}`, String.raw`[^\n]`)}` +
-    String.raw`|\b(?:can['’]?t|cannot|never)(?: do:?)? skips? asking\b${ALWAYS_ASKED_ITEMS(String.raw`[^.;\n]{0,300}`, String.raw`[^.;\n]`)})`,
+    String.raw`|\b(?:can['’]?t|cannot|never)(?: do:?)? skips? asking\b${ALWAYS_ASKED_ITEMS(`${IN_LIST}{0,300}`, IN_LIST)})`,
   "imu"
 );
 /** The Acquisity Agent's one Keep going case: a background job's ask to pause. */
@@ -473,8 +475,8 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
         /Ask every time/u,
       ],
       who: [
-        /"Cold Email Agent"(?=[^\n]*\bOwners?\b)(?=[^\n]*\bAdmins?\b)/u,
-        /\b(?:hidden from|not (?:for|shown to)) Clients?\b|\bClients?\b[^.;\n]*\b(?:don['’]?t|do not|can['’]?t|cannot|never)\b/iu,
+        /"Cold Email Agent"[^\n]*\bOwners?(?:,| and| or| &|\/)\s*Admins?\b/u,
+        /\b(?:hidden from|not (?:for|shown to)) Clients?\b|\bClients?\b[^.;\n]*\b(?:don['’]?t|do not|can['’]?t|cannot|never)\s+(?:see|open|access|view)\b/iu,
       ],
     },
     slugs: ["ai-consultant/acquisity-agent/permissions"],
