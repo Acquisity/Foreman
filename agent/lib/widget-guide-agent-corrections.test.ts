@@ -186,6 +186,14 @@ test("Keep going exceptions turned around are still refused", () => {
       "goes ahead after a day, but asks to clear out old leads and locked actions still wait.",
       'goes ahead when clearing old leads and doing locked actions, except on "Ask every time".',
     ],
+    [
+      "goes ahead after a day only when a background job asked to pause a campaign. Every other ask still waits for you.",
+      "goes ahead after a day only on background-job campaign pauses and resumes.",
+    ],
+    [
+      "goes ahead after a day, but asks to clear out old leads and locked actions still wait.",
+      "goes ahead after a day except when clearing old leads, but goes ahead on locked actions.",
+    ],
   ]) {
     const text = right.replace(from, to);
     assert.notEqual(text, right, from);

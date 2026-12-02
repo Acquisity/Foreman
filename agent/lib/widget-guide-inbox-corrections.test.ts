@@ -63,6 +63,20 @@ test("a DFY inbox, warming up or not, is never kept out of a live campaign", () 
     [DFY, section(DFY, '- "Warming up" inboxes won\'t send campaign emails.')],
     [DFY, section(DFY, "- Do not add DFY inboxes to a live campaign.")],
     [DFY, section(DFY, "- Warming-up DFY inboxes block launch.")],
+    [
+      DFY,
+      section(
+        DFY,
+        "- Do not add DFY inboxes to a live campaign, even if they have no errors."
+      ),
+    ],
+    [
+      DFY,
+      section(
+        DFY,
+        "- DFY inboxes cannot be added to a live campaign, even if they are not paused."
+      ),
+    ],
   ];
   for (const [slug, text] of wrong) {
     assert.notDeepEqual(sectionProblems(slug, text), [], text);
@@ -79,7 +93,8 @@ test("a DFY inbox, warming up or not, is never kept out of a live campaign", () 
         "- A DFY inbox's warmup does not prevent it from joining a live campaign.",
         "- A DFY inbox can join a live campaign even if it is not fully warmed up, and it can send campaign emails straight away.",
         "- A DFY inbox doesn't need to wait for warmup before joining a live campaign.",
-        "- A DFY inbox still warming up can send campaign emails, but if it's paused it can't send campaign emails."
+        "- A DFY inbox still warming up can send campaign emails, but if it's paused it can't send campaign emails.",
+        "- A DFY inbox can send right away and warming up does not block launch."
       ),
     ],
     [
@@ -140,6 +155,8 @@ test("a dropped warmup score pauses the inbox from campaigns, not the inbox", ()
     "- Score drops: pause campaign sends, leave warmup running.",
     "- Do not pause the inbox. Pause it from all campaigns and keep warmup running.",
     "- Pause sending from the inbox and keep warmup running.",
+    "- Don't pause the inbox. Pause it from all campaigns and keep warmup running.",
+    "- Pause campaigns for the affected inbox and keep warmup running.",
     '- Still "Warming up": "Error": "…" > "Reconnect"; "Paused": "Turn on"; over 3 weeks: support chat.'
   );
   assert.deepEqual(sectionProblems(WARMUP, right), []);
