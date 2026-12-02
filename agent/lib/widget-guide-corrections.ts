@@ -23,6 +23,11 @@ import {
  * merges (ENG-21344, where a too-strict check stopped three runs).
  */
 export interface GuideCorrection {
+  /**
+   * Words added to the article's allowance for the facts the note asks it to
+   * keep, so it keeps them as well as the page's others (ENG-22623).
+   */
+  keepWords?: number;
   /** What a past run got wrong, in the article's own terms. */
   note?: string;
   /** The "Get here:" path these articles always get. */
@@ -141,15 +146,22 @@ const AUTOPILOT_NEVER_ASKS = new RegExp(
 
 /** Not after never, not or -n't, so "doesn't ask first" is no always-asks line. */
 const NOT_NEGATED = String.raw`(?<!(?:\bnever|\bnot|n['’]t)\s(?:\w+\s)?)`;
+/** A character of a "cannot skip asking" list: within its clause, before any exemption. */
+const IN_LIST = String.raw`(?:(?!\b(?:but|except|unless|apart from|can skip|go(?:es)? ahead)\b)[^.;\n])`;
+/** The four always-asks items, each within `gap` of the claim, the AI SDR item's words within `near`. */
+const ALWAYS_ASKED_ITEMS = (gap: string, near: string) =>
+  String.raw`(?=${gap}\bguest)(?=${gap}\b(?:own[- ]mailbox|your mailbox)\b)(?=${gap}\bbug reports?\b)` +
+  String.raw`(?=${gap}(?:\b(?:leads?|questions?)\b${near}{0,40}\bAI SDR\b|\bAI SDR\b${near}{0,20}\b(?:leads?|questions?)\b))`;
 /**
- * The always-asks list, on one line or a line and the list under it: "always
- * asks", or "asks first" on a line that says it holds on every preset. The AI
- * SDR item is a lead's question.
+ * The always-asks list, on a line that says it holds on every preset: "always
+ * asks" or "asks first", with the list on that line or under it, or "cannot
+ * skip asking" with the whole list in its own clause. The AI SDR item is a
+ * lead's question.
  */
 const ALWAYS_ASKS = new RegExp(
-  String.raw`^(?=[^\n]*\b(?:always|(?:every|each|any) (?:preset|setting)|all (?:presets|settings))\b)[^\n]*?${NOT_NEGATED}\b(?:always asks?|asks? first)\b` +
-    String.raw`(?=[\s\S]{0,300}\bguest)(?=[\s\S]{0,300}\b(?:own[- ]mailbox|your mailbox)\b)(?=[\s\S]{0,300}\bbug reports?\b)` +
-    String.raw`(?=[\s\S]{0,300}(?:\b(?:leads?|questions?)\b[^\n]{0,40}\bAI SDR\b|\bAI SDR\b[^\n]{0,20}\b(?:leads?|questions?)\b))`,
+  String.raw`^(?=[^\n]*\b(?:always|(?:every|each|any) (?:preset|setting)|all (?:presets|settings))\b)[^\n]*?` +
+    String.raw`(?:${NOT_NEGATED}\b(?:always asks?|asks? first)\b${ALWAYS_ASKED_ITEMS(String.raw`[\s\S]{0,300}`, String.raw`[^\n]`)}` +
+    String.raw`|\b(?:can['’]?t|cannot|never)(?: do:?)? skips? asking\b${ALWAYS_ASKED_ITEMS(`${IN_LIST}{0,300}`, IN_LIST)})`,
   "imu"
 );
 /** The Acquisity Agent's one Keep going case: a background job's ask to pause. */
@@ -168,7 +180,9 @@ const PAUSE_ONLY = new RegExp(
 /** The Cold Email Agent's Keep going exceptions, as "still wait" or "except". */
 const CLEAR_OUT_AND_LOCKED = new RegExp(
   CLAUSE +
-    IN_CLAUSE(String.raw`\bclear(?:s|ing)?(?: out)? old leads\b`) +
+    IN_CLAUSE(
+      String.raw`\b(?:clear(?:s|ing)?(?: out)? old leads|except(?: for)? (?:old[- ]leads? clearing,? (?:and |or )?locked actions|locked actions,? (?:and |or )?old[- ]leads? clearing))\b`
+    ) +
     IN_CLAUSE(String.raw`\blocked\b`) +
     IN_CLAUSE(String.raw`\b(?:wait|except)`),
   "imu"
@@ -438,7 +452,8 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["ai-consultant/acquisity-agent"],
   },
   {
-    note: 'No preset skips everything: on every setting, "Ask me first", "Co-pilot" and "Autopilot" alike, the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a question a lead asked the AI SDR, and a new webhook waits for "Create webhook". Never write that Autopilot never asks. Keep that list, in the section and as a "What Acquisity cannot do" line. "Keep going if I\'m busy" (Owners and Admins change it): the Acquisity Agent goes ahead after a day only when a background job asked to pause a campaign, and every other ask still waits; the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait; it never acts on an ask older than 7 days, or when you\'re set to "Ask every time". Say these exceptions on any line about "Keep going if I\'m busy" going ahead.',
+    keepWords: 64,
+    note: 'No preset skips everything: on every setting, "Ask me first", "Co-pilot" and "Autopilot" alike, the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a question a lead asked the AI SDR, and a new webhook waits for "Create webhook". Never write that Autopilot never asks. Keep that list, in the section and as a "What Acquisity cannot do" line. "Keep going if I\'m busy" (Owners and Admins change it): the Acquisity Agent goes ahead after a day only when a background job asked to pause a campaign, and every other ask still waits; the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait; it never acts on an ask older than 7 days, or when you\'re set to "Ask every time". Say these exceptions on any line about "Keep going if I\'m busy" going ahead. Also keep what each Acquisity Agent preset does ("Ask me first" asks before any change; "Co-pilot" asks before spending credits or deleting for good; "Autopilot" does everything else straight away), the page\'s tabs and who sees each ("All agents"; "Acquisity Agent", only you; "Cold Email Agent", only Owners and Admins; "AI SDR"), and that Client users don\'t see "Agent permissions".',
     reject: [AUTOPILOT_NEVER_ASKS, KEEP_GOING_UNSCOPED],
     require: [
       ALWAYS_ASKS,
@@ -458,6 +473,10 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
         PAUSE_ONLY,
         CLEAR_OUT_AND_LOCKED,
         /Ask every time/u,
+      ],
+      who: [
+        /"Cold Email Agent"[^\n]*\bOwners?(?:,| and| or| &|\/)\s*Admins?\b/u,
+        /\b(?:hidden from|not (?:for|shown to)) Clients?\b|\bClients?\b[^.;\n]*\b(?:don['’]?t|do not|can['’]?t|cannot|never)\s+(?:see|open|access|view)\b/iu,
       ],
     },
     slugs: ["ai-consultant/acquisity-agent/permissions"],
@@ -483,6 +502,7 @@ export const correctionKeyInputs = (slug: string): string[] => {
   const c = bySlug.get(slug);
   if (
     !(
+      c?.keepWords ||
       c?.note ||
       c?.reject ||
       c?.rejectSummary ||
@@ -494,6 +514,7 @@ export const correctionKeyInputs = (slug: string): string[] => {
   }
   return [
     JSON.stringify({
+      ...(c.keepWords && { keepWords: c.keepWords }),
       note: c.note ?? "",
       reject: (c.reject ?? []).map(String),
       require: (c.require ?? []).map(String),
@@ -508,6 +529,10 @@ export const correctionKeyInputs = (slug: string): string[] => {
     }),
   ];
 };
+
+/** Words the article's correction adds to its allowance; 0 for most. */
+export const correctionWords = (slug: string): number =>
+  bySlug.get(slug)?.keepWords ?? 0;
 
 /** The "Get here:" path a correction sets for the article, if any. */
 export const correctionPath = (slug: string): string | undefined =>

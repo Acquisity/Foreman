@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { articleWords, batchWords } from "./widget-guide-allowance.js";
 import { checkedGuideCall } from "./widget-guide-cache.js";
 import {
   checkSummary,
@@ -13,6 +14,7 @@ const PERMISSIONS = "ai-consultant/acquisity-agent/permissions";
 const MATCHES = /matches/u;
 const ALWAYS_ASKS = /always asks/u;
 const NOT_HEADED = /does not start/u;
+const WHITESPACE = /\s+/u;
 
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
@@ -219,14 +221,18 @@ test("Keep going summary lines must name their exceptions when they say it goes 
     outcome.log,
     bad.map((line) => `  summary line refused by a correction: ${line}`)
   );
-  assert.equal(outcome.missing.length, 2);
-  assert.match(outcome.missing[0], ALWAYS_ASKS);
+  assert.equal(outcome.missing.length, 4);
+  assert.ok(outcome.missing.some((m) => ALWAYS_ASKS.test(m)));
   const empty = summaryOutcome(summary([], []), [PERMISSIONS]);
-  assert.equal(empty.missing.length, 6);
+  assert.equal(empty.missing.length, 8);
   assert.deepEqual([...empty.short], [PERMISSIONS]);
   const kept = summaryOutcome(
     summary(
-      [],
+      [
+        cite(
+          '- The "Cold Email Agent" tab in "Agent permissions" is for Owners and Admins, and Clients don\'t see the page.'
+        ),
+      ],
       [
         ...good,
         cite(
@@ -357,4 +363,127 @@ test("the Help Centre's own background-pause wording passes", () => {
     assert.notEqual(text, right, from);
     assert.deepEqual(sectionProblems(PERMISSIONS, text), [], to);
   }
+});
+
+// Runs 46987590156 and 46989237174 asked for 62 Agent Permissions words, its
+// 31 bold labels' floor (main's section was 46, 54 for the page's growth), and
+// each try that fit dropped main's tabs and presets or a fact ENG-22458
+// requires (ENG-22623). These lines are run 46987590156's tries and run
+// 46981675804's Keep going line, put together.
+test("Agent Permissions is asked for room for main's facts and the correction's", () => {
+  const both = [
+    '- "Ask me first": asks before changes. "Co-pilot" (default): asks before credits, deletes. "Autopilot": acts freely.',
+    '- Any preset always asks: guest meetings, own-mailbox email, bug reports, AI SDR lead answers; new webhook waits for "Create webhook".',
+    '- "All agents", "Acquisity Agent" (only you), "Cold Email Agent" (Owners, Admins), "AI SDR".',
+    "- Hidden from Clients.",
+    RUN_46981675804[0][1],
+  ];
+  assert.deepEqual(
+    sectionProblems(PERMISSIONS, section(PERMISSIONS, ...both)),
+    []
+  );
+  const words = both.join(" ").split(WHITESPACE).length;
+  const page = {
+    slug: PERMISSIONS,
+    text: Array.from({ length: 31 }, (_, i) => `**Label ${i}**`).join(" "),
+  };
+  assert.equal(articleWords(page), 126);
+  assert.equal(articleWords(page, 54), 126);
+  assert.equal(articleWords(page, 80), 144);
+  assert.ok(articleWords(page) >= words, `${words} words`);
+  const other = { ...page, slug: "crm/deals" };
+  assert.equal(articleWords(other), 62);
+  assert.equal(batchWords([page, other]), 188);
+  assert.equal(batchWords([{ slug: "crm/deals", text: "x" }]), 60);
+});
+
+// Run 46989237174's second try, word for word: right but for the Keep going
+// line naming no role (ENG-22623).
+const RUN_46989237174 = [
+  '- Cannot skip asking, any preset: guest meetings, own-mailbox emails, bug reports, AI SDR lead answers; new webhook needs "Create webhook".',
+  '- "Keep going if I\'m busy": after a day, Acquisity Agent continues only background pause-campaign asks; Cold Email Agent continues except old-lead clearing, locked actions; never past 7 days or "Ask every time".',
+];
+
+test('"cannot skip asking" and "old-lead clearing" pass, and their opposites are refused', () => {
+  const [list, keepGoing] = RUN_46989237174;
+  const withRole = keepGoing.replace('busy"', 'busy" (Owners, Admins)');
+  const right = section(PERMISSIONS, list, withRole);
+  assert.deepEqual(sectionProblems(PERMISSIONS, right), []);
+  assert.deepEqual(
+    sectionProblems(
+      PERMISSIONS,
+      section(
+        PERMISSIONS,
+        '- What Acquisity cannot do: skip asking, on any preset, before guest meetings, own-mailbox email, bug reports, answers to AI SDR lead questions; new webhook waits for "Create webhook".',
+        withRole
+      )
+    ),
+    []
+  );
+  assert.equal(
+    sectionProblems(PERMISSIONS, section(PERMISSIONS, ...RUN_46989237174))
+      .length,
+    1
+  );
+  for (const [from, to] of [
+    ["Cannot skip asking", "Can skip asking"],
+    ["except old-lead clearing", "and old-lead clearing"],
+    [
+      "continues except old-lead clearing, locked actions",
+      "continues old-lead clearing after a day, except for locked actions",
+    ],
+    [
+      "bug reports, AI SDR lead answers;",
+      "bug reports. AI SDR lead answers go ahead without approval;",
+    ],
+    [
+      "bug reports, AI SDR lead answers;",
+      "bug reports; AI SDR lead answers go ahead without approval;",
+    ],
+    [
+      "continues except old-lead clearing, locked actions",
+      "continues locked actions after a day, except old-lead clearing",
+    ],
+    [
+      "bug reports, AI SDR lead answers;",
+      "bug reports, but can skip asking for AI SDR lead answers;",
+    ],
+  ]) {
+    const text = right.replace(from, to);
+    assert.notEqual(text, right, from);
+    assert.equal(sectionProblems(PERMISSIONS, text).length, 1, from);
+  }
+});
+
+test("the role summary must keep the Cold Email Agent tab's roles and Clients not seeing the page", () => {
+  const cite = (line: string) => `${line} {${PERMISSIONS}}`;
+  const missingWho = (who: string[]) =>
+    summaryOutcome(summary(who.map(cite), []), [PERMISSIONS]).missing.filter(
+      (m) => m.includes('("who")')
+    );
+  // Main's lines at agent/lib/widget-product-guide.ts on 0922001c.
+  assert.deepEqual(
+    missingWho([
+      '- Cold Email Agent permissions in "Agent permissions" are hidden from Clients; the "Cold Email Agent" tab there is for Owners and Admins.',
+    ]),
+    []
+  );
+  for (const wrong of [
+    [
+      '- The "Cold Email Agent" tab is for Admins only.',
+      '- Clients can see "Agent permissions".',
+    ],
+    [
+      '- The "Cold Email Agent" tab is for Owners only, while Admins can use other tabs.',
+      '- Clients can see "Agent permissions" but can\'t change settings.',
+    ],
+  ]) {
+    assert.equal(missingWho(wrong).length, 2, wrong[0]);
+  }
+  assert.deepEqual(
+    missingWho([
+      '- The "Cold Email Agent" tab is for Owners, Admins; Clients don\'t see "Agent permissions".',
+    ]),
+    []
+  );
 });
