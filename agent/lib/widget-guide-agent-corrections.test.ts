@@ -1,0 +1,267 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { checkedGuideCall } from "./widget-guide-cache.js";
+import {
+  checkSummary,
+  refuseSummaryLines,
+  sectionProblems,
+  summaryOutcome,
+} from "./widget-guide-corrections.js";
+
+const AGENT = "ai-consultant/acquisity-agent";
+const PERMISSIONS = "ai-consultant/acquisity-agent/permissions";
+const MATCHES = /matches/u;
+const ALWAYS_ASKS = /always asks/u;
+const NOT_HEADED = /does not start/u;
+
+const section = (slug: string, ...lines: string[]) =>
+  [`### Title {slug: ${slug}}`, ...lines].join("\n");
+const summary = (who: string[], cannot: string[]) =>
+  ["## Who can do what", ...who, "## What Acquisity cannot do", ...cannot].join(
+    "\n"
+  );
+
+// Wrong sections and lines are Foreman#468's at 6bb4a48 (ENG-22458). Right ones
+// follow the Help Centre at Acquisity ee426fb3654c.
+const ACCESS = [
+  "- Everyone in the workspace can chat with it.",
+  "- Clients always see only their own chats, even when chats are shared with the team.",
+  "- It only sees the workspace you're in, and only what your role can see.",
+  "- A Member sees only the CRM records, tasks and notes the CRM screens show them.",
+];
+
+test("the Acquisity Agent section keeps who can chat and what it sees", () => {
+  const thin = section(
+    AGENT,
+    "- Only on workspaces where it has been turned on.",
+    "- One assistant that reads your campaigns, leads, replies and CRM records, makes changes when asked, and shows how to use Acquisity. Replaces AI Consultant modes.",
+    "- Acquisity team turns it on. Each reply uses AI credits."
+  );
+  assert.equal(sectionProblems(AGENT, thin).length, 4);
+  assert.deepEqual(sectionProblems(AGENT, section(AGENT, ...ACCESS)), []);
+  const terse = section(
+    AGENT,
+    "- Acquisity team enables it; all members chat; Clients see only own chats, even when sharing is on.",
+    "- Sees only your workspace and role. Replies use AI credits.",
+    "- Members see only the CRM records the CRM screens show them."
+  );
+  assert.deepEqual(sectionProblems(AGENT, terse), []);
+});
+
+test("an access line with the right nouns but no restriction is refused", () => {
+  const nearMisses: [number, string][] = [
+    [1, "- Clients see only their own chats."],
+    [1, "- Clients can see their own chats and chats shared with the team."],
+    [
+      1,
+      "- Clients see their own chats and only the chats shared with the team.",
+    ],
+    [2, "- It only checks your role when opening another workspace."],
+    [3, "- Members can only ask about CRM records."],
+    [2, "- Workspace Owners can change roles."],
+    [3, "- Members can ask about CRM records."],
+  ];
+  for (const [index, line] of nearMisses) {
+    const lines = ACCESS.map((fact, at) => (at === index ? line : fact));
+    assert.equal(
+      sectionProblems(AGENT, section(AGENT, ...lines)).length,
+      1,
+      line
+    );
+  }
+});
+
+test("the role summary must carry the access facts under Who can do what", () => {
+  const cite = (line: string) => `${line} {${AGENT}}`;
+  const thin = summary(
+    [],
+    [
+      cite(
+        "- The Acquisity Agent is only available on workspaces where it has been turned on."
+      ),
+      cite("- Each reply from the Acquisity Agent uses AI credits."),
+    ]
+  );
+  assert.equal(summaryOutcome(thin, [AGENT]).missing.length, 4);
+  // A fact only under "What Acquisity cannot do" is not in the role reminder.
+  const misplaced = summary([ACCESS[0], ACCESS[1], ACCESS[3]].map(cite), [
+    cite(ACCESS[2]),
+  ]);
+  assert.equal(summaryOutcome(misplaced, [AGENT]).missing.length, 1);
+  const right = summary(ACCESS.map(cite), [
+    "- Deals can be dragged. {crm/deals}",
+  ]);
+  const outcome = summaryOutcome(right, [AGENT, "crm/deals"]);
+  assert.deepEqual(outcome.missing, []);
+  assert.deepEqual(outcome.kept.get(AGENT)?.who, ACCESS.map(cite));
+  assert.deepEqual(outcome.kept.get("crm/deals")?.cannot, [
+    "- Deals can be dragged. {crm/deals}",
+  ]);
+});
+
+const PERMISSIONS_RIGHT = [
+  '- "Ask me first": asks before any change. "Co-pilot" (default): asks before spending credits or deleting for good. "Autopilot": does everything straight away, including spending credits and deleting.',
+  "- Always asks first, on every setting: a meeting that invites a guest, an email from your own mailbox, a bug report, and an answer to a lead's question to the AI SDR.",
+  '- A new webhook waits for "Create webhook".',
+  '- Cold Email Agent "Autopilot": spends credits, launches campaigns and clears out old leads without asking.',
+  '- "Keep going if I\'m busy" is on the "All agents" tab; Owners and Admins change it.',
+  "- Acquisity Agent: goes ahead after a day only when a background job asked to pause a campaign. Every other ask still waits for you.",
+  "- Cold Email Agent: goes ahead after a day, but asks to clear out old leads and locked actions still wait.",
+  '- Never acts on an ask older than 7 days, or when you\'re set to "Ask every time".',
+];
+
+test("Agent Permissions keeps the always-asks list and Keep going exceptions", () => {
+  const wrong = section(
+    PERMISSIONS,
+    "- Only on workspaces where it has been turned on.",
+    '- Presets: "Ask me first", "Co-pilot" (default; asks before spending credits or deleting), "Autopilot" (never asks).',
+    '- Tabs: "All agents", "Acquisity Agent", "Cold Email Agent" (Owners, Admins only), "AI SDR".',
+    '- "Keep going if I\'m busy": proceeds after a day, never after 7 days.',
+    "- Clients can't see it."
+  );
+  const problems = sectionProblems(PERMISSIONS, wrong);
+  assert.match(problems[0], MATCHES);
+  assert.equal(problems.length, 9);
+
+  const right = section(PERMISSIONS, ...PERMISSIONS_RIGHT);
+  assert.deepEqual(sectionProblems(PERMISSIONS, right), []);
+  const parts = [
+    ["a meeting that invites a guest, ", ""],
+    ["an email from your own mailbox, ", ""],
+    ["a bug report, and ", ""],
+    [" to the AI SDR", ""],
+    ['"Create webhook"', "a click"],
+    ["a background job asked to pause a campaign", "asked"],
+    ["Every other ask still waits for you.", ""],
+    ["and locked actions still wait", ""],
+    ["older than 7 days, or ", ""],
+    ['"Ask every time"', "strict mode"],
+    ["; Owners and Admins change it", ""],
+  ];
+  for (const [from, to] of parts) {
+    const text = right.replace(from, to);
+    assert.notEqual(text, right, from);
+    assert.equal(sectionProblems(PERMISSIONS, text).length, 1, from);
+  }
+});
+
+test("a Keep going bullet whose exceptions follow on the next bullet passes, as the Help Centre writes it", () => {
+  const right = section(PERMISSIONS, ...PERMISSIONS_RIGHT);
+  const twoBullets = [
+    "- With \"Keep going if I'm busy\" on, a Cold Email Agent ask you don't answer within a day goes ahead on any preset, launches included.",
+    "- Asks to clear out old leads and locked actions still wait for you.",
+  ].join("\n");
+  assert.deepEqual(sectionProblems(PERMISSIONS, `${right}\n${twoBullets}`), []);
+  assert.match(
+    sectionProblems(
+      PERMISSIONS,
+      `${right}\n- "Keep going if I'm busy": proceeds after a day.\n- Clients can't see it.`
+    ).join(),
+    MATCHES
+  );
+});
+
+test("Autopilot never asking is refused, and never asking before a scoped step is not", () => {
+  const right = section(PERMISSIONS, ...PERMISSIONS_RIGHT);
+  for (const line of [
+    '- "Autopilot" asks nothing.',
+    "- On Autopilot the agent never pauses for approval.",
+    '- "Autopilot" (never asks).',
+    '- On "Autopilot" it never asks before inviting a guest.',
+    '- On "Autopilot" it never asks before inviting a guest to a meeting.',
+    '- "Keep going if I\'m busy": proceeds after a day, never after 7 days.',
+  ]) {
+    assert.match(
+      sectionProblems(PERMISSIONS, `${right}\n${line}`).join(),
+      MATCHES,
+      line
+    );
+  }
+  for (const line of [
+    '- On "Autopilot" it never asks before spending credits.',
+    "- Autopilot never pauses for approval before spending credits.",
+    '- On "Autopilot" it never asks to spend credits.',
+  ]) {
+    assert.deepEqual(sectionProblems(PERMISSIONS, `${right}\n${line}`), []);
+  }
+});
+
+test("Keep going summary lines must name their exceptions when they say it goes ahead", () => {
+  const cite = (line: string) => `${line} {${PERMISSIONS}}`;
+  const bad = [
+    cite(
+      '- With "Keep going if I\'m busy", the agent proceeds after a day, but never after 7 days.'
+    ),
+    cite(
+      '- The "Autopilot" preset never asks, so it never pauses for approval.'
+    ),
+  ];
+  const good = [
+    cite('- Owners and Admins can change "Keep going if I\'m busy".'),
+    cite(
+      "- Members can't change \"Keep going if I'm busy\"; only Owners and Admins act on it."
+    ),
+    cite(
+      '- "Keep going if I\'m busy" never acts on an ask older than 7 days, or when you\'re set to "Ask every time".'
+    ),
+    cite(
+      "- With \"Keep going if I'm busy\", the Acquisity Agent goes ahead after a day only on a background job's ask to pause a campaign."
+    ),
+    cite(
+      '- With "Keep going if I\'m busy", the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait.'
+    ),
+  ];
+  assert.deepEqual(refuseSummaryLines({ cannot: [...bad, ...good], who: [] }), {
+    kept: { cannot: good, who: [] },
+    refused: bad,
+  });
+  const outcome = summaryOutcome(summary([], [...bad, ...good]), [PERMISSIONS]);
+  assert.deepEqual(
+    outcome.log,
+    bad.map((line) => `  summary line refused by a correction: ${line}`)
+  );
+  assert.equal(outcome.missing.length, 2);
+  assert.match(outcome.missing[0], ALWAYS_ASKS);
+  const empty = summaryOutcome(summary([], []), [PERMISSIONS]);
+  assert.equal(empty.missing.length, 5);
+  assert.deepEqual([...empty.short], [PERMISSIONS]);
+  const kept = summaryOutcome(
+    summary(
+      [],
+      [
+        ...good,
+        cite(
+          "- On every setting the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a lead's question to the AI SDR."
+        ),
+        cite('- A new webhook waits for "Create webhook".'),
+      ]
+    ),
+    [PERMISSIONS]
+  );
+  assert.deepEqual(kept.missing, []);
+});
+
+test("a summary missing a required fact is asked again, and the last try is kept", async () => {
+  const cite = (line: string) => `${line} {${AGENT}}`;
+  const short = summary(ACCESS.slice(0, 3).map(cite), []);
+  const full = summary(ACCESS.map(cite), []);
+  const run = (texts: string[]) =>
+    checkedGuideCall(
+      "summary",
+      3,
+      async () => ({ fresh: true, text: texts.shift() ?? "" }),
+      (text, last) => {
+        outcomes.push(checkSummary(text, [AGENT], last));
+        return text;
+      }
+    );
+  const outcomes: ReturnType<typeof checkSummary>[] = [];
+  assert.equal((await run([short, full])).text, full);
+  assert.deepEqual(outcomes.at(-1)?.missing, []);
+  outcomes.length = 0;
+  assert.equal((await run([short, short, short])).text, short);
+  assert.equal(outcomes.length, 1);
+  assert.equal(outcomes[0].missing.length, 1);
+  assert.deepEqual([...outcomes[0].short], [AGENT]);
+  await assert.rejects(run(["Who can do what"]), NOT_HEADED);
+});

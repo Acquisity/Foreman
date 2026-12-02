@@ -64,14 +64,15 @@ export async function checkedGuideCall<
   label: string,
   tries: number,
   distill: () => Promise<T>,
-  check: (text: string) => string
+  /** `last` is true on the final try, when a throw stops the run. */
+  check: (text: string, last: boolean) => string
 ): Promise<T> {
   for (let left = tries; ; left -= 1) {
     let out: T | undefined;
     try {
       // biome-ignore lint/performance/noAwaitInLoops: each try depends on the last.
       out = await distill();
-      return { ...out, text: check(out.text) };
+      return { ...out, text: check(out.text, left <= 1) };
     } catch (error) {
       if (out?.fresh === false || left <= 1) {
         throw new Error(`${label}: ${String(error)}`, { cause: error });

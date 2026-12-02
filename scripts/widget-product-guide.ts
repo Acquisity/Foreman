@@ -42,16 +42,16 @@ import {
   guideLimitsCitations,
   joinGuideLimits,
   parseGuideCache,
-  splitGuideLimits,
   splitGuideSections,
 } from "../agent/lib/widget-guide-cache.js";
 import {
   batchProblems,
+  checkSummary,
   correctionKeyInputs,
   correctionNotes,
   correctionPath,
   refusedSections,
-  refuseSummaryLines,
+  summaryOutcome,
 } from "../agent/lib/widget-guide-corrections.js";
 import {
   OPT_IN_NOTE,
@@ -879,6 +879,7 @@ for (const [slug, summary] of summarised) {
 }
 stale.sort((a, b) => slugs.indexOf(a) - slugs.indexOf(b));
 let limitsFresh = false;
+let outcome = summaryOutcome("", []);
 if (stale.length) {
   const whole = stale.length === slugs.length;
   const limitsCall = await checkedGuideCall(
@@ -897,23 +898,17 @@ if (stale.length) {
         LIMITS_MODEL,
         false
       ),
-    (text) => {
-      if (!text.startsWith("## Who can do what")) {
-        throw new Error('summary does not start with "## Who can do what"');
-      }
+    (text, last) => {
+      outcome = checkSummary(text, stale, last);
       return text;
     }
   );
   limitsFresh = limitsCall.fresh;
-  const { dropped: uncited, limits } = splitGuideLimits(limitsCall.text, stale);
-  for (const line of uncited) {
-    console.log(`  summary line cites no summarised article: ${line}`);
+  for (const line of outcome.log) {
+    console.log(line);
   }
-  for (const [slug, summary] of limits) {
-    const { kept, refused: refusedLines } = refuseSummaryLines(summary);
-    for (const line of refusedLines) {
-      console.log(`  summary line refused by a correction: ${line}`);
-    }
+  lostReport.push(...outcome.missing);
+  for (const [slug, kept] of outcome.kept) {
     summarised.set(slug, kept);
   }
 }
@@ -925,7 +920,8 @@ for (const article of available) {
     cache.set(articleKey(article), distilled.get(article.slug) ?? "");
   }
 }
-for (const slug of slugs) {
+// A summary kept short of a required fact is asked for again next run.
+for (const slug of slugs.filter((s) => !outcome.short.has(s))) {
   cache.set(limitsKey(slug), JSON.stringify(summarised.get(slug)));
 }
 // Only a section still behind main is retried next run, with this same call.

@@ -1,4 +1,8 @@
-import { GUIDE_CITATION, type GuideLimits } from "./widget-guide-cache.js";
+import {
+  GUIDE_CITATION,
+  type GuideLimits,
+  splitGuideLimits,
+} from "./widget-guide-cache.js";
 
 /**
  * Lines a guide regeneration got wrong that the Help Centre gets right
@@ -8,7 +12,9 @@ import { GUIDE_CITATION, type GuideLimits } from "./widget-guide-cache.js";
  * lines only, and the note tells the model what a past run misread. The checks
  * then refuse the wrong line if it comes back: a section that fails is
  * distilled again, and a summary line that fails is dropped, since its article
- * section keeps the fact. A correction with a `path` sets the articles'
+ * section keeps the fact. A correction's `requireSummary` asks the summary
+ * call again when the kept lines lack a fact; the last try is kept and its gaps
+ * are reported in the PR body. A correction with a `path` sets the articles'
  * "Get here:" line outright, with no model call. Add one when a guide review
  * finds a line the article contradicts and the article is already clear.
  * A section refused on every try stops the whole regeneration, so a new check
@@ -30,6 +36,11 @@ export interface GuideCorrection {
   rejectSummary?: RegExp[];
   /** The article's section, and only the section, must match each of these. */
   require?: RegExp[];
+  /**
+   * The article's kept summary lines in each part, taken together, must match
+   * each of these: "who" is the role summary the widget repeats to non-owners.
+   */
+  requireSummary?: Partial<Record<keyof GuideLimits, RegExp[]>>;
   slugs: string[];
 }
 
@@ -83,6 +94,75 @@ const LOW_SPACE = String.raw`(?:\b2,?000\b|\b2k\b|\bfree (?:lead )?(?:slots|spac
 const TOO_LITTLE_SPACE = String.raw`(?:\b(?:under|below|fewer than|less than)\s+(?:2,?000|2k)\b|\b(?:running out of|short (?:of|on)|low on) (?:lead )?(?:space|slots|room)\b|\b(?:space|room|storage) is (?:tight|short|low|full|running (?:out|low))\b|\bworkspace is (?:nearly |almost )?full\b)`;
 /** Limited to too little space, as Foreman#374 said of "Clear out old leads". */
 const ONLY_LOW_SPACE = String.raw`[^.;\n]*(?<!\bnot )\bonly (?:(?:when|if|once|while|with)\b[^.;\n]{0,40}?)?${TOO_LITTLE_SPACE}`;
+
+const SEES = String.raw`\b(?:sees?|shows?)\b`;
+/** Who may chat with the Acquisity Agent and what it sees, from its "Who Has It" and "Good to Know". */
+const AGENT_ACCESS = [
+  /\b(?:everyone|all (?:members|users|roles|team members)|anyone)\b[^.;\n]*\bchat/iu,
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE(String.raw`\bClients?\b`) +
+      IN_CLAUSE(String.raw`\bonly (?:their |its )?own\b`) +
+      IN_CLAUSE(String.raw`\bshar`),
+    "imu"
+  ),
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE(String.raw`\bonly\b`) +
+      IN_CLAUSE(SEES) +
+      IN_CLAUSE(String.raw`\bworkspace\b`) +
+      IN_CLAUSE(String.raw`\broles?\b`),
+    "imu"
+  ),
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE(String.raw`\bMembers?\b`) +
+      IN_CLAUSE(String.raw`\bonly\b`) +
+      IN_CLAUSE(SEES) +
+      IN_CLAUSE(String.raw`\bCRM\b`),
+    "imu"
+  ),
+];
+
+/**
+ * Autopilot never asking at all. Never asking before or to do one step is
+ * true, unless the step is one that always asks.
+ */
+const NEVER_ASKS = String.raw`\bnever (?:asks|pauses|waits|checks)\b`;
+const ALWAYS_ASKED = String.raw`\b(?:guests?|mailbox|bug|SDR|webhooks?)\b`;
+const AUTOPILOT_NEVER_ASKS = new RegExp(
+  CLAUSE +
+    IN_CLAUSE("Autopilot") +
+    IN_CLAUSE(
+      String.raw`(?:\basks nothing\b|${NEVER_ASKS}(?![^.;\n]*\b(?:before|to)\b)|${NEVER_ASKS}(?=[^.;\n]*${ALWAYS_ASKED}))`
+    ),
+  "imu"
+);
+
+/** The always-asks list, on one line or a line and the list under it; the AI SDR item is a lead's question. */
+const ALWAYS_ASKS =
+  /\balways asks?\b(?=[\s\S]{0,300}\bguest)(?=[\s\S]{0,300}\bown mailbox\b)(?=[\s\S]{0,300}\bbug reports?\b)(?=[\s\S]{0,300}\b(?:leads?|questions?)\b[^\n]{0,40}\bAI SDR\b)/iu;
+/** The Acquisity Agent's one Keep going case: a background job's ask to pause. */
+const BACKGROUND_PAUSE = new RegExp(
+  CLAUSE +
+    IN_CLAUSE(String.raw`\bbackground\b`) +
+    IN_CLAUSE(String.raw`\bpaus`),
+  "imu"
+);
+/** The Cold Email Agent's Keep going exceptions. */
+const CLEAR_OUT_AND_LOCKED_WAIT = new RegExp(
+  CLAUSE +
+    IN_CLAUSE(String.raw`\bclear(?:s|ing)? out old leads\b`) +
+    IN_CLAUSE(String.raw`\blocked\b`) +
+    IN_CLAUSE(String.raw`\bwait`),
+  "imu"
+);
+/**
+ * A line saying Keep going goes ahead, naming none of its exceptions on that
+ * line or the next, where a section may put them (Help Centre permissions.mdx).
+ */
+const KEEP_GOING_UNSCOPED =
+  /^(?=[^{\n]*Keep going)(?=[^{\n]*(?<!(?:\bnever|\bnot|n['’]t)\s(?:\w+\s)?)\b(?:proceeds?|goes ahead|go ahead|acts? on (?:an? |the |any )?asks?)\b)(?![^{\n]*(?:\n[^{\n]*)?(?:\bpaus|\bbackground\b|\bclear(?:s|ing)? out\b|\blocked\b))/imu;
 
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   {
@@ -287,6 +367,41 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
       "cold-email-agent/faq/campaigns/does-acquisity-delete-my-leads-automatically",
     ],
   },
+  {
+    note: 'Keep the "Who Has It" and "Good to Know" facts, each on its own line, in the section and as "Who can do what" lines: everyone in the workspace can chat with the Agent; Clients always see only their own chats, even when chats are shared with the team; it only sees the workspace you\'re in, and only what your role can see; a Member sees only the CRM records, tasks and notes the CRM screens show them.',
+    require: AGENT_ACCESS,
+    requireSummary: { who: AGENT_ACCESS },
+    slugs: ["ai-consultant/acquisity-agent"],
+  },
+  {
+    note: 'No preset skips everything: on every setting, "Ask me first", "Co-pilot" and "Autopilot" alike, the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a question a lead asked the AI SDR, and a new webhook waits for "Create webhook". Never write that Autopilot never asks. Keep that list, in the section and as a "What Acquisity cannot do" line. "Keep going if I\'m busy" (Owners and Admins change it): the Acquisity Agent goes ahead after a day only when a background job asked to pause a campaign, and every other ask still waits; the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait; it never acts on an ask older than 7 days, or when you\'re set to "Ask every time". Say these exceptions on any line about "Keep going if I\'m busy" going ahead.',
+    reject: [AUTOPILOT_NEVER_ASKS, KEEP_GOING_UNSCOPED],
+    require: [
+      ALWAYS_ASKS,
+      /"Create webhook"/u,
+      BACKGROUND_PAUSE,
+      new RegExp(
+        CLAUSE +
+          IN_CLAUSE(String.raw`\b(?:every|all|any) other\b`) +
+          IN_CLAUSE(String.raw`\bwait`),
+        "imu"
+      ),
+      CLEAR_OUT_AND_LOCKED_WAIT,
+      /\b(?:7|seven) days\b/iu,
+      /Ask every time/u,
+      /Keep going[^\n]*\b(?:Owners?|Admins?)\b|\b(?:Owners?|Admins?)\b[^\n]*Keep going/iu,
+    ],
+    requireSummary: {
+      cannot: [
+        ALWAYS_ASKS,
+        /"Create webhook"/u,
+        BACKGROUND_PAUSE,
+        CLEAR_OUT_AND_LOCKED_WAIT,
+        /Ask every time/u,
+      ],
+    },
+    slugs: ["ai-consultant/acquisity-agent/permissions"],
+  },
 ];
 
 const bySlug = new Map(
@@ -306,7 +421,15 @@ export const correctionNotes = (slug: string): string[] => {
  */
 export const correctionKeyInputs = (slug: string): string[] => {
   const c = bySlug.get(slug);
-  if (!(c?.note || c?.reject || c?.rejectSummary || c?.require)) {
+  if (
+    !(
+      c?.note ||
+      c?.reject ||
+      c?.rejectSummary ||
+      c?.require ||
+      c?.requireSummary
+    )
+  ) {
     return [];
   }
   return [
@@ -316,6 +439,11 @@ export const correctionKeyInputs = (slug: string): string[] => {
       require: (c.require ?? []).map(String),
       ...(c.rejectSummary && {
         rejectSummary: c.rejectSummary.map(String),
+      }),
+      ...(c.requireSummary && {
+        requireSummary: Object.entries(c.requireSummary).map(
+          ([part, patterns]) => [part, patterns.map(String)]
+        ),
       }),
     }),
   ];
@@ -380,4 +508,74 @@ export function refuseSummaryLines(limits: GuideLimits): {
     kept: { cannot: keep(limits.cannot), who: keep(limits.who) },
     refused,
   };
+}
+
+export interface SummaryOutcome {
+  /** Each article's summary lines, without the refused ones. */
+  kept: Map<string, GuideLimits>;
+  /** The refused lines and those citing no summarised article, for the run log. */
+  log: string[];
+  /** What the kept lines lack that an article's correction requires. */
+  missing: string[];
+  /** Articles whose kept lines lack a required fact: not stored, so the next run asks again. */
+  short: Set<string>;
+}
+
+/**
+ * A role and limit summary split by article, its lines refused by a
+ * correction dropped, and checked for the facts a correction requires. The
+ * generator asks again while `missing` has any, and keeps the last try.
+ */
+export function summaryOutcome(
+  text: string,
+  slugs: readonly string[]
+): SummaryOutcome {
+  const { dropped, limits } = splitGuideLimits(text, slugs);
+  const outcome: SummaryOutcome = {
+    kept: new Map(),
+    log: dropped.map(
+      (line) => `  summary line cites no summarised article: ${line}`
+    ),
+    missing: [],
+    short: new Set(),
+  };
+  for (const [slug, summary] of limits) {
+    const { kept, refused } = refuseSummaryLines(summary);
+    outcome.kept.set(slug, kept);
+    outcome.log.push(
+      ...refused.map(
+        (line) => `  summary line refused by a correction: ${line}`
+      )
+    );
+    const wanted = bySlug.get(slug)?.requireSummary ?? {};
+    for (const part of ["who", "cannot"] as const) {
+      const lines = kept[part].join("\n");
+      for (const pattern of wanted[part] ?? []) {
+        if (!pattern.test(lines)) {
+          outcome.missing.push(`${slug} summary ("${part}") lacks ${pattern}`);
+          outcome.short.add(slug);
+        }
+      }
+    }
+  }
+  return outcome;
+}
+
+/**
+ * The role and limit summary call's check: a summary that lacks a required
+ * fact is refused while tries are left, and the last try is kept.
+ */
+export function checkSummary(
+  text: string,
+  slugs: readonly string[],
+  last: boolean
+): SummaryOutcome {
+  if (!text.startsWith("## Who can do what")) {
+    throw new Error('summary does not start with "## Who can do what"');
+  }
+  const outcome = summaryOutcome(text, slugs);
+  if (outcome.missing.length && !last) {
+    throw new Error(`summary refused: ${outcome.missing.join("; ")}`);
+  }
+  return outcome;
 }
