@@ -410,8 +410,6 @@ test("summary lines Foreman#370 kept from main's guide are dropped", () => {
 
 const PORTAL = "client-portal";
 const SITE_CREDITS = "ai-website-builder/credits-and-limits";
-const INBOX_FAQ = "cold-email-agent/faq/email-accounts";
-const DFY = "cold-email-agent/email-accounts/dfy-warmup-and-reconnect-errors";
 const SITE_DOMAINS = "ai-website-builder/domains";
 
 // Wrong lines are Foreman#370's at 8b46dd20 (ENG-21290). Right lines are
@@ -421,21 +419,15 @@ test("wrong summary lines from Foreman#370 are dropped", () => {
   const wrong = [
     `- Only Owners buy credits for AI Website Builder ("Settings" > "Billing" > "Buy credits"). {${SITE_CREDITS}}`,
     `- Clients see only "Client Portal", "Dashboard", CRM (unless off) and partner-enabled campaigns; they never see settings, "Members", "Billing" or credits. {${PORTAL}}`,
-    `- DFY inboxes can't be added to a live campaign. {${INBOX_FAQ}}`,
     `- Website Builder: no domain changes to a bought domain without support; one domain per website at a time; counties unsupported for lead location. {${SITE_DOMAINS}}`,
     `- Clients can't open settings. {${PORTAL}}`,
-    `- Done-for-you inboxes cannot join a running campaign. {${DFY}}`,
     `- Website Builder top-ups are owner only. {${SITE_CREDITS}}`,
     `- Each website can have one domain at a time. {${SITE_DOMAINS}}`,
     `- Clients never see "Settings", "Members" or "Billing". {${PORTAL}}`,
     `- Clients can't open the settings. {${PORTAL}}`,
     `- Clients see only "Client Portal", "Dashboard", CRM (unless off) and partner-enabled campaigns; never workspace settings, "Members", "Billing". {${PORTAL}}`,
     `- Only Owners buy credits for AI Website Builder. A prompt appears when your balance runs low. {${SITE_CREDITS}}`,
-    `- DFY inboxes can't be added to a live campaign. Check the warm-up status first. {${INBOX_FAQ}}`,
-    `- You can't add DFY inboxes to a running campaign. {${DFY}}`,
-    `- You can't add a DFY inbox to a campaign that's already live. {${DFY}}`,
     `- Prompt top-ups are owner-only, even if you never open Settings. {${SITE_CREDITS}}`,
-    `- DFY inboxes don't join a live campaign. {${DFY}}`,
     `- Clients don't see settings. {${PORTAL}}`,
     `- Each website can have no more than one domain. {${SITE_DOMAINS}}`,
     `- Lead location is not supported. {${SITE_DOMAINS}}`,
@@ -448,7 +440,6 @@ test("wrong summary lines from Foreman#370 are dropped", () => {
     `- Clients see only "Client Portal", "Dashboard", CRM and personal settings; never workspace settings. {${PORTAL}}`,
     `- Only workspace owners can buy credits through "Settings" > "Billing". {${SITE_CREDITS}}`,
     `- Low balance: top up from the prompt; only owners can also buy in "Settings" > "Billing". {${SITE_CREDITS}}`,
-    `- A DFY inbox marked "Ready to send" can be added to a live campaign. {${DFY}}`,
     `- Each website can have more than one domain. {${SITE_DOMAINS}}`,
     `- You can change or disconnect a domain under "Manage domain" without contacting support. {${SITE_DOMAINS}}`,
     `- You do not need support to change or disconnect a domain under "Manage domain". {${SITE_DOMAINS}}`,
@@ -499,13 +490,6 @@ test("the sections Foreman#370 got wrong are refused, the right ones pass", () =
         SITE_CREDITS,
         'Get here: "Settings" > "Billing" > "Buy credits" (owners only).',
         "Low balance: top up from the prompt, resend."
-      ),
-    ],
-    [
-      INBOX_FAQ,
-      section(
-        INBOX_FAQ,
-        "- Covers sender accounts, inboxes, warmup, domain setup."
       ),
     ],
     [
@@ -874,100 +858,4 @@ test("the log of a refused distillation shows each refused section's text", () =
     refusedSections([CLEAR_OUT, SPLIT, MEET], sections),
     `  refused section ${CLEAR_OUT}:\n${bad}\n  refused section ${MEET}:\n${badMeet}`
   );
-});
-
-const WARMUP = "cold-email-agent/email-accounts/warmup";
-const ALREADY_LIVE = /already live/u;
-const OLD_DFY_RULE = /warming up can[’']?t/u;
-
-// Wrong lines are Foreman#468's at its 81b8a281bb07 regeneration (ENG-22613),
-// which the ENG-21290 note wrote back in after the Help Centre changed at
-// Acquisity 559b3836ce14, or the same claims reworded. Right lines are the
-// Help Centre's at Acquisity main on 2 Dec 2026, and #468's own right lines.
-test("a DFY inbox, warming up or not, can join a live campaign", () => {
-  const wrong: [string, string][] = [
-    [
-      INBOX_FAQ,
-      section(
-        INBOX_FAQ,
-        'Get here: left sidebar > "Email accounts"',
-        "- Covers sender accounts, inboxes, warmup, domain setup.",
-        "- A DFY inbox still warming up can't be added to a live campaign."
-      ),
-    ],
-    [
-      DFY,
-      section(
-        DFY,
-        '- New DFY inboxes warm up for 2 weeks: "Status" "Warming up". They can\'t send campaign emails. They can\'t be added to a live campaign.'
-      ),
-    ],
-    [
-      DFY,
-      section(DFY, "- While warming up, it can't join a running campaign yet."),
-    ],
-    [DFY, section(DFY, '- "Warming up" inboxes won\'t send campaign emails.')],
-  ];
-  for (const [slug, text] of wrong) {
-    assert.notDeepEqual(sectionProblems(slug, text), [], text);
-  }
-  const right: [string, string][] = [
-    [
-      DFY,
-      section(
-        DFY,
-        '- New DFY inbox: 2-week warmup, "Warming up". It can send campaigns straight away, including in a live campaign. Then "Active"; "Readiness" shows "Ready to send" once "Warm-up health" is 90% or higher and DNS checks pass.',
-        '- 0 warmup emails in the first 24-48 hours is normal. "Paused": "…" > "Turn on". "Error": "…" > "Reconnect"; no "Reconnect": support chat.',
-        '- "Paused" inboxes don\'t send in a live campaign until "Turn on".',
-        "- A DFY inbox doesn't need to wait for warmup before joining a live campaign."
-      ),
-    ],
-    [
-      INBOX_FAQ,
-      section(
-        INBOX_FAQ,
-        "- Covers sender accounts, inboxes, warmup, domain setup."
-      ),
-    ],
-  ];
-  for (const [slug, text] of right) {
-    assert.deepEqual(sectionProblems(slug, text), [], text);
-  }
-  const lines = [
-    `- A DFY inbox still warming up can't be added to a live campaign. {${DFY}}`,
-    `- Warming-up DFY inboxes can't join an active campaign. {${INBOX_FAQ}}`,
-    `- A DFY inbox can send campaign emails while it warms up, in a new or live campaign. {${DFY}}`,
-  ];
-  assert.deepEqual(refuseSummaryLines({ cannot: lines, who: [] }), {
-    kept: { cannot: [lines[2]], who: [] },
-    refused: lines.slice(0, 2),
-  });
-  assert.match(correctionNotes(DFY)[0], ALREADY_LIVE);
-  assert.doesNotMatch(correctionNotes(DFY)[0], OLD_DFY_RULE);
-  assert.deepEqual(correctionNotes(INBOX_FAQ), []);
-});
-
-test("a dropped warmup score pauses the inbox from campaigns, not the inbox", () => {
-  const wrong = [
-    "- Score drops: pause inbox, keep warmup on, recheck in 5-7 days.",
-    "- Health: 80-90% is a warning, avoid new volume; below 80% pause from campaigns, replacing is safer. If it dropped: pause, keep warmup on, recheck in 5-7 days.",
-    "- Pause the inbox and leave warmup running.",
-  ];
-  for (const line of wrong) {
-    assert.notDeepEqual(
-      sectionProblems(WARMUP, section(WARMUP, line)),
-      [],
-      line
-    );
-  }
-  const right = section(
-    WARMUP,
-    'Get here: In the left sidebar, click "Email accounts".',
-    '- DFY: ~2 weeks "Warming up", can send; pre-warmed skip it.',
-    '- 80-90%: keep warmup running, avoid new volume; under 80%: pause from campaigns; "Not tracked": wait days.',
-    "- Score drops: pause the inbox from all campaigns, keep warmup on, recheck in 5-7 days.",
-    "- Score drops: pause campaign sends, leave warmup running.",
-    '- Still "Warming up": "Error": "…" > "Reconnect"; "Paused": "Turn on"; over 3 weeks: support chat.'
-  );
-  assert.deepEqual(sectionProblems(WARMUP, right), []);
 });

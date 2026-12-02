@@ -132,7 +132,10 @@ test("Agent Permissions keeps the always-asks list and Keep going exceptions", (
     [" to the AI SDR", ""],
     ['"Create webhook"', "a click"],
     ["a background job asked to pause a campaign", "asked"],
-    ["Every other ask still waits for you.", ""],
+    [
+      "only when a background job asked to pause a campaign. Every other ask still waits for you.",
+      "when a background job asked to pause a campaign.",
+    ],
     ["and locked actions still wait", ""],
     ["older than 7 days, or ", ""],
     ['"Ask every time"', "strict mode"],
@@ -142,6 +145,33 @@ test("Agent Permissions keeps the always-asks list and Keep going exceptions", (
     const text = right.replace(from, to);
     assert.notEqual(text, right, from);
     assert.equal(sectionProblems(PERMISSIONS, text).length, 1, from);
+  }
+});
+
+// The three sections run 46981675804 refused on main 5155aa5 (ENG-22613): each
+// says the Help Centre's facts, so none may stop a regeneration.
+test("Agent Permissions sections run 46981675804 refused now pass", () => {
+  const sections = [
+    [
+      '- On every preset, always asks first: guest-invite meetings, own-mailbox email, bug reports, AI SDR lead-question answers; new webhooks wait for "Create webhook".',
+      '- "Keep going if I\'m busy" (Owners, Admins): after a day, Acquisity Agent proceeds only on background-job campaign pauses, others wait; Cold Email Agent proceeds, except clearing old leads and locked actions; never after 7 days or "Ask every time".',
+    ],
+    [
+      '- Always asks first, on every preset: guest-invite meeting, email from your own mailbox, bug report, answer to a lead\'s AI SDR question; new webhook waits for "Create webhook".',
+      '- "Keep going if I\'m busy" (Owners, Admins): after a day Acquisity Agent proceeds only on background pause-campaign asks, Cold Email Agent proceeds except clearing old leads and locked actions; never over 7 days old or "Ask every time".',
+    ],
+    [
+      '- Every preset ("Ask me first", "Co-pilot", "Autopilot") still asks first for a guest meeting, an email from your mailbox, a bug report and an answer to a lead\'s AI SDR question; webhooks wait for "Create webhook".',
+      '- "Keep going if I\'m busy" (Owners, Admins): after a day, the Acquisity Agent proceeds only on a background job\'s pause-campaign ask; the Cold Email Agent proceeds except clearing old leads and locked actions; never after 7 days or on "Ask every time".',
+    ],
+  ];
+  for (const lines of sections) {
+    const text = section(
+      PERMISSIONS,
+      'Get here: "Settings" > "Agent permissions".',
+      ...lines
+    );
+    assert.deepEqual(sectionProblems(PERMISSIONS, text), [], text);
   }
 });
 
