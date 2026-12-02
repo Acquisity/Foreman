@@ -102,8 +102,7 @@ const AGENT_ACCESS = [
   new RegExp(
     CLAUSE +
       IN_CLAUSE(String.raw`\bClients?\b`) +
-      IN_CLAUSE(String.raw`\bonly\b`) +
-      IN_CLAUSE(String.raw`\b(?:own chats|their own)\b`) +
+      IN_CLAUSE(String.raw`\bonly (?:their |its )?own\b`) +
       IN_CLAUSE(String.raw`\bshar`),
     "imu"
   ),
@@ -129,18 +128,20 @@ const AGENT_ACCESS = [
  * Autopilot never asking at all. Never asking before or to do one step is
  * true, unless the step is one that always asks.
  */
+const NEVER_ASKS = String.raw`\bnever (?:asks|pauses|waits|checks)\b`;
+const ALWAYS_ASKED = String.raw`\b(?:guests?|mailbox|bug|SDR|webhooks?)\b`;
 const AUTOPILOT_NEVER_ASKS = new RegExp(
   CLAUSE +
     IN_CLAUSE("Autopilot") +
     IN_CLAUSE(
-      String.raw`\b(?:asks nothing|never (?:asks|pauses|waits|checks)\b(?![^.;\n]*\b(?:before|to)\b(?![^.;\n]*\b(?:guests?|mailbox|bug|SDR|webhooks?)\b)))`
+      String.raw`(?:\basks nothing\b|${NEVER_ASKS}(?![^.;\n]*\b(?:before|to)\b)|${NEVER_ASKS}(?=[^.;\n]*${ALWAYS_ASKED}))`
     ),
   "imu"
 );
 
-/** The always-asks list, on one line or a line and the list under it. */
+/** The always-asks list, on one line or a line and the list under it; the AI SDR item is a lead's question. */
 const ALWAYS_ASKS =
-  /\balways asks?\b(?=[\s\S]{0,300}\bguest)(?=[\s\S]{0,300}\bown mailbox\b)(?=[\s\S]{0,300}\bbug reports?\b)(?=[\s\S]{0,300}\bAI SDR\b)/iu;
+  /\balways asks?\b(?=[\s\S]{0,300}\bguest)(?=[\s\S]{0,300}\bown mailbox\b)(?=[\s\S]{0,300}\bbug reports?\b)(?=[\s\S]{0,300}\b(?:leads?|questions?)\b[^\n]{0,40}\bAI SDR\b)/iu;
 /** The Acquisity Agent's one Keep going case: a background job's ask to pause. */
 const BACKGROUND_PAUSE = new RegExp(
   CLAUSE +
@@ -156,9 +157,12 @@ const CLEAR_OUT_AND_LOCKED_WAIT = new RegExp(
     IN_CLAUSE(String.raw`\bwait`),
   "imu"
 );
-/** A line saying Keep going goes ahead, naming none of its exceptions. */
+/**
+ * A line saying Keep going goes ahead, naming none of its exceptions on that
+ * line or the next, where a section may put them (Help Centre permissions.mdx).
+ */
 const KEEP_GOING_UNSCOPED =
-  /^(?=[^{\n]*Keep going)(?=[^{\n]*(?<!(?:\bnever|\bnot|n['’]t)\s(?:\w+\s)?)\b(?:proceeds?|goes ahead|go ahead|acts? on (?:an? |the |any )?asks?)\b)(?![^{\n]*(?:\bpaus|\bbackground\b|\bclear(?:s|ing)? out\b|\blocked\b))/imu;
+  /^(?=[^{\n]*Keep going)(?=[^{\n]*(?<!(?:\bnever|\bnot|n['’]t)\s(?:\w+\s)?)\b(?:proceeds?|goes ahead|go ahead|acts? on (?:an? |the |any )?asks?)\b)(?![^{\n]*(?:\n[^{\n]*)?(?:\bpaus|\bbackground\b|\bclear(?:s|ing)? out\b|\blocked\b))/imu;
 
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   {
@@ -388,7 +392,13 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
       /Keep going[^\n]*\b(?:Owners?|Admins?)\b|\b(?:Owners?|Admins?)\b[^\n]*Keep going/iu,
     ],
     requireSummary: {
-      cannot: [ALWAYS_ASKS, BACKGROUND_PAUSE, CLEAR_OUT_AND_LOCKED_WAIT],
+      cannot: [
+        ALWAYS_ASKS,
+        /"Create webhook"/u,
+        BACKGROUND_PAUSE,
+        CLEAR_OUT_AND_LOCKED_WAIT,
+        /Ask every time/u,
+      ],
     },
     slugs: ["ai-consultant/acquisity-agent/permissions"],
   },

@@ -52,6 +52,10 @@ test("an access line with the right nouns but no restriction is refused", () => 
   const nearMisses: [number, string][] = [
     [1, "- Clients see only their own chats."],
     [1, "- Clients can see their own chats and chats shared with the team."],
+    [
+      1,
+      "- Clients see their own chats and only the chats shared with the team.",
+    ],
     [2, "- It only checks your role when opening another workspace."],
     [3, "- Members can only ask about CRM records."],
     [2, "- Workspace Owners can change roles."],
@@ -141,6 +145,22 @@ test("Agent Permissions keeps the always-asks list and Keep going exceptions", (
   }
 });
 
+test("a Keep going bullet whose exceptions follow on the next bullet passes, as the Help Centre writes it", () => {
+  const right = section(PERMISSIONS, ...PERMISSIONS_RIGHT);
+  const twoBullets = [
+    "- With \"Keep going if I'm busy\" on, a Cold Email Agent ask you don't answer within a day goes ahead on any preset, launches included.",
+    "- Asks to clear out old leads and locked actions still wait for you.",
+  ].join("\n");
+  assert.deepEqual(sectionProblems(PERMISSIONS, `${right}\n${twoBullets}`), []);
+  assert.match(
+    sectionProblems(
+      PERMISSIONS,
+      `${right}\n- "Keep going if I'm busy": proceeds after a day.\n- Clients can't see it.`
+    ).join(),
+    MATCHES
+  );
+});
+
 test("Autopilot never asking is refused, and never asking before a scoped step is not", () => {
   const right = section(PERMISSIONS, ...PERMISSIONS_RIGHT);
   for (const line of [
@@ -148,6 +168,7 @@ test("Autopilot never asking is refused, and never asking before a scoped step i
     "- On Autopilot the agent never pauses for approval.",
     '- "Autopilot" (never asks).',
     '- On "Autopilot" it never asks before inviting a guest.',
+    '- On "Autopilot" it never asks before inviting a guest to a meeting.',
     '- "Keep going if I\'m busy": proceeds after a day, never after 7 days.',
   ]) {
     assert.match(
@@ -199,10 +220,10 @@ test("Keep going summary lines must name their exceptions when they say it goes 
     outcome.log,
     bad.map((line) => `  summary line refused by a correction: ${line}`)
   );
-  assert.equal(outcome.missing.length, 1);
+  assert.equal(outcome.missing.length, 2);
   assert.match(outcome.missing[0], ALWAYS_ASKS);
   const empty = summaryOutcome(summary([], []), [PERMISSIONS]);
-  assert.equal(empty.missing.length, 3);
+  assert.equal(empty.missing.length, 5);
   assert.deepEqual([...empty.short], [PERMISSIONS]);
   const kept = summaryOutcome(
     summary(
@@ -212,6 +233,7 @@ test("Keep going summary lines must name their exceptions when they say it goes 
         cite(
           "- On every setting the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a lead's question to the AI SDR."
         ),
+        cite('- A new webhook waits for "Create webhook".'),
       ]
     ),
     [PERMISSIONS]
