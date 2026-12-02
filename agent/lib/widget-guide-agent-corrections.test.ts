@@ -3,8 +3,8 @@ import { test } from "node:test";
 import { checkedGuideCall } from "./widget-guide-cache.js";
 import {
   checkSummary,
+  correctionWords,
   refuseSummaryLines,
-  retryWords,
   sectionProblems,
   summaryOutcome,
 } from "./widget-guide-corrections.js";
@@ -14,6 +14,7 @@ const PERMISSIONS = "ai-consultant/acquisity-agent/permissions";
 const MATCHES = /matches/u;
 const ALWAYS_ASKS = /always asks/u;
 const NOT_HEADED = /does not start/u;
+const WHITESPACE = /\s+/u;
 
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
@@ -360,11 +361,11 @@ test("the Help Centre's own background-pause wording passes", () => {
   }
 });
 
-// Run 46987590156 asked Foreman#468's Agent Permissions retry for 62 words
-// (main's section was 46), and each try that fit dropped main's tabs and
-// presets or a fact ENG-22458 requires (ENG-22623). These lines are that run's
-// tries and run 46981675804's Keep going line, put together.
-test("a corrected article's retry has room for main's facts and the correction's", () => {
+// Runs 46987590156 and 46989237174 asked for 62 Agent Permissions words (its
+// label floor; main's section was 46), and each try that fit dropped main's
+// tabs and presets or a fact ENG-22458 requires (ENG-22623). These lines are
+// run 46987590156's tries and run 46981675804's Keep going line, put together.
+test("a corrected article has room for main's facts and the correction's", () => {
   const both = [
     '- "Ask me first": asks before changes. "Co-pilot" (default): asks before credits, deletes. "Autopilot": acts freely.',
     '- Any preset always asks: guest meetings, own-mailbox email, bug reports, AI SDR lead answers; new webhook waits for "Create webhook".',
@@ -376,7 +377,45 @@ test("a corrected article's retry has room for main's facts and the correction's
     sectionProblems(PERMISSIONS, section(PERMISSIONS, ...both)),
     []
   );
-  const words = both.join(" ").split(/\s+/u).length;
-  assert.ok(retryWords(PERMISSIONS, 46) >= words, `${words} words`);
-  assert.equal(retryWords("crm/deals", 46), 46);
+  const words = both.join(" ").split(WHITESPACE).length;
+  assert.ok(46 + correctionWords(PERMISSIONS) >= words, `${words} words`);
+  assert.equal(correctionWords("crm/deals"), 0);
+});
+
+// Run 46989237174's second try, word for word: right but for the Keep going
+// line naming no role (ENG-22623).
+const RUN_46989237174 = [
+  '- Cannot skip asking, any preset: guest meetings, own-mailbox emails, bug reports, AI SDR lead answers; new webhook needs "Create webhook".',
+  '- "Keep going if I\'m busy": after a day, Acquisity Agent continues only background pause-campaign asks; Cold Email Agent continues except old-lead clearing, locked actions; never past 7 days or "Ask every time".',
+];
+
+test('"cannot skip asking" and "old-lead clearing" pass, and their opposites are refused', () => {
+  const [list, keepGoing] = RUN_46989237174;
+  const withRole = keepGoing.replace('busy"', 'busy" (Owners, Admins)');
+  const right = section(PERMISSIONS, list, withRole);
+  assert.deepEqual(sectionProblems(PERMISSIONS, right), []);
+  assert.deepEqual(
+    sectionProblems(
+      PERMISSIONS,
+      section(
+        PERMISSIONS,
+        '- What Acquisity cannot do: skip asking, on any preset, before guest meetings, own-mailbox email, bug reports, answers to AI SDR lead questions; new webhook waits for "Create webhook".',
+        withRole
+      )
+    ),
+    []
+  );
+  assert.equal(
+    sectionProblems(PERMISSIONS, section(PERMISSIONS, ...RUN_46989237174))
+      .length,
+    1
+  );
+  for (const [from, to] of [
+    ["Cannot skip asking", "Can skip asking"],
+    ["except old-lead clearing", "and old-lead clearing"],
+  ]) {
+    const text = right.replace(from, to);
+    assert.notEqual(text, right, from);
+    assert.equal(sectionProblems(PERMISSIONS, text).length, 1, from);
+  }
 });

@@ -50,6 +50,7 @@ import {
   correctionKeyInputs,
   correctionNotes,
   correctionPath,
+  correctionWords,
   refusedSections,
   summaryOutcome,
 } from "../agent/lib/widget-guide-corrections.js";
@@ -556,7 +557,8 @@ const previousNote = (slug: string, main?: MainReference) =>
  * and enough for every numbered step and every bold UI label it names, so a
  * how-to or settings page keeps its steps and settings (ENG-20601), and never
  * less than main's section when it is distilled again for losing ground
- * against it (ENG-21319).
+ * against it (ENG-21319), plus room for the facts its correction requires
+ * (ENG-22623).
  */
 const allowance = (a: Article, main?: MainReference) =>
   Math.max(
@@ -565,7 +567,7 @@ const allowance = (a: Article, main?: MainReference) =>
     numberedSteps(a.text) * WORDS_PER_STEP,
     new Set(a.text.match(BOLD_LABEL)).size * WORDS_PER_LABEL,
     main?.words ?? 0
-  );
+  ) + correctionWords(a.slug);
 
 const DISTILL_MAX_TOKENS = 32_000;
 const distillPrompts = (batch: Article[], main?: MainReference) => ({
