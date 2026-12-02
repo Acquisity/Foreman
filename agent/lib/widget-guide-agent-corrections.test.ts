@@ -132,10 +132,6 @@ test("Agent Permissions keeps the always-asks list and Keep going exceptions", (
     [" to the AI SDR", ""],
     ['"Create webhook"', "a click"],
     ["a background job asked to pause a campaign", "asked"],
-    [
-      "only when a background job asked to pause a campaign. Every other ask still waits for you.",
-      "when a background job asked to pause a campaign.",
-    ],
     ["and locked actions still wait", ""],
     ["older than 7 days, or ", ""],
     ['"Ask every time"', "strict mode"],
@@ -145,59 +141,6 @@ test("Agent Permissions keeps the always-asks list and Keep going exceptions", (
     const text = right.replace(from, to);
     assert.notEqual(text, right, from);
     assert.equal(sectionProblems(PERMISSIONS, text).length, 1, from);
-  }
-});
-
-// The three sections run 46981675804 refused on main 5155aa5 (ENG-22613): each
-// says the Help Centre's facts, so none may stop a regeneration.
-test("Agent Permissions sections run 46981675804 refused now pass", () => {
-  const sections = [
-    [
-      '- On every preset, always asks first: guest-invite meetings, own-mailbox email, bug reports, AI SDR lead-question answers; new webhooks wait for "Create webhook".',
-      '- "Keep going if I\'m busy" (Owners, Admins): after a day, Acquisity Agent proceeds only on background-job campaign pauses, others wait; Cold Email Agent proceeds, except clearing old leads and locked actions; never after 7 days or "Ask every time".',
-    ],
-    [
-      '- Always asks first, on every preset: guest-invite meeting, email from your own mailbox, bug report, answer to a lead\'s AI SDR question; new webhook waits for "Create webhook".',
-      '- "Keep going if I\'m busy" (Owners, Admins): after a day Acquisity Agent proceeds only on background pause-campaign asks, Cold Email Agent proceeds except clearing old leads and locked actions; never over 7 days old or "Ask every time".',
-    ],
-    [
-      '- Every preset ("Ask me first", "Co-pilot", "Autopilot") still asks first for a guest meeting, an email from your mailbox, a bug report and an answer to a lead\'s AI SDR question; webhooks wait for "Create webhook".',
-      '- "Keep going if I\'m busy" (Owners, Admins): after a day, the Acquisity Agent proceeds only on a background job\'s pause-campaign ask; the Cold Email Agent proceeds except clearing old leads and locked actions; never after 7 days or on "Ask every time".',
-    ],
-  ];
-  for (const lines of sections) {
-    const text = section(
-      PERMISSIONS,
-      'Get here: "Settings" > "Agent permissions".',
-      ...lines
-    );
-    assert.deepEqual(sectionProblems(PERMISSIONS, text), [], text);
-  }
-});
-
-test("Keep going exceptions turned around are still refused", () => {
-  const right = section(PERMISSIONS, ...PERMISSIONS_RIGHT);
-  for (const [from, to] of [
-    [
-      "goes ahead after a day only when a background job asked to pause a campaign. Every other ask still waits for you.",
-      "goes ahead on background-job campaign pauses and resumes, only when Keep going is on.",
-    ],
-    [
-      "goes ahead after a day, but asks to clear out old leads and locked actions still wait.",
-      'goes ahead when clearing old leads and doing locked actions, except on "Ask every time".',
-    ],
-    [
-      "goes ahead after a day only when a background job asked to pause a campaign. Every other ask still waits for you.",
-      "goes ahead after a day only on background-job campaign pauses and resumes.",
-    ],
-    [
-      "goes ahead after a day, but asks to clear out old leads and locked actions still wait.",
-      "goes ahead after a day except when clearing old leads, but goes ahead on locked actions.",
-    ],
-  ]) {
-    const text = right.replace(from, to);
-    assert.notEqual(text, right, from);
-    assert.notDeepEqual(sectionProblems(PERMISSIONS, text), [], to);
   }
 });
 
@@ -279,7 +222,7 @@ test("Keep going summary lines must name their exceptions when they say it goes 
   assert.equal(outcome.missing.length, 2);
   assert.match(outcome.missing[0], ALWAYS_ASKS);
   const empty = summaryOutcome(summary([], []), [PERMISSIONS]);
-  assert.equal(empty.missing.length, 5);
+  assert.equal(empty.missing.length, 6);
   assert.deepEqual([...empty.short], [PERMISSIONS]);
   const kept = summaryOutcome(
     summary(
@@ -320,4 +263,98 @@ test("a summary missing a required fact is asked again, and the last try is kept
   assert.equal(outcomes[0].missing.length, 1);
   assert.deepEqual([...outcomes[0].short], [AGENT]);
   await assert.rejects(run(["Who can do what"]), NOT_HEADED);
+});
+
+// The three sections the widget-guide run 46981675804 wrote at Acquisity
+// ee426fb3654c. Each is right, and refusing all three stopped the run.
+const RUN_46981675804 = [
+  [
+    '- On every preset, always asks first: guest-invite meetings, own-mailbox email, bug reports, AI SDR lead-question answers; new webhooks wait for "Create webhook".',
+    '- "Keep going if I\'m busy" (Owners, Admins): after a day, Acquisity Agent proceeds only on background-job campaign pauses, others wait; Cold Email Agent proceeds, except clearing old leads and locked actions; never after 7 days or "Ask every time".',
+  ],
+  [
+    '- Always asks first, on every preset: guest-invite meeting, email from your own mailbox, bug report, answer to a lead\'s AI SDR question; new webhook waits for "Create webhook".',
+    '- "Keep going if I\'m busy" (Owners, Admins): after a day Acquisity Agent proceeds only on background pause-campaign asks, Cold Email Agent proceeds except clearing old leads and locked actions; never over 7 days old or "Ask every time".',
+  ],
+  [
+    '- Every preset ("Ask me first", "Co-pilot", "Autopilot") still asks first for a guest meeting, an email from your mailbox, a bug report and an answer to a lead\'s AI SDR question; webhooks wait for "Create webhook".',
+    '- "Keep going if I\'m busy" (Owners, Admins): after a day, the Acquisity Agent proceeds only on a background job\'s pause-campaign ask; the Cold Email Agent proceeds except clearing old leads and locked actions; never after 7 days or on "Ask every time".',
+  ],
+];
+
+test("compressed but right Agent Permissions sections from a real run pass", () => {
+  for (const lines of RUN_46981675804) {
+    const text = section(
+      PERMISSIONS,
+      'Get here: "Settings" > "Agent permissions".',
+      ...lines
+    );
+    assert.deepEqual(sectionProblems(PERMISSIONS, text), [], lines[0]);
+  }
+});
+
+test("compressed wordings that say the opposite are refused", () => {
+  const [list, keepGoing] = RUN_46981675804[0];
+  const wrong: [string, string][] = [
+    [
+      list.replace(
+        "On every preset, always asks first",
+        "Only Co-pilot asks first"
+      ),
+      keepGoing,
+    ],
+    [
+      list.replace(
+        "On every preset, always asks first",
+        "On Co-pilot it asks first"
+      ),
+      keepGoing,
+    ],
+    [
+      list.replace(
+        "On every preset, always asks first",
+        "Autopilot doesn't ask first"
+      ),
+      keepGoing,
+    ],
+    [list.replace("always asks first", "it doesn't ask first"), keepGoing],
+    [list, keepGoing.replace("except clearing", "including clearing")],
+    [
+      list,
+      keepGoing.replace(
+        "proceeds only on background-job campaign pauses, others wait",
+        "proceeds on any ask, background campaign pauses included"
+      ),
+    ],
+  ];
+  for (const lines of wrong) {
+    assert.notDeepEqual(lines, RUN_46981675804[0]);
+    assert.equal(
+      sectionProblems(PERMISSIONS, section(PERMISSIONS, ...lines)).length,
+      1,
+      lines.join("\n")
+    );
+  }
+});
+
+test("the Help Centre's own background-pause wording passes", () => {
+  const right = section(PERMISSIONS, ...PERMISSIONS_RIGHT);
+  for (const [from, to] of [
+    [
+      "goes ahead after a day only when a background job asked to pause a campaign. Every other ask still waits for you.",
+      "goes ahead after a day with no reply when a background job asked to pause a campaign.\n- Every other ask from a background job, such as resuming a campaign, replying to a lead or deleting anything, still waits for you.",
+    ],
+    [
+      "only when a background job asked to pause a campaign",
+      "only on background campaign pauses, not on resumes",
+    ],
+    [
+      "only when a background job asked to pause a campaign. Every other ask still waits for you.",
+      "with no reply when a background job asked to pause a campaign. Otherwise, wait for approval.",
+    ],
+  ]) {
+    const text = right.replace(from, to);
+    assert.notEqual(text, right, from);
+    assert.deepEqual(sectionProblems(PERMISSIONS, text), [], to);
+  }
 });
