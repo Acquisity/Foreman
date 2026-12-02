@@ -155,7 +155,7 @@ const BACKGROUND_PAUSE = new RegExp(
  */
 const OTHERS_WAIT = new RegExp(
   CLAUSE +
-    `(?:${IN_CLAUSE(String.raw`\b(?:(?:every|all|any) other|others)\b`)}${IN_CLAUSE(String.raw`\bwait`)}|${IN_CLAUSE(String.raw`\bonly\b[^.;\n]*\bbackground\b`)}${IN_CLAUSE(String.raw`\bpaus`)})`,
+    `(?:${IN_CLAUSE(String.raw`\b(?:(?:every|all|any) other|others)\b`)}${IN_CLAUSE(String.raw`\bwait`)}|${IN_CLAUSE(String.raw`\bonly\b[^.;\n]*\bbackground\b`)}${IN_CLAUSE(String.raw`\bpaus`)}${String.raw`(?![^.;\n]*\bresum)`})`,
   "imu"
 );
 /** The Cold Email Agent's Keep going exceptions. */
@@ -163,7 +163,9 @@ const CLEAR_OUT_AND_LOCKED_WAIT = new RegExp(
   CLAUSE +
     IN_CLAUSE(String.raw`\bclear(?:s|ing)?(?: out)? old leads\b`) +
     IN_CLAUSE(String.raw`\blocked\b`) +
-    IN_CLAUSE(String.raw`(?:\bwait|\bexcept\b[^.;\n]*\bclear)`),
+    IN_CLAUSE(
+      String.raw`(?:\bwait|\bexcept\b(?:(?!\b(?:goes ahead|go ahead|proceeds?|but)\b)[^.;\n])*\bclear(?:(?!\b(?:goes ahead|go ahead|proceeds?|but)\b)[^.;\n])*\blocked\b)`
+    ),
   "imu"
 );
 /**
@@ -176,18 +178,31 @@ const KEEP_GOING_UNSCOPED =
 /**
  * A done-for-you inbox said to be kept out of a live campaign, campaign
  * sending or launch, which the Help Centre says it can join while it warms up
- * (ENG-22613), in a clause not about another status. "They" or "it" counts.
+ * (ENG-22613), unless a paused or other status comes first. "They" or "it" counts
+ * in a clause about no other status.
  */
 const DFY_WORDS = String.raw`\b(?:DFY|done-for-you|warming[- ]up)\b`;
-const DFY_SUBJECT = String.raw`(?![^.;\n]*\b(?:paus|error|verif|unknown|disconnect))(?:${IN_CLAUSE(DFY_WORDS)}|${IN_CLAUSE(String.raw`\b(?:they|it)\b`)})`;
+const OTHER_STATUS = String.raw`\b(?:paus|error|verif|unknown|disconnect)`;
 const KEPT_OUT = String.raw`\b(?:can[’']?t|cannot|can not|unable|not able|aren[’']?t|isn[’']?t|won[’']?t|never|not allowed|do not|does not|don[’']?t|doesn[’']?t)\b(?!\s+(?:need|have to|wait|prevent|stop|block|only|just)\b)[^.;,\n]*(?:\b(?:live|running|active|launched) campaigns?\b|\bcampaigns? (?:that[’']?s|that is|that are) (?:already )?(?:live|running)\b|\bsend (?:any )?campaign|\blaunch)`;
 const DFY_KEPT_OUT = [
-  new RegExp(CLAUSE + DFY_SUBJECT + IN_CLAUSE(KEPT_OUT), "imu"),
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE(DFY_WORDS) +
+      String.raw`(?=(?:(?!${OTHER_STATUS})[^.;\n])*?${KEPT_OUT})`,
+    "imu"
+  ),
+  new RegExp(
+    CLAUSE +
+      String.raw`(?![^.;\n]*${OTHER_STATUS})` +
+      IN_CLAUSE(String.raw`\b(?:they|it)\b`) +
+      IN_CLAUSE(KEPT_OUT),
+    "imu"
+  ),
   new RegExp(
     CLAUSE +
       IN_CLAUSE(DFY_WORDS) +
       IN_CLAUSE(
-        String.raw`(?:\blaunch(?:es|ing)? (?:is |are )?blocked\b|\bblock(?:s|ed)? (?:the )?launch)`
+        String.raw`(?:\blaunch(?:es|ing)? (?:is |are )?blocked\b|(?<!(?:\bnot|\bnever|n[’']t)\s)\bblock(?:s|ed)? (?:the )?launch)`
       ),
     "imu"
   ),
@@ -198,8 +213,8 @@ const DFY_KEPT_OUT = [
  * to pause it from campaigns and leave warmup running (ENG-22613).
  */
 const PAUSE_INBOX_ITSELF = [
-  /(?<!\b(?:not|never|n[’']t)\s)\bpause (?:the |this |that |those |these |your )?(?:inbox(?:es)?|it|them)\b(?!\s+(?:\w+\s+){0,2}(?:from|in)\s+(?:all\s+|every\s+|its\s+|their\s+|the\s+)?campaigns?\b)/iu,
-  /(?<!\b(?:not|never|n[’']t)\s)\bpause\b(?!\s+(?:\w+\s+){0,3}(?:from|in)\s+(?:all\s+|every\s+|its\s+|their\s+|the\s+)?campaigns?\b|\s+(?:campaign|sending|sends)\b)[^.;{\n]*\b(?:keep|leave)\b[^.;{\n]*\bwarm-?up\b/iu,
+  /(?<!(?:\bnot|\bnever|n[’']t)\s)\bpause (?:the |this |that |those |these |your )?(?:inbox(?:es)?|it|them)\b(?!\s+(?:\w+\s+){0,2}(?:from|in)\s+(?:all\s+|every\s+|its\s+|their\s+|the\s+)?campaigns?\b)/iu,
+  /(?<!(?:\bnot|\bnever|n[’']t)\s)\bpause\b(?!\s+(?:\w+\s+){0,3}(?:from|in)\s+(?:all\s+|every\s+|its\s+|their\s+|the\s+)?campaigns?\b|\s+(?:campaigns?|sending|sends)\b)[^.;{\n]*\b(?:keep|leave)\b[^.;{\n]*\bwarm-?up\b/iu,
 ];
 
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
