@@ -46,6 +46,7 @@ import {
 } from "../agent/lib/widget-guide-cache.js";
 import {
   batchProblems,
+  checkSummary,
   correctionKeyInputs,
   correctionNotes,
   correctionPath,
@@ -898,13 +899,7 @@ if (stale.length) {
         false
       ),
     (text, last) => {
-      if (!text.startsWith("## Who can do what")) {
-        throw new Error('summary does not start with "## Who can do what"');
-      }
-      outcome = summaryOutcome(text, stale);
-      if (outcome.missing.length && !last) {
-        throw new Error(`summary refused: ${outcome.missing.join("; ")}`);
-      }
+      outcome = checkSummary(text, stale, last);
       return text;
     }
   );
@@ -925,7 +920,8 @@ for (const article of available) {
     cache.set(articleKey(article), distilled.get(article.slug) ?? "");
   }
 }
-for (const slug of slugs) {
+// A summary kept short of a required fact is asked for again next run.
+for (const slug of slugs.filter((s) => !outcome.short.has(s))) {
   cache.set(limitsKey(slug), JSON.stringify(summarised.get(slug)));
 }
 // Only a section still behind main is retried next run, with this same call.

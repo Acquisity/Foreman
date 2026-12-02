@@ -95,12 +95,14 @@ const TOO_LITTLE_SPACE = String.raw`(?:\b(?:under|below|fewer than|less than)\s+
 /** Limited to too little space, as Foreman#374 said of "Clear out old leads". */
 const ONLY_LOW_SPACE = String.raw`[^.;\n]*(?<!\bnot )\bonly (?:(?:when|if|once|while|with)\b[^.;\n]{0,40}?)?${TOO_LITTLE_SPACE}`;
 
+const SEES = String.raw`\b(?:sees?|shows?)\b`;
 /** Who may chat with the Acquisity Agent and what it sees, from its "Who Has It" and "Good to Know". */
 const AGENT_ACCESS = [
   /\b(?:everyone|all (?:members|users|roles|team members)|anyone)\b[^.;\n]*\bchat/iu,
   new RegExp(
     CLAUSE +
       IN_CLAUSE(String.raw`\bClients?\b`) +
+      IN_CLAUSE(String.raw`\bonly\b`) +
       IN_CLAUSE(String.raw`\b(?:own chats|their own)\b`) +
       IN_CLAUSE(String.raw`\bshar`),
     "imu"
@@ -108,6 +110,7 @@ const AGENT_ACCESS = [
   new RegExp(
     CLAUSE +
       IN_CLAUSE(String.raw`\bonly\b`) +
+      IN_CLAUSE(SEES) +
       IN_CLAUSE(String.raw`\bworkspace\b`) +
       IN_CLAUSE(String.raw`\broles?\b`),
     "imu"
@@ -116,22 +119,28 @@ const AGENT_ACCESS = [
     CLAUSE +
       IN_CLAUSE(String.raw`\bMembers?\b`) +
       IN_CLAUSE(String.raw`\bonly\b`) +
+      IN_CLAUSE(SEES) +
       IN_CLAUSE(String.raw`\bCRM\b`),
     "imu"
   ),
 ];
 
-/** Autopilot never asking at all; "never asks before spending credits" is true. */
+/**
+ * Autopilot never asking at all. Never asking before or to do one step is
+ * true, unless the step is one that always asks.
+ */
 const AUTOPILOT_NEVER_ASKS = new RegExp(
   CLAUSE +
     IN_CLAUSE("Autopilot") +
     IN_CLAUSE(
-      String.raw`\b(?:asks nothing|never (?:asks|pauses|waits|checks)\b(?![^.;\n]*\bbefore\b))`
+      String.raw`\b(?:asks nothing|never (?:asks|pauses|waits|checks)\b(?![^.;\n]*\b(?:before|to)\b(?![^.;\n]*\b(?:guests?|mailbox|bug|SDR|webhooks?)\b)))`
     ),
   "imu"
 );
 
-const ALWAYS_ASKS_GUEST = /\balways asks?\b[^\n]*\bguest/iu;
+/** The always-asks list, on one line or a line and the list under it. */
+const ALWAYS_ASKS =
+  /\balways asks?\b(?=[\s\S]{0,300}\bguest)(?=[\s\S]{0,300}\bown mailbox\b)(?=[\s\S]{0,300}\bbug reports?\b)(?=[\s\S]{0,300}\bAI SDR\b)/iu;
 /** The Acquisity Agent's one Keep going case: a background job's ask to pause. */
 const BACKGROUND_PAUSE = new RegExp(
   CLAUSE +
@@ -139,6 +148,17 @@ const BACKGROUND_PAUSE = new RegExp(
     IN_CLAUSE(String.raw`\bpaus`),
   "imu"
 );
+/** The Cold Email Agent's Keep going exceptions. */
+const CLEAR_OUT_AND_LOCKED_WAIT = new RegExp(
+  CLAUSE +
+    IN_CLAUSE(String.raw`\bclear(?:s|ing)? out old leads\b`) +
+    IN_CLAUSE(String.raw`\blocked\b`) +
+    IN_CLAUSE(String.raw`\bwait`),
+  "imu"
+);
+/** A line saying Keep going goes ahead, naming none of its exceptions. */
+const KEEP_GOING_UNSCOPED =
+  /^(?=[^{\n]*Keep going)(?=[^{\n]*(?<!(?:\bnever|\bnot|n['’]t)\s(?:\w+\s)?)\b(?:proceeds?|goes ahead|go ahead|acts? on (?:an? |the |any )?asks?)\b)(?![^{\n]*(?:\bpaus|\bbackground\b|\bclear(?:s|ing)? out\b|\blocked\b))/imu;
 
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   {
@@ -351,15 +371,9 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   },
   {
     note: 'No preset skips everything: on every setting, "Ask me first", "Co-pilot" and "Autopilot" alike, the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a question a lead asked the AI SDR, and a new webhook waits for "Create webhook". Never write that Autopilot never asks. Keep that list, in the section and as a "What Acquisity cannot do" line. "Keep going if I\'m busy" (Owners and Admins change it): the Acquisity Agent goes ahead after a day only when a background job asked to pause a campaign, and every other ask still waits; the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait; it never acts on an ask older than 7 days, or when you\'re set to "Ask every time". Say these exceptions on any line about "Keep going if I\'m busy" going ahead.',
-    reject: [AUTOPILOT_NEVER_ASKS],
-    rejectSummary: [
-      /^(?=[^{\n]*Keep going)(?=[^{\n]*(?<!\b(?:never|not|n['’]t)\s(?:\w+\s)?)\b(?:proceeds?|goes ahead|go ahead|acts? on (?:an? |the |any )?asks?)\b)(?![^{\n]*(?:\bpaus|\bbackground\b|\bclear(?:s|ing)? out\b|\blocked\b))/imu,
-    ],
+    reject: [AUTOPILOT_NEVER_ASKS, KEEP_GOING_UNSCOPED],
     require: [
-      ALWAYS_ASKS_GUEST,
-      /\bown mailbox\b/iu,
-      /\bbug reports?\b/iu,
-      /\bAI SDR\b/u,
+      ALWAYS_ASKS,
       /"Create webhook"/u,
       BACKGROUND_PAUSE,
       new RegExp(
@@ -368,18 +382,14 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
           IN_CLAUSE(String.raw`\bwait`),
         "imu"
       ),
-      new RegExp(
-        CLAUSE +
-          IN_CLAUSE(String.raw`\bclear(?:s|ing)? out old leads\b`) +
-          IN_CLAUSE(String.raw`\blocked\b`) +
-          IN_CLAUSE(String.raw`\bwait`),
-        "imu"
-      ),
+      CLEAR_OUT_AND_LOCKED_WAIT,
       /\b(?:7|seven) days\b/iu,
       /Ask every time/u,
       /Keep going[^\n]*\b(?:Owners?|Admins?)\b|\b(?:Owners?|Admins?)\b[^\n]*Keep going/iu,
     ],
-    requireSummary: { cannot: [ALWAYS_ASKS_GUEST, BACKGROUND_PAUSE] },
+    requireSummary: {
+      cannot: [ALWAYS_ASKS, BACKGROUND_PAUSE, CLEAR_OUT_AND_LOCKED_WAIT],
+    },
     slugs: ["ai-consultant/acquisity-agent/permissions"],
   },
 ];
@@ -497,6 +507,8 @@ export interface SummaryOutcome {
   log: string[];
   /** What the kept lines lack that an article's correction requires. */
   missing: string[];
+  /** Articles whose kept lines lack a required fact: not stored, so the next run asks again. */
+  short: Set<string>;
 }
 
 /**
@@ -515,6 +527,7 @@ export function summaryOutcome(
       (line) => `  summary line cites no summarised article: ${line}`
     ),
     missing: [],
+    short: new Set(),
   };
   for (const [slug, summary] of limits) {
     const { kept, refused } = refuseSummaryLines(summary);
@@ -530,9 +543,29 @@ export function summaryOutcome(
       for (const pattern of wanted[part] ?? []) {
         if (!pattern.test(lines)) {
           outcome.missing.push(`${slug} summary ("${part}") lacks ${pattern}`);
+          outcome.short.add(slug);
         }
       }
     }
+  }
+  return outcome;
+}
+
+/**
+ * The role and limit summary call's check: a summary that lacks a required
+ * fact is refused while tries are left, and the last try is kept.
+ */
+export function checkSummary(
+  text: string,
+  slugs: readonly string[],
+  last: boolean
+): SummaryOutcome {
+  if (!text.startsWith("## Who can do what")) {
+    throw new Error('summary does not start with "## Who can do what"');
+  }
+  const outcome = summaryOutcome(text, slugs);
+  if (outcome.missing.length && !last) {
+    throw new Error(`summary refused: ${outcome.missing.join("; ")}`);
   }
   return outcome;
 }

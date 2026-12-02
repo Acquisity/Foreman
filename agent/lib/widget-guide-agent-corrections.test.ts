@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkedGuideCall } from "./widget-guide-cache.js";
 import {
+  checkSummary,
   refuseSummaryLines,
   sectionProblems,
   summaryOutcome,
@@ -11,6 +12,7 @@ const AGENT = "ai-consultant/acquisity-agent";
 const PERMISSIONS = "ai-consultant/acquisity-agent/permissions";
 const MATCHES = /matches/u;
 const ALWAYS_ASKS = /always asks/u;
+const NOT_HEADED = /does not start/u;
 
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
@@ -49,6 +51,9 @@ test("the Acquisity Agent section keeps who can chat and what it sees", () => {
 test("an access line with the right nouns but no restriction is refused", () => {
   const nearMisses: [number, string][] = [
     [1, "- Clients see only their own chats."],
+    [1, "- Clients can see their own chats and chats shared with the team."],
+    [2, "- It only checks your role when opening another workspace."],
+    [3, "- Members can only ask about CRM records."],
     [2, "- Workspace Owners can change roles."],
     [3, "- Members can ask about CRM records."],
   ];
@@ -112,7 +117,7 @@ test("Agent Permissions keeps the always-asks list and Keep going exceptions", (
   );
   const problems = sectionProblems(PERMISSIONS, wrong);
   assert.match(problems[0], MATCHES);
-  assert.equal(problems.length, 10);
+  assert.equal(problems.length, 9);
 
   const right = section(PERMISSIONS, ...PERMISSIONS_RIGHT);
   assert.deepEqual(sectionProblems(PERMISSIONS, right), []);
@@ -142,6 +147,8 @@ test("Autopilot never asking is refused, and never asking before a scoped step i
     '- "Autopilot" asks nothing.',
     "- On Autopilot the agent never pauses for approval.",
     '- "Autopilot" (never asks).',
+    '- On "Autopilot" it never asks before inviting a guest.',
+    '- "Keep going if I\'m busy": proceeds after a day, never after 7 days.',
   ]) {
     assert.match(
       sectionProblems(PERMISSIONS, `${right}\n${line}`).join(),
@@ -152,6 +159,7 @@ test("Autopilot never asking is refused, and never asking before a scoped step i
   for (const line of [
     '- On "Autopilot" it never asks before spending credits.',
     "- Autopilot never pauses for approval before spending credits.",
+    '- On "Autopilot" it never asks to spend credits.',
   ]) {
     assert.deepEqual(sectionProblems(PERMISSIONS, `${right}\n${line}`), []);
   }
@@ -179,7 +187,7 @@ test("Keep going summary lines must name their exceptions when they say it goes 
       "- With \"Keep going if I'm busy\", the Acquisity Agent goes ahead after a day only on a background job's ask to pause a campaign."
     ),
     cite(
-      '- With "Keep going if I\'m busy", the Cold Email Agent goes ahead after a day, except asks to clear out old leads and locked actions.'
+      '- With "Keep going if I\'m busy", the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait.'
     ),
   ];
   assert.deepEqual(refuseSummaryLines({ cannot: [...bad, ...good], who: [] }), {
@@ -194,14 +202,15 @@ test("Keep going summary lines must name their exceptions when they say it goes 
   assert.equal(outcome.missing.length, 1);
   assert.match(outcome.missing[0], ALWAYS_ASKS);
   const empty = summaryOutcome(summary([], []), [PERMISSIONS]);
-  assert.equal(empty.missing.length, 2);
+  assert.equal(empty.missing.length, 3);
+  assert.deepEqual([...empty.short], [PERMISSIONS]);
   const kept = summaryOutcome(
     summary(
       [],
       [
         ...good,
         cite(
-          "- The Acquisity Agent always asks first before a meeting that invites a guest, on every setting."
+          "- On every setting the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a lead's question to the AI SDR."
         ),
       ]
     ),
@@ -211,20 +220,26 @@ test("Keep going summary lines must name their exceptions when they say it goes 
 });
 
 test("a summary missing a required fact is asked again, and the last try is kept", async () => {
-  const texts = ["first", "second", "third"];
-  const seen: boolean[] = [];
-  const out = await checkedGuideCall(
-    "summary",
-    3,
-    async () => ({ fresh: true, text: texts.shift() ?? "" }),
-    (text, last) => {
-      seen.push(last);
-      if (!last) {
-        throw new Error(`missing in ${text}`);
+  const cite = (line: string) => `${line} {${AGENT}}`;
+  const short = summary(ACCESS.slice(0, 3).map(cite), []);
+  const full = summary(ACCESS.map(cite), []);
+  const run = (texts: string[]) =>
+    checkedGuideCall(
+      "summary",
+      3,
+      async () => ({ fresh: true, text: texts.shift() ?? "" }),
+      (text, last) => {
+        outcomes.push(checkSummary(text, [AGENT], last));
+        return text;
       }
-      return text;
-    }
-  );
-  assert.deepEqual(seen, [false, false, true]);
-  assert.equal(out.text, "third");
+    );
+  const outcomes: ReturnType<typeof checkSummary>[] = [];
+  assert.equal((await run([short, full])).text, full);
+  assert.deepEqual(outcomes.at(-1)?.missing, []);
+  outcomes.length = 0;
+  assert.equal((await run([short, short, short])).text, short);
+  assert.equal(outcomes.length, 1);
+  assert.equal(outcomes[0].missing.length, 1);
+  assert.deepEqual([...outcomes[0].short], [AGENT]);
+  await assert.rejects(run(["Who can do what"]), NOT_HEADED);
 });
