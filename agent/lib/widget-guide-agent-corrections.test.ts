@@ -265,3 +265,31 @@ test("a summary missing a required fact is asked again, and the last try is kept
   assert.deepEqual([...outcomes[0].short], [AGENT]);
   await assert.rejects(run(["Who can do what"]), NOT_HEADED);
 });
+
+// The three sections the widget-guide run 46981675804 wrote at Acquisity
+// ee426fb3654c. Each is right, and refusing all three stopped the run.
+const RUN_46981675804 = [
+  [
+    '- On every preset, always asks first: guest-invite meetings, own-mailbox email, bug reports, AI SDR lead-question answers; new webhooks wait for "Create webhook".',
+    '- "Keep going if I\'m busy" (Owners, Admins): after a day, Acquisity Agent proceeds only on background-job campaign pauses, others wait; Cold Email Agent proceeds, except clearing old leads and locked actions; never after 7 days or "Ask every time".',
+  ],
+  [
+    '- Always asks first, on every preset: guest-invite meeting, email from your own mailbox, bug report, answer to a lead\'s AI SDR question; new webhook waits for "Create webhook".',
+    '- "Keep going if I\'m busy" (Owners, Admins): after a day Acquisity Agent proceeds only on background pause-campaign asks, Cold Email Agent proceeds except clearing old leads and locked actions; never over 7 days old or "Ask every time".',
+  ],
+  [
+    '- Every preset ("Ask me first", "Co-pilot", "Autopilot") still asks first for a guest meeting, an email from your mailbox, a bug report and an answer to a lead\'s AI SDR question; webhooks wait for "Create webhook".',
+    '- "Keep going if I\'m busy" (Owners, Admins): after a day, the Acquisity Agent proceeds only on a background job\'s pause-campaign ask; the Cold Email Agent proceeds except clearing old leads and locked actions; never after 7 days or on "Ask every time".',
+  ],
+];
+
+test("compressed but right Agent Permissions sections from a real run pass", () => {
+  for (const lines of RUN_46981675804) {
+    const text = section(
+      PERMISSIONS,
+      'Get here: "Settings" > "Agent permissions".',
+      ...lines
+    );
+    assert.deepEqual(sectionProblems(PERMISSIONS, text), [], lines[0]);
+  }
+});
