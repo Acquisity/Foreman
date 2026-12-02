@@ -178,8 +178,8 @@ const KEEP_GOING_UNSCOPED =
 /**
  * A done-for-you inbox said to be kept out of a live campaign, campaign
  * sending or launch, which the Help Centre says it can join while it warms up
- * (ENG-22613), unless a paused or other status comes first. "They" or "it" counts
- * in a clause about no other status.
+ * (ENG-22613). A paused or other status named before the restriction exempts
+ * it. "They" or "it" counts in a clause that names no other status.
  */
 const DFY_WORDS = String.raw`\b(?:DFY|done-for-you|warming[- ]up)\b`;
 const OTHER_STATUS = String.raw`\b(?:paus|error|verif|unknown|disconnect)`;
