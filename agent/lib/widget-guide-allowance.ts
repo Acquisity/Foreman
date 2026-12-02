@@ -34,7 +34,6 @@ export const articleWords = (a: AllowanceArticle, mainWords = 0) =>
     mainWords
   ) + correctionWords(a.slug);
 
-/** Words asked for a whole distill call: its articles' words, never below a floor. */
 export const batchWords = (batch: AllowanceArticle[], mainWords = 0) =>
   Math.max(
     MIN_BATCH_WORDS,
