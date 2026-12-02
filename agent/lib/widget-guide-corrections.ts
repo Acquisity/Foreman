@@ -146,20 +146,20 @@ const AUTOPILOT_NEVER_ASKS = new RegExp(
 
 /** Not after never, not or -n't, so "doesn't ask first" is no always-asks line. */
 const NOT_NEGATED = String.raw`(?<!(?:\bnever|\bnot|n['’]t)\s(?:\w+\s)?)`;
-/** The four always-asks items, each within `gap` of the claim. */
-const ALWAYS_ASKED_ITEMS = (gap: string) =>
+/** The four always-asks items, each within `gap` of the claim, the AI SDR item's words within `near`. */
+const ALWAYS_ASKED_ITEMS = (gap: string, near: string) =>
   String.raw`(?=${gap}\bguest)(?=${gap}\b(?:own[- ]mailbox|your mailbox)\b)(?=${gap}\bbug reports?\b)` +
-  String.raw`(?=${gap}(?:\b(?:leads?|questions?)\b[^\n]{0,40}\bAI SDR\b|\bAI SDR\b[^\n]{0,20}\b(?:leads?|questions?)\b))`;
+  String.raw`(?=${gap}(?:\b(?:leads?|questions?)\b${near}{0,40}\bAI SDR\b|\bAI SDR\b${near}{0,20}\b(?:leads?|questions?)\b))`;
 /**
  * The always-asks list, on a line that says it holds on every preset: "always
  * asks" or "asks first", with the list on that line or under it, or "cannot
- * skip asking" with the whole list in its own sentence. The AI SDR item is a
+ * skip asking" with the whole list in its own clause. The AI SDR item is a
  * lead's question.
  */
 const ALWAYS_ASKS = new RegExp(
   String.raw`^(?=[^\n]*\b(?:always|(?:every|each|any) (?:preset|setting)|all (?:presets|settings))\b)[^\n]*?` +
-    String.raw`(?:${NOT_NEGATED}\b(?:always asks?|asks? first)\b${ALWAYS_ASKED_ITEMS(String.raw`[\s\S]{0,300}`)}` +
-    String.raw`|\b(?:can['’]?t|cannot|never)(?: do:?)? skips? asking\b${ALWAYS_ASKED_ITEMS("[^.]{0,300}")})`,
+    String.raw`(?:${NOT_NEGATED}\b(?:always asks?|asks? first)\b${ALWAYS_ASKED_ITEMS(String.raw`[\s\S]{0,300}`, String.raw`[^\n]`)}` +
+    String.raw`|\b(?:can['’]?t|cannot|never)(?: do:?)? skips? asking\b${ALWAYS_ASKED_ITEMS(String.raw`[^.;\n]{0,300}`, String.raw`[^.;\n]`)})`,
   "imu"
 );
 /** The Acquisity Agent's one Keep going case: a background job's ask to pause. */
@@ -179,7 +179,7 @@ const PAUSE_ONLY = new RegExp(
 const CLEAR_OUT_AND_LOCKED = new RegExp(
   CLAUSE +
     IN_CLAUSE(
-      String.raw`\b(?:clear(?:s|ing)?(?: out)? old leads|except(?: for)? old[- ]leads? clearing)\b`
+      String.raw`\b(?:clear(?:s|ing)?(?: out)? old leads|except(?: for)? (?:old[- ]leads? clearing,? (?:and |or )?locked actions|locked actions,? (?:and |or )?old[- ]leads? clearing))\b`
     ) +
     IN_CLAUSE(String.raw`\blocked\b`) +
     IN_CLAUSE(String.raw`\b(?:wait|except)`),
@@ -473,8 +473,8 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
         /Ask every time/u,
       ],
       who: [
-        /"Cold Email Agent"[^\n]*\b(?:Owners?|Admins?)\b/u,
-        /\bClients?\b/u,
+        /"Cold Email Agent"(?=[^\n]*\bOwners?\b)(?=[^\n]*\bAdmins?\b)/u,
+        /\b(?:hidden from|not (?:for|shown to)) Clients?\b|\bClients?\b[^.;\n]*\b(?:don['’]?t|do not|can['’]?t|cannot|never)\b/iu,
       ],
     },
     slugs: ["ai-consultant/acquisity-agent/permissions"],

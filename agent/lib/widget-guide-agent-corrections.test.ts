@@ -436,9 +436,39 @@ test('"cannot skip asking" and "old-lead clearing" pass, and their opposites are
       "bug reports, AI SDR lead answers;",
       "bug reports. AI SDR lead answers go ahead without approval;",
     ],
+    [
+      "bug reports, AI SDR lead answers;",
+      "bug reports; AI SDR lead answers go ahead without approval;",
+    ],
+    [
+      "continues except old-lead clearing, locked actions",
+      "continues locked actions after a day, except old-lead clearing",
+    ],
   ]) {
     const text = right.replace(from, to);
     assert.notEqual(text, right, from);
     assert.equal(sectionProblems(PERMISSIONS, text).length, 1, from);
   }
+});
+
+test("the role summary must keep the Cold Email Agent tab's roles and Clients not seeing the page", () => {
+  const cite = (line: string) => `${line} {${PERMISSIONS}}`;
+  const missingWho = (who: string[]) =>
+    summaryOutcome(summary(who.map(cite), []), [PERMISSIONS]).missing.filter(
+      (m) => m.includes('("who")')
+    );
+  // Main's lines at agent/lib/widget-product-guide.ts on 0922001c.
+  assert.deepEqual(
+    missingWho([
+      '- Cold Email Agent permissions in "Agent permissions" are hidden from Clients; the "Cold Email Agent" tab there is for Owners and Admins.',
+    ]),
+    []
+  );
+  assert.equal(
+    missingWho([
+      '- The "Cold Email Agent" tab is for Admins only.',
+      '- Clients can see "Agent permissions".',
+    ]).length,
+    2
+  );
 });
