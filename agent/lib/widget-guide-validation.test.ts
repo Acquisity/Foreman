@@ -209,6 +209,34 @@ test("a section that drops a label the page still names, or most of main's words
   );
 });
 
+test("a section that keeps its length but drops a role main names has lost ground (ENG-22458)", () => {
+  // Foreman#468 at 6bb4a48 rewrote the Acquisity Agent section in as many
+  // words and dropped who can chat with it and what Clients see.
+  const slug = "ai-consultant/acquisity-agent";
+  const main = [
+    `### Acquisity Agent {slug: ${slug}}`,
+    "- Acquisity team enables it; all members chat; Clients see only own chats.",
+    "- Sees only your workspace and role. Replies use AI credits.",
+  ].join("\n");
+  const regenerated = [
+    `### Acquisity Agent {slug: ${slug}}`,
+    "- Acquisity team turns it on, for the whole workspace. Each reply uses AI credits.",
+    "- Sees only your workspace, and only what your role sees.",
+  ].join("\n");
+  const page =
+    "Everyone in the workspace can chat with it. Clients always see only their own chats. A Member sees only the CRM records the CRM screens show them.";
+  const [loss] = answerLosses(regenerated, main, new Map([[slug, page]]));
+  assert.deepEqual(loss.dropped, ["role: Member", "role: Client"]);
+  assert.ok(lostGround(loss));
+  // A role the page no longer names isn't counted, and one kept isn't either.
+  const [kept] = answerLosses(
+    `${regenerated}\n- Clients see only their own chats.`,
+    main,
+    new Map([[slug, "Clients always see only their own chats."]])
+  );
+  assert.deepEqual(kept.dropped, []);
+});
+
 test("a label is kept whatever punctuation sits inside its closing quote", () => {
   const main = [
     "### Calling and Texting {slug: crm/calling-and-texting}",

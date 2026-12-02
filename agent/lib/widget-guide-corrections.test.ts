@@ -10,6 +10,7 @@ import {
   refusedSections,
   refuseSummaryLines,
   sectionProblems,
+  summaryProblems,
 } from "./widget-guide-corrections.js";
 import { PRODUCT_GUIDE_ARTICLES } from "./widget-product-guide.js";
 
@@ -881,5 +882,141 @@ test("the log of a refused distillation shows each refused section's text", () =
   assert.equal(
     refusedSections([CLEAR_OUT, SPLIT, MEET], sections),
     `  refused section ${CLEAR_OUT}:\n${bad}\n  refused section ${MEET}:\n${badMeet}`
+  );
+});
+
+const AGENT = "ai-consultant/acquisity-agent";
+const PERMISSIONS = "ai-consultant/acquisity-agent/permissions";
+const MATCHES = /matches/u;
+const MATCHES_AUTOPILOT = /matches .*Autopilot/u;
+
+// Wrong sections and lines are Foreman#468's at 6bb4a48 (ENG-22458). Right ones
+// follow the Help Centre at Acquisity ee426fb3654c.
+test("the Acquisity Agent section and summary keep who can chat and what it sees", () => {
+  const thin = section(
+    AGENT,
+    "- Only on workspaces where it has been turned on.",
+    "- One assistant that reads your campaigns, leads, replies and CRM records, makes changes when asked, and shows how to use Acquisity. Replaces AI Consultant modes.",
+    "- Acquisity team turns it on. Each reply uses AI credits."
+  );
+  assert.equal(sectionProblems(AGENT, thin).length, 4);
+  const right = [
+    "- Everyone in the workspace can chat with it.",
+    "- Clients always see only their own chats, even when chats are shared with the team.",
+    "- It only sees the workspace you're in, and only what your role can see.",
+    "- A Member sees only the CRM records, tasks and notes the CRM screens show them.",
+  ];
+  assert.deepEqual(sectionProblems(AGENT, section(AGENT, ...right)), []);
+  // Main's terser wording passes too, but for the Member line it never had.
+  assert.deepEqual(
+    sectionProblems(
+      AGENT,
+      section(
+        AGENT,
+        "- Acquisity team enables it; all members chat; Clients see only own chats.",
+        "- Sees only your workspace and role. Replies use AI credits.",
+        right[3]
+      )
+    ),
+    []
+  );
+
+  const cite = (line: string) => `${line} {${AGENT}}`;
+  const thinSummary = [
+    cite(
+      "- The Acquisity Agent is only available on workspaces where it has been turned on."
+    ),
+    cite("- Each reply from the Acquisity Agent uses AI credits."),
+  ];
+  assert.equal(
+    summaryProblems(new Map([[AGENT, { cannot: thinSummary, who: [] }]]))
+      .length,
+    4
+  );
+  assert.deepEqual(
+    summaryProblems(
+      new Map([
+        [
+          AGENT,
+          {
+            cannot: [cite(right[2])],
+            who: right.slice(0, 2).concat(right[3]).map(cite),
+          },
+        ],
+        [
+          "crm/deals",
+          { cannot: ["- Deals can be dragged. {crm/deals}"], who: [] },
+        ],
+      ])
+    ),
+    []
+  );
+});
+
+test("Agent Permissions never says Autopilot never asks, and keeps the Keep going exceptions", () => {
+  const wrong = section(
+    PERMISSIONS,
+    "- Only on workspaces where it has been turned on.",
+    '- Presets: "Ask me first", "Co-pilot" (default; asks before spending credits or deleting), "Autopilot" (never asks).',
+    '- Tabs: "All agents", "Acquisity Agent", "Cold Email Agent" (Owners, Admins only), "AI SDR".',
+    '- "Keep going if I\'m busy": proceeds after a day, never after 7 days.',
+    "- Clients can't see it."
+  );
+  const problems = sectionProblems(PERMISSIONS, wrong);
+  assert.equal(problems.length, 7);
+  assert.match(problems[0], MATCHES_AUTOPILOT);
+
+  const right = section(
+    PERMISSIONS,
+    '- "Ask me first": asks before any change. "Co-pilot" (default): asks before spending credits or deleting for good. "Autopilot": does everything straight away, including spending credits and deleting.',
+    "- Always asks first, on every setting: a meeting that invites a guest, an email from your own mailbox, a bug report, and an answer to a lead's question to the AI SDR.",
+    '- A new webhook waits for "Create webhook".',
+    '- Cold Email Agent "Autopilot": spends credits, launches campaigns and clears out old leads without asking.',
+    '- "Keep going if I\'m busy" is on the "All agents" tab; Owners and Admins change it.',
+    "- Acquisity Agent: goes ahead after a day only when a background job asked to pause a campaign. Every other ask still waits for you.",
+    "- Cold Email Agent: goes ahead after a day, but asks to clear out old leads and locked actions still wait.",
+    '- Never acts on an ask older than 7 days, or when you\'re set to "Ask every time".'
+  );
+  assert.deepEqual(sectionProblems(PERMISSIONS, right), []);
+  for (const line of [
+    '- "Autopilot" asks nothing.',
+    "- On Autopilot the agent never pauses for approval.",
+  ]) {
+    assert.match(
+      sectionProblems(PERMISSIONS, `${right}\n${line}`).join(),
+      MATCHES,
+      line
+    );
+  }
+  assert.deepEqual(
+    sectionProblems(
+      PERMISSIONS,
+      `${right}\n- On "Autopilot" it never asks before spending credits.`
+    ),
+    []
+  );
+
+  const cite = (line: string) => `${line} {${PERMISSIONS}}`;
+  const badLines = [
+    cite(
+      '- With "Keep going if I\'m busy", the agent proceeds after a day, but never after 7 days.'
+    ),
+    cite(
+      '- The "Autopilot" preset never asks, so it never pauses for approval.'
+    ),
+  ];
+  const goodLines = [
+    cite('- Owners and Admins can change "Keep going if I\'m busy".'),
+    cite(
+      "- With \"Keep going if I'm busy\", the Acquisity Agent goes ahead after a day only on a background job's ask to pause a campaign."
+    ),
+    cite(
+      '- With "Keep going if I\'m busy", the Cold Email Agent goes ahead after a day, except asks to clear out old leads and locked actions.'
+    ),
+    cite('- Clients can\'t see "Agent permissions".'),
+  ];
+  assert.deepEqual(
+    refuseSummaryLines({ cannot: [...badLines, ...goodLines], who: [] }),
+    { kept: { cannot: goodLines, who: [] }, refused: badLines }
   );
 });
