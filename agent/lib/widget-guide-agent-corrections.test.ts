@@ -121,7 +121,7 @@ test("Agent Permissions keeps the always-asks list and Keep going exceptions", (
   );
   const problems = sectionProblems(PERMISSIONS, wrong);
   assert.match(problems[0], MATCHES);
-  assert.equal(problems.length, 8);
+  assert.equal(problems.length, 9);
 
   const right = section(PERMISSIONS, ...PERMISSIONS_RIGHT);
   assert.deepEqual(sectionProblems(PERMISSIONS, right), []);
@@ -222,7 +222,7 @@ test("Keep going summary lines must name their exceptions when they say it goes 
   assert.equal(outcome.missing.length, 2);
   assert.match(outcome.missing[0], ALWAYS_ASKS);
   const empty = summaryOutcome(summary([], []), [PERMISSIONS]);
-  assert.equal(empty.missing.length, 5);
+  assert.equal(empty.missing.length, 6);
   assert.deepEqual([...empty.short], [PERMISSIONS]);
   const kept = summaryOutcome(
     summary(
@@ -326,13 +326,6 @@ test("compressed wordings that say the opposite are refused", () => {
         "proceeds on any ask, background campaign pauses included"
       ),
     ],
-    [
-      list,
-      keepGoing.replace(
-        "proceeds only on background-job campaign pauses",
-        "proceeds only on background-job campaign pauses or resumes"
-      ),
-    ],
   ];
   for (const lines of wrong) {
     assert.notDeepEqual(lines, RUN_46981675804[0]);
@@ -341,5 +334,23 @@ test("compressed wordings that say the opposite are refused", () => {
       1,
       lines.join("\n")
     );
+  }
+});
+
+test("the Help Centre's own background-pause wording passes", () => {
+  const right = section(PERMISSIONS, ...PERMISSIONS_RIGHT);
+  for (const [from, to] of [
+    [
+      "goes ahead after a day only when a background job asked to pause a campaign. Every other ask still waits for you.",
+      "goes ahead after a day with no reply when a background job asked to pause a campaign.\n- Every other ask from a background job, such as resuming a campaign, replying to a lead or deleting anything, still waits for you.",
+    ],
+    [
+      "only when a background job asked to pause a campaign",
+      "only on background campaign pauses, not on resumes",
+    ],
+  ]) {
+    const text = right.replace(from, to);
+    assert.notEqual(text, right, from);
+    assert.deepEqual(sectionProblems(PERMISSIONS, text), [], to);
   }
 });

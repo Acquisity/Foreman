@@ -152,13 +152,17 @@ const ALWAYS_ASKS = new RegExp(
     String.raw`(?=[\s\S]{0,300}(?:\b(?:leads?|questions?)\b[^\n]{0,40}\bAI SDR\b|\bAI SDR\b[^\n]{0,20}\b(?:leads?|questions?)\b))`,
   "imu"
 );
-/** The Acquisity Agent's one Keep going case: only a background job's ask to pause, not resume. */
+/** The Acquisity Agent's one Keep going case: a background job's ask to pause. */
 const BACKGROUND_PAUSE = new RegExp(
   CLAUSE +
-    IN_CLAUSE(String.raw`\bonly\b`) +
     IN_CLAUSE(String.raw`\bbackground\b`) +
-    IN_CLAUSE(String.raw`\bpaus`) +
-    String.raw`(?![^.;\n]*\bresum)`,
+    IN_CLAUSE(String.raw`\bpaus`),
+  "imu"
+);
+/** That only the pause goes ahead: "only" with it, or every other ask waits. */
+const PAUSE_ONLY = new RegExp(
+  CLAUSE +
+    `(?:${IN_CLAUSE(String.raw`\bonly\b`)}${IN_CLAUSE(String.raw`\bbackground\b`)}|${IN_CLAUSE(String.raw`\b(?:every|all|any) other\b`)}${IN_CLAUSE(String.raw`\bwait`)})`,
   "imu"
 );
 /** The Cold Email Agent's Keep going exceptions, as "still wait" or "except". */
@@ -392,6 +396,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
       ALWAYS_ASKS,
       /"Create webhook"/u,
       BACKGROUND_PAUSE,
+      PAUSE_ONLY,
       CLEAR_OUT_AND_LOCKED,
       /\b(?:7|seven) days\b/iu,
       /Ask every time/u,
@@ -402,6 +407,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
         ALWAYS_ASKS,
         /"Create webhook"/u,
         BACKGROUND_PAUSE,
+        PAUSE_ONLY,
         CLEAR_OUT_AND_LOCKED,
         /Ask every time/u,
       ],
