@@ -159,10 +159,10 @@ const BACKGROUND_PAUSE = new RegExp(
     IN_CLAUSE(String.raw`\bpaus`),
   "imu"
 );
-/** That only the pause goes ahead: "only" with it, or every other ask waits. */
+/** That only the pause goes ahead: "only" with it, or every other ask (or "otherwise") waits. */
 const PAUSE_ONLY = new RegExp(
   CLAUSE +
-    `(?:${IN_CLAUSE(String.raw`\bonly\b`)}${IN_CLAUSE(String.raw`\bbackground\b`)}|${IN_CLAUSE(String.raw`\b(?:every|all|any) other\b`)}${IN_CLAUSE(String.raw`\bwait`)})`,
+    `(?:${IN_CLAUSE(String.raw`\bonly\b`)}${IN_CLAUSE(String.raw`\bbackground\b`)}|${IN_CLAUSE(String.raw`\b(?:(?:every|all|any) other|otherwise)\b`)}${IN_CLAUSE(String.raw`\bwait`)})`,
   "imu"
 );
 /** The Cold Email Agent's Keep going exceptions, as "still wait" or "except". */

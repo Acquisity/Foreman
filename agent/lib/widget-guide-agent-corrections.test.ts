@@ -348,6 +348,10 @@ test("the Help Centre's own background-pause wording passes", () => {
       "only when a background job asked to pause a campaign",
       "only on background campaign pauses, not on resumes",
     ],
+    [
+      "only when a background job asked to pause a campaign. Every other ask still waits for you.",
+      "with no reply when a background job asked to pause a campaign. Otherwise, wait for approval.",
+    ],
   ]) {
     const text = right.replace(from, to);
     assert.notEqual(text, right, from);
