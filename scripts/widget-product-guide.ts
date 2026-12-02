@@ -52,6 +52,7 @@ import {
   correctionPath,
   refusedSections,
   refuseSummaryLines,
+  summaryProblems,
 } from "../agent/lib/widget-guide-corrections.js";
 import {
   OPT_IN_NOTE,
@@ -900,6 +901,10 @@ if (stale.length) {
     (text) => {
       if (!text.startsWith("## Who can do what")) {
         throw new Error('summary does not start with "## Who can do what"');
+      }
+      const problems = summaryProblems(splitGuideLimits(text, stale).limits);
+      if (problems.length) {
+        throw new Error(`summary refused: ${problems.join("; ")}`);
       }
       return text;
     }

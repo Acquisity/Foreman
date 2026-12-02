@@ -30,6 +30,11 @@ export interface GuideCorrection {
   rejectSummary?: RegExp[];
   /** The article's section, and only the section, must match each of these. */
   require?: RegExp[];
+  /**
+   * The summary lines citing the article, taken together, must match each of
+   * these, or the summary call is made again.
+   */
+  requireSummary?: RegExp[];
   slugs: string[];
 }
 
@@ -83,6 +88,39 @@ const LOW_SPACE = String.raw`(?:\b2,?000\b|\b2k\b|\bfree (?:lead )?(?:slots|spac
 const TOO_LITTLE_SPACE = String.raw`(?:\b(?:under|below|fewer than|less than)\s+(?:2,?000|2k)\b|\b(?:running out of|short (?:of|on)|low on) (?:lead )?(?:space|slots|room)\b|\b(?:space|room|storage) is (?:tight|short|low|full|running (?:out|low))\b|\bworkspace is (?:nearly |almost )?full\b)`;
 /** Limited to too little space, as Foreman#374 said of "Clear out old leads". */
 const ONLY_LOW_SPACE = String.raw`[^.;\n]*(?<!\bnot )\bonly (?:(?:when|if|once|while|with)\b[^.;\n]{0,40}?)?${TOO_LITTLE_SPACE}`;
+
+/** Who may chat with the Acquisity Agent and what it sees, from its "Who Has It" and "Good to Know". */
+const AGENT_ACCESS = [
+  /\b(?:everyone|all (?:members|users|roles|team members)|anyone)\b[^.;\n]*\bchat/iu,
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE(String.raw`\bClients?\b`) +
+      IN_CLAUSE(String.raw`\b(?:own chats|their own)\b`),
+    "imu"
+  ),
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE(String.raw`\bworkspace\b`) +
+      IN_CLAUSE(String.raw`\broles?\b`),
+    "imu"
+  ),
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE(String.raw`\bMembers?\b`) +
+      IN_CLAUSE(String.raw`\bCRM\b`),
+    "imu"
+  ),
+];
+
+/** Autopilot never asking, which the always-asks list makes false. */
+const AUTOPILOT_NEVER_ASKS = new RegExp(
+  CLAUSE +
+    IN_CLAUSE("Autopilot") +
+    IN_CLAUSE(
+      String.raw`\b(?:never asks(?!\s+(?:before|about|for|to)\b)|asks nothing|never (?:pauses|waits|checks))\b`
+    ),
+  "imu"
+);
 
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   {
@@ -287,6 +325,43 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
       "cold-email-agent/faq/campaigns/does-acquisity-delete-my-leads-automatically",
     ],
   },
+  {
+    note: 'Keep the "Who Has It" and "Good to Know" facts, each on its own line, in the section and in the role summary: everyone in the workspace can chat with the Agent; Clients always see only their own chats, even when chats are shared with the team; it only sees the workspace you\'re in, and only what your role can see; a Member sees only the CRM records, tasks and notes the CRM screens show them.',
+    require: AGENT_ACCESS,
+    requireSummary: AGENT_ACCESS,
+    slugs: ["ai-consultant/acquisity-agent"],
+  },
+  {
+    note: 'No preset skips everything: on every setting, "Ask me first", "Co-pilot" and "Autopilot" alike, the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a question a lead asked the AI SDR, and a new webhook waits for "Create webhook". Never write that Autopilot never asks. Keep that list. "Keep going if I\'m busy" (Owners and Admins change it): the Acquisity Agent goes ahead after a day only when a background job asked to pause a campaign, and every other ask still waits; the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait; it never acts on an ask older than 7 days, or when you\'re set to "Ask every time". Say these exceptions on any line about "Keep going if I\'m busy".',
+    reject: [AUTOPILOT_NEVER_ASKS],
+    rejectSummary: [
+      /^(?=[^{\n]*Keep going)(?=[^{\n]*\b(?:proceeds?|goes ahead|go ahead|acts?)\b)(?![^{\n]*(?:\bpaus|\bbackground\b|\bclear(?:s|ing)? out\b|\blocked\b))/imu,
+    ],
+    require: [
+      /\balways asks?\b[\s\S]{0,160}\bguest/iu,
+      new RegExp(
+        CLAUSE +
+          IN_CLAUSE(String.raw`\bbackground\b`) +
+          IN_CLAUSE(String.raw`\bpaus`),
+        "imu"
+      ),
+      new RegExp(
+        CLAUSE +
+          IN_CLAUSE(String.raw`\bother\b`) +
+          IN_CLAUSE(String.raw`\bwait`),
+        "imu"
+      ),
+      new RegExp(
+        CLAUSE +
+          IN_CLAUSE(String.raw`\bclear(?:s|ing)? out old leads\b`) +
+          IN_CLAUSE(String.raw`\blocked\b`),
+        "imu"
+      ),
+      /Ask every time/u,
+      /Keep going[^\n]*\b(?:Owners?|Admins?)\b|\b(?:Owners?|Admins?)\b[^\n]*Keep going/iu,
+    ],
+    slugs: ["ai-consultant/acquisity-agent/permissions"],
+  },
 ];
 
 const bySlug = new Map(
@@ -306,7 +381,15 @@ export const correctionNotes = (slug: string): string[] => {
  */
 export const correctionKeyInputs = (slug: string): string[] => {
   const c = bySlug.get(slug);
-  if (!(c?.note || c?.reject || c?.rejectSummary || c?.require)) {
+  if (
+    !(
+      c?.note ||
+      c?.reject ||
+      c?.rejectSummary ||
+      c?.require ||
+      c?.requireSummary
+    )
+  ) {
     return [];
   }
   return [
@@ -316,6 +399,9 @@ export const correctionKeyInputs = (slug: string): string[] => {
       require: (c.require ?? []).map(String),
       ...(c.rejectSummary && {
         rejectSummary: c.rejectSummary.map(String),
+      }),
+      ...(c.requireSummary && {
+        requireSummary: c.requireSummary.map(String),
       }),
     }),
   ];
@@ -381,3 +467,16 @@ export function refuseSummaryLines(limits: GuideLimits): {
     refused,
   };
 }
+
+/**
+ * Why a role and limit summary is refused: an article's kept lines, taken
+ * together, lack a fact its correction requires. Empty when it passes.
+ */
+export const summaryProblems = (limits: Map<string, GuideLimits>): string[] =>
+  [...limits].flatMap(([slug, summary]) => {
+    const { kept } = refuseSummaryLines(summary);
+    const lines = [...kept.who, ...kept.cannot].join("\n");
+    return (bySlug.get(slug)?.requireSummary ?? [])
+      .filter((pattern) => !pattern.test(lines))
+      .map((pattern) => `${slug} summary lacks ${pattern}`);
+  });
