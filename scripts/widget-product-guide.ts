@@ -32,6 +32,11 @@ import { parseArgs } from "node:util";
 import { generateText } from "ai";
 import { modelFor } from "../agent/lib/models.js";
 import {
+  articleWords,
+  BOLD_LABEL,
+  batchWords,
+} from "../agent/lib/widget-guide-allowance.js";
+import {
   assertGuideCallStopped,
   cachedGuideText,
   checkedGuideCall,
@@ -50,7 +55,6 @@ import {
   correctionKeyInputs,
   correctionNotes,
   correctionPath,
-  correctionWords,
   refusedSections,
   summaryOutcome,
 } from "../agent/lib/widget-guide-corrections.js";
@@ -80,7 +84,6 @@ import {
   assertOwnAnswers,
   frontmatterField,
   lostGround,
-  numberedSteps,
   plainDashes,
   retryKeeps,
   shortAnswers,
@@ -121,17 +124,6 @@ const CONCURRENCY = 6;
 const BATCH_TRIES = 3;
 /** Source characters per distill call. */
 const BATCH_CHARS = 30_000;
-/** Words asked for even the shortest article, so no answer is squeezed out. */
-const MIN_ARTICLE_WORDS = 15;
-const MIN_BATCH_WORDS = 60;
-const WORDS_PER_STEP = 4;
-const WORDS_PER_LABEL = 2;
-const BOLD_LABEL = /\*\*[^*\n]{2,60}\*\*/gu;
-/**
- * Words asked for per source character. The model writes about twice what it
- * is asked for, so 1.09M source characters come out near 45k tokens.
- */
-const RATIO = 0.06 / 6;
 
 /**
  * What a Client user opens, from client-portal/index.mdx ("What a client can
@@ -552,39 +544,17 @@ const previousNote = (slug: string, main?: MainReference) =>
     ? `\n\nPREVIOUS SECTION for ${slug} (not part of the article; your last version dropped facts this one kept): keep every fact below that the article still states, and add what the article states that it lacks${main.added.length ? `, including what the article added since: "${main.added.join('", "')}"` : ""}.\n${main.section}`
     : "";
 
-/**
- * Words asked for one article: its share of the ratio, never below a floor,
- * and enough for every numbered step and every bold UI label it names, so a
- * how-to or settings page keeps its steps and settings (ENG-20601), and never
- * less than main's section when it is distilled again for losing ground
- * against it (ENG-21319), plus room for the facts its correction requires
- * (ENG-22623).
- */
-const allowance = (a: Article, main?: MainReference) =>
-  Math.max(
-    MIN_ARTICLE_WORDS,
-    Math.round(a.text.length * RATIO),
-    numberedSteps(a.text) * WORDS_PER_STEP,
-    new Set(a.text.match(BOLD_LABEL)).size * WORDS_PER_LABEL,
-    main?.words ?? 0
-  ) + correctionWords(a.slug);
-
 const DISTILL_MAX_TOKENS = 32_000;
 const distillPrompts = (batch: Article[], main?: MainReference) => ({
   prompt: batch
     .map(
       (a) =>
-        `ARTICLE title: ${a.title}\nslug: ${a.slug}\nwords: ${allowance(a, main)}\n\n${a.text}${reviewNote(a.slug).join("")}${previousNote(a.slug, main)}`
+        `ARTICLE title: ${a.title}\nslug: ${a.slug}\nwords: ${articleWords(a, main?.words)}\n\n${a.text}${reviewNote(a.slug).join("")}${previousNote(a.slug, main)}`
     )
     .join("\n\n=====\n\n"),
   system: DISTILL_PROMPT.replace(
     "WORDS",
-    String(
-      Math.max(
-        MIN_BATCH_WORDS,
-        batch.reduce((sum, a) => sum + allowance(a, main), 0)
-      )
-    )
+    String(batchWords(batch, main?.words))
   ).replace("SIDEBAR_BLOCK", SIDEBAR),
 });
 

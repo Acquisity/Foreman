@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { articleWords, batchWords } from "./widget-guide-allowance.js";
 import { checkedGuideCall } from "./widget-guide-cache.js";
 import {
   checkSummary,
-  correctionWords,
   refuseSummaryLines,
   sectionProblems,
   summaryOutcome,
@@ -221,14 +221,18 @@ test("Keep going summary lines must name their exceptions when they say it goes 
     outcome.log,
     bad.map((line) => `  summary line refused by a correction: ${line}`)
   );
-  assert.equal(outcome.missing.length, 2);
-  assert.match(outcome.missing[0], ALWAYS_ASKS);
+  assert.equal(outcome.missing.length, 4);
+  assert.ok(outcome.missing.some((m) => ALWAYS_ASKS.test(m)));
   const empty = summaryOutcome(summary([], []), [PERMISSIONS]);
-  assert.equal(empty.missing.length, 6);
+  assert.equal(empty.missing.length, 8);
   assert.deepEqual([...empty.short], [PERMISSIONS]);
   const kept = summaryOutcome(
     summary(
-      [],
+      [
+        cite(
+          '- The "Cold Email Agent" tab in "Agent permissions" is for Owners and Admins, and Clients don\'t see the page.'
+        ),
+      ],
       [
         ...good,
         cite(
@@ -361,11 +365,12 @@ test("the Help Centre's own background-pause wording passes", () => {
   }
 });
 
-// Runs 46987590156 and 46989237174 asked for 62 Agent Permissions words (its
-// label floor; main's section was 46), and each try that fit dropped main's
-// tabs and presets or a fact ENG-22458 requires (ENG-22623). These lines are
-// run 46987590156's tries and run 46981675804's Keep going line, put together.
-test("a corrected article has room for main's facts and the correction's", () => {
+// Runs 46987590156 and 46989237174 asked for 62 Agent Permissions words, its
+// 31 bold labels' floor (main's section was 46, 54 for the page's growth), and
+// each try that fit dropped main's tabs and presets or a fact ENG-22458
+// requires (ENG-22623). These lines are run 46987590156's tries and run
+// 46981675804's Keep going line, put together.
+test("Agent Permissions is asked for room for main's facts and the correction's", () => {
   const both = [
     '- "Ask me first": asks before changes. "Co-pilot" (default): asks before credits, deletes. "Autopilot": acts freely.',
     '- Any preset always asks: guest meetings, own-mailbox email, bug reports, AI SDR lead answers; new webhook waits for "Create webhook".',
@@ -378,8 +383,18 @@ test("a corrected article has room for main's facts and the correction's", () =>
     []
   );
   const words = both.join(" ").split(WHITESPACE).length;
-  assert.ok(46 + correctionWords(PERMISSIONS) >= words, `${words} words`);
-  assert.equal(correctionWords("crm/deals"), 0);
+  const page = {
+    slug: PERMISSIONS,
+    text: Array.from({ length: 31 }, (_, i) => `**Label ${i}**`).join(" "),
+  };
+  assert.equal(articleWords(page), 126);
+  assert.equal(articleWords(page, 54), 126);
+  assert.equal(articleWords(page, 80), 144);
+  assert.ok(articleWords(page) >= words, `${words} words`);
+  const other = { ...page, slug: "crm/deals" };
+  assert.equal(articleWords(other), 62);
+  assert.equal(batchWords([page, other]), 188);
+  assert.equal(batchWords([{ slug: "crm/deals", text: "x" }]), 60);
 });
 
 // Run 46989237174's second try, word for word: right but for the Keep going
@@ -413,6 +428,14 @@ test('"cannot skip asking" and "old-lead clearing" pass, and their opposites are
   for (const [from, to] of [
     ["Cannot skip asking", "Can skip asking"],
     ["except old-lead clearing", "and old-lead clearing"],
+    [
+      "continues except old-lead clearing, locked actions",
+      "continues old-lead clearing after a day, except for locked actions",
+    ],
+    [
+      "bug reports, AI SDR lead answers;",
+      "bug reports. AI SDR lead answers go ahead without approval;",
+    ],
   ]) {
     const text = right.replace(from, to);
     assert.notEqual(text, right, from);
