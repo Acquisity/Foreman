@@ -178,13 +178,14 @@ const KEEP_GOING_UNSCOPED =
  * sending or launch, which the Help Centre says it can join while it warms up
  * (ENG-22613). "They" or "it" counts in a clause not about another status.
  */
-const DFY_SUBJECT = String.raw`(?:${IN_CLAUSE(String.raw`\b(?:DFY|done-for-you|warming[- ]up)\b`)}|(?![^.;\n]*\b(?:paus|error|verif|unknown|disconnect))${IN_CLAUSE(String.raw`\b(?:they|it)\b`)})`;
+const DFY_WORDS = String.raw`\b(?:DFY|done-for-you|warming[- ]up)\b`;
+const DFY_SUBJECT = String.raw`(?:${IN_CLAUSE(DFY_WORDS)}|(?![^.;\n]*\b(?:paus|error|verif|unknown|disconnect))${IN_CLAUSE(String.raw`\b(?:they|it)\b`)})`;
 const KEPT_OUT = String.raw`\b(?:can[’']?t|cannot|can not|unable|not able|aren[’']?t|isn[’']?t|won[’']?t|never|not allowed|don[’']?t|doesn[’']?t)\b(?!\s+(?:need|have to|wait|prevent|stop|block|only|just)\b)[^.;,\n]*(?:\b(?:live|running|active|launched) campaigns?\b|\bcampaigns? (?:that[’']?s|that is|that are) (?:already )?(?:live|running)\b|\bsend (?:any )?campaign|\blaunch)`;
 const DFY_KEPT_OUT = [
   new RegExp(CLAUSE + DFY_SUBJECT + IN_CLAUSE(KEPT_OUT), "imu"),
   new RegExp(
     CLAUSE +
-      IN_CLAUSE(String.raw`\b(?:DFY|done-for-you|warming[- ]up)\b`) +
+      IN_CLAUSE(DFY_WORDS) +
       IN_CLAUSE(
         String.raw`\blaunch(?:es|ing)? (?:is |are )?blocked\b|\bblock(?:s|ed)? (?:the )?launch`
       ),
