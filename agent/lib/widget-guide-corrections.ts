@@ -164,18 +164,19 @@ const CLEAR_OUT_AND_LOCKED_WAIT = new RegExp(
 const KEEP_GOING_UNSCOPED =
   /^(?=[^{\n]*Keep going)(?=[^{\n]*(?<!(?:\bnever|\bnot|n['’]t)\s(?:\w+\s)?)\b(?:proceeds?|goes ahead|go ahead|acts? on (?:an? |the |any )?asks?)\b)(?![^{\n]*(?:\n[^{\n]*)?(?:\bpaus|\bbackground\b|\bclear(?:s|ing)? out\b|\blocked\b))/imu;
 
+const CANT_UNLESS_PAUSED = String.raw`(?:^|[.;])(?![^.;{\n]*\b(?:paus|error|disconnect))[^.;{\n]*\b(?:can[’']?t|cannot|not|don[’']?t|doesn[’']?t|won[’']?t)\b(?!\s+(?:need|have to|wait|only|just)\b)[^.;{\n]*`;
+
 /**
  * A clause saying an inbox can't join a live campaign or send campaign emails,
  * unless it is about a paused or errored one: in these articles every other
  * such inbox is a done-for-you one, which can (ENG-22613).
  */
-const NOT_PAUSED = String.raw`(?:^|[.;])(?![^.;{\n]*\b(?:paus|error|disconnect))[^.;{\n]*\b(?:can[’']?t|cannot|not|don[’']?t|doesn[’']?t|won[’']?t)\b(?!\s+(?:need|have to|wait|only|just)\b)[^.;{\n]*`;
 const DFY_CANT_SEND = [
   new RegExp(
-    String.raw`${NOT_PAUSED}\b(?:(?:live|running|active|launched) campaigns?|campaigns? (?:that[’']?s|that is|that are) (?:already )?(?:live|running))`,
+    String.raw`${CANT_UNLESS_PAUSED}\b(?:(?:live|running|active|launched) campaigns?|campaigns? (?:that[’']?s|that is|that are) (?:already )?(?:live|running))`,
     "imu"
   ),
-  new RegExp(String.raw`${NOT_PAUSED}\bsend (?:any )?campaign`, "imu"),
+  new RegExp(String.raw`${CANT_UNLESS_PAUSED}\bsend (?:any )?campaign`, "imu"),
 ];
 
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
