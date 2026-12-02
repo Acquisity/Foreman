@@ -180,6 +180,48 @@ const CLEAR_OUT_AND_LOCKED = new RegExp(
 const KEEP_GOING_UNSCOPED =
   /^(?=[^{\n]*Keep going)(?=[^{\n]*(?<!(?:\bnever|\bnot|n['’]t)\s(?:\w+\s)?)\b(?:proceeds?|goes ahead|go ahead|acts? on (?:an? |the |any )?asks?)\b)(?![^{\n]*(?:\n[^{\n]*)?(?:\bpaus|\bbackground\b|\bclear(?:s|ing)? out\b|\blocked\b))/imu;
 
+/**
+ * A done-for-you inbox said to be kept out of a live campaign, campaign
+ * sending or launch, which the Help Centre says it can join while it warms up
+ * (ENG-22613). A paused or other status named before the restriction exempts
+ * it. "They" or "it" counts in a clause that names no other status.
+ */
+const DFY_WORDS = String.raw`\b(?:DFY|done-for-you|warming[- ]up)\b`;
+const OTHER_STATUS = String.raw`\b(?:paus|error|verif|unknown|disconnect)`;
+const KEPT_OUT = String.raw`\b(?:can[’']?t|cannot|can not|unable|not able|aren[’']?t|isn[’']?t|won[’']?t|never|not allowed|do not|does not|don[’']?t|doesn[’']?t)\b(?!\s+(?:need|have to|wait|prevent|stop|block|only|just)\b)[^.;,\n]*(?:\b(?:live|running|active|launched) campaigns?\b|\bcampaigns? (?:that[’']?s|that is|that are) (?:already )?(?:live|running)\b|\bsend (?:any )?campaign|\blaunch)`;
+const DFY_KEPT_OUT = [
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE(DFY_WORDS) +
+      String.raw`(?=(?:(?!${OTHER_STATUS})[^.;\n])*?${KEPT_OUT})`,
+    "imu"
+  ),
+  new RegExp(
+    CLAUSE +
+      String.raw`(?![^.;\n]*${OTHER_STATUS})` +
+      IN_CLAUSE(String.raw`\b(?:they|it)\b`) +
+      IN_CLAUSE(KEPT_OUT),
+    "imu"
+  ),
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE(DFY_WORDS) +
+      IN_CLAUSE(
+        String.raw`(?:\blaunch(?:es|ing)? (?:is |are )?blocked\b|(?<!(?:\bnot|\bnever|n[’']t)\s)\bblock(?:s|ed)? (?:the )?launch)`
+      ),
+    "imu"
+  ),
+];
+
+/**
+ * Pausing the inbox itself, which stops its warmup, where the Help Centre says
+ * to pause it from campaigns and leave warmup running (ENG-22613).
+ */
+const PAUSE_INBOX_ITSELF = [
+  /(?<!(?:\bnot|\bnever|n[’']t)\s)\bpause (?:the |this |that |those |these |your )?(?:inbox(?:es)?|it|them)\b(?!\s+(?:\w+\s+){0,2}(?:from|in)\s+(?:all\s+|every\s+|its\s+|their\s+|the\s+)?campaigns?\b)/iu,
+  /(?<!(?:\bnot|\bnever|n[’']t)\s)\bpause\b(?!\s+(?:\w+\s+){0,3}(?:from|in)\s+(?:all\s+|every\s+|its\s+|their\s+|the\s+)?campaigns?\b|\s+(?:campaigns?|sending|sends)\b)[^.;{\n]*\b(?:keep|leave)\b[^.;{\n]*\bwarm-?up\b/iu,
+];
+
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   {
     note: `${CREDITS_NOTE} Domains are $18/year only when pre-warmed, so keep "Pre-warmed" on that price.`,
@@ -283,14 +325,20 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["ai-website-builder/credits-and-limits"],
   },
   {
-    note: "Only a DFY inbox still warming up can't be added to a live campaign. Say warming up in the same sentence as any line saying a DFY inbox can't join a live campaign.",
-    reject: [
-      /(?:^|[.;])(?![^.;{\n]*\bwarm)[^.;{\n]*(?:\b(?:DFY|done-for-you)\b[^.;{\n]*\b(?:can[’']?t|cannot|not|don[’']?t|doesn[’']?t)\b|\b(?:can[’']?t|cannot|don[’']?t|do not)\s+(?:add|use)\s+(?:any |a )?(?:DFY|done-for-you)\b)[^.;{\n]*\b(?:(?:live|running|active|launched) campaign|campaign (?:that[’']?s|that is) (?:already )?live)/imu,
-    ],
-    slugs: [
-      "cold-email-agent/faq/email-accounts",
-      "cold-email-agent/email-accounts/dfy-warmup-and-reconnect-errors",
-    ],
+    note: "A done-for-you inbox can send campaign emails straight away, while it warms up: you can add it to a campaign and launch, or add it to a campaign that's already live. Never say a DFY inbox, warming up or not, can't join a live campaign or send campaign emails.",
+    reject: DFY_KEPT_OUT,
+    slugs: ["cold-email-agent/email-accounts/dfy-warmup-and-reconnect-errors"],
+  },
+  { reject: DFY_KEPT_OUT, slugs: ["cold-email-agent/faq/email-accounts"] },
+  {
+    note: "When the warm-up score drops, pause the inbox from all campaigns and leave warmup running. Never say to pause the inbox itself: a paused inbox stops warmup too.",
+    reject: PAUSE_INBOX_ITSELF,
+    slugs: ["cold-email-agent/email-accounts/warmup"],
+  },
+  {
+    note: 'Quote the alert levels as the article does, "Poor" and "Good". Only an alert that names inboxes has a "Pause" button. Say plainly that there\'s no screen to set up pause rules yet; never cite "the guide" as a source. Replies and bounces count only once a domain has sent 300 emails, but an inbox with a warm-up score under 98 is flagged whatever the sends.',
+    reject: [/\bthe guide says\b/iu],
+    slugs: ["cold-email-agent/deliverability/alerts-and-pausing"],
   },
   {
     note: 'A domain can be assigned to one website at a time. You change or disconnect a domain yourself under "Manage domain" ("Change website", "Disconnect"). This article says nothing about support, counties or lead location.',

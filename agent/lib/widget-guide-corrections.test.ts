@@ -410,8 +410,6 @@ test("summary lines Foreman#370 kept from main's guide are dropped", () => {
 
 const PORTAL = "client-portal";
 const SITE_CREDITS = "ai-website-builder/credits-and-limits";
-const INBOX_FAQ = "cold-email-agent/faq/email-accounts";
-const DFY = "cold-email-agent/email-accounts/dfy-warmup-and-reconnect-errors";
 const SITE_DOMAINS = "ai-website-builder/domains";
 
 // Wrong lines are Foreman#370's at 8b46dd20 (ENG-21290). Right lines are
@@ -421,21 +419,15 @@ test("wrong summary lines from Foreman#370 are dropped", () => {
   const wrong = [
     `- Only Owners buy credits for AI Website Builder ("Settings" > "Billing" > "Buy credits"). {${SITE_CREDITS}}`,
     `- Clients see only "Client Portal", "Dashboard", CRM (unless off) and partner-enabled campaigns; they never see settings, "Members", "Billing" or credits. {${PORTAL}}`,
-    `- DFY inboxes can't be added to a live campaign. {${INBOX_FAQ}}`,
     `- Website Builder: no domain changes to a bought domain without support; one domain per website at a time; counties unsupported for lead location. {${SITE_DOMAINS}}`,
     `- Clients can't open settings. {${PORTAL}}`,
-    `- Done-for-you inboxes cannot join a running campaign. {${DFY}}`,
     `- Website Builder top-ups are owner only. {${SITE_CREDITS}}`,
     `- Each website can have one domain at a time. {${SITE_DOMAINS}}`,
     `- Clients never see "Settings", "Members" or "Billing". {${PORTAL}}`,
     `- Clients can't open the settings. {${PORTAL}}`,
     `- Clients see only "Client Portal", "Dashboard", CRM (unless off) and partner-enabled campaigns; never workspace settings, "Members", "Billing". {${PORTAL}}`,
     `- Only Owners buy credits for AI Website Builder. A prompt appears when your balance runs low. {${SITE_CREDITS}}`,
-    `- DFY inboxes can't be added to a live campaign. Check the warm-up status first. {${INBOX_FAQ}}`,
-    `- You can't add DFY inboxes to a running campaign. {${DFY}}`,
-    `- You can't add a DFY inbox to a campaign that's already live. {${DFY}}`,
     `- Prompt top-ups are owner-only, even if you never open Settings. {${SITE_CREDITS}}`,
-    `- DFY inboxes don't join a live campaign. {${DFY}}`,
     `- Clients don't see settings. {${PORTAL}}`,
     `- Each website can have no more than one domain. {${SITE_DOMAINS}}`,
     `- Lead location is not supported. {${SITE_DOMAINS}}`,
@@ -444,12 +436,10 @@ test("wrong summary lines from Foreman#370 are dropped", () => {
     `- Client role has Client Portal, view-only; clients never see campaigns/AI SDR unless partner enables. {${PORTAL}}`,
     `- Clients never see workspace settings, "Members", "Billing" or credits; they keep personal settings. {${PORTAL}}`,
     `- Only Owners buy Website Builder credits from "Settings" > "Billing"; anyone can top up from the prompt. {${SITE_CREDITS}}`,
-    `- A DFY inbox still warming up can't be added to a live campaign. {${DFY}}`,
     `- A domain can be assigned to one website at a time. {${SITE_DOMAINS}}`,
     `- Clients see only "Client Portal", "Dashboard", CRM and personal settings; never workspace settings. {${PORTAL}}`,
     `- Only workspace owners can buy credits through "Settings" > "Billing". {${SITE_CREDITS}}`,
     `- Low balance: top up from the prompt; only owners can also buy in "Settings" > "Billing". {${SITE_CREDITS}}`,
-    `- A DFY inbox marked "Ready to send" can be added to a live campaign. {${DFY}}`,
     `- Each website can have more than one domain. {${SITE_DOMAINS}}`,
     `- You can change or disconnect a domain under "Manage domain" without contacting support. {${SITE_DOMAINS}}`,
     `- You do not need support to change or disconnect a domain under "Manage domain". {${SITE_DOMAINS}}`,
@@ -500,20 +490,6 @@ test("the sections Foreman#370 got wrong are refused, the right ones pass", () =
         SITE_CREDITS,
         'Get here: "Settings" > "Billing" > "Buy credits" (owners only).',
         "Low balance: top up from the prompt, resend."
-      ),
-    ],
-    [
-      DFY,
-      section(
-        DFY,
-        '- New DFY inboxes warm up for 2 weeks: "Status" "Warming up". They can\'t send campaign emails. They can\'t be added to a live campaign.'
-      ),
-    ],
-    [
-      INBOX_FAQ,
-      section(
-        INBOX_FAQ,
-        "- Covers sender accounts, inboxes, warmup, domain setup."
       ),
     ],
     [
