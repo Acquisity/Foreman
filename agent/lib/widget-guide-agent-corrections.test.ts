@@ -175,6 +175,24 @@ test("Agent Permissions sections run 46981675804 refused now pass", () => {
   }
 });
 
+test("Keep going exceptions turned around are still refused", () => {
+  const right = section(PERMISSIONS, ...PERMISSIONS_RIGHT);
+  for (const [from, to] of [
+    [
+      "goes ahead after a day only when a background job asked to pause a campaign. Every other ask still waits for you.",
+      "goes ahead on background-job campaign pauses and resumes, only when Keep going is on.",
+    ],
+    [
+      "goes ahead after a day, but asks to clear out old leads and locked actions still wait.",
+      'goes ahead when clearing old leads and doing locked actions, except on "Ask every time".',
+    ],
+  ]) {
+    const text = right.replace(from, to);
+    assert.notEqual(text, right, from);
+    assert.notDeepEqual(sectionProblems(PERMISSIONS, text), [], to);
+  }
+});
+
 test("a Keep going bullet whose exceptions follow on the next bullet passes, as the Help Centre writes it", () => {
   const right = section(PERMISSIONS, ...PERMISSIONS_RIGHT);
   const twoBullets = [
