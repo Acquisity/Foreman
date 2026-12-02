@@ -139,21 +139,34 @@ const AUTOPILOT_NEVER_ASKS = new RegExp(
   "imu"
 );
 
-/** The always-asks list, on one line or a line and the list under it; the AI SDR item is a lead's question. */
-const ALWAYS_ASKS =
-  /\b(?:always asks?|asks? first)\b(?=[\s\S]{0,300}\bguest)(?=[\s\S]{0,300}\b(?:own[- ]mailbox|your mailbox)\b)(?=[\s\S]{0,300}\bbug reports?\b)(?=[\s\S]{0,300}(?:\b(?:leads?|questions?)\b[^\n]{0,40}\bAI SDR\b|\bAI SDR\b[^\n]{0,20}\b(?:leads?|questions?)\b))/iu;
-/** The Acquisity Agent's one Keep going case: a background job's ask to pause. */
+/** Not after never, not or -n't, so "doesn't ask first" is no always-asks line. */
+const NOT_NEGATED = String.raw`(?<!(?:\bnever|\bnot|n['’]t)\s(?:\w+\s)?)`;
+/**
+ * The always-asks list, on one line or a line and the list under it: "always
+ * asks", or "asks first" on a line that says it holds on every preset. The AI
+ * SDR item is a lead's question.
+ */
+const ALWAYS_ASKS = new RegExp(
+  String.raw`^(?=[^\n]*\b(?:always|(?:every|each|any) (?:preset|setting)|all (?:presets|settings))\b)[^\n]*?${NOT_NEGATED}\b(?:always asks?|asks? first)\b` +
+    String.raw`(?=[\s\S]{0,300}\bguest)(?=[\s\S]{0,300}\b(?:own[- ]mailbox|your mailbox)\b)(?=[\s\S]{0,300}\bbug reports?\b)` +
+    String.raw`(?=[\s\S]{0,300}(?:\b(?:leads?|questions?)\b[^\n]{0,40}\bAI SDR\b|\bAI SDR\b[^\n]{0,20}\b(?:leads?|questions?)\b))`,
+  "imu"
+);
+/** The Acquisity Agent's one Keep going case: only a background job's ask to pause, not resume. */
 const BACKGROUND_PAUSE = new RegExp(
   CLAUSE +
+    IN_CLAUSE(String.raw`\bonly\b`) +
     IN_CLAUSE(String.raw`\bbackground\b`) +
-    IN_CLAUSE(String.raw`\bpaus`),
+    IN_CLAUSE(String.raw`\bpaus`) +
+    String.raw`(?![^.;\n]*\bresum)`,
   "imu"
 );
 /** The Cold Email Agent's Keep going exceptions, as "still wait" or "except". */
 const CLEAR_OUT_AND_LOCKED = new RegExp(
   CLAUSE +
     IN_CLAUSE(String.raw`\bclear(?:s|ing)?(?: out)? old leads\b`) +
-    IN_CLAUSE(String.raw`\blocked\b`),
+    IN_CLAUSE(String.raw`\blocked\b`) +
+    IN_CLAUSE(String.raw`\b(?:wait|except)`),
   "imu"
 );
 /**

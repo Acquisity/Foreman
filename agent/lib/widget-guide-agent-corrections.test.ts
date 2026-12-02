@@ -292,3 +292,54 @@ test("compressed but right Agent Permissions sections from a real run pass", () 
     assert.deepEqual(sectionProblems(PERMISSIONS, text), [], lines[0]);
   }
 });
+
+test("compressed wordings that say the opposite are refused", () => {
+  const [list, keepGoing] = RUN_46981675804[0];
+  const wrong: [string, string][] = [
+    [
+      list.replace(
+        "On every preset, always asks first",
+        "Only Co-pilot asks first"
+      ),
+      keepGoing,
+    ],
+    [
+      list.replace(
+        "On every preset, always asks first",
+        "On Co-pilot it asks first"
+      ),
+      keepGoing,
+    ],
+    [
+      list.replace(
+        "On every preset, always asks first",
+        "Autopilot doesn't ask first"
+      ),
+      keepGoing,
+    ],
+    [list.replace("always asks first", "it doesn't ask first"), keepGoing],
+    [list, keepGoing.replace("except clearing", "including clearing")],
+    [
+      list,
+      keepGoing.replace(
+        "proceeds only on background-job campaign pauses, others wait",
+        "proceeds on any ask, background campaign pauses included"
+      ),
+    ],
+    [
+      list,
+      keepGoing.replace(
+        "proceeds only on background-job campaign pauses",
+        "proceeds only on background-job campaign pauses or resumes"
+      ),
+    ],
+  ];
+  for (const lines of wrong) {
+    assert.notDeepEqual(lines, RUN_46981675804[0]);
+    assert.equal(
+      sectionProblems(PERMISSIONS, section(PERMISSIONS, ...lines)).length,
+      1,
+      lines.join("\n")
+    );
+  }
+});
