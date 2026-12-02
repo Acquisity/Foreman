@@ -106,8 +106,9 @@ const QUOTED = /"([^"\n]*?[^"\n.,;:!?])[.,;:!?]*"/gu;
 const quotedLabels = (text: string) =>
   new Set([...text.matchAll(QUOTED)].map((m) => m[1]));
 const ROLES = ["Owner", "Admin", "Member", "Client"] as const;
+/** A role as the docs name one, capitalised, so "deal owner" is not a role. */
 const roleNamed = (text: string, role: string) =>
-  new RegExp(String.raw`\b${role}s?\b`, "iu").test(text);
+  new RegExp(String.raw`\b${role}s?\b`, "u").test(text);
 
 /** Each section's fact lines, without its heading and "Get here:" line. */
 function factLines(text: string): Map<string, string> {
@@ -141,8 +142,7 @@ export interface AnswerLoss {
  * `previous`, the guide on main: its fact words, main's, and the UI labels and
  * roles it dropped. A model that keeps to a long article's word allowance can
  * drop half its facts (ENG-21319), or keep its length and drop who can use a
- * feature, as the Acquisity Agent section lost its Clients and Members lines
- * (ENG-22458). A label or role counts as dropped only while the article in
+ * feature, as the Acquisity Agent section lost its Clients line (ENG-22458). A label or role counts as dropped only while the article in
  * `sources` still names it. Articles main doesn't have are left out.
  */
 export function answerLosses(

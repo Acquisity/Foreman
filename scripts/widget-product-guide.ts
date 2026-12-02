@@ -42,7 +42,6 @@ import {
   guideLimitsCitations,
   joinGuideLimits,
   parseGuideCache,
-  splitGuideLimits,
   splitGuideSections,
 } from "../agent/lib/widget-guide-cache.js";
 import {
@@ -51,8 +50,7 @@ import {
   correctionNotes,
   correctionPath,
   refusedSections,
-  refuseSummaryLines,
-  summaryProblems,
+  summaryOutcome,
 } from "../agent/lib/widget-guide-corrections.js";
 import {
   OPT_IN_NOTE,
@@ -880,6 +878,7 @@ for (const [slug, summary] of summarised) {
 }
 stale.sort((a, b) => slugs.indexOf(a) - slugs.indexOf(b));
 let limitsFresh = false;
+let outcome = summaryOutcome("", []);
 if (stale.length) {
   const whole = stale.length === slugs.length;
   const limitsCall = await checkedGuideCall(
@@ -898,27 +897,23 @@ if (stale.length) {
         LIMITS_MODEL,
         false
       ),
-    (text) => {
+    (text, last) => {
       if (!text.startsWith("## Who can do what")) {
         throw new Error('summary does not start with "## Who can do what"');
       }
-      const problems = summaryProblems(splitGuideLimits(text, stale).limits);
-      if (problems.length) {
-        throw new Error(`summary refused: ${problems.join("; ")}`);
+      outcome = summaryOutcome(text, stale);
+      if (outcome.missing.length && !last) {
+        throw new Error(`summary refused: ${outcome.missing.join("; ")}`);
       }
       return text;
     }
   );
   limitsFresh = limitsCall.fresh;
-  const { dropped: uncited, limits } = splitGuideLimits(limitsCall.text, stale);
-  for (const line of uncited) {
-    console.log(`  summary line cites no summarised article: ${line}`);
+  for (const line of outcome.log) {
+    console.log(line);
   }
-  for (const [slug, summary] of limits) {
-    const { kept, refused: refusedLines } = refuseSummaryLines(summary);
-    for (const line of refusedLines) {
-      console.log(`  summary line refused by a correction: ${line}`);
-    }
+  lostReport.push(...outcome.missing);
+  for (const [slug, kept] of outcome.kept) {
     summarised.set(slug, kept);
   }
 }

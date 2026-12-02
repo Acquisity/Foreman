@@ -1,4 +1,8 @@
-import { GUIDE_CITATION, type GuideLimits } from "./widget-guide-cache.js";
+import {
+  GUIDE_CITATION,
+  type GuideLimits,
+  splitGuideLimits,
+} from "./widget-guide-cache.js";
 
 /**
  * Lines a guide regeneration got wrong that the Help Centre gets right
@@ -8,7 +12,9 @@ import { GUIDE_CITATION, type GuideLimits } from "./widget-guide-cache.js";
  * lines only, and the note tells the model what a past run misread. The checks
  * then refuse the wrong line if it comes back: a section that fails is
  * distilled again, and a summary line that fails is dropped, since its article
- * section keeps the fact. A correction with a `path` sets the articles'
+ * section keeps the fact. A correction's `requireSummary` asks the summary
+ * call again when the kept lines lack a fact; the last try is kept and its gaps
+ * are reported in the PR body. A correction with a `path` sets the articles'
  * "Get here:" line outright, with no model call. Add one when a guide review
  * finds a line the article contradicts and the article is already clear.
  * A section refused on every try stops the whole regeneration, so a new check
@@ -31,10 +37,10 @@ export interface GuideCorrection {
   /** The article's section, and only the section, must match each of these. */
   require?: RegExp[];
   /**
-   * The summary lines citing the article, taken together, must match each of
-   * these, or the summary call is made again.
+   * The article's kept summary lines in each part, taken together, must match
+   * each of these: "who" is the role summary the widget repeats to non-owners.
    */
-  requireSummary?: RegExp[];
+  requireSummary?: Partial<Record<keyof GuideLimits, RegExp[]>>;
   slugs: string[];
 }
 
@@ -95,11 +101,13 @@ const AGENT_ACCESS = [
   new RegExp(
     CLAUSE +
       IN_CLAUSE(String.raw`\bClients?\b`) +
-      IN_CLAUSE(String.raw`\b(?:own chats|their own)\b`),
+      IN_CLAUSE(String.raw`\b(?:own chats|their own)\b`) +
+      IN_CLAUSE(String.raw`\bshar`),
     "imu"
   ),
   new RegExp(
     CLAUSE +
+      IN_CLAUSE(String.raw`\bonly\b`) +
       IN_CLAUSE(String.raw`\bworkspace\b`) +
       IN_CLAUSE(String.raw`\broles?\b`),
     "imu"
@@ -107,18 +115,28 @@ const AGENT_ACCESS = [
   new RegExp(
     CLAUSE +
       IN_CLAUSE(String.raw`\bMembers?\b`) +
+      IN_CLAUSE(String.raw`\bonly\b`) +
       IN_CLAUSE(String.raw`\bCRM\b`),
     "imu"
   ),
 ];
 
-/** Autopilot never asking, which the always-asks list makes false. */
+/** Autopilot never asking at all; "never asks before spending credits" is true. */
 const AUTOPILOT_NEVER_ASKS = new RegExp(
   CLAUSE +
     IN_CLAUSE("Autopilot") +
     IN_CLAUSE(
-      String.raw`\b(?:never asks(?!\s+(?:before|about|for|to)\b)|asks nothing|never (?:pauses|waits|checks))\b`
+      String.raw`\b(?:asks nothing|never (?:asks|pauses|waits|checks)\b(?![^.;\n]*\bbefore\b))`
     ),
+  "imu"
+);
+
+const ALWAYS_ASKS_GUEST = /\balways asks?\b[^\n]*\bguest/iu;
+/** The Acquisity Agent's one Keep going case: a background job's ask to pause. */
+const BACKGROUND_PAUSE = new RegExp(
+  CLAUSE +
+    IN_CLAUSE(String.raw`\bbackground\b`) +
+    IN_CLAUSE(String.raw`\bpaus`),
   "imu"
 );
 
@@ -326,40 +344,42 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     ],
   },
   {
-    note: 'Keep the "Who Has It" and "Good to Know" facts, each on its own line, in the section and in the role summary: everyone in the workspace can chat with the Agent; Clients always see only their own chats, even when chats are shared with the team; it only sees the workspace you\'re in, and only what your role can see; a Member sees only the CRM records, tasks and notes the CRM screens show them.',
+    note: 'Keep the "Who Has It" and "Good to Know" facts, each on its own line, in the section and as "Who can do what" lines: everyone in the workspace can chat with the Agent; Clients always see only their own chats, even when chats are shared with the team; it only sees the workspace you\'re in, and only what your role can see; a Member sees only the CRM records, tasks and notes the CRM screens show them.',
     require: AGENT_ACCESS,
-    requireSummary: AGENT_ACCESS,
+    requireSummary: { who: AGENT_ACCESS },
     slugs: ["ai-consultant/acquisity-agent"],
   },
   {
-    note: 'No preset skips everything: on every setting, "Ask me first", "Co-pilot" and "Autopilot" alike, the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a question a lead asked the AI SDR, and a new webhook waits for "Create webhook". Never write that Autopilot never asks. Keep that list. "Keep going if I\'m busy" (Owners and Admins change it): the Acquisity Agent goes ahead after a day only when a background job asked to pause a campaign, and every other ask still waits; the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait; it never acts on an ask older than 7 days, or when you\'re set to "Ask every time". Say these exceptions on any line about "Keep going if I\'m busy".',
+    note: 'No preset skips everything: on every setting, "Ask me first", "Co-pilot" and "Autopilot" alike, the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a question a lead asked the AI SDR, and a new webhook waits for "Create webhook". Never write that Autopilot never asks. Keep that list, in the section and as a "What Acquisity cannot do" line. "Keep going if I\'m busy" (Owners and Admins change it): the Acquisity Agent goes ahead after a day only when a background job asked to pause a campaign, and every other ask still waits; the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait; it never acts on an ask older than 7 days, or when you\'re set to "Ask every time". Say these exceptions on any line about "Keep going if I\'m busy" going ahead.',
     reject: [AUTOPILOT_NEVER_ASKS],
     rejectSummary: [
-      /^(?=[^{\n]*Keep going)(?=[^{\n]*\b(?:proceeds?|goes ahead|go ahead|acts?)\b)(?![^{\n]*(?:\bpaus|\bbackground\b|\bclear(?:s|ing)? out\b|\blocked\b))/imu,
+      /^(?=[^{\n]*Keep going)(?=[^{\n]*(?<!\b(?:never|not|n['’]t)\s(?:\w+\s)?)\b(?:proceeds?|goes ahead|go ahead|acts? on (?:an? |the |any )?asks?)\b)(?![^{\n]*(?:\bpaus|\bbackground\b|\bclear(?:s|ing)? out\b|\blocked\b))/imu,
     ],
     require: [
-      /\balways asks?\b[\s\S]{0,160}\bguest/iu,
+      ALWAYS_ASKS_GUEST,
+      /\bown mailbox\b/iu,
+      /\bbug reports?\b/iu,
+      /\bAI SDR\b/u,
+      /"Create webhook"/u,
+      BACKGROUND_PAUSE,
       new RegExp(
         CLAUSE +
-          IN_CLAUSE(String.raw`\bbackground\b`) +
-          IN_CLAUSE(String.raw`\bpaus`),
-        "imu"
-      ),
-      new RegExp(
-        CLAUSE +
-          IN_CLAUSE(String.raw`\bother\b`) +
+          IN_CLAUSE(String.raw`\b(?:every|all|any) other\b`) +
           IN_CLAUSE(String.raw`\bwait`),
         "imu"
       ),
       new RegExp(
         CLAUSE +
           IN_CLAUSE(String.raw`\bclear(?:s|ing)? out old leads\b`) +
-          IN_CLAUSE(String.raw`\blocked\b`),
+          IN_CLAUSE(String.raw`\blocked\b`) +
+          IN_CLAUSE(String.raw`\bwait`),
         "imu"
       ),
+      /\b(?:7|seven) days\b/iu,
       /Ask every time/u,
       /Keep going[^\n]*\b(?:Owners?|Admins?)\b|\b(?:Owners?|Admins?)\b[^\n]*Keep going/iu,
     ],
+    requireSummary: { cannot: [ALWAYS_ASKS_GUEST, BACKGROUND_PAUSE] },
     slugs: ["ai-consultant/acquisity-agent/permissions"],
   },
 ];
@@ -401,7 +421,9 @@ export const correctionKeyInputs = (slug: string): string[] => {
         rejectSummary: c.rejectSummary.map(String),
       }),
       ...(c.requireSummary && {
-        requireSummary: c.requireSummary.map(String),
+        requireSummary: Object.entries(c.requireSummary).map(
+          ([part, patterns]) => [part, patterns.map(String)]
+        ),
       }),
     }),
   ];
@@ -468,15 +490,49 @@ export function refuseSummaryLines(limits: GuideLimits): {
   };
 }
 
+export interface SummaryOutcome {
+  /** Each article's summary lines, without the refused ones. */
+  kept: Map<string, GuideLimits>;
+  /** The refused lines and those citing no summarised article, for the run log. */
+  log: string[];
+  /** What the kept lines lack that an article's correction requires. */
+  missing: string[];
+}
+
 /**
- * Why a role and limit summary is refused: an article's kept lines, taken
- * together, lack a fact its correction requires. Empty when it passes.
+ * A role and limit summary split by article, its lines refused by a
+ * correction dropped, and checked for the facts a correction requires. The
+ * generator asks again while `missing` has any, and keeps the last try.
  */
-export const summaryProblems = (limits: Map<string, GuideLimits>): string[] =>
-  [...limits].flatMap(([slug, summary]) => {
-    const { kept } = refuseSummaryLines(summary);
-    const lines = [...kept.who, ...kept.cannot].join("\n");
-    return (bySlug.get(slug)?.requireSummary ?? [])
-      .filter((pattern) => !pattern.test(lines))
-      .map((pattern) => `${slug} summary lacks ${pattern}`);
-  });
+export function summaryOutcome(
+  text: string,
+  slugs: readonly string[]
+): SummaryOutcome {
+  const { dropped, limits } = splitGuideLimits(text, slugs);
+  const outcome: SummaryOutcome = {
+    kept: new Map(),
+    log: dropped.map(
+      (line) => `  summary line cites no summarised article: ${line}`
+    ),
+    missing: [],
+  };
+  for (const [slug, summary] of limits) {
+    const { kept, refused } = refuseSummaryLines(summary);
+    outcome.kept.set(slug, kept);
+    outcome.log.push(
+      ...refused.map(
+        (line) => `  summary line refused by a correction: ${line}`
+      )
+    );
+    const wanted = bySlug.get(slug)?.requireSummary ?? {};
+    for (const part of ["who", "cannot"] as const) {
+      const lines = kept[part].join("\n");
+      for (const pattern of wanted[part] ?? []) {
+        if (!pattern.test(lines)) {
+          outcome.missing.push(`${slug} summary ("${part}") lacks ${pattern}`);
+        }
+      }
+    }
+  }
+  return outcome;
+}

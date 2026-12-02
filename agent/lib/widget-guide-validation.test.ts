@@ -211,7 +211,7 @@ test("a section that drops a label the page still names, or most of main's words
 
 test("a section that keeps its length but drops a role main names has lost ground (ENG-22458)", () => {
   // Foreman#468 at 6bb4a48 rewrote the Acquisity Agent section in as many
-  // words and dropped who can chat with it and what Clients see.
+  // words and dropped what Clients see.
   const slug = "ai-consultant/acquisity-agent";
   const main = [
     `### Acquisity Agent {slug: ${slug}}`,
@@ -226,8 +226,15 @@ test("a section that keeps its length but drops a role main names has lost groun
   const page =
     "Everyone in the workspace can chat with it. Clients always see only their own chats. A Member sees only the CRM records the CRM screens show them.";
   const [loss] = answerLosses(regenerated, main, new Map([[slug, page]]));
-  assert.deepEqual(loss.dropped, ["role: Member", "role: Client"]);
+  assert.deepEqual(loss.dropped, ["role: Client"]);
   assert.ok(lostGround(loss));
+  // Only a role as the docs name one counts: "email client" is not a Client.
+  const [plain] = answerLosses(
+    "### Mail {slug: crm/mail}\n- Check your mail app settings.",
+    "### Mail {slug: crm/mail}\n- Check your email client settings.",
+    new Map([["crm/mail", "Check your email client settings."]])
+  );
+  assert.deepEqual(plain.dropped, []);
   // A role the page no longer names isn't counted, and one kept isn't either.
   const [kept] = answerLosses(
     `${regenerated}\n- Clients see only their own chats.`,
