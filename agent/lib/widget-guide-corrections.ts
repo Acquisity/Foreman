@@ -463,7 +463,6 @@ export const correctionKeyInputs = (slug: string): string[] => {
   ];
 };
 
-/** Words added to an article's allowance for each fact its correction requires. */
 const WORDS_PER_REQUIRED_FACT = 8;
 
 /**
