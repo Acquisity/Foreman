@@ -236,6 +236,29 @@ const PAUSE_INBOX_ITSELF = [
   /(?<!(?:\bnot|\bnever|n[’']t)\s)\bpause\b(?!\s+(?:\w+\s+){0,3}(?:from|in)\s+(?:all\s+|every\s+|its\s+|their\s+|the\s+)?campaigns?\b|\s+(?:campaigns?|sending|sends)\b)[^.;{\n]*\b(?:keep|leave)\b[^.;{\n]*\bwarm-?up\b/iu,
 ];
 
+/**
+ * A summary line giving a campaign the 100-person minimum without saying it is
+ * for lists found by search: an uploaded list has none (ENG-22960).
+ */
+const HUNDRED_MINIMUM_UNSCOPED =
+  /^(?![^{\n]*\b(?:search\w*|filters?|Find people|Add N people|match\w*|describ\w*)\b)[^{\n]*(?:\b(?:at least|minimum(?: of)?|smallest[^.;{\n]*?(?:is|of)) 100\b|\b100(?: people| leads)?[- ]minimum\b|\b(?:fewer|less) than 100\b)/iu;
+
+/**
+ * A summary line saying a sequence sends nothing until someone presses
+ * "Start sequence", without the starts it takes on its own (ENG-22960).
+ */
+const SEQUENCE_WAITS_FOR_START =
+  /^(?![^{\n]*\b(?:by itself|on its own|automatically|events?|by hand|manually)\b)[^{\n]*(?:\b(?:nothing|no (?:emails?|messages?|steps?))\b[^.;{\n]*\buntil\b|\bonly (?:sends|starts)\b[^.;{\n]*\b(?:press|click))/iu;
+
+/** The second-person message given to admins with no word of owners (ENG-22960). */
+const SECOND_PERSON_ADMINS_ONLY = new RegExp(
+  CLAUSE +
+    String.raw`(?![^.;\n]*\bowners?\b)` +
+    IN_CLAUSE("Message when a second person answers") +
+    IN_CLAUSE(String.raw`\badmins?\b`),
+  "imu"
+);
+
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   {
     note: `${CREDITS_NOTE} Domains are $18/year only when pre-warmed, so keep "Pre-warmed" on that price.`,
@@ -480,6 +503,24 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
       ],
     },
     slugs: ["ai-consultant/acquisity-agent/permissions"],
+  },
+  {
+    note: 'The 100-person minimum is only for people found by search ("Add N people"). A list added with "Upload a list instead" (CSV) has no minimum. Never say a campaign or list needs at least 100 people without saying it is for lists found by search.',
+    rejectSummary: [HUNDRED_MINIMUM_UNSCOPED],
+    slugs: [
+      "cold-email-agent/campaigns/create-a-campaign",
+      "cold-email-agent/faq/campaigns/what-are-the-step-by-step-instructions-for-creating-a-new-campaign",
+    ],
+  },
+  {
+    note: 'Pressing "Start sequence" is how people you put on a sequence by hand start. A sequence can also start on its own from an event picked under "What starts this sequence", such as "When someone books a meeting", "When someone misses their meeting" or "When a payment link is sent". Never write a summary line saying nothing sends until someone presses "Start sequence".',
+    rejectSummary: [SEQUENCE_WAITS_FOR_START],
+    slugs: ["crm/sequences"],
+  },
+  {
+    note: 'Owners and admins both see and change "Message when a second person answers": "Ask an owner or an admin. Only they can see and change it". Never say only admins have it.',
+    reject: [SECOND_PERSON_ADMINS_ONLY],
+    slugs: ["crm/calling-several-people-at-once"],
   },
 ];
 

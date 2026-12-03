@@ -12,6 +12,9 @@ const STEPS_FAQ =
 const SEQUENCES = "crm/sequences";
 const SEVERAL = "crm/calling-several-people-at-once";
 const RESULTS = "ai-consultant/acquisity-agent/results-and-charts";
+const UPLOAD = /Upload a list instead/u;
+const ON_ITS_OWN = /on its own/u;
+const OWNERS_AND_ADMINS = /owners and admins/iu;
 
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
@@ -111,7 +114,7 @@ test("each corrected article tells the model the rule it misread", () => {
   for (const slug of [CREATE, STEPS_FAQ, SEQUENCES, SEVERAL]) {
     assert.equal(correctionNotes(slug).length, 1, slug);
   }
-  assert.match(correctionNotes(CREATE)[0], /Upload a list instead/u);
-  assert.match(correctionNotes(SEQUENCES)[0], /on its own/u);
-  assert.match(correctionNotes(SEVERAL)[0], /owners and admins/iu);
+  assert.match(correctionNotes(CREATE)[0], UPLOAD);
+  assert.match(correctionNotes(SEQUENCES)[0], ON_ITS_OWN);
+  assert.match(correctionNotes(SEVERAL)[0], OWNERS_AND_ADMINS);
 });
