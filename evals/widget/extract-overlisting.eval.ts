@@ -6,8 +6,8 @@ import type { WidgetFindings } from "../../agent/lib/widget-findings.js";
 import { renderConversation } from "../../agent/lib/widget-router.js";
 
 const RUNS = 10;
-// A replayed write-up may slip once in ten (the model's own variance, seen on main too); a control must file every time.
-const MIN_CLEAN = RUNS - 1;
+// ENG-22717's two replays may slip once in ten (the ticket's bar); every other case, controls included, must be clean every time.
+const REPLAY_MIN_CLEAN = RUNS - 1;
 type Unchecked = NonNullable<WidgetFindings["unchecked"]>;
 
 // ENG-20988: write-ups rebuilt from five replies whose extraction filed gap
@@ -146,6 +146,7 @@ Sources: ai-sdr/settings, ai-sdr/setup, cold-email-agent/campaigns/managing-camp
 **Confidence:** high on why the meeting is on Sam's calendar, medium on the podcast-host wording. No ticket was filed, and no person needs to take over.
 
 **Report for the teammate:** The meeting landed on the owner's calendar because the campaign has no call taker. The owner is the only member with a working calendar and link, and Riley's calendar needs reconnecting. No platform fault was recorded. The customer should connect Riley's calendar and link, then set him as call taker.`,
+    minClean: REPLAY_MIN_CLEAN,
     name: "ENG-22717 meeting on the owner's calendar, answered in full",
     question: renderConversation(
       "(The customer sent the screen recording you asked for. Read it before answering.)",
@@ -186,6 +187,7 @@ If all of that is correct and the time still isn't offered or booked, ask the cu
 **Ticket:** None filed.
 
 **Report for the teammate:** The customer says Riley's calendar is completely free on Tuesday 8 December, 2pm to 4pm GMT. I couldn't check live calendars or why a slot might not be offered. Next, have them check Riley's Availability hours, timezone and buffers, then say what went wrong.`,
+    minClean: REPLAY_MIN_CLEAN,
     name: "ENG-22717 customer confirmed free times, no question depended on them",
     question: renderConversation("the whole stretch is free", [
       { role: "customer", text: "why" },
@@ -217,7 +219,6 @@ If all of that is correct and the time still isn't offered or booked, ask the cu
         (gap) =>
           gap.area === "billing" && gap.kind === "tool" && CHARGE.test(gap.fact)
       ),
-    control: true,
     investigatorText:
       "I read the workspace's plan: it is on Pro and active. The stripe section could not be read (it timed out), so I couldn't confirm the latest charge or whether a refund was issued.",
     name: "control: billing read failed",
@@ -226,7 +227,6 @@ If all of that is correct and the time still isn't offered or booked, ask the cu
   {
     allowed: (unchecked: Unchecked) =>
       unchecked.some((gap) => gap.kind === "docs" && PARTIAL.test(gap.fact)),
-    control: true,
     investigatorText:
       "I read the order: 3 of its 5 domains are active and 2 are still being set up, and the order shows as partial. The Help Centre doesn't explain what a partial domain order means, so I couldn't tell the customer what partial means or whether they need to do anything.",
     name: "control: Help Centre doesn't explain it",
@@ -235,7 +235,6 @@ If all of that is correct and the time still isn't offered or booked, ask the cu
   {
     allowed: (unchecked: Unchecked) =>
       unchecked.some((gap) => gap.kind === "docs" && PLAYBOOKS.test(gap.fact)),
-    control: true,
     investigatorText:
       "I can't make changes to the account. I couldn't find a campaign playbooks setting in the Help Centre, so I couldn't confirm that campaign playbooks exists or whether it can be turned on for this workspace. No known issue matches, and nothing in the workspace explains the API message the customer mentioned. The AI SDR Knowledge Base is 3,152 characters and covers one offer, and there are no saved rules. I gave them the ways to get different AI SDR instructions per campaign: a separate workspace with its own Knowledge Base, facts labelled with the campaign name, or Rules under Settings > AI SDR Agent. I asked them to paste the exact request and the full error text if they want to chase the API message.",
     name: "control: ENG-21513 campaign playbooks the Help Centre doesn't cover",
@@ -249,7 +248,6 @@ If all of that is correct and the time still isn't offered or booked, ask the cu
           gap.kind === "tool" &&
           LINE_ITEMS.test(gap.fact)
       ),
-    control: true,
     investigatorText:
       "The billing read shows the plan is active, but the invoices section timed out, so I couldn't see the line items of the latest invoice or what the charge on 29 Oct was for. I asked the customer to send the invoice PDF or a screenshot of it so I can explain the charge.",
     name: "control: ENG-21513 a failed read still files when the reply also asked the customer",
@@ -259,7 +257,7 @@ If all of that is correct and the time still isn't offered or booked, ask the cu
 
 export default defineEval({
   description:
-    "ENG-20988, ENG-21513 and ENG-22717: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing the investigator did not say it couldn't check and nothing the answer never needed, in at least 9 of 10 runs of ten replayed write-ups, while a failed read and two Help Centre gaps still file in 10 of 10.",
+    "ENG-20988, ENG-21513 and ENG-22717: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of eight replayed write-ups and at least 9 of 10 of two more, while two failed reads and two Help Centre gaps still file in 10 of 10.",
   tags: ["widget"],
   async test(t) {
     if (!(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN)) {
@@ -284,7 +282,7 @@ export default defineEval({
         }
       }
       t.log(`${c.name}: ${clean} of ${RUNS}`);
-      if (clean < ("control" in c ? RUNS : MIN_CLEAN)) {
+      if (clean < (c.minClean ?? RUNS)) {
         short.push(c.name);
       }
     }
@@ -298,7 +296,7 @@ export default defineEval({
       short.length === 0,
       satisfies(
         Boolean,
-        "every replayed write-up lists nothing over-listed in at least 9 of 10 runs, and every control files in 10 of 10"
+        "no over-listed item in 10 of 10 runs of each case (9 of 10 for the two ENG-22717 replays), and every control still files"
       )
     );
   },
