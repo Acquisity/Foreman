@@ -35,7 +35,7 @@ const WRONG_SUMMARY = [
 const RIGHT_SUMMARY = [
   `- "Reassign" is blocked for payments that came through a payment link. {${PAYMENTS}}`,
   `- With "Show products when creating payment links" off in "Rules", reps can only pick saved templates. {${PAYMENTS}}`,
-  `- No payment link template use when "Show products when creating payment links" is on in "Rules". {${PAYMENTS}}`,
+  `- Saved templates are offered under "Start from" whether or not "Show products when creating payment links" is on. {${PAYMENTS}}`,
   `- Only templates are offered on "New link" when "Show products when creating payment links" is off. {${PAYMENTS}}`,
   `- Clients can't change a deal unless they own it or it has no owner, and can't change who owns a deal. {${ROLES}}`,
   `- Without Roles & Permissions (the default), Members see and change every record. {${ROLES}}`,
@@ -61,6 +61,10 @@ test("a section carrying the wrong claim is refused", () => {
     [
       PAYMENTS,
       '- Templates only appear on "New link" when "Show products when creating payment links" is off.',
+    ],
+    [
+      ROLES,
+      '- Reach: "Own records", "Their team", "Workspace". Unowned records need "Workspace". Members change every record. Clients can\'t change a deal unless they own it.',
     ],
     [
       CALENDAR,
@@ -106,6 +110,69 @@ test("the Help Centre's own lines and #492's right lines pass", () => {
   for (const [slug, lines] of RIGHT_SECTIONS) {
     assert.deepEqual(sectionProblems(slug, section(slug, ...lines)), [], slug);
   }
+});
+
+// True lines the round-1 review found refused (ENG-22986).
+const REWORDED: [string, string][] = [
+  [
+    PAYMENTS,
+    '- Templates are the only options shown when "Show products when creating payment links" is off.',
+  ],
+  [
+    PAYMENTS,
+    '- When "Show products when creating payment links" is off, reps can pick only from saved templates shown under "Start from".',
+  ],
+  [
+    PAYMENTS,
+    '- If "Show products when creating payment links" is off, reps can only pick from the templates listed under "Start from".',
+  ],
+  [
+    ROLES,
+    "- Members can change every record only when Roles & Permissions is off.",
+  ],
+  [ROLES, "- With Roles & Permissions on, Members cannot change every record."],
+  [
+    ROLES,
+    "- With Roles & Permissions off, Members see and change every record.",
+  ],
+  [
+    ROLES,
+    "- Members can change all records in the workspace when Roles & Permissions is off.",
+  ],
+  [ROLES, "- Members: change any record (no Roles & Permissions)."],
+  [
+    ROLES,
+    "- Members can change every record. With Roles & Permissions on, a role limits this.",
+  ],
+  [
+    CALENDAR,
+    '- "AI SDR bookings paused" also shows when the Assigned Call Handler has no calendar or link, not only when no Call Handler is set.',
+  ],
+];
+
+test("true rewordings of the corrected facts pass", () => {
+  for (const [slug, line] of REWORDED) {
+    assert.deepEqual(sectionProblems(slug, section(slug, line)), [], line);
+    assert.deepEqual(
+      refuseSummaryLines({ cannot: [`${line} {${slug}}`], who: [] }).refused,
+      [],
+      line
+    );
+  }
+});
+
+test("a section that scopes Members on another line passes", () => {
+  assert.deepEqual(
+    sectionProblems(
+      ROLES,
+      section(
+        ROLES,
+        "- Without Roles & Permissions (the default):",
+        "- Members see and change every record."
+      )
+    ),
+    []
+  );
 });
 
 test("each corrected article tells the model what it misread", () => {

@@ -392,24 +392,29 @@ const CHECK_DNS_IN_ROW_MENU = [
 /**
  * Templates said to show on "New link" only with "Show products when
  * creating payment links" off, where they are always under "Start from" and
- * the setting off leaves templates only (ENG-22986).
+ * the setting off leaves templates only (ENG-22986). "Only" has to govern the
+ * showing, so "templates are the only options shown" passes.
  */
 const SHOWN = String.raw`\b(?:show|shown|appear|available|offered|listed|visible)\w*\b(?! products\b)`;
 const TEMPLATES_SHOWN_ONLY_IF_OFF = new RegExp(
   CLAUSE +
-    IN_CLAUSE(String.raw`\btemplates?\b`) +
-    IN_CLAUSE(SHOWN) +
-    IN_CLAUSE(String.raw`\bonly\b(?!\s+(?:\w+\s+)?templates?\b)`) +
+    IN_CLAUSE(
+      String.raw`\btemplates?\b(?:[^.;\n]*${SHOWN}[^.;\n]*\bonly (?:if|when|while)\b|\s+(?:\w+\s+)?only\s+(?:(?:be|are|get)\s+)?${SHOWN})`
+    ) +
     IN_CLAUSE(String.raw`\b(?:if|when|while)\b[^.;\n]*\b(?:off|disabled)\b`),
   "imu"
 );
 
 /**
- * Members said to change every record on a line that doesn't say it is only
- * without Roles & Permissions, the default (ENG-22986).
+ * Members said to change every record, with nothing in the summary line, or
+ * anywhere in the section, saying it is only without Roles & Permissions, the
+ * default (ENG-22986). No `m` flag: `^` is the start of the text checked.
  */
-const MEMBERS_EVERY_RECORD_UNSCOPED =
-  /^(?![^\n]*\b(?:default|without|unless|basic roles|reach|role sets)\b)[^\n]*\bMembers?\b[^.;\n]*\b(?:change|edit|update|modif)\w*\b[^.;\n]*\b(?:every|all|any)\b[^.;\n]*\brecords?\b/imu;
+const MEMBERS_SCOPED = String.raw`\bby default\b|\bthe default\b(?! role)|\b(?:without|no) Roles & Permissions\b|\bRoles & Permissions\b[^.;\n]*\b(?:off|not on|isn[’']?t on)\b|\bbasic roles\b|\broles? (?:limits?|sets?|decides?|controls?)\b`;
+const MEMBERS_EVERY_RECORD_UNSCOPED = new RegExp(
+  String.raw`^(?![\s\S]*(?:${MEMBERS_SCOPED}))[\s\S]*\bMembers?\b(?:(?!${NOT})[^.;\n])*\b(?:change|edit|update|modif)\w*\b[^.;\n]*\b(?:every|all|any)\b[^.;\n]*\brecords?\b`,
+  "iu"
+);
 
 /**
  * "AI SDR bookings paused" tied to no Assigned Call Handler being set, on a
@@ -417,7 +422,7 @@ const MEMBERS_EVERY_RECORD_UNSCOPED =
  * working link (ENG-22986).
  */
 const BOOKINGS_PAUSED_ONLY_WITHOUT_HANDLER =
-  /^(?![^\n]*\bCall Handler\b[^\n]*\b(?:or|nor|and)\b[^\n]*\b(?:has no|have no|without|lacks?|no)\b[^\n]*\b(?:calendars?|links?)\b)(?=[^\n]*\bbookings paused\b)(?=[^\n]*(?:\b(?:no|without an?)\s+(?:Assigned\s+)?Call Handler\b|\bCall Handler\b\s+(?:is\s+)?(?:not set|unset|isn[’']?t set|missing)))/imu;
+  /^(?![^\n]*\bnot only\b)(?![^\n]*\bCall Handler\b[^\n]*\b(?:(?:or|nor|and)\b[^\n]*\b(?:has no|have no|without|lacks?|no)|has no|have no|without|lacks?)\b[^\n]*\b(?:calendars?|links?)\b)(?=[^\n]*\bbookings paused\b)(?=[^\n]*(?:\b(?:no|without an?)\s+(?:Assigned\s+)?Call Handler\b|\bCall Handler\b\s+(?:is\s+)?(?:not set|unset|isn[’']?t set|missing)))/imu;
 
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   {
