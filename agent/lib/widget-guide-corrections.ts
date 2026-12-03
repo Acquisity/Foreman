@@ -241,7 +241,7 @@ const PAUSE_INBOX_ITSELF = [
  * for lists found by search: an uploaded list has none (ENG-22960).
  */
 const HUNDRED_MINIMUM_UNSCOPED =
-  /^(?![^{\n]*\b(?:search\w*|filters?|Find people|Add N people|match\w*|describ\w*)\b)[^{\n]*(?:\b(?:at least|minimum(?: of)?|smallest[^.;{\n]*?(?:is|of)) 100\b|\b100(?:[- ](?:person|people|leads?))?[- ]minimum\b|\b(?:can[’']?t|cannot|not|no)\b[^.;{\n]*\b(?:fewer|less) than 100\b)/iu;
+  /^(?![^{\n]*\b(?:search\w*|filters?|Find people|Add N people|match\w*|describ\w*|no (?:100[- ](?:person |people )?)?minimum)\b)[^{\n]*(?:\b(?:at least|minimum(?: of)?|smallest[^.;{\n]*?(?:is|of)) 100\b|\b100(?:[- ](?:person|people|leads?))?[- ]minimum\b|\b(?:can[’']?t|cannot|not|no)\b[^.;{\n]*\b(?:fewer|less) than 100\b)/iu;
 
 /**
  * A summary line saying a sequence sends nothing until someone presses

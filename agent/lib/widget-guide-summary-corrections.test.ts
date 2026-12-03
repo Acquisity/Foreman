@@ -49,6 +49,8 @@ test("wrong summary lines from Foreman#492 are dropped", () => {
     `- Only owners and admins see the "Message when a second person answers" setting. {${SEVERAL}}`,
     `- Calling 2 or 3 people at once is only available on workspaces where it has been turned on. {${SEVERAL}}`,
     `- Uploaded CSV lists can contain fewer than 100 people. {${CREATE}}`,
+    `- Uploaded CSV lists have no 100-person minimum. {${CREATE}}`,
+    `- An uploaded list has no minimum. {${STEPS_FAQ}}`,
     `- No emails send until you connect Gmail or Outlook in "Settings" > "Email & Calendar". {${SEQUENCES}}`,
     `- Nothing sends until the sequence is turned on. {${SEQUENCES}}`,
     `- Nothing sends from a sequence until you start it, except one that starts on a booking. {${SEQUENCES}}`,
