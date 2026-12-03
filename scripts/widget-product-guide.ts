@@ -140,7 +140,6 @@ const CLIENT_PAGES =
  * changing them.
  */
 const AVAILABILITY = [
-  "Deleting a workspace is not available to anyone, owners included. {slug: workspace-settings/general}",
   'The AI Website Builder ("Sites" in the sidebar) is not on every workspace: new workspaces may not get it (ENG-14707). Customers who see "Sites" can use it as described below. {slug: ai-website-builder}',
   "Most features can be turned off for a workspace. When a customer does not see a feature in the sidebar, it may not be on for their workspace or their role.",
   `${CLIENT_PAGES} {slug: client-portal}`,
