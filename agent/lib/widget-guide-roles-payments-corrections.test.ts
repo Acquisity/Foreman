@@ -11,6 +11,12 @@ const ROLES = "crm/access-and-roles";
 const CALENDAR =
   "crm/faq/how-do-i-connect-a-clients-calendar-to-the-cold-email-agent";
 
+const START_FROM = /"Start from"/u;
+const RECORD_A_REFUND = /"Record a refund"/u;
+const ROLES_AND_PERMISSIONS = /Roles & Permissions/u;
+const NO_OWNER = /no owner/u;
+const ASSIGNED_CALL_HANDLER = /Assigned Call Handler/u;
+
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
 
@@ -30,6 +36,7 @@ const RIGHT_SUMMARY = [
   `- "Reassign" is blocked for payments that came through a payment link. {${PAYMENTS}}`,
   `- With "Show products when creating payment links" off in "Rules", reps can only pick saved templates. {${PAYMENTS}}`,
   `- No payment link template use when "Show products when creating payment links" is on in "Rules". {${PAYMENTS}}`,
+  `- Only templates are offered on "New link" when "Show products when creating payment links" is off. {${PAYMENTS}}`,
   `- Clients can't change a deal unless they own it or it has no owner, and can't change who owns a deal. {${ROLES}}`,
   `- Without Roles & Permissions (the default), Members see and change every record. {${ROLES}}`,
   `- Members change every record by default; with Roles & Permissions on, their role sets which records they reach. {${ROLES}}`,
@@ -82,7 +89,7 @@ const RIGHT_SECTIONS: [string, string[]][] = [
       "- By default, Owner and Admin do everything. Members see and change every record. Clients can't change others' deals, tasks or files, merge, text, or use Sequences.",
       "- Clients can't change a deal unless they own it or it has no owner, nor who owns it. They can't change a task unless they created it or are assigned it, or change others' files. They can't merge, text, or use \"Sequences\" or \"Scheduled\".",
       '- Reach: "Own records", "Their team", "Workspace". Unowned records need "Workspace". Roles add up. Owners and Admins always have full access.',
-      "| **Member** | Sees and changes every record in the workspace, including teammates' records |",
+      "- Without Roles & Permissions, a Member sees and changes every record in the workspace, including teammates' records.",
     ],
   ],
   [
@@ -102,9 +109,9 @@ test("the Help Centre's own lines and #492's right lines pass", () => {
 });
 
 test("each corrected article tells the model what it misread", () => {
-  assert.match(correctionNotes(PAYMENTS)[0] ?? "", /"Start from"/u);
-  assert.match(correctionNotes(PAYMENTS)[0] ?? "", /"Record a refund"/u);
-  assert.match(correctionNotes(ROLES)[0] ?? "", /Roles & Permissions/u);
-  assert.match(correctionNotes(ROLES)[0] ?? "", /no owner/u);
-  assert.match(correctionNotes(CALENDAR)[0] ?? "", /Assigned Call Handler/u);
+  assert.match(correctionNotes(PAYMENTS)[0] ?? "", START_FROM);
+  assert.match(correctionNotes(PAYMENTS)[0] ?? "", RECORD_A_REFUND);
+  assert.match(correctionNotes(ROLES)[0] ?? "", ROLES_AND_PERMISSIONS);
+  assert.match(correctionNotes(ROLES)[0] ?? "", NO_OWNER);
+  assert.match(correctionNotes(CALENDAR)[0] ?? "", ASSIGNED_CALL_HANDLER);
 });
