@@ -5,6 +5,7 @@ import { readAiSdrWeeklyReport } from "../lib/ai-sdr-weekly-report.js";
 import { appProviderContext } from "../lib/executor/app-context.js";
 import { PRODUCTION_READ_QUERY_ARGS } from "../lib/lookup-customer.js";
 import { callPlanetscaleReadQuery } from "../lib/planetscale.js";
+import { scheduleDisabled } from "../lib/schedule-switch.js";
 import { postSlackChannelMessage } from "../lib/slack-channel-post.js";
 import { stampUnattended } from "../lib/trust.js";
 
@@ -23,6 +24,9 @@ const REPORT_TIMEOUT_MS = 180_000;
 export default defineSchedule({
   cron: "0 13 * * 1",
   run({ to, waitUntil, appAuth }) {
+    if (scheduleDisabled("ai-sdr-report")) {
+      return;
+    }
     const ctx = appProviderContext(AbortSignal.timeout(REPORT_TIMEOUT_MS));
     waitUntil(
       deliverAiSdrReport({

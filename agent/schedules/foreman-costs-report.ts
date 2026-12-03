@@ -2,6 +2,7 @@ import { defineSchedule } from "eve/schedules";
 import { appProviderContext } from "../lib/executor/app-context.js";
 import { executorClient } from "../lib/executor/client.js";
 import { readCostReport, renderCostBlocks } from "../lib/foreman-costs.js";
+import { scheduleDisabled } from "../lib/schedule-switch.js";
 import { postSlackChannelMessage } from "../lib/slack-channel-post.js";
 
 /** The override exists only so the Preview bot can post into its sandbox channel for UAT. */
@@ -34,6 +35,9 @@ const postCostReport = async (): Promise<void> => {
 export default defineSchedule({
   cron: "5 13 * * *",
   run({ waitUntil }) {
+    if (scheduleDisabled("foreman-costs-report")) {
+      return;
+    }
     waitUntil(
       postCostReport().catch(() => {
         // Fixed string only: never a Slack response body or provider message.
