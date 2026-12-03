@@ -384,12 +384,20 @@ test("an item the reply never said or never needed is dropped whatever its kind,
             kind: "docs",
             reason: "docs_missing",
           },
+          {
+            area: "other",
+            fact: "whether campaign playbooks exist",
+            kind: "docs",
+            needed: false,
+            reason: "docs_missing",
+          },
         ],
       }),
   });
   assert.deepEqual(out?.unchecked, [
     { area: "billing", fact: "the latest charge", kind: "tool" },
     { area: "other", fact: "what a partial domain order means", kind: "docs" },
+    { area: "other", fact: "whether campaign playbooks exist", kind: "docs" },
   ]);
 });
 

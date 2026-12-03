@@ -62,7 +62,7 @@ const UNCHECKED_REASONS = [
     drop: "any",
     id: "not_said",
     means:
-      "the investigator never wrote that it could not check, verify or see it: it answered it, or never raised it",
+      "the investigator never wrote that it could not check, verify or see it: it answered it, from our data or from what the Help Centre says, or never raised it",
   },
   {
     drop: "any",
@@ -152,7 +152,8 @@ function uncheckedFacts(
     }))
     .filter(({ fact, kind, needed, reason }) => {
       // The flag and the not_needed reason ask the same thing on purpose: each alone missed a replayed case (ENG-22717).
-      if (!needed) {
+      // A Help Centre gap the investigator named keeps filing when the flag alone says unneeded: it dropped a real one in 4 of 100 runs.
+      if (!(needed || (kind === "docs" && reason === "docs_missing"))) {
         return false;
       }
       if (reason === "read_failed") {
