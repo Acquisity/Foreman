@@ -6,6 +6,7 @@ import {
   SLACK_INTAKE_ONLY_CHANNELS,
   SLACK_TEAM_ID,
 } from "../lib/constants.js";
+import { scheduleDisabled } from "../lib/schedule-switch.js";
 import { slaWindowStart } from "../lib/sla-window.js";
 import { stampIntakeOnly, stampUnattended } from "../lib/trust.js";
 
@@ -91,6 +92,9 @@ const readWindow = async (): Promise<{
 export default defineSchedule({
   cron: "0 13 * * *",
   async run({ to, waitUntil }) {
+    if (scheduleDisabled("sla-report")) {
+      return;
+    }
     const { markerRead, since } = await readWindow();
     for (const { feature, channelId, tag } of FEATURE_CHANNELS) {
       try {
