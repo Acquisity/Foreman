@@ -330,8 +330,90 @@ test("an unchecked fact the customer, the future or a person holds is dropped, a
   ]);
 });
 
+test("an item the reply never needed is dropped whatever its kind, one it never said only as docs, and a needed failed read is still kept", async () => {
+  // ENG-22717: a complete reply's "Not checked" lines filed live calendars, and the workspace's own knowledge base as a Help Centre gap.
+  const out = await extractWidgetFindings(input, {
+    generate: () =>
+      Promise.resolve({
+        ...lenient,
+        unchecked: [
+          {
+            area: "ai-sdr",
+            fact: "knowledge base text for podcast host wording",
+            kind: "docs",
+            reason: "not_needed",
+          },
+          {
+            area: "campaigns",
+            fact: "campaign email copy text",
+            kind: "docs",
+            reason: "Not_Said",
+          },
+          {
+            area: "inboxes",
+            fact: "live calendar availability",
+            needed: false,
+            reason: "not_said",
+          },
+          {
+            area: "website",
+            fact: "whether a custom domain points at the site",
+            reason: "not_said",
+          },
+          {
+            area: "ai-sdr",
+            fact: "whether a connected calendar reads as free",
+            needed: false,
+            reason: "no_read",
+          },
+          {
+            area: "billing",
+            fact: "the invoice line items",
+            needed: false,
+            reason: "read_failed",
+          },
+          {
+            area: "ai-sdr",
+            fact: "whether availability settings stop times being offered",
+            kind: "tool",
+            reason: "not_needed",
+          },
+          {
+            area: "billing",
+            fact: "the latest charge",
+            needed: true,
+            reason: "read_failed",
+          },
+          {
+            area: "other",
+            fact: "what a partial domain order means",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "other",
+            fact: "whether campaign playbooks exist",
+            kind: "docs",
+            needed: false,
+            reason: "docs_missing",
+          },
+        ],
+      }),
+  });
+  assert.deepEqual(out?.unchecked, [
+    {
+      area: "website",
+      fact: "whether a custom domain points at the site",
+      kind: "tool",
+    },
+    { area: "billing", fact: "the latest charge", kind: "tool" },
+    { area: "other", fact: "what a partial domain order means", kind: "docs" },
+    { area: "other", fact: "whether campaign playbooks exist", kind: "docs" },
+  ]);
+});
+
 const NEVER_UNCHECKED_RULE =
-  /Never list in unchecked a question the investigator asked the customer[^;]*whether something will happen later[^;]*; a read that failed or timed out, a source reported as unavailable, and a product question the Help Centre does not explain \(kind docs\) are still listed, even when the investigator also asked the customer to send what it could not read/;
+  /Never list in unchecked a question the investigator asked the customer[^;]*whether something will happen later[^;]*; a read that failed or timed out, a source reported as unavailable, and a product question the Help Centre does not explain \(kind docs\) are still listed when the answer needed them, even when the investigator also asked the customer to send what it could not read/;
 
 test("unchecked never holds a question for the customer, what only they know, a future outcome, or what the investigator did not say it could not check", () => {
   // ENG-20988: "which site is meant" and "whether HTTPS works" on a domain with no public records were filed as capability gaps.

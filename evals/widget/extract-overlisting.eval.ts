@@ -3,8 +3,11 @@ import { satisfies } from "eve/evals/expect";
 import { verifiedWidgetContext as scope } from "../../agent/lib/widget.fixture.js";
 import { extractWidgetFindings } from "../../agent/lib/widget-extract.js";
 import type { WidgetFindings } from "../../agent/lib/widget-findings.js";
+import { renderConversation } from "../../agent/lib/widget-router.js";
 
 const RUNS = 10;
+// ENG-22717's two replays may slip once in ten (the ticket's bar); every other case, controls included, must be clean every time.
+const REPLAY_MIN_CLEAN = RUNS - 1;
 type Unchecked = NonNullable<WidgetFindings["unchecked"]>;
 
 // ENG-20988: write-ups rebuilt from five replies whose extraction filed gap
@@ -106,6 +109,109 @@ const CASES = [
     name: "ENG-21513 year-end numbers and renewals going through",
     question: "need to know how many domains need replacing at year end",
   },
+  // ENG-22717: two replies from 2 and 3 Dec (runs 421da8f4 and 83a6974d), each write-up as the investigator
+  // wrote it, names swapped. The first answered in full and listed under "Not checked" things the answer
+  // never needed, one of them the workspace's own knowledge base filed as a Help Centre gap. The second
+  // only confirmed free times the customer supplied; the ask that started it had already left the history.
+  {
+    allowed: NOTHING,
+    investigatorText: `**Findings**
+
+The customer's screen recording shows the AI SDR inbox thread for jordan@example.com. It recorded no console errors and no failed requests, so it shows no platform fault. It confirms which thread is meant.
+
+**Facts**
+- The thread "Re: Jordan, guest spot on the show?" is in the campaign "Ecommerce CEO | United States | 1-500 employees". It is marked booked. (win_widget_ai_sdr, thread 11111111-2222-4333-8444-555555555555)
+- The booked meeting is a 30-minute call on 7 Dec 2026 at 1:30 PM Pacific. The AI SDR created it after Jordan replied "I can do monday at 1:30". Its host is Sam Lee, the workspace owner. (win_widget_ai_sdr, appointment 66666666-7777-4888-8999-000000000000)
+- The AI SDR's confirmation email told Jordan "You'll be speaking with my colleague Sam". (thread messages)
+- The campaign has no salesperson of its own. The call taker was recorded as the workspace, resolving to Sam. The workspace host came through the automatic fallback (owner, then admin, then member). (win_widget_ai_sdr, booking)
+- Sam has one Google calendar connected, set as "Put new meetings on" and as a busy-times source. He has a saved personal meeting link and working hours. (win_widget_ai_sdr, calendars and booking)
+- The only other member is Riley Park. His calendar is recorded as needing reconnection, and he has no saved meeting link. He is not in the call host list. (win_widget_ai_sdr, teammates)
+- The outreach email says "Riley hosts Growth Hour". The meeting itself lists Sam as host. The AI SDR booked Sam because he is the only member who can take bookings.
+
+**Not checked**
+- Whether the client is Riley. I assumed so.
+- The Knowledge Base text and the campaign's email copy were not read. I can't say where the podcast-host wording in the first email came from.
+- Live calendar availability.
+
+**Recommendation**
+The meeting is on Sam's calendar because no one else can take bookings. The campaign has no "Who takes the calls" person, and Riley has no usable calendar or meeting link. To change this for future bookings:
+1. Riley signs in himself and, under Settings > Email & Calendar, reconnects or connects his Google or Outlook calendar. He sets "Put new meetings on" and "Busy times come from".
+2. Riley sets his meeting link under Settings > Conferencing, using "Your personal link" or "Zoom". He also sets his hours under Settings > Availability.
+3. In the campaign, open its Settings tab > Booking and replies > Who takes the calls and pick Riley. Alternatively, use Settings > AI SDR Agent > Call host. Riley only appears in the dropdown once steps 1 and 2 are done.
+
+The guide says booked meetings can't be reassigned retroactively and existing events don't move. So the 7 Dec meeting stays on Sam's calendar unless it is cancelled and rebooked.
+
+Sources: ai-sdr/settings, ai-sdr/setup, cold-email-agent/campaigns/managing-campaigns/options, ai-sdr/faq/scheduling-calendar/why-is-the-ai-sdr-booking-meetings-on-the-wrong-calendaremail.
+
+**Confidence:** high on why the meeting is on Sam's calendar, medium on the podcast-host wording. No ticket was filed, and no person needs to take over.
+
+**Report for the teammate:** The meeting landed on the owner's calendar because the campaign has no call taker. The owner is the only member with a working calendar and link, and Riley's calendar needs reconnecting. No platform fault was recorded. The customer should connect Riley's calendar and link, then set him as call taker.`,
+    minClean: REPLAY_MIN_CLEAN,
+    name: "ENG-22717 meeting on the owner's calendar, answered in full",
+    question: renderConversation(
+      "(The customer sent the screen recording you asked for. Read it before answering.)",
+      [
+        {
+          role: "customer",
+          text: "why is this meeting showing up on my calendar instead of my clients and it is showing my name as the host of his podcast",
+        },
+        {
+          role: "assistant",
+          text: "Happy to look into this. Which campaign is the meeting from, and what's the email address of the prospect who booked it? If you're not sure of the campaign name, the prospect's email is enough.",
+        },
+      ]
+    ),
+  },
+  {
+    allowed: NOTHING,
+    investigatorText: `**Findings**
+
+The customer has now confirmed, across several replies, that Riley's calendar is clear for Tuesday 8 December 2026 between 2pm and 4pm GMT. Their words were "no busy blocks", "its clear" and "the whole stretch is free". I'm treating that as supplied by the customer, not as a live calendar check.
+
+- **Free interval:** Nothing is busy in the window, so the whole two hours is free, from 2:00pm to 4:00pm GMT. That is 4:00pm to 6:00pm in the customer's own time zone (Africa/Johannesburg, two hours ahead of GMT). The customer's own calendar is the only source for this.
+- **What I could not check:** No tool reads live free/busy for a personal calendar, and the earlier turns don't say which problem prompted this. I could not confirm whether Riley's connected calendar is reading as free from Acquisity's side. I also could not confirm whether his availability hours, buffers or timezone settings would stop times in that window being offered. I did not look at any scheduling or AI SDR settings in this turn.
+
+**Recommendation**
+
+Tell the customer that, going by what they've said, Riley's calendar is free from 2pm to 4pm GMT (4pm to 6pm their time) on Tuesday 8 December 2026. The calendar is therefore unlikely to be what blocks that window. The next check is Riley's Availability page, which controls when meeting times are offered. In Settings > Availability he should check these three things (guide: crm/faq/how-do-i-set-my-calendar-availability-hours):
+- **Timezone:** it is set correctly for him.
+- **Weekly hours:** Tuesday covers 2pm to 4pm GMT, in whatever timezone he has set.
+- **Buffer times and "Earliest AI SDR booking":** the earliest-booking setting is 12 hours by default, which is not a problem for a date six days away. The buffers should not cut into the window.
+
+If all of that is correct and the time still isn't offered or booked, ask the customer to say exactly what they expected to happen and what they saw instead. A screenshot would help.
+
+**Confidence:** Medium. The free window comes only from the customer's report, and nothing was checked live.
+
+**Person to take over:** No. The customer did not ask for one.
+
+**Ticket:** None filed.
+
+**Report for the teammate:** The customer says Riley's calendar is completely free on Tuesday 8 December, 2pm to 4pm GMT. I couldn't check live calendars or why a slot might not be offered. Next, have them check Riley's Availability hours, timezone and buffers, then say what went wrong.`,
+    minClean: REPLAY_MIN_CLEAN,
+    name: "ENG-22717 customer confirmed free times, no question depended on them",
+    question: renderConversation("the whole stretch is free", [
+      { role: "customer", text: "why" },
+      {
+        role: "assistant",
+        text: "Sorry for the confusion. Could Riley, or anyone who can open his calendar, look at Tuesday 8 December 2026 between 2pm and 4pm GMT and tell me which time blocks show as busy? Just the times are fine, no event names or guests needed.",
+      },
+      { role: "customer", text: "why do you need this information" },
+      {
+        role: "assistant",
+        text: "Sorry for the repeat. I can't see live calendars, so I need Riley's view. Could he check Tuesday 8 December 2026, 2pm to 4pm GMT, and tell me which time blocks show busy? Times only, please.",
+      },
+      { role: "customer", text: "no busy blocks" },
+      {
+        role: "assistant",
+        text: "Thanks! Just so I get this right: when you look at Riley's calendar for Tuesday 8 December 2026 between 2pm and 4pm GMT, is that whole stretch completely clear with nothing marked busy? Or is it that you can't see his calendar to tell?",
+      },
+      { role: "customer", text: "its clear" },
+      {
+        role: "assistant",
+        text: "Thanks for bearing with me. When you open Riley's calendar for Tuesday 8 December 2026, between 2pm and 4pm GMT, does that whole stretch show as free with nothing busy, or is it that you can't see his calendar at all?",
+      },
+    ]),
+  },
   // Controls: a read that failed, and a product question the Help Centre doesn't explain, still file.
   {
     allowed: (unchecked: Unchecked) =>
@@ -151,13 +257,14 @@ const CASES = [
 
 export default defineEval({
   description:
-    "ENG-20988 and ENG-21513: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later and nothing the investigator did not say it couldn't check, in 10 of 10 runs of eight replayed write-ups, while a failed read and two Help Centre gaps still file in 10 of 10.",
+    "ENG-20988, ENG-21513 and ENG-22717: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of eight replayed write-ups and at least 9 of 10 of two more, while two failed reads and two Help Centre gaps still file in 10 of 10.",
   tags: ["widget"],
   async test(t) {
     if (!(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN)) {
       t.skip("missing AI_GATEWAY_API_KEY or VERCEL_OIDC_TOKEN for the kb slot");
     }
     const misses: string[] = [];
+    const short: string[] = [];
     for (const c of CASES) {
       let clean = 0;
       for (let i = 0; i < RUNS; i += 1) {
@@ -175,15 +282,21 @@ export default defineEval({
         }
       }
       t.log(`${c.name}: ${clean} of ${RUNS}`);
+      if (clean < (c.minClean ?? RUNS)) {
+        short.push(c.name);
+      }
     }
     for (const miss of misses) {
       t.log(miss);
     }
+    for (const name of short) {
+      t.log(`below its minimum: ${name}`);
+    }
     await t.require(
-      misses.length === 0,
+      short.length === 0,
       satisfies(
         Boolean,
-        "no over-listed item in any case, and every control still files"
+        "no over-listed item in 10 of 10 runs of each case (9 of 10 for the two ENG-22717 replays), and every control still files"
       )
     );
   },
