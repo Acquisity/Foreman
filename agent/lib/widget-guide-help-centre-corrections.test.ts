@@ -1,0 +1,252 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  correctionNotes,
+  correctionPath,
+  refuseSummaryLines,
+  sectionProblems,
+} from "./widget-guide-corrections.js";
+
+const BOOKED =
+  "dashboard/faq/why-does-the-dashboard-show-a-booked-call-but-my-inbox-does-not";
+const HOME = "dashboard";
+const BACK = "crm/faq/how-do-i-go-back-a-lead-in-the-power-dialer";
+const PAYMENTS = "crm/payments";
+const ROLES = "crm/access-and-roles";
+const KB_FAQ =
+  "ai-sdr/faq/inbox-replies/where-do-i-find-the-ai-sdr-knowledge-base-in-the-app";
+const KB = "ai-sdr/knowledge-base";
+const CONSULTANT =
+  "ai-consultant/faq/what-can-the-ai-consultant-do-vs-what-should-i-ask-support";
+const CANCEL =
+  "workspace-settings/faq/billing-subscriptions/how-do-i-cancel-my-acquisity-workspace-and-stop-all-billing";
+const TESTS = "cold-email-agent/deliverability/running-tests";
+const TASKS = "crm/tasks-and-notes";
+const DNS = "cold-email-agent/email-accounts/domain-provisioning";
+const POWER_DIALLER = /"Power dialler"/u;
+const PEOPLE_OR_DEALS = /"People" or "Deals"/u;
+const CALLING_NOW = /Calling now/u;
+
+const section = (slug: string, ...lines: string[]) =>
+  [`### Title {slug: ${slug}}`, ...lines].join("\n");
+
+// Wrong lines are Foreman#492's at f8f1c443 (ENG-22976), main's guide at
+// 044f5022 where the same claim is already there, or the same claim reworded.
+// Right lines are the Help Centre's own at Acquisity 8f6df8233648, #492's
+// other lines for these articles, and main's.
+const WRONG_SUMMARY = [
+  `- "Calls booked" on Home excludes imported leads and non-campaign leads. {${BOOKED}}`,
+  `- Imported leads don't count towards "Calls booked". {${BOOKED}}`,
+  `- "Cash collected" on the dashboard shows "Not available" until Whop is connected or a payment is recorded. {${HOME}}`,
+  `- Payments: no Stripe; "Reassign" and "Record a refund" don't work on link payments. {${PAYMENTS}}`,
+  `- Reassign and refund recording aren't available for link payments. {${PAYMENTS}}`,
+  `- Client users don't change deals they don't own, change others' tasks or files, merge, text in "Conversations", or use "Sequences" or "Scheduled". {${ROLES}}`,
+  `- Only an owner or admin can edit the AI SDR knowledge base; others should ask an owner or admin to check the role in "Settings" > "Members". {${KB_FAQ}}`,
+  `- Editing "Business notes" is owner/admin-only. {${KB_FAQ}}`,
+  `- The knowledge base maxes out at about 6,000 characters. {${KB}}`,
+  `- Chats aren't shared in the AI Consultant. {${CONSULTANT}}`,
+  `- Cancelling the plan does not cancel email domains and inboxes; they must be cancelled separately. {${CANCEL}}`,
+  `- Email domains and inboxes are not cancelled with the plan. {${CANCEL}}`,
+  `- Test recipients are fixed: Google and Microsoft work addresses. {${TESTS}}`,
+  `- You can't choose who receives a deliverability test. {${TESTS}}`,
+  `- If enabled: "Schedule send" ("Send later"). {${TASKS}}`,
+  `- Re-run the DNS check: "…" on the inbox row > "Check DNS". {${DNS}}`,
+];
+
+const RIGHT_SUMMARY = [
+  `- "Calls booked" leaves out imported appointments and calls booked outside a cold email campaign. {${BOOKED}}`,
+  `- Bookings from leads imported into a campaign count in "Calls booked". {${BOOKED}}`,
+  `- Custom periods on the dashboard can't end after today and are limited to two years. {${HOME}}`,
+  `- Only "Calls booked" and "Positive reply rate" have a detail view when clicked; the other two cards have none. {${HOME}}`,
+  `- With CRM payments, "Cash collected" says "Not available" until Whop is connected or a payment is recorded. {${HOME}}`,
+  `- "Cash collected" says "Not available" when your role doesn't include workspace cash. {${HOME}}`,
+  `- Payments: Connect Whop is for owners and admins; members need "Record manual payment" to record a payment; owners and admins see fees and net; Clients see nothing. {${PAYMENTS}}`,
+  `- Whop: "Disconnect Whop" stops unpaid links and new payments; recorded ones stay. {${PAYMENTS}}`,
+  `- No payment link template use when "Show products when creating payment links" is on in "Rules". {${PAYMENTS}}`,
+  `- Payments that came through a payment link can't be reassigned. "Record a refund" works on any payment. {${PAYMENTS}}`,
+  `- Clients can't change a deal unless they own it or it has no owner, and can't change who owns a deal. {${ROLES}}`,
+  `- Client users can't change deals they don't own unless the deal has no owner. {${ROLES}}`,
+  `- Communication sharing settings are for Owners and Admins only, never Clients. {${ROLES}}`,
+  `- Client login is blocked from the CRM "Sequences", "Scheduled" and Conversations texting. {${ROLES}}`,
+  `- If you can't edit "Business notes", an owner or admin can check your role in "Settings" > "Members". {${KB_FAQ}}`,
+  `- The Business notes have no revision history. {${KB_FAQ}}`,
+  `- The knowledge base's recommended maximum is around 6,000 characters. {${KB}}`,
+  `- There is one knowledge base per workspace; per-campaign labels ("## Campaign: [exact name]") are best-effort only. {${KB}}`,
+  `- Standard AI Consultant modes only advise. {${CONSULTANT}}`,
+  `- Support and the AI Consultant don't see each other's chats; chats aren't shared with support. {${CONSULTANT}}`,
+  `- Only the Owner can click "Cancel subscription" at the bottom of "Settings" > "Billing". {${CANCEL}}`,
+  `- Domains belong to one workspace each, while one plan can cover several workspaces. {${CANCEL}}`,
+  `- Self-signed tools (n8n) bill separately and are not stopped by cancelling the plan. {${CANCEL}}`,
+  `- Deleting the workspace does not cancel the plan if the plan is shared. {${CANCEL}}`,
+  `- Domains and inboxes billed on their own aren't cancelled with the plan; cancel them in "Email domains and inboxes". {${CANCEL}}`,
+  `- Weekly test recipients are fixed Google and Microsoft work addresses. {${TESTS}}`,
+  `- Deliverability tests allow a maximum of 30 test emails per inbox daily and 10 one-off tests per 24 hours. {${TESTS}}`,
+  `- "Schedule send" is open to everyone; scheduling texts needs phone calling. {${TASKS}}`,
+  `- "Reconnect" on an "Error" inbox works for platform-managed inboxes only, and can take up to 48 hours. {${DNS}}`,
+  `- "Check DNS" is in the "…" menu at the top of the inbox page, not the row's. {${DNS}}`,
+];
+
+test("Foreman#492's wrong lines are dropped and the right ones kept", () => {
+  assert.deepEqual(
+    refuseSummaryLines({ cannot: WRONG_SUMMARY, who: RIGHT_SUMMARY }),
+    { kept: { cannot: [], who: RIGHT_SUMMARY }, refused: WRONG_SUMMARY }
+  );
+});
+
+const WRONG_SECTIONS: [string, string][] = [
+  [
+    BOOKED,
+    '- "Calls booked": campaign leads, first booked in chosen period, once per campaign; still scheduled (completed counts); not imported or non-campaign.',
+  ],
+  [
+    PAYMENTS,
+    '- "Record payment", "Deal", "Amount", "Currency", "Paid by"; optional "Product", "Note". No money moves. "Record a refund", "Reassign" (not link payments).',
+  ],
+  [
+    ROLES,
+    '- Client can\'t: change deals they don\'t own, change others\' tasks or files, merge, text in "Conversations", or use "Sequences" or "Scheduled".',
+  ],
+  [KB, "- About 1,500-3,500 characters, max about 6,000."],
+  [CONSULTANT, "- Chats aren't shared."],
+  [
+    TASKS,
+    '- "Note" on a record; "Notes" page: "New note", "Cards"/"List".\n- If enabled: "Schedule send" ("Send later"); "Scheduled".',
+  ],
+  [
+    DNS,
+    '- Check: "…" on row > "Open details" > "Health" tab > "Domain setup" card (Pass, Not passing, Could not check: SPF, DKIM, DMARC, MX). Re-run: "…" > "Check DNS".',
+  ],
+];
+
+test("a section carrying the wrong claim is refused", () => {
+  for (const [slug, line] of WRONG_SECTIONS) {
+    assert.equal(sectionProblems(slug, section(slug, line)).length, 1, line);
+  }
+});
+
+const RIGHT_SECTIONS: [string, string[]][] = [
+  // Main's section, and the article's own words.
+  [
+    BOOKED,
+    [
+      "- Home: campaign leads first booked in the chosen period, once per lead per campaign, still scheduled only; imported and non-campaign calls excluded; completed calls count.",
+      "- Only bookings that are still scheduled. Cancelled and declined ones drop out, and imported appointments are left out. A call that has already taken place still counts.",
+      "- Calls booked outside a cold email campaign, for example a call you added for a contact who never got a campaign email, don't count on the card.",
+    ],
+  ],
+  // #492's section.
+  [
+    HOME,
+    [
+      '- Cards, every view: "Cash collected": with CRM payments, Whop or hand-recorded payments minus refunds (USD); else won CRM deal value. "Not available" until Whop connected or payment recorded.',
+    ],
+  ],
+  [
+    PAYMENTS,
+    [
+      '- No Stripe. Payments count to deal owner. "Payments" missing: ask support chat.',
+      '- "Record payment", "Deal", "Amount", "Currency", "Paid by". No money moves. "Record a refund" on any payment; "Reassign" (not link payments).',
+      "- To log a refund you gave outside Acquisity, open the payment's three-dot menu and click Record a refund. It comes off the deal and the owner's cash. To move a manual payment to another deal, click Reassign in the same menu. Payments that came through a payment link can't be reassigned.",
+    ],
+  ],
+  [
+    ROLES,
+    [
+      "- By default, Owner and Admin do everything. Members see and change every record. Clients can't change others' deals, tasks or files, merge, text, or use Sequences.",
+      "- Change a deal unless they own it or it has no owner, and change who owns a deal.",
+      "- Client can't: change deals they don't own (unowned ones are fine) or a deal's owner.",
+    ],
+  ],
+  [
+    KB_FAQ,
+    [
+      '- "What it knows" > "Business notes" row > "Edit". Type in "What it should know about your business", then "Save" or "Cancel".',
+      '- Can\'t edit? Ask an owner or admin to check your role in "Settings" > "Members".',
+      "- Editing depends on your workspace permissions. If you cannot find the section or cannot save changes, ask an owner/admin to check your role under Settings → Members.",
+    ],
+  ],
+  [
+    KB,
+    [
+      "- About 1,500-3,500 characters; recommended maximum around 6,000.",
+      "- If you are past the recommended maximum, trim repeated claims.",
+    ],
+  ],
+  [
+    CONSULTANT,
+    [
+      '- "How should I..." goes to the AI Consultant; broken or billing goes to "Feedback".',
+      "- The AI Consultant does not see your support conversations, and people in support do not see your AI Consultant conversations.",
+      "- Support and the AI Consultant don't share chats.",
+      '- Chats are personal until an Owner or Admin turns on "Shared with your team".',
+    ],
+  ],
+  // #492's section, main's, and the article's own words.
+  [
+    CANCEL,
+    [
+      "Cancel plan and domains separately.",
+      '- "Cancel subscription" at page bottom (Owner only).',
+      '- "Email domains and inboxes": "Cancel all domains and inboxes", or "⋯" per domain.',
+      "- Owner can delete the workspace: cancels domains, inboxes, phone numbers, and plan unless shared.",
+      "- Check every workspace. Data kept; the plan works to period end; deletion unavailable. n8n bills separately.",
+      "Your plan and your email domains are billed separately, so cancel both in Settings → Billing.",
+      "- Email domains and inboxes billed with your plan are cancelled, and billing for them stops.",
+    ],
+  ],
+  [
+    TESTS,
+    [
+      '- "Test settings": "Test name" (80 characters), "Days", "Start time" (07:00 to 16:00), "Time zone", "Test is on", "Who sends it", "Sending pace". Recipients fixed: Google and Microsoft work addresses. "Save changes".',
+      "- The weekly test always goes to work email addresses at Google and Microsoft. You can't change who receives it.",
+      '- One-off: "Test inboxes" lists work and personal addresses at Google and Microsoft, all ticked.',
+    ],
+  ],
+  [
+    TASKS,
+    [
+      '- "Schedule send" ("Send later" in some boxes) on a record or in "Conversations"; "Scheduled" until sent. Texts too where phone calling is on.',
+      "- Scheduled messages show on the person's record marked Scheduled until they go out.",
+      "- Texts can be scheduled the same way as emails, if phone calling is on.",
+    ],
+  ],
+  [
+    DNS,
+    [
+      '- Check: "…" on row > "Open details" > "Health" tab > "Domain setup" card. Re-run: "…" at the top of the inbox page > "Check DNS".',
+      "- To run the check again, click … at the top of the inbox page and choose Check DNS; it takes a few seconds.",
+      '- Inbox page: "…" > "Check DNS".',
+    ],
+  ],
+];
+
+test("the Help Centre's own lines and the last good sections pass", () => {
+  for (const [slug, lines] of RIGHT_SECTIONS) {
+    assert.deepEqual(sectionProblems(slug, section(slug, ...lines)), [], slug);
+  }
+});
+
+test("the Power Dialer article is sent to a saved view, not Calling now", () => {
+  const path = correctionPath(BACK) ?? "";
+  assert.match(path, POWER_DIALLER);
+  assert.match(path, PEOPLE_OR_DEALS);
+  assert.doesNotMatch(path, CALLING_NOW);
+});
+
+test("each corrected article tells the model what it misread", () => {
+  for (const slug of [
+    BOOKED,
+    HOME,
+    PAYMENTS,
+    ROLES,
+    KB_FAQ,
+    KB,
+    CONSULTANT,
+    CANCEL,
+    TESTS,
+    TASKS,
+    DNS,
+  ]) {
+    assert.equal(correctionNotes(slug).length, 1, slug);
+  }
+});
