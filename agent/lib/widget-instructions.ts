@@ -128,7 +128,7 @@ const featuresOffNote = (
   areas: readonly string[] | undefined
 ) =>
   names?.length
-    ? ` These features are not turned on for this workspace: ${JSON.stringify(names)}.${areas?.length ? ` A feature that is off closes these whole areas for this workspace, so nothing in them can be read: ${JSON.stringify(areas)}.` : ""} When the question is about one of them, there is nothing of it in this workspace to check or ask about: do not say it could not be read or checked, and do not ask for details of it. When the question asks how the feature works in general (what it does, where it is set up, what it needs), the recommendation answers from the Help Centre articles and says in one line that it is not turned on for their workspace; otherwise it says plainly that the feature is not turned on for their workspace. Either way it says how to get it only when the product guide or an article says. This is a refusal by design, not a capability gap.`
+    ? ` These features are not turned on for this workspace: ${JSON.stringify(names)}.${areas?.length ? ` A feature that is off closes these whole areas for this workspace, so nothing in them can be read: ${JSON.stringify(areas)}.` : ""} When the question is about one of them, there is nothing of it to check or ask about: do not say it could not be read or checked, and do not ask for details of it. The recommendation says plainly that the feature is not turned on for their workspace, and how to get it only when the product guide says. This is a refusal by design, not a capability gap.`
     : "";
 
 export const widgetInstructions = (

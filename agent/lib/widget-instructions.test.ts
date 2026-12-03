@@ -23,8 +23,6 @@ const FEATURE_OFF_NAMES =
 const FEATURE_OFF_NO_ASK =
   /do not say it could not be read or checked, and do not ask for details of it/u;
 const FEATURE_OFF_NOT_GAP = /not a capability gap/u;
-const FEATURE_OFF_GENERAL =
-  /how the feature works in general \(what it does, where it is set up, what it needs\), the recommendation answers from the Help Centre articles/u;
 const FEATURE_OFF_AREAS =
   /These features are not turned on for this workspace: \["ai website creator"\]\. A feature that is off closes these whole areas for this workspace, so nothing in them can be read: \["website"\]/u;
 
@@ -217,7 +215,6 @@ test("an investigation in a workspace with a feature off is told the feature is 
   assert.match(text, FEATURE_OFF_NAMES);
   assert.match(text, FEATURE_OFF_NO_ASK);
   assert.match(text, FEATURE_OFF_NOT_GAP);
-  assert.match(text, FEATURE_OFF_GENERAL);
   assert.equal(
     widgetInstructions(widgetAuth(scope)).includes(
       "not turned on for this workspace"
