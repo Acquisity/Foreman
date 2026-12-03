@@ -260,6 +260,7 @@ const REWORDED: [string, string][] = [
   [DNS, '- Re-run: "…" > "Check DNS" at the top of the inbox page.'],
   [DNS, '- Re-run: "…" > "Check DNS" (top of the inbox page).'],
   [ROLES, "- Clients can't reassign deals they own."],
+  [ROLES, "- Clients can't change the owner of deals they own."],
   [ROLES, "- Clients can change deals they own."],
   [
     ROLES,

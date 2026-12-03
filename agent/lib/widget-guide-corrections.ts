@@ -299,17 +299,18 @@ const REFUND_BLOCKED_ON_LINKS = new RegExp(
   "iu"
 );
 
+const CHANGE = "(?:change|edit|update|modify)";
+const OWN_DEALS = String.raw`\bdeals? (?:that )?(?:they|you|the Client) (?:don[’']?t |do not )?own\b`;
 /**
  * A Client kept from changing deals they don't own, without the deals that
  * have no owner (ENG-22976).
  */
-const OWN_DEALS = String.raw`\bdeals? (?:that )?(?:they|you|the Client) (?:don[’']?t |do not )?own\b`;
 const CLIENT_DEALS_WITHOUT_UNOWNED = new RegExp(
   CLAUSE +
     String.raw`(?![^.;\n]*\b(?:no owner|unowned|without an owner|ownerless|nobody owns|no one owns)\b)` +
     IN_CLAUSE(String.raw`\bClients?\b`) +
     IN_CLAUSE(
-      String.raw`(?:\b(?:can[’']?t|cannot|can not|don[’']?t|do not|not|unable|only)\b[^.;\n]*\b(?:change|edit|update|modify)\b[^.;\n]*${OWN_DEALS}|\b(?:change|edit|update|modify)\b[^.;\n]*\bonly\b[^.;\n]*${OWN_DEALS})`
+      String.raw`(?:\b(?:can[’']?t|cannot|can not|don[’']?t|do not|not|unable|only)\b[^.;\n]*\b${CHANGE}\s+(?:only\s+)?(?:the\s+|a\s+|any\s+)?${OWN_DEALS}|\b${CHANGE}\s+only\s+(?:the\s+)?${OWN_DEALS})`
     ),
   "imu"
 );
