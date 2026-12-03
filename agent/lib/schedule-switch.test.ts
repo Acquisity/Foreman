@@ -3,10 +3,19 @@ import { readdirSync } from "node:fs";
 import { test } from "node:test";
 
 process.env.LINEAR_CONNECTOR = "linear/foreman-agent";
-delete process.env.BLOB_READ_WRITE_TOKEN;
-delete process.env.VERCEL_OIDC_TOKEN;
-
-// A handler that gets past its guard must not reach Blob, Executor or Slack.
+// A handler that gets past its guard must not reach Blob, Executor or Slack:
+// with no Blob token or store id, and no Executor connector, both refuse
+// before any request, and the costs report never gets as far as its post.
+for (const name of [
+  "BLOB_READ_WRITE_TOKEN",
+  "BLOB_STORE_ID",
+  "VERCEL_OIDC_TOKEN",
+  "EXECUTOR_MCP_CONNECTOR_DISPUTES",
+  "EXECUTOR_MCP_CONNECTOR_FOREMAN",
+  "EXECUTOR_MCP_CONNECTOR_SUPPORT",
+]) {
+  delete process.env[name];
+}
 const outsideCalls: string[] = [];
 globalThis.fetch = (input) => {
   outsideCalls.push(String(input));
