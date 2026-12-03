@@ -177,7 +177,7 @@ const BACKGROUND_ASKS = new RegExp(
     IN_CLAUSE(String.raw`\blimits?\b`),
   "imu"
 );
-/** The pause as the only background ask that goes ahead, as ENG-22458's note had it. */
+/** The pause given as the only background ask that goes ahead. */
 const ONLY_BACKGROUND_PAUSE = new RegExp(
   CLAUSE +
     String.raw`(?![^.;\n]*\b(?:emails?|limits?)\b)` +
