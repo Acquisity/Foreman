@@ -51,8 +51,14 @@ export const helpViewKey = (view: HelpCenterView | undefined) =>
 export const featuresOffNames = (view: HelpCenterView | undefined) =>
   view?.featuresOff.map((feature) => feature.title) ?? [];
 
+/**
+ * A general question about a feature that is off gets the help center's answer
+ * (ENG-22914): partners asked how the dialer works to decide whether they want
+ * it, and got only "not turned on". The help center the chat reads is still
+ * the one this customer sees (ENG-20305).
+ */
 export const FEATURES_OFF_RULE =
-  "featuresOff, when given, names the features that are not turned on for the customer's workspace. When the customer asks about one of them, say it is not turned on for their workspace and do not explain it, give its steps or say where it is.";
+  "featuresOff, when given, names the features that are not turned on for the customer's workspace. A question is about one of them when it asks about that feature or anything it uses, such as the numbers or settings a calling feature needs. Answer it in two parts. First, when they ask how it works in general (what it does, whether it is manual or automatic, where it is set up, what it needs, or whether there is a guide), answer from the help center like any other question, with its steps; when they ask about their own use of it (why they cannot see or use it), skip this part. Then always end with one short paragraph that names the feature, says it is not turned on for their workspace, and gives how to get it only when the help center says how. Never say or suggest they can use it now, and never quote the app's note.";
 const REQUEST_TIMEOUT_MS = 10_000;
 
 /** One hit from fumadocs' `simple` search: `content` is the highlighted title. */
