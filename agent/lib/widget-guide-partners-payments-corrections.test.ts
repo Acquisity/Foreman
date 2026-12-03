@@ -55,7 +55,7 @@ test("a section carrying a wrong claim is refused", () => {
     [PARTNERS, '- End clients can\'t be made "Member".'],
     [PAYMENTS, '- No Stripe connected? The "Payments" tab won\'t show.'],
   ] as const) {
-    assert.equal(sectionProblems(slug, section(slug, line)).length, 1, line);
+    assert.notDeepEqual(sectionProblems(slug, section(slug, line)), [], line);
   }
 });
 

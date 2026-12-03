@@ -424,6 +424,48 @@ const MEMBERS_EVERY_RECORD_UNSCOPED = new RegExp(
 const BOOKINGS_PAUSED_ONLY_WITHOUT_HANDLER =
   /^(?![^\n]*\bnot only\b)(?![^\n]*\bCall Handler\b[^\n]*\b(?:(?:or|nor|and)\b[^\n]*\b(?:has no|have no|without|lacks?|no)|has no|have no|without|lacks?)\b[^\n]*\b(?:calendars?|links?)\b)(?=[^\n]*\bbookings paused\b)(?=[^\n]*(?:\b(?:no|without an?)\s+(?:Assigned\s+)?Call Handler\b|\bCall Handler\b\s+(?:is\s+)?(?:not set|unset|isn[’']?t set|missing)))/imu;
 
+/**
+ * Clients said to be unable to get the "Member" role, where owners and admins
+ * can change a Client to a Member and back; the article only advises against
+ * it as a workaround (ENG-23002). "Member" is the role, not "Members".
+ */
+const CLIENT_NEVER_MEMBER = [
+  new RegExp(
+    String.raw`${CLAUSE}(?![^.;\n]*\bworkaround\b)[^.;\n]*\bclients?\b[^.;\n]*\b(?:can[’']?t|cannot|can not|unable to|not able to|aren[’']?t allowed to|not allowed to|never)\s+(?:\w+\s+){0,2}?(?:given|get|become|made|changed to|set to|switched to|moved to|promoted to|elevated to|have)\b[^.;\n]*"?\bMember\b(?!s)`,
+    "imu"
+  ),
+  /\bno\b[^.;\n]*"?\bMember\b(?!s)"?[^.;\n]*\bfor (?:end |normal )?clients?\b/iu,
+];
+
+/**
+ * Partner-level access said not to exist for clients, where the article gives
+ * it to a client who should help manage the partner portal (ENG-23002).
+ * "Don't give clients partner-level access" is advice and passes.
+ */
+const NO_PARTNER_ACCESS_FOR_CLIENTS = new RegExp(
+  String.raw`${CLAUSE}(?![^.;\n]*\b(?:unless|only (?:if|when|for)|manage)\b)` +
+    IN_CLAUSE(
+      String.raw`\b(?:no|can[’']?t (?:have|get|be given)|cannot (?:have|get|be given)|never (?:have|get))\b[^.;\n]*\bpartner-level access\b`
+    ) +
+    IN_CLAUSE(String.raw`\bclients?\b`),
+  "imu"
+);
+
+/**
+ * The "Payments" tab tied to Stripe, where a missing tab means CRM payments
+ * are off for the workspace and Stripe isn't supported at all (ENG-23002).
+ */
+const PAYMENTS_TAB_TIED_TO_STRIPE = new RegExp(
+  CLAUSE +
+    IN_CLAUSE(
+      String.raw`(?:\b(?:without|no|needs?|requires?|until|unless|once|after|if|when)\b[^.;\n]{0,30}\bStripe\b|\bStripe\b[^.;\n]{0,30}\b(?:connected|required|needed|set up)\b)`
+    ) +
+    IN_CLAUSE(
+      String.raw`"?\bPayments"?\s+tab\b|"?\bPayments"?[^.;\n]*\b(?:appear|show|visible)`
+    ),
+  "imu"
+);
+
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   {
     note: `${CREDITS_NOTE} Domains are $18/year only when pre-warmed, so keep "Pre-warmed" on that price.`,
@@ -707,9 +749,18 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["crm/faq/how-do-i-go-back-a-lead-in-the-power-dialer"],
   },
   {
-    note: '"Record a refund" works on every payment, link payments included. Only "Reassign" is blocked for payments that came through a payment link. Say the two in separate sentences. Saved templates are always offered under "Start from" on "New link". Turning off "Show products when creating payment links" (in "Rules") only takes products away, so reps can pick only templates. Never say templates show only when that setting is off.',
-    reject: [REFUND_BLOCKED_ON_LINKS, TEMPLATES_SHOWN_ONLY_IF_OFF],
+    note: '"Record a refund" works on every payment, link payments included. Only "Reassign" is blocked for payments that came through a payment link. Say the two in separate sentences. Saved templates are always offered under "Start from" on "New link". Turning off "Show products when creating payment links" (in "Rules") only takes products away, so reps can pick only templates. Never say templates show only when that setting is off. A missing "Payments" tab, or no "Payments" in "Settings", means CRM payments aren\'t turned on for the workspace: ask for a person in the support chat. Stripe isn\'t supported at all, so never tie the tab to Stripe; say the Stripe fact in its own sentence.',
+    reject: [
+      REFUND_BLOCKED_ON_LINKS,
+      TEMPLATES_SHOWN_ONLY_IF_OFF,
+      PAYMENTS_TAB_TIED_TO_STRIPE,
+    ],
     slugs: ["crm/payments"],
+  },
+  {
+    note: 'Owners and admins can change a Client to a Member and back ("Settings" > "Members", the "Access" dropdown). The article only says not to make an end client a Member as a workaround for app visibility: say "as a workaround" on any line advising against it, and never say clients can\'t be given the "Member" role. Partner-level access exists: give it only to a client who should help manage the whole partner portal. Never say there is no partner-level access for clients.',
+    reject: [...CLIENT_NEVER_MEMBER, NO_PARTNER_ACCESS_FOR_CLIENTS],
+    slugs: ["white-label-partners/users-workspaces"],
   },
   {
     note: 'A Client can change a deal they own or one with no owner, and can\'t change who owns a deal. Whenever you say which deals a Client can\'t change, say "no owner" in the same sentence. Members see and change every record only without Roles & Permissions, which is the default; with it on, a member\'s role sets which records they reach. Say "by default" or "without Roles & Permissions" on any line that says Members change every record.',
