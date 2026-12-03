@@ -57,7 +57,7 @@ Settled investigations, including ticketless Intercom and Slack ones and conclus
 
 ## Schedules
 
-`FOREMAN_DISABLED_SCHEDULES` lists schedules by file name, separated by commas (`sla-report,ai-sdr-report`), and a listed schedule does nothing when its cron fires. Every schedule shares one Vercel cron route, so this is the way to stop one without stopping the others.
+`FOREMAN_DISABLED_SCHEDULES` lists schedules by file name without `.ts`, separated by commas: `sla-report`, `ai-sdr-report`, `foreman-costs-report`, `intercom-handoffs`, `intercom-followups` or `reporter-updates`. A listed schedule does nothing when its cron fires. Every schedule shares one Vercel cron route, so this is the way to stop one without stopping the others. A change takes effect on the next deployment, and an unlisted schedule still obeys its own setting, such as `REPORTER_UPDATES_ENABLED` or `FOREMAN_SUPPORT_ENABLED`.
 
 - `sla-report` runs daily at 13:00 UTC, dispatching a per-feature SLA bug investigation into each feature's Slack channel plus a health heartbeat.
 - `ai-sdr-report` runs Mondays at 13:00 UTC. It reads the weekly AI SDR performance report (volume, conversion rates, campaign type, and lifecycle) under the app principal, posts it from code as native Slack bar charts and tables (`renderAiSdrReportBlocks`), then dispatches it to the model to write the three-line summary in that post's thread. When the read fails it posts the fixed failure line itself, with no model turn.
