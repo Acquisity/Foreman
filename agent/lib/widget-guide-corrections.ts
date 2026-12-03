@@ -164,15 +164,30 @@ const ALWAYS_ASKS = new RegExp(
     String.raw`|\b(?:can['’]?t|cannot|never)(?: do:?)? skips? asking\b${ALWAYS_ASKED_ITEMS(`${IN_LIST}{0,300}`, IN_LIST)})`,
   "imu"
 );
-/** The Acquisity Agent's one Keep going case: a background job's ask to pause. */
-const BACKGROUND_PAUSE = new RegExp(
+/**
+ * The Acquisity Agent's three Keep going cases, in one clause: a background
+ * job's ask to pause a campaign, switch off one email or lower its limits
+ * (ENG-22976).
+ */
+const BACKGROUND_ASKS = new RegExp(
   CLAUSE +
+    IN_CLAUSE(String.raw`\bbackground\b`) +
+    IN_CLAUSE(String.raw`\bpaus`) +
+    IN_CLAUSE(String.raw`\bemails?\b`) +
+    IN_CLAUSE(String.raw`\blimits?\b`),
+  "imu"
+);
+/** The pause as the only background ask that goes ahead, as ENG-22458's note had it. */
+const ONLY_BACKGROUND_PAUSE = new RegExp(
+  CLAUSE +
+    String.raw`(?![^.;\n]*\b(?:emails?|limits?)\b)` +
+    IN_CLAUSE(String.raw`\bonly\b`) +
     IN_CLAUSE(String.raw`\bbackground\b`) +
     IN_CLAUSE(String.raw`\bpaus`),
   "imu"
 );
-/** That only the pause goes ahead: "only" with it, or every other ask (or "otherwise") waits. */
-const PAUSE_ONLY = new RegExp(
+/** That only those go ahead: "only" with them, or every other ask (or "otherwise") waits. */
+const BACKGROUND_ONLY = new RegExp(
   CLAUSE +
     `(?:${IN_CLAUSE(String.raw`\bonly\b`)}${IN_CLAUSE(String.raw`\bbackground\b`)}|${IN_CLAUSE(String.raw`\b(?:(?:every|all|any) other|otherwise)\b`)}${IN_CLAUSE(String.raw`\bwait`)})`,
   "imu"
@@ -260,6 +275,110 @@ const SECOND_PERSON_ADMINS_ONLY = new RegExp(
     IN_CLAUSE(String.raw`\badmins?\b`),
   "imu"
 );
+
+const NOT = String.raw`\b(?:not|no|never|cannot|can[’']?t|don[’']?t|doesn[’']?t|aren[’']?t|isn[’']?t|won[’']?t)\b`;
+
+/**
+ * Imported leads left out of "Calls booked", where the Help Centre leaves out
+ * imported appointments only (ENG-22976).
+ */
+const IMPORTED_LEADS_LEFT_OUT = [
+  /\b(?:not|no|excludes?|excluding|excluded|except|without|ignores?|ignoring|leaves? out)\b[^.;\n]{0,20}\bimported\b(?!\s+(?:appointments?|bookings?|calls?|meetings?|events?)\b)/iu,
+  /\bimported (?:leads?|contacts?|people)\b[^.;\n]*\b(?:excluded|left out|don[’']?t count|aren[’']?t counted|not counted)\b/iu,
+];
+
+/** "Not available" given without its "with CRM payments" condition (ENG-22976). */
+const CASH_NOT_AVAILABLE_UNSCOPED =
+  /^(?![^{\n]*\b(?:CRM payments|deal value|deals? won|won deals?|without payments|role)\b)[^{\n]*\bNot available\b[^{\n]*\b(?:Whop|payments?)\b/iu;
+
+/** "Record a refund" grouped with "Reassign" as blocked on link payments (ENG-22976). */
+const REFUND = String.raw`(?:"?Record a refund"?|\brefund(?:s|ing| recording)?\b)`;
+const REASSIGN = String.raw`"?\bReassign(?:ing)?\b"?`;
+const REFUND_BLOCKED_ON_LINKS = new RegExp(
+  String.raw`(?:${REFUND}\s*(?:,|\/|&|\band\b|\bor\b)\s*(?:and\s+|or\s+)?${REASSIGN}|${REASSIGN}\s*(?:,|\/|&|\band\b|\bor\b)\s*(?:and\s+|or\s+)?${REFUND})[^.;\n]*${NOT}[^.;\n]*\blink`,
+  "iu"
+);
+
+/** A Client's deal rule without the deals that have no owner (ENG-22976). */
+const CLIENT_DEALS_WITHOUT_UNOWNED = new RegExp(
+  CLAUSE +
+    String.raw`(?![^.;\n]*\b(?:no owner|unowned|without an owner|ownerless|nobody owns|no one owns)\b)` +
+    IN_CLAUSE(String.raw`\bClients?\b`) +
+    IN_CLAUSE(
+      String.raw`\bdeals? (?:that )?(?:they|you|the Client) (?:don[’']?t |do not )?own\b`
+    ),
+  "imu"
+);
+
+/** The knowledge base said to be for owners or admins to edit (ENG-22976). */
+const KB_EDIT_OWNERS_ONLY = [
+  /\bonly (?:an? |the )?(?:workspace )?(?:owners?|admins?)\b[^.;\n]*\b(?:edit|change|update|save)/iu,
+  /\b(?:owners?|admins?)(?:\/admins?| and admins?| or admins?)?[- ]only\b[^.;\n]*\b(?:edit|change|update|save)|\b(?:edit|change|update|save)\w*\b[^.;\n]*\b(?:owners?|admins?)(?:\/admins?| and admins?| or admins?)?[- ]only\b/iu,
+];
+
+/** 6,000 characters as a limit, not the recommended maximum (ENG-22976). */
+const KB_SIX_THOUSAND_LIMIT = new RegExp(
+  CLAUSE +
+    String.raw`(?![^.;\n]*\b(?:recommend\w*|suggest\w*|target|aim|ideal|best|keep|good)\b)` +
+    IN_CLAUSE(String.raw`\b(?:6,?000|6k)\b`) +
+    IN_CLAUSE(
+      String.raw`\b(?:max\w*|limit\w*|cap\w*|at most|up to|exceed\w*|no more than)\b`
+    ),
+  "imu"
+);
+
+/** Chats said not to be shared, beyond support not seeing them (ENG-22976). */
+const CHATS_NOT_SHARED = new RegExp(
+  CLAUSE +
+    String.raw`(?![^.;\n]*\b(?:support|Feedback)\b)` +
+    IN_CLAUSE(
+      String.raw`\bchats?\b[^.;\n]*\b(?:not|never|aren[’']?t|isn[’']?t|can[’']?t be|cannot be|no)\b[^.;\n]*\bshar|\bno (?:chat )?sharing\b`
+    ),
+  "imu"
+);
+
+/**
+ * Cancelling the plan said to leave domains and inboxes running, with no word
+ * that only those billed on their own stay (ENG-22976).
+ */
+const BILLED_ON_THEIR_OWN = String.raw`\b(?:billed (?:on (?:their|its) own|separately|apart)|separately billed|not billed with|own billing|bought separately)\b`;
+const PLAN_CANCEL_KEEPS_DOMAINS = new RegExp(
+  CLAUSE +
+    String.raw`(?![^.;\n]*${BILLED_ON_THEIR_OWN})` +
+    IN_CLAUSE(
+      String.raw`(?:\b(?:does(?:n[’']t| not)|won[’']?t|will not|never)\s+(?:also\s+)?(?:cancel|stop|end|include)\w*\b[^.;\n]*\b(?:domains?|inboxes)\b|\b(?:domains?|inboxes)\b[^.;\n]*\b(?:aren[’']?t|are not|isn[’']?t|is not|not|never)\s+(?:\w+\s+)?(?:cancell?ed|stopped|included|ended)\b)`
+    ),
+  "imu"
+);
+
+/** Deliverability test recipients said to be fixed, on a line not about the weekly test (ENG-22976). */
+const RECIPIENTS = String.raw`\b(?:recipients?|receivers?|test (?:inboxes|addresses)|who receives)\b`;
+const CANT_PICK = String.raw`\b(?:can[’']?t|cannot) (?:be )?(?:chang|choos|pick|select)\w*`;
+const TEST_RECIPIENTS_FIXED = new RegExp(
+  String.raw`^(?![^\n]*(?:\bweekly\b|"Test settings"|\bscheduled\b|\brecurring\b))[^\n]*(?:${RECIPIENTS}[^.;\n]*(?:\bfixed\b|${CANT_PICK}|\bnot (?:configurable|selectable|changeable)\b)|${CANT_PICK}\s+(?:the\s+)?${RECIPIENTS})`,
+  "imu"
+);
+
+/** Scheduling an email given as a feature only some workspaces have (ENG-22976). */
+const EMAIL_SCHEDULING_GATED = new RegExp(
+  CLAUSE +
+    String.raw`(?![^.;\n]*\btexts?\b)` +
+    IN_CLAUSE(String.raw`(?:"Schedule send"|"Send later"|\bschedul)`) +
+    IN_CLAUSE(
+      String.raw`\b(?:if|when|where|only)\b[^.;\n]{0,25}\b(?:enabled|turned on|switched on|available|on)\b`
+    ),
+  "imu"
+);
+
+/** "Check DNS" put in an inbox row's "…" menu, not the inbox page's (ENG-22976). */
+const ELLIPSIS = String.raw`"?(?:…|\.\.\.|⋯)"?`;
+const CHECK_DNS_IN_ROW_MENU = [
+  new RegExp(
+    String.raw`(?<!\b(?:top|page|Open details|details)\b[^.;\n]*)${ELLIPSIS}\s*(?:>|→|menu\s*>?)\s*"Check DNS"`,
+    "iu"
+  ),
+  /\brow\b(?:(?!\b(?:top|page|details)\b)[^.;\n])*"Check DNS"/iu,
+];
 
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   {
@@ -477,14 +596,14 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["ai-consultant/acquisity-agent"],
   },
   {
-    keepWords: 64,
-    note: 'No preset skips everything: on every setting, "Ask me first", "Co-pilot" and "Autopilot" alike, the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a question a lead asked the AI SDR, and a new webhook waits for "Create webhook". Never write that Autopilot never asks. Keep that list, in the section and as a "What Acquisity cannot do" line. "Keep going if I\'m busy" (Owners and Admins change it): the Acquisity Agent goes ahead after a day only when a background job asked to pause a campaign, and every other ask still waits; the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait; it never acts on an ask older than 7 days, or when you\'re set to "Ask every time". Say these exceptions on any line about "Keep going if I\'m busy" going ahead. Also keep what each Acquisity Agent preset does ("Ask me first" asks before any change; "Co-pilot" asks before spending credits or deleting for good; "Autopilot" does everything else straight away), the page\'s tabs and who sees each ("All agents"; "Acquisity Agent", only you; "Cold Email Agent", only Owners and Admins; "AI SDR"), and that Client users don\'t see "Agent permissions".',
-    reject: [AUTOPILOT_NEVER_ASKS, KEEP_GOING_UNSCOPED],
+    keepWords: 76,
+    note: 'No preset skips everything: on every setting, "Ask me first", "Co-pilot" and "Autopilot" alike, the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a question a lead asked the AI SDR, and a new webhook waits for "Create webhook". Never write that Autopilot never asks. Keep that list, in the section and as a "What Acquisity cannot do" line. "Keep going if I\'m busy" (Owners and Admins change it): the Acquisity Agent goes ahead after a day only when a background job asked to pause a campaign, switch off one email in a campaign, or lower the daily sending limits of a campaign whose limits were set by hand, all three in one sentence, and every other ask still waits; never say pausing is the only one; the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait; it never acts on an ask older than 7 days, or when you\'re set to "Ask every time". Say these exceptions on any line about "Keep going if I\'m busy" going ahead. Also keep what each Acquisity Agent preset does ("Ask me first" asks before any change; "Co-pilot" asks before spending credits or deleting for good; "Autopilot" does everything else straight away), the page\'s tabs and who sees each ("All agents"; "Acquisity Agent", only you; "Cold Email Agent", only Owners and Admins; "AI SDR"), and that Client users don\'t see "Agent permissions".',
+    reject: [AUTOPILOT_NEVER_ASKS, KEEP_GOING_UNSCOPED, ONLY_BACKGROUND_PAUSE],
     require: [
       ALWAYS_ASKS,
       /"Create webhook"/u,
-      BACKGROUND_PAUSE,
-      PAUSE_ONLY,
+      BACKGROUND_ASKS,
+      BACKGROUND_ONLY,
       CLEAR_OUT_AND_LOCKED,
       /\b(?:7|seven) days\b/iu,
       /Ask every time/u,
@@ -494,8 +613,8 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
       cannot: [
         ALWAYS_ASKS,
         /"Create webhook"/u,
-        BACKGROUND_PAUSE,
-        PAUSE_ONLY,
+        BACKGROUND_ASKS,
+        BACKGROUND_ONLY,
         CLEAR_OUT_AND_LOCKED,
         /Ask every time/u,
       ],
@@ -523,6 +642,73 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     note: 'Owners and admins both see and change "Message when a second person answers": "Ask an owner or an admin. Only they can see and change it". Never say only admins have it.',
     reject: [SECOND_PERSON_ADMINS_ONLY],
     slugs: ["crm/calling-several-people-at-once"],
+  },
+  {
+    note: '"Calls booked" leaves out imported appointments, not imported leads: a booking from a lead imported into a campaign counts. Say "imported appointments", never "imported leads".',
+    reject: IMPORTED_LEADS_LEFT_OUT,
+    slugs: [
+      "dashboard/faq/why-does-the-dashboard-show-a-booked-call-but-my-inbox-does-not",
+    ],
+  },
+  {
+    note: '"Cash collected" says "Not available" until Whop is connected or a payment is recorded only in a workspace with CRM payments; without CRM payments it shows the value of CRM deals won. Any line about "Not available" says "with CRM payments" in the same sentence.',
+    rejectSummary: [CASH_NOT_AVAILABLE_UNSCOPED],
+    slugs: ["dashboard"],
+  },
+  {
+    path: '"CRM" > "People" or "Deals", open a saved view, click "Power dialler", then "Start calling". "Back a lead" is at the top of the session',
+    slugs: ["crm/faq/how-do-i-go-back-a-lead-in-the-power-dialer"],
+  },
+  {
+    note: '"Record a refund" works on every payment, link payments included. Only "Reassign" is blocked for payments that came through a payment link. Say the two in separate sentences.',
+    reject: [REFUND_BLOCKED_ON_LINKS],
+    slugs: ["crm/payments"],
+  },
+  {
+    note: "A Client can change a deal they own or one with no owner, and can't change who owns a deal. Whenever you say which deals a Client can't change, say \"no owner\" in the same sentence.",
+    reject: [CLIENT_DEALS_WITHOUT_UNOWNED],
+    slugs: ["crm/access-and-roles"],
+  },
+  {
+    note: 'Editing the knowledge base depends on workspace permissions: anyone who can open "Settings" > "AI SDR Agent" and edit the "Business notes" row can update it. Never say only owners or admins can edit it; someone who can\'t asks an owner or admin to check their role.',
+    reject: KB_EDIT_OWNERS_ONLY,
+    slugs: [
+      "ai-sdr/faq/inbox-replies/where-do-i-find-the-ai-sdr-knowledge-base-in-the-app",
+    ],
+  },
+  {
+    note: 'Around 6,000 characters is the recommended maximum, not a limit: say "recommended maximum" with it.',
+    reject: [KB_SIX_THOUSAND_LIMIT],
+    slugs: ["ai-sdr/knowledge-base"],
+  },
+  {
+    note: 'The callout means only that support and the AI Consultant don\'t see each other\'s chats. Chats can be shared with the team: an Owner or Admin switches "Chat sharing" to "Shared with your team". Never write that chats aren\'t shared.',
+    reject: [CHATS_NOT_SHARED],
+    slugs: [
+      "ai-consultant/faq/what-can-the-ai-consultant-do-vs-what-should-i-ask-support",
+    ],
+  },
+  {
+    note: 'Domains and inboxes billed with your plan are cancelled when the plan ends, and their billing stops. Only those billed on their own are cancelled separately, in "Email domains and inboxes". Never say cancelling the plan leaves domains and inboxes running without saying it is only the ones billed on their own.',
+    reject: [PLAN_CANCEL_KEEPS_DOMAINS],
+    slugs: [
+      "workspace-settings/faq/billing-subscriptions/how-do-i-cancel-my-acquisity-workspace-and-stop-all-billing",
+    ],
+  },
+  {
+    note: 'Only the weekly test\'s recipients are fixed (work addresses at Google and Microsoft). A one-off test lets you choose under "Test inboxes": work and personal addresses at Google and Microsoft. Say "weekly" on any line about fixed recipients.',
+    reject: [TEST_RECIPIENTS_FIXED],
+    slugs: ["cold-email-agent/deliverability/running-tests"],
+  },
+  {
+    note: 'Everyone can schedule an email ("Schedule send", or "Send later" in some boxes). Only scheduling texts depends on the workspace having phone calling.',
+    reject: [EMAIL_SCHEDULING_GATED],
+    slugs: ["crm/tasks-and-notes"],
+  },
+  {
+    note: '"Check DNS" is in the "…" menu at the top of the inbox\'s own page (open it from the row\'s "…" > "Open details"). The row\'s "…" menu doesn\'t have it. Say "at the top of the inbox page" wherever you give "Check DNS".',
+    reject: CHECK_DNS_IN_ROW_MENU,
+    slugs: ["cold-email-agent/email-accounts/domain-provisioning"],
   },
 ];
 
