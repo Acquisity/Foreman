@@ -34,6 +34,7 @@ test("wrong summary lines from Foreman#492 are dropped", () => {
     `- A sequence sends nothing until a rep clicks "Start sequence". {${SEQUENCES}}`,
     `- No emails go out from a sequence until someone presses "Start sequence". {${SEQUENCES}}`,
     `- Admins only: "Message when a second person answers". {${SEVERAL}}`,
+    `- Campaigns have a 100-person minimum. {${CREATE}}`,
   ];
   const right = [
     `- A list found by search needs at least 100 people; "Upload a list instead" has no minimum. {${CREATE}}`,
@@ -47,6 +48,11 @@ test("wrong summary lines from Foreman#492 are dropped", () => {
     `- People marked do not contact can't be put on a sequence. {${SEQUENCES}}`,
     `- Only owners and admins see the "Message when a second person answers" setting. {${SEVERAL}}`,
     `- Calling 2 or 3 people at once is only available on workspaces where it has been turned on. {${SEVERAL}}`,
+    `- Uploaded CSV lists can contain fewer than 100 people. {${CREATE}}`,
+    `- No emails send until you connect Gmail or Outlook in "Settings" > "Email & Calendar". {${SEQUENCES}}`,
+    `- Nothing sends until the sequence is turned on. {${SEQUENCES}}`,
+    `- Nothing sends from a sequence until you start it, except one that starts on a booking. {${SEQUENCES}}`,
+    `- Set by an owner or an admin. "Message when a second person answers" (admin setting), 300 characters. {${SEVERAL}}`,
   ];
   assert.deepEqual(refuseSummaryLines({ cannot: wrong, who: right }), {
     kept: { cannot: [], who: right },
@@ -101,7 +107,8 @@ test("Foreman#492's right sections and the Help Centre's own lines pass", () => 
         '- Start screen: "1 at a time", "2 at once", "3 at once"; first answerer connects; greyed beyond your numbers or "Most reps can pick".',
         '- Owners and admins: "Message when a second person answers", 300 characters, "Save message".',
         "- You can only pick 1: Ask an admin to add numbers.",
-        '- No "Message when a second person answers" box: ask an owner or an admin. Only they can see and change it.'
+        '- No "Message when a second person answers" box: ask an owner or an admin. Only they can see and change it.',
+        '- Set by an owner or an admin. "Message when a second person answers" (admin setting), under "Voicemail", 300 characters.'
       ),
     ],
   ];

@@ -241,19 +241,21 @@ const PAUSE_INBOX_ITSELF = [
  * for lists found by search: an uploaded list has none (ENG-22960).
  */
 const HUNDRED_MINIMUM_UNSCOPED =
-  /^(?![^{\n]*\b(?:search\w*|filters?|Find people|Add N people|match\w*|describ\w*)\b)[^{\n]*(?:\b(?:at least|minimum(?: of)?|smallest[^.;{\n]*?(?:is|of)) 100\b|\b100(?: people| leads)?[- ]minimum\b|\b(?:fewer|less) than 100\b)/iu;
+  /^(?![^{\n]*\b(?:search\w*|filters?|Find people|Add N people|match\w*|describ\w*)\b)[^{\n]*(?:\b(?:at least|minimum(?: of)?|smallest[^.;{\n]*?(?:is|of)) 100\b|\b100(?:[- ](?:person|people|leads?))?[- ]minimum\b|\b(?:can[’']?t|cannot|not|no)\b[^.;{\n]*\b(?:fewer|less) than 100\b)/iu;
 
 /**
  * A summary line saying a sequence sends nothing until someone presses
  * "Start sequence", without the starts it takes on its own (ENG-22960).
  */
 const SEQUENCE_WAITS_FOR_START =
-  /^(?![^{\n]*\b(?:by itself|on its own|automatically|events?|by hand|manually)\b)[^{\n]*(?:\b(?:nothing|no (?:emails?|messages?|steps?))\b[^.;{\n]*\buntil\b|\bonly (?:sends|starts)\b[^.;{\n]*\b(?:press|click))/iu;
+  /^(?![^{\n]*\b(?:by itself|on its own|automatically|events?|by hand|manually|book\w*|meetings?|payments?|unless|except)\b)[^{\n]*(?:\b(?:nothing|no (?:emails?|messages?|steps?))\b[^.;{\n]*\buntil\b[^.;{\n]*\b(?:press\w*|click\w*|starts?)\b|\bonly (?:sends|starts)\b[^.;{\n]*\b(?:press|click))/iu;
 
-/** The second-person message given to admins with no word of owners (ENG-22960). */
+/**
+ * The second-person message given to admins in a line with no word of owners
+ * (ENG-22960).
+ */
 const SECOND_PERSON_ADMINS_ONLY = new RegExp(
-  CLAUSE +
-    String.raw`(?![^.;\n]*\bowners?\b)` +
+  String.raw`^(?![^{\n]*\bowners?\b)[^\n]*?${CLAUSE}` +
     IN_CLAUSE("Message when a second person answers") +
     IN_CLAUSE(String.raw`\badmins?\b`),
   "imu"
