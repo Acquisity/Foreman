@@ -110,7 +110,7 @@ const UNCHECKED_REASONS = [
 ] as const;
 // "Whether something will happen" is an outcome nobody can read yet ("when a credit will renew" is a
 // stored date, so only "whether" counts); with the reasons alone, 2 of 60 replays still filed
-// "whether domain renewals will go through" (ENG-21513). A read that failed is always kept.
+// "whether domain renewals will go through" (ENG-21513). A needed read that failed is always kept.
 const FUTURE_FACT = /\bwhether\b.*\b(will|going to)\b/iu;
 const droppedFor = (kinds: string[]) =>
   new Set<string>(
@@ -138,7 +138,7 @@ const WHITESPACE = /\s+/gu;
 const uncheckedArea = z.enum(GAP_AREAS).catch("other");
 const uncheckedKind = z.enum(["docs", "tool"]).catch("tool");
 
-/** Each unchecked fact the reply said it could not check and needed, that the extractor did not put on the customer, the future or a person, and every such Help Centre gap; replyGaps decides what may be filed. */
+/** Each unchecked fact the answer needed that the extractor did not put on the customer, the future or a person, and every such Help Centre gap; replyGaps decides what may be filed. */
 function uncheckedFacts(
   raw: LenientFindings["unchecked"]
 ): Pick<WidgetFindings, "unchecked"> {
