@@ -389,6 +389,41 @@ const CHECK_DNS_IN_ROW_MENU = [
   /\brow\b(?:(?!\b(?:top|page|details)\b)[^.;\n])*"Check DNS"(?![^.;\n]*\b(?:top|page|details)\b)/iu,
 ];
 
+/**
+ * Templates said to show on "New link" only with "Show products when
+ * creating payment links" off, where they are always under "Start from" and
+ * the setting off leaves templates only (ENG-22986). "Only" has to govern the
+ * showing, so "templates are the only options shown" passes.
+ */
+const SHOWN = String.raw`\b(?:show|shown|appear|available|offered|listed|visible)\w*\b(?! products\b)`;
+const TEMPLATES_SHOWN_ONLY_IF_OFF = new RegExp(
+  CLAUSE +
+    IN_CLAUSE(
+      String.raw`\btemplates?\b(?:[^.;\n]*${SHOWN}[^.;\n]*\bonly (?:if|when|while)\b|\s+(?:\w+\s+)?only\s+(?:(?:be|are|get)\s+)?${SHOWN})`
+    ) +
+    IN_CLAUSE(String.raw`\b(?:if|when|while)\b[^.;\n]*\b(?:off|disabled)\b`),
+  "imu"
+);
+
+/**
+ * Members said to change every record, with nothing in the summary line, or
+ * anywhere in the section, saying it is only without Roles & Permissions, the
+ * default (ENG-22986). No `m` flag: `^` is the start of the text checked.
+ */
+const MEMBERS_SCOPED = String.raw`\bby default\b|\bthe default\b(?! role)|\b(?:without|no) Roles & Permissions\b|\bRoles & Permissions\b[^.;\n]*\b(?:off|not on|isn[’']?t on)\b|\bbasic roles\b|\broles? (?:limits?|sets?|decides?|controls?)\b`;
+const MEMBERS_EVERY_RECORD_UNSCOPED = new RegExp(
+  String.raw`^(?![\s\S]*(?:${MEMBERS_SCOPED}))[\s\S]*\bMembers?\b(?:(?!${NOT})[^.;\n])*\b(?:change|edit|update|modif)\w*\b[^.;\n]*\b(?:every|all|any)\b[^.;\n]*\brecords?\b`,
+  "iu"
+);
+
+/**
+ * "AI SDR bookings paused" tied to no Assigned Call Handler being set, on a
+ * line that doesn't also pause it for a handler with no bookable calendar or
+ * working link (ENG-22986).
+ */
+const BOOKINGS_PAUSED_ONLY_WITHOUT_HANDLER =
+  /^(?![^\n]*\bnot only\b)(?![^\n]*\bCall Handler\b[^\n]*\b(?:(?:or|nor|and)\b[^\n]*\b(?:has no|have no|without|lacks?|no)|has no|have no|without|lacks?)\b[^\n]*\b(?:calendars?|links?)\b)(?=[^\n]*\bbookings paused\b)(?=[^\n]*(?:\b(?:no|without an?)\s+(?:Assigned\s+)?Call Handler\b|\bCall Handler\b\s+(?:is\s+)?(?:not set|unset|isn[’']?t set|missing)))/imu;
+
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   {
     note: `${CREDITS_NOTE} Domains are $18/year only when pre-warmed, so keep "Pre-warmed" on that price.`,
@@ -672,14 +707,21 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["crm/faq/how-do-i-go-back-a-lead-in-the-power-dialer"],
   },
   {
-    note: '"Record a refund" works on every payment, link payments included. Only "Reassign" is blocked for payments that came through a payment link. Say the two in separate sentences.',
-    reject: [REFUND_BLOCKED_ON_LINKS],
+    note: '"Record a refund" works on every payment, link payments included. Only "Reassign" is blocked for payments that came through a payment link. Say the two in separate sentences. Saved templates are always offered under "Start from" on "New link". Turning off "Show products when creating payment links" (in "Rules") only takes products away, so reps can pick only templates. Never say templates show only when that setting is off.',
+    reject: [REFUND_BLOCKED_ON_LINKS, TEMPLATES_SHOWN_ONLY_IF_OFF],
     slugs: ["crm/payments"],
   },
   {
-    note: "A Client can change a deal they own or one with no owner, and can't change who owns a deal. Whenever you say which deals a Client can't change, say \"no owner\" in the same sentence.",
-    reject: [CLIENT_DEALS_WITHOUT_UNOWNED],
+    note: 'A Client can change a deal they own or one with no owner, and can\'t change who owns a deal. Whenever you say which deals a Client can\'t change, say "no owner" in the same sentence. Members see and change every record only without Roles & Permissions, which is the default; with it on, a member\'s role sets which records they reach. Say "by default" or "without Roles & Permissions" on any line that says Members change every record.',
+    reject: [CLIENT_DEALS_WITHOUT_UNOWNED, MEMBERS_EVERY_RECORD_UNSCOPED],
     slugs: ["crm/access-and-roles"],
+  },
+  {
+    note: 'The AI SDR pauses bookings ("AI SDR bookings paused") when neither the campaign\'s call taker nor the workspace "Assigned Call Handler" has a calendar that can take bookings or a working Calendly or saved booking link. That includes an Assigned Call Handler who is set but has neither. Never say bookings pause only when no Assigned Call Handler is set.',
+    reject: [BOOKINGS_PAUSED_ONLY_WITHOUT_HANDLER],
+    slugs: [
+      "crm/faq/how-do-i-connect-a-clients-calendar-to-the-cold-email-agent",
+    ],
   },
   {
     note: 'Editing the knowledge base depends on workspace permissions: anyone who can open "Settings" > "AI SDR Agent" and edit the "Business notes" row can update it. Never say only owners or admins can edit it; someone who can\'t asks an owner or admin to check their role.',
