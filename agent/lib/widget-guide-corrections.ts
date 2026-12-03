@@ -425,9 +425,8 @@ const BOOKINGS_PAUSED_ONLY_WITHOUT_HANDLER =
   /^(?![^\n]*\bnot only\b)(?![^\n]*\bCall Handler\b[^\n]*\b(?:(?:or|nor|and)\b[^\n]*\b(?:has no|have no|without|lacks?|no)|has no|have no|without|lacks?)\b[^\n]*\b(?:calendars?|links?)\b)(?=[^\n]*\bbookings paused\b)(?=[^\n]*(?:\b(?:no|without an?)\s+(?:Assigned\s+)?Call Handler\b|\bCall Handler\b\s+(?:is\s+)?(?:not set|unset|isn[’']?t set|missing)))/imu;
 
 /**
- * Clients said to be unable to get the "Member" role, where owners and admins
- * can change a Client to a Member and back; the article only advises against
- * it as a workaround (ENG-23002). "Member" is the role, not "Members".
+ * Clients said to be unable to get the "Member" role, which owners and admins
+ * can give; the article only advises against it as a workaround (ENG-23002).
  */
 const CLIENT_NEVER_MEMBER = [
   new RegExp(
@@ -439,11 +438,11 @@ const CLIENT_NEVER_MEMBER = [
 
 /**
  * Partner-level access said not to exist for clients, where the article gives
- * it to a client who should help manage the partner portal (ENG-23002).
- * "Don't give clients partner-level access" is advice and passes.
+ * it to a client who helps manage the partner portal (ENG-23002). Advice
+ * ("don't give") passes, as does a line scoping it anywhere ("by default").
  */
 const NO_PARTNER_ACCESS_FOR_CLIENTS = new RegExp(
-  String.raw`${CLAUSE}(?![^.;\n]*\b(?:unless|only (?:if|when|for)|manage)\b)` +
+  String.raw`^(?![^\n]*\b(?:unless|only (?:if|when|for|to)|manage|by default|normal)\b)[^\n]*?${CLAUSE}` +
     IN_CLAUSE(
       String.raw`\b(?:no|can[’']?t (?:have|get|be given)|cannot (?:have|get|be given)|never (?:have|get))\b[^.;\n]*\bpartner-level access\b`
     ) +
@@ -452,11 +451,12 @@ const NO_PARTNER_ACCESS_FOR_CLIENTS = new RegExp(
 );
 
 /**
- * The "Payments" tab tied to Stripe, where a missing tab means CRM payments
- * are off for the workspace and Stripe isn't supported at all (ENG-23002).
+ * The "Payments" tab tied to Stripe: a missing tab means CRM payments are
+ * off, and Stripe isn't supported at all (ENG-23002).
  */
 const PAYMENTS_TAB_TIED_TO_STRIPE = new RegExp(
   CLAUSE +
+    String.raw`(?![^.;\n]*(?:\bno Stripe (?:\w+ )?(?:needed|required)|\bStripe (?:is )?(?:isn[’']?t|not|never) (?:\w+ )?(?:needed|required)))` +
     IN_CLAUSE(
       String.raw`(?:\b(?:without|no|needs?|requires?|until|unless|once|after|if|when)\b[^.;\n]{0,30}\bStripe\b|\bStripe\b[^.;\n]{0,30}\b(?:connected|required|needed|set up)\b)`
     ) +
