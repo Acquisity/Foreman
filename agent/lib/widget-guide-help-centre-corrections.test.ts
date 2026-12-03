@@ -250,3 +250,93 @@ test("each corrected article tells the model what it misread", () => {
     assert.equal(correctionNotes(slug).length, 1, slug);
   }
 });
+
+const PAUSING_FAQ =
+  "workspace-settings/faq/billing-subscriptions/does-pausing-a-campaign-stop-billing";
+
+// True rewordings the round-1 review found refused, most of them in the
+// wording each correction's note asks for (ENG-22976).
+const REWORDED: [string, string][] = [
+  [DNS, '- Re-run: "…" > "Check DNS" at the top of the inbox page.'],
+  [DNS, '- Re-run: "…" > "Check DNS" (top of the inbox page).'],
+  [ROLES, "- Clients can't reassign deals they own."],
+  [ROLES, "- Clients can change deals they own."],
+  [
+    ROLES,
+    "- Clients can change deals they own. They can also change deals with no owner.",
+  ],
+  [KB, "- There is no hard limit of 6,000 characters."],
+  [
+    CONSULTANT,
+    "- Chats are not shared with the team unless an Owner or Admin turns on sharing.",
+  ],
+  [CONSULTANT, "- Chats aren't shared by default."],
+  [TASKS, '- "Schedule send" when you open an email on a record.'],
+  [TASKS, '- "Schedule send" where you write an email on a record.'],
+  [
+    KB_FAQ,
+    '- Only an owner or admin can change your role in "Settings" > "Members".',
+  ],
+  [KB_FAQ, "- Only owners/admins can update roles under Members."],
+  [TESTS, "- You can't choose recipients for the test that runs every week."],
+  [CANCEL, "- Domains bought on their own aren't cancelled with the plan."],
+  [
+    BOOKED,
+    "- Excludes imported and non-campaign calls; completed calls count.",
+  ],
+];
+
+test("true rewordings of the corrected facts pass", () => {
+  for (const [slug, line] of REWORDED) {
+    assert.deepEqual(sectionProblems(slug, section(slug, line)), [], line);
+    const cited = `${line} {${slug}}`;
+    assert.deepEqual(
+      refuseSummaryLines({ cannot: [cited], who: [] }).refused,
+      [],
+      line
+    );
+  }
+});
+
+test("rewordings of the wrong claims are still refused", () => {
+  for (const [slug, line] of [
+    [ROLES, "- Clients can only change deals they own."],
+    [ROLES, "- Clients can change only deals they own."],
+    [KB, "- The knowledge base is limited to 6,000 characters."],
+    [CONSULTANT, "- No chat sharing."],
+    [TASKS, '- "Schedule send" only where it is turned on.'],
+    [KB_FAQ, "- Only admins can edit the knowledge base."],
+    [BOOKED, "- Excludes imported leads and non-campaign calls."],
+    [
+      CANCEL,
+      "- Cancelling the plan doesn't cancel domains, which are billed separately.",
+    ],
+    [DNS, '- Re-run: "…" on the row > "Check DNS".'],
+  ] as const) {
+    assert.equal(sectionProblems(slug, section(slug, line)).length, 1, line);
+  }
+});
+
+test("the older domain-cancel correction takes the shared billed-on-their-own wording", () => {
+  assert.deepEqual(
+    sectionProblems(
+      PAUSING_FAQ,
+      section(
+        PAUSING_FAQ,
+        '- Cancelling your plan cancels domains billed with your plan; domains bought on their own are cancelled in "Email domains and inboxes".'
+      )
+    ),
+    []
+  );
+  assert.equal(
+    sectionProblems(
+      PAUSING_FAQ,
+      section(
+        PAUSING_FAQ,
+        '- Cancelling your plan cancels domains billed with your plan; domains bought on their own are cancelled in "Email domains and inboxes".',
+        "- Cancelling the plan doesn't cancel your domains."
+      )
+    ).length,
+    1
+  );
+});

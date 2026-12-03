@@ -283,7 +283,7 @@ const NOT = String.raw`\b(?:not|no|never|cannot|can[’']?t|don[’']?t|doesn[�
  * imported appointments only (ENG-22976).
  */
 const IMPORTED_LEADS_LEFT_OUT = [
-  /\b(?:not|no|excludes?|excluding|excluded|except|without|ignores?|ignoring|leaves? out)\b[^.;\n]{0,20}\bimported\b(?!\s+(?:appointments?|bookings?|calls?|meetings?|events?)\b)/iu,
+  /\b(?:not|no|excludes?|excluding|excluded|except|without|ignores?|ignoring|leaves? out)\b[^.;\n]{0,20}\bimported\b(?:\s+(?:leads?|contacts?|people)\b|(?![^.;\n]*?\b(?:appointments?|bookings?|calls?|meetings?|events?)\b))/iu,
   /\bimported (?:leads?|contacts?|people)\b[^.;\n]*\b(?:excluded|left out|don[’']?t count|aren[’']?t counted|not counted)\b/iu,
 ];
 
@@ -299,27 +299,35 @@ const REFUND_BLOCKED_ON_LINKS = new RegExp(
   "iu"
 );
 
-/** A Client's deal rule without the deals that have no owner (ENG-22976). */
+/**
+ * A Client kept from changing deals they don't own, without the deals that
+ * have no owner (ENG-22976).
+ */
+const OWN_DEALS = String.raw`\bdeals? (?:that )?(?:they|you|the Client) (?:don[’']?t |do not )?own\b`;
 const CLIENT_DEALS_WITHOUT_UNOWNED = new RegExp(
   CLAUSE +
     String.raw`(?![^.;\n]*\b(?:no owner|unowned|without an owner|ownerless|nobody owns|no one owns)\b)` +
     IN_CLAUSE(String.raw`\bClients?\b`) +
     IN_CLAUSE(
-      String.raw`\bdeals? (?:that )?(?:they|you|the Client) (?:don[’']?t |do not )?own\b`
+      String.raw`(?:\b(?:can[’']?t|cannot|can not|don[’']?t|do not|not|unable|only)\b[^.;\n]*\b(?:change|edit|update|modify)\b[^.;\n]*${OWN_DEALS}|\b(?:change|edit|update|modify)\b[^.;\n]*\bonly\b[^.;\n]*${OWN_DEALS})`
     ),
   "imu"
 );
 
-/** The knowledge base said to be for owners or admins to edit (ENG-22976). */
-const KB_EDIT_OWNERS_ONLY = [
-  /\bonly (?:an? |the )?(?:workspace )?(?:owners?|admins?)\b[^.;\n]*\b(?:edit|change|update|save)/iu,
-  /\b(?:owners?|admins?)(?:\/admins?| and admins?| or admins?)?[- ]only\b[^.;\n]*\b(?:edit|change|update|save)|\b(?:edit|change|update|save)\w*\b[^.;\n]*\b(?:owners?|admins?)(?:\/admins?| and admins?| or admins?)?[- ]only\b/iu,
-];
+const OWNERS_ONLY_EDIT = String.raw`(?:\bonly (?:an? |the )?(?:workspace )?(?:owners?|admins?)\b[^.;\n]*\b(?:edit|change|update|save)|\b(?:owners?|admins?)(?:\/admins?| and admins?| or admins?)?[- ]only\b[^.;\n]*\b(?:edit|change|update|save)|\b(?:edit|change|update|save)\w*\b[^.;\n]*\b(?:owners?|admins?)(?:\/admins?| and admins?| or admins?)?[- ]only\b)`;
+/**
+ * The knowledge base said to be for owners or admins to edit, in a clause not
+ * about roles, which only owners and admins change (ENG-22976).
+ */
+const KB_EDIT_OWNERS_ONLY = new RegExp(
+  CLAUSE + String.raw`(?![^.;\n]*\broles?\b)` + IN_CLAUSE(OWNERS_ONLY_EDIT),
+  "imu"
+);
 
 /** 6,000 characters as a limit, not the recommended maximum (ENG-22976). */
 const KB_SIX_THOUSAND_LIMIT = new RegExp(
   CLAUSE +
-    String.raw`(?![^.;\n]*\b(?:recommend\w*|suggest\w*|target|aim|ideal|best|keep|good)\b)` +
+    String.raw`(?![^.;\n]*\b(?:recommend\w*|suggest\w*|target|aim|ideal|best|keep|good|no (?:hard |strict |set )?(?:limit|cap|maximum)|not a (?:hard |strict )?(?:limit|cap)|isn[’']?t a (?:hard |strict )?(?:limit|cap))\b)` +
     IN_CLAUSE(String.raw`\b(?:6,?000|6k)\b`) +
     IN_CLAUSE(
       String.raw`\b(?:max\w*|limit\w*|cap\w*|at most|up to|exceed\w*|no more than)\b`
@@ -330,9 +338,9 @@ const KB_SIX_THOUSAND_LIMIT = new RegExp(
 /** Chats said not to be shared, beyond support not seeing them (ENG-22976). */
 const CHATS_NOT_SHARED = new RegExp(
   CLAUSE +
-    String.raw`(?![^.;\n]*\b(?:support|Feedback)\b)` +
+    String.raw`(?![^.;\n]*\b(?:support|Feedback|unless|until|Owners?|Admins?|Shared with your team|turns? on|turned on|by default)\b)` +
     IN_CLAUSE(
-      String.raw`\bchats?\b[^.;\n]*\b(?:not|never|aren[’']?t|isn[’']?t|can[’']?t be|cannot be|no)\b[^.;\n]*\bshar|\bno (?:chat )?sharing\b`
+      String.raw`(?:\bchats?\b[^.;\n]*\b(?:not|never|aren[’']?t|isn[’']?t|can[’']?t be|cannot be|no)\b[^.;\n]*\bshar|\bno (?:chat )?sharing\b)`
     ),
   "imu"
 );
@@ -341,7 +349,7 @@ const CHATS_NOT_SHARED = new RegExp(
  * Cancelling the plan said to leave domains and inboxes running, with no word
  * that only those billed on their own stay (ENG-22976).
  */
-const BILLED_ON_THEIR_OWN = String.raw`\b(?:billed (?:on (?:their|its) own|separately|apart)|separately billed|not billed with|own billing|bought separately)\b`;
+const BILLED_ON_THEIR_OWN = String.raw`\b(?:(?:billed|bought) on (?:their|its) own|not billed with (?:your|the) plan|bought separately)\b`;
 const PLAN_CANCEL_KEEPS_DOMAINS = new RegExp(
   CLAUSE +
     String.raw`(?![^.;\n]*${BILLED_ON_THEIR_OWN})` +
@@ -355,7 +363,7 @@ const PLAN_CANCEL_KEEPS_DOMAINS = new RegExp(
 const RECIPIENTS = String.raw`\b(?:recipients?|receivers?|test (?:inboxes|addresses)|who receives)\b`;
 const CANT_PICK = String.raw`\b(?:can[’']?t|cannot) (?:be )?(?:chang|choos|pick|select)\w*`;
 const TEST_RECIPIENTS_FIXED = new RegExp(
-  String.raw`^(?![^\n]*(?:\bweekly\b|"Test settings"|\bscheduled\b|\brecurring\b))[^\n]*(?:${RECIPIENTS}[^.;\n]*(?:\bfixed\b|${CANT_PICK}|\bnot (?:configurable|selectable|changeable)\b)|${CANT_PICK}\s+(?:the\s+)?${RECIPIENTS})`,
+  String.raw`^(?![^\n]*(?:\bweekly\b|\b(?:every|each) week\b|"Test settings"|\bscheduled\b|\brecurring\b))[^\n]*(?:${RECIPIENTS}[^.;\n]*(?:\bfixed\b|${CANT_PICK}|\bnot (?:configurable|selectable|changeable)\b)|${CANT_PICK}\s+(?:the\s+)?${RECIPIENTS})`,
   "imu"
 );
 
@@ -365,7 +373,7 @@ const EMAIL_SCHEDULING_GATED = new RegExp(
     String.raw`(?![^.;\n]*\btexts?\b)` +
     IN_CLAUSE(String.raw`(?:"Schedule send"|"Send later"|\bschedul)`) +
     IN_CLAUSE(
-      String.raw`\b(?:if|when|where|only)\b[^.;\n]{0,25}\b(?:enabled|turned on|switched on|available|on)\b`
+      String.raw`\b(?:if|when|where|only)\b[^.;\n]{0,25}\b(?:enabled|turned on|switched on|available|is on|are on)\b`
     ),
   "imu"
 );
@@ -374,10 +382,10 @@ const EMAIL_SCHEDULING_GATED = new RegExp(
 const ELLIPSIS = String.raw`"?(?:…|\.\.\.|⋯)"?`;
 const CHECK_DNS_IN_ROW_MENU = [
   new RegExp(
-    String.raw`(?<!\b(?:top|page|Open details|details)\b[^.;\n]*)${ELLIPSIS}\s*(?:>|→|menu\s*>?)\s*"Check DNS"`,
+    String.raw`(?<!\b(?:top|page|Open details|details)\b[^.;\n]*)${ELLIPSIS}\s*(?:>|→|menu\s*>?)\s*"Check DNS"(?![^.;\n]*\b(?:top|page|details)\b)`,
     "iu"
   ),
-  /\brow\b(?:(?!\b(?:top|page|details)\b)[^.;\n])*"Check DNS"/iu,
+  /\brow\b(?:(?!\b(?:top|page|details)\b)[^.;\n])*"Check DNS"(?![^.;\n]*\b(?:top|page|details)\b)/iu,
 ];
 
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
@@ -433,7 +441,10 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   {
     note: 'Cancelling the subscription cancels only the domains and inboxes billed with your plan. Keep the words "billed with your plan" on the line that says what cancelling does to domains, and keep that domains billed on their own are cancelled from "Email domains and inboxes".',
     reject: [
-      /^(?!#)(?=.*\bcancel)(?=.*\bdomain)(?!.*(?:billed with (?:your|the) plan|plan-billed|billed on (?:their|its) own|"Email domains and inboxes"|\b(?:one|a|single) domain\b|refund)).*$/imu,
+      new RegExp(
+        String.raw`^(?!#)(?=.*\bcancel)(?=.*\bdomain)(?!.*(?:billed with (?:your|the) plan|plan-billed|${BILLED_ON_THEIR_OWN}|"Email domains and inboxes"|\b(?:one|a|single) domain\b|refund)).*$`,
+        "imu"
+      ),
     ],
     require: [
       /billed with (?:your|the) plan|plan-billed/iu,
@@ -671,7 +682,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   },
   {
     note: 'Editing the knowledge base depends on workspace permissions: anyone who can open "Settings" > "AI SDR Agent" and edit the "Business notes" row can update it. Never say only owners or admins can edit it; someone who can\'t asks an owner or admin to check their role.',
-    reject: KB_EDIT_OWNERS_ONLY,
+    reject: [KB_EDIT_OWNERS_ONLY],
     slugs: [
       "ai-sdr/faq/inbox-replies/where-do-i-find-the-ai-sdr-knowledge-base-in-the-app",
     ],
