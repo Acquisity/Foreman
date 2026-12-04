@@ -185,12 +185,13 @@ const ONLY_BACKGROUND_PAUSE = new RegExp(
 /**
  * Lowering limits given as only for hand-set ones: any lowering goes ahead,
  * and only raising hand-set limits waits (Acquisity ENG-22850, ENG-23028). A
- * clause naming automatic limits too is left alone.
+ * clause that also takes in other limits ("automatic", "even", "whether") is
+ * left alone, and so is a qualifier after "until" or "rais".
  */
 const LOWER_HAND_SET = new RegExp(
   CLAUSE +
-    String.raw`(?![^.;\n]*\bautomatic)` +
-    String.raw`[^.;\n]*\blower(?:s|ed|ing)?\b(?:(?!\brais)[^.;,\n]){0,80}?\b(?:hand[- ]set|set by hand|by hand|manually set|set manually)\b`,
+    String.raw`(?![^.;\n]*\b(?:automatic|even|including|whether|or not)\b)` +
+    String.raw`[^.;\n]*\blower(?:s|ed|ing)?\b(?:(?!\b(?:rais|until\b))[^.;,\n]){0,80}?\b(?:hand[- ]set|set by hand|manually set|set manually)\b`,
   "imu"
 );
 /** That only those go ahead: "only" with them, or every other ask (or "otherwise") waits. */

@@ -387,6 +387,10 @@ test("lowering only hand-set limits is refused, and raising them waiting is not"
   for (const to of [
     "goes ahead after a day only when a background job asked to pause a campaign, switch off one email or lower daily sending limits. Every other ask still waits, such as raising hand-set limits.",
     "goes ahead after a day only when a background job asked to pause a campaign, switch off one email or lower daily sending limits, automatic or set by hand. Every other ask still waits for you.",
+    "goes ahead after a day only when a background job asked to pause a campaign, switch off one email or lower daily sending limits (even hand-set ones). Every other ask still waits for you.",
+    "goes ahead after a day only when a background job asked to pause a campaign, switch off one email or lower daily sending limits whether set by hand or not. Every other ask still waits for you.",
+    "goes ahead after a day only when a background job asked to pause a campaign, switch off one email or lower daily sending limits. Every other ask still waits for you. Lowered limits stay until you change them by hand.",
+    "goes ahead after a day only when a background job asked to pause a campaign, switch off one email or lower daily sending limits. Every other ask still waits for you. Lowered limits stay until you set them by hand.",
   ]) {
     const text = right.replace(ours, to);
     assert.notEqual(text, right, to);
