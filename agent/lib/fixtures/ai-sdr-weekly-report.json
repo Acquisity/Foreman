@@ -123,16 +123,6 @@
   "lifecycle": [
     {
       "count": {
-        "previous": 796,
-        "report": 1056,
-        "sameWeekLastMonth": 254,
-        "momPercent": 315.748031496063,
-        "wowPercent": 32.663316582914575
-      },
-      "stage": "replied"
-    },
-    {
-      "count": {
         "previous": 3868,
         "report": 4616,
         "sameWeekLastMonth": 2627,
@@ -150,16 +140,6 @@
         "wowPercent": 8.326497128794093
       },
       "stage": "booked"
-    },
-    {
-      "count": {
-        "previous": 8,
-        "report": 6,
-        "sameWeekLastMonth": 4,
-        "momPercent": 50,
-        "wowPercent": -25
-      },
-      "stage": "completed"
     },
     {
       "count": {
@@ -189,20 +169,6 @@
       "sameWeekLastMonth": 58.39360487247811,
       "momPercentagePoints": -1.1795667442285378,
       "wowPercentagePoints": -5.815951530488789
-    },
-    "completedPerBooked": {
-      "previous": 0.3281378178835111,
-      "report": 0.2271866717152594,
-      "sameWeekLastMonth": 0.2607561929595828,
-      "momPercentagePoints": -0.033569521244323414,
-      "wowPercentagePoints": -0.10095114616825171
-    },
-    "slotsSentPerReplied": {
-      "previous": 485.929648241206,
-      "report": 437.1212121212121,
-      "sameWeekLastMonth": 1034.251968503937,
-      "momPercentagePoints": -597.1307563827248,
-      "wowPercentagePoints": -48.80843611999387
     }
   },
   "success": true,

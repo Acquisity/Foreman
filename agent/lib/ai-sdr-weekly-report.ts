@@ -16,11 +16,12 @@ export const CAMPAIGN_METHODS = [
   "interview",
   "lead-magnet",
 ] as const;
+// Replied and completed are left out: the AI SDR never records a thread's
+// first reply in lifecycle_history, and almost nothing marks a thread
+// completed, so neither count measures what its name says.
 export const LIFECYCLE_STAGES = [
-  "replied",
   "slots_sent",
   "booked",
-  "completed",
   "declined",
   "no_response",
 ] as const;
@@ -99,8 +100,6 @@ export const aiSdrWeeklyReportResultSchema = z.discriminatedUnion("success", [
     lifecycle: z.array(lifecycleResultSchema),
     lifecycleConversion: z.object({
       bookedPerSlotsSent: rateComparisonSchema,
-      completedPerBooked: rateComparisonSchema,
-      slotsSentPerReplied: rateComparisonSchema,
     }),
     success: z.literal(true),
     volume: z.object({
@@ -283,7 +282,7 @@ export function aiSdrWeeklyReportQueries(
       "cross join lateral (",
       "  select event->>'to' as stage, min((event->>'timestamp')::timestamptz) as reached_at",
       "  from jsonb_array_elements(t.lifecycle_history) event",
-      "  where event->>'to' in ('replied', 'slots_sent', 'booked', 'completed', 'declined', 'no_response')",
+      `  where event->>'to' in (${LIFECYCLE_STAGES.map(sqlLiteral).join(", ")})`,
       "  group by 1",
       ") f",
       "where t.lifecycle_history is not null",
@@ -397,8 +396,6 @@ export async function readAiSdrWeeklyReport(
       })),
       lifecycleConversion: {
         bookedPerSlotsSent: rateComparison(stages.booked, stages.slots_sent),
-        completedPerBooked: rateComparison(stages.completed, stages.booked),
-        slotsSentPerReplied: rateComparison(stages.slots_sent, stages.replied),
       },
       success: true,
       volume: {

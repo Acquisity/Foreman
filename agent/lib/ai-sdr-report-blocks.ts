@@ -12,11 +12,9 @@ const METHOD_LABELS: Record<string, string> = {
   podcast: "Podcast",
 };
 const STAGE_LABELS: Record<string, string> = {
-  booked: "Booked",
-  completed: "Completed",
+  booked: "Threads marked booked",
   declined: "Declined",
   no_response: "No response",
-  replied: "Replied",
   slots_sent: "Slots sent",
 };
 const HEADER_ROW = [
@@ -162,9 +160,7 @@ export const renderAiSdrReportBlocks = (
   const methodRows = methods.map(({ label, value }) => rateRow(label, value));
   const lifecycleRows = [
     ...stages.map(({ label, value }) => countRow(label, value)),
-    rateRow("Slots sent / replied", lifecycleConversion.slotsSentPerReplied),
     rateRow("Booked / slots sent", lifecycleConversion.bookedPerSlotsSent),
-    rateRow("Completed / booked", lifecycleConversion.completedPerBooked),
   ];
   return {
     blocks: [
@@ -183,11 +179,11 @@ export const renderAiSdrReportBlocks = (
       ),
       table(methodRows),
       context("Remaining types are too small to read a trend from."),
-      section("*AI SDR lifecycle, every stage*"),
-      barChart("AI SDR lifecycle, every stage", "Leads", stages),
+      section("*AI SDR lifecycle*"),
+      barChart("AI SDR lifecycle", "Leads", stages),
       table(lifecycleRows),
       context(
-        "Completed lags because a meeting only completes after its date, so recent weeks fill in late. The summary is in the thread."
+        "Replied and Completed are left out because the AI SDR doesn't record them reliably. Threads marked booked counts threads, so it differs from booked meetings. The summary is in the thread."
       ),
     ],
     text: [
