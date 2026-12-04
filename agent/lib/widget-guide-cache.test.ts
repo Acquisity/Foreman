@@ -247,7 +247,16 @@ const NAVIGATION = [
 const section = (slug: string, getHere: string) =>
   `### ${slug} {slug: ${slug}}\nGet here: ${getHere}\n- A fact.`;
 const SECTIONS = {
+  // Mixed routes as the guide writes them (widget-product-guide.ts).
+  "campaign-settings": section(
+    "campaign-settings",
+    'In the left sidebar, click "Campaigns", open the campaign, click the "Settings" tab.'
+  ),
   campaigns: section("campaigns", 'In the left sidebar, click "Campaigns"'),
+  "inbox-agent": section(
+    "inbox-agent",
+    '"Settings" > "Members", or in the left sidebar, click "Email accounts"'
+  ),
   members: section("members", '"Settings" > "Members"'),
   phone: section("phone", '"Settings" > "Phone"'),
   profile: section("profile", '"Settings" > "Account" > "Profile"'),
@@ -325,7 +334,7 @@ test("an article is redone when a page its Get here cites is renamed, moved or t
         '"Earnings", "Members"'
       )
     ),
-    ["members"]
+    ["inbox-agent", "members"]
   );
   assert.deepEqual(
     redone(
@@ -334,13 +343,13 @@ test("an article is redone when a page its Get here cites is renamed, moved or t
         '"Deals", "Campaigns"'
       )
     ),
-    ["campaigns"]
+    ["campaign-settings", "campaigns"]
   );
   assert.deepEqual(
     redone(
       NAVIGATION.replace('"Campaigns"', '"Campaigns" (only where turned on)')
     ),
-    ["campaigns"]
+    ["campaign-settings", "campaigns"]
   );
 });
 
@@ -352,6 +361,31 @@ test("a page of the same name in the other menu doesn't redo a section", () => {
   assert.deepEqual(
     redone(NAVIGATION.replace('"Sequences", "Calling', '"Calling')),
     ["sequences"]
+  );
+});
+
+test("a path that mixes the sidebar and Settings keeps both its pages", () => {
+  assert.deepEqual(
+    redone(
+      NAVIGATION.replace(', "Campaigns"', "").replace(
+        '"Deals"',
+        '"Deals", "Campaigns"'
+      )
+    ),
+    ["campaign-settings", "campaigns"]
+  );
+  assert.deepEqual(
+    redone(
+      NAVIGATION.replace(
+        '"Email accounts"',
+        '"Email accounts" (only where turned on)'
+      )
+    ),
+    ["inbox-agent"]
+  );
+  assert.deepEqual(
+    redone(NAVIGATION.replace('"Meetings"', '"Meetings", "Skills"')),
+    []
   );
 });
 
