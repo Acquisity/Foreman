@@ -74,9 +74,11 @@ export function reusedSection(
       ? entry.section
       : undefined;
   }
-  const old = legacy && cachedGuideText(cache, legacy.key, full);
+  if (!legacy) {
+    return;
+  }
+  const old = cachedGuideText(cache, legacy.key, full);
   return old !== undefined &&
-    legacy &&
     navigationHash(old, legacy.navigation) === navigationHash(old, navigation)
     ? old
     : undefined;
