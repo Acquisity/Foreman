@@ -444,26 +444,46 @@ export const withRealGroups = (sidebar: GuideSidebar, path: string) =>
   );
 
 const GET_HERE_LINE = /^Get here: (.*)$/gmu;
+const SIDEBAR_LINE = /^- (?:Under the "[^"]+" heading|At the top): /u;
+const SETTINGS_LINE = /^- Settings menu\b/u;
+const QUALIFIER = /^ \((?:[^()]|\([^()]*\))*\)/u;
 
 /**
  * Where each label a section's "Get here:" line quotes sits in `navigation`,
- * the guide's sidebar block: per line and `; ` part that quotes it, the text
- * before the part's last ": " (its sidebar heading or settings group) and the
- * one item that quotes it. A stored section is reused while this stays the
- * same, so a page added, moved or renamed elsewhere in the navigation leaves
- * it alone, and one moved or renamed in its own path sends it back (ENG-22818).
+ * the guide's sidebar block: wherever the label is quoted, the text before the
+ * nearest ": " ahead of it in its line or `; ` part (its sidebar heading or
+ * settings group) and what follows it in brackets, such as "(only where turned
+ * on)". A path through "Settings" reads its labels in the settings menu, any
+ * other path in the sidebar, so a page of the same name in the other one
+ * doesn't count. A stored section is reused while this stays the same: a page
+ * added, moved or renamed elsewhere leaves it alone, and one moved or renamed
+ * in its own path sends it back (ENG-22818).
  */
 export function citedNavigation(section: string, navigation: string): string {
-  const labels = [...section.matchAll(GET_HERE_LINE)].flatMap((m) =>
-    labelsIn(m[1]).map((l) => `"${l.label}"`)
-  );
+  const cited = [...section.matchAll(GET_HERE_LINE)].flatMap((m) => {
+    const labels = labelsIn(m[1]).map((l) => `"${l.label}"`);
+    const otherMenu = labels.includes('"Settings"')
+      ? SIDEBAR_LINE
+      : SETTINGS_LINE;
+    return labels.map((quoted) => ({ otherMenu, quoted }));
+  });
   const places = new Set<string>();
-  for (const part of navigation.split("\n").flatMap((l) => l.split("; "))) {
-    const cut = part.lastIndexOf(": ");
-    const head = cut < 0 ? "" : part.slice(0, cut);
-    for (const item of part.slice(cut < 0 ? 0 : cut + 2).split(", ")) {
-      for (const label of labels.filter((l) => item.includes(l))) {
-        places.add(`${label} ${head} ${item}`);
+  for (const line of navigation.split("\n")) {
+    for (const part of line.split("; ")) {
+      for (const { otherMenu, quoted } of cited) {
+        if (otherMenu.test(line)) {
+          continue;
+        }
+        for (
+          let at = part.indexOf(quoted);
+          at >= 0;
+          at = part.indexOf(quoted, at + 1)
+        ) {
+          const before = part.slice(0, at);
+          const head = before.slice(0, Math.max(before.lastIndexOf(": "), 0));
+          const after = QUALIFIER.exec(part.slice(at + quoted.length))?.[0];
+          places.add(`${quoted} ${head}${after ?? ""}`);
+        }
       }
     }
   }

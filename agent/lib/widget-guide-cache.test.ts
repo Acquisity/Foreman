@@ -5,12 +5,13 @@ import {
   cachedGuideText,
   checkedGuideCall,
   countedGuideAttempt,
+  guideArticleKey,
   guideArtifactsEqual,
   guideCallKey,
   guideLimitsCitations,
   joinGuideLimits,
   parseGuideCache,
-  reusedSection,
+  reusedArticleSection,
   splitGuideLimits,
   splitGuideSections,
   storedSection,
@@ -236,70 +237,157 @@ test("a stored summary lists every article its lines cite", () => {
 /** Shaped like the guide's navigation block (scripts/widget-product-guide.ts SIDEBAR). */
 const NAVIGATION = [
   'Left sidebar, top to bottom. Invite a client from "Settings" > "Members".',
-  '- Under the "CRM" heading: "Deals", "People", "Calling now" (only where turned on)',
+  '- Under the "CRM" heading: "Deals", "People", "Sequences", "Calling now" (only where turned on)',
   '- Under the "Cold Email" heading: "Campaigns", "Email accounts"',
   '- "Settings": click "Settings" at the bottom of the sidebar. Its left menu groups pages as the next line lists them.',
-  '- Settings menu, by group, as an owner sees it on a workspace with every feature on: "Account": "Profile", "Notifications"; "Workspace": "General", "Members"; "CRM": "Phone", "Meetings"; "Agents": "Permissions", "Cold Email Agent". "Account" and "Your calendar" hold each person\'s own settings.',
+  '- Settings menu, by group, as an owner sees it on a workspace with every feature on: "Account": "Profile", "Notifications"; "Workspace": "General", "Members"; "CRM": "Phone", "Sequences", "Meetings"; "Partners": "Payouts", "Earnings". "Account" and "Your calendar" hold each person\'s own settings.',
+  '- Workspace menu: click the workspace name in the top-left corner. It lists your workspaces, then "New Workspace", "Settings" and "Sign Out".',
 ].join("\n");
-const MEMBERS = `### Members {slug: workspace-settings/members}
-Get here: "Settings" > "Members"
-- Owners and admins invite people.`;
-const PHONE = `### Phone numbers {slug: crm/phone-numbers}
-Get here: "Settings" > "Phone"
-- Buy a number.`;
-const CAMPAIGNS = `### Campaigns {slug: cold-email-agent/campaigns}
-Get here: In the left sidebar, click "Campaigns"
-- Start a campaign.`;
 
-/** ENG-22818: Acquisity cb401a7c added "Skills" to the settings menu, and a sidebar page joins too. */
-const NEW_PAGES = NAVIGATION.replace(
-  '"Cold Email Agent"',
-  '"Skills", "Cold Email Agent"'
-).replace('"People", ', '"People", "Tasks", ');
-/** ENG-22880: "Phone" became "Phone & dialling". */
-const RENAMED = NAVIGATION.replace('"Phone"', '"Phone & dialling"');
-/** A page moved to another group. */
-const MOVED = NAVIGATION.replace(', "Members"', "")
-  .replace('"Meetings"', '"Meetings", "Members"')
-  .replace(', "Campaigns"', "");
+const section = (slug: string, getHere: string) =>
+  `### ${slug} {slug: ${slug}}\nGet here: ${getHere}\n- A fact.`;
+const SECTIONS = {
+  campaigns: section("campaigns", 'In the left sidebar, click "Campaigns"'),
+  members: section("members", '"Settings" > "Members"'),
+  phone: section("phone", '"Settings" > "Phone"'),
+  profile: section("profile", '"Settings" > "Account" > "Profile"'),
+  "sequence-settings": section(
+    "sequence-settings",
+    '"Settings" > "CRM" > "Sequences"'
+  ),
+  sequences: section("sequences", 'In the left sidebar, click "Sequences"'),
+};
+type Slug = keyof typeof SECTIONS;
 
-test("a new settings or sidebar page alone reuses every unchanged article's stored section", () => {
-  for (const section of [MEMBERS, PHONE, CAMPAIGNS]) {
-    const cache = { k: storedSection(section, NAVIGATION) };
-    assert.equal(reusedSection(cache, "k", NAVIGATION, false), section);
-    assert.equal(reusedSection(cache, "k", NEW_PAGES, false), section);
-  }
+const call = (slug: string) => ({
+  article: { slug, text: `The ${slug} page.`, title: slug },
+  corrections: [],
+  model: "m",
+  prompt: "p",
 });
 
-test("a stored section is redone when a page its Get here cites is renamed or moved", () => {
-  const cache = {
-    campaigns: storedSection(CAMPAIGNS, NAVIGATION),
-    members: storedSection(MEMBERS, NAVIGATION),
-    phone: storedSection(PHONE, NAVIGATION),
-  };
-  assert.equal(reusedSection(cache, "phone", RENAMED, false), undefined);
-  assert.equal(reusedSection(cache, "members", RENAMED, false), MEMBERS);
-  assert.equal(reusedSection(cache, "members", MOVED, false), undefined);
-  assert.equal(
-    reusedSection(
-      cache,
-      "campaigns",
+/** Each article's section as this run stores it, under the navigation given. */
+const storedUnder = (navigation: string) =>
+  Object.fromEntries(
+    Object.entries(SECTIONS).map(([slug, text]) => [
+      guideArticleKey(call(slug)),
+      storedSection(text, navigation),
+    ])
+  );
+
+/** The articles a run at `navigation` would send back to the model. */
+const redone = (navigation: string) => {
+  const cache = storedUnder(NAVIGATION);
+  return (Object.keys(SECTIONS) as Slug[]).filter(
+    (slug) =>
+      reusedArticleSection(cache, call(slug), navigation, false) !==
+      SECTIONS[slug]
+  );
+};
+
+test("a settings menu or sidebar change alone sends no unchanged article back to the model", () => {
+  assert.deepEqual(redone(NAVIGATION), []);
+  // ENG-22818: Acquisity cb401a7c added a Settings page; a sidebar page joins too.
+  assert.deepEqual(
+    redone(
+      NAVIGATION.replace('"Meetings"', '"Meetings", "Skills"').replace(
+        '"People", ',
+        '"People", "Tasks", '
+      )
+    ),
+    []
+  );
+  // A page after the last settings item, before the sentence that follows it.
+  assert.deepEqual(
+    redone(NAVIGATION.replace('"Earnings"', '"Earnings", "Partner reports"')),
+    []
+  );
+  assert.deepEqual(
+    redone(NAVIGATION.replace('"Settings" and', '"Settings", "Billing" and')),
+    []
+  );
+  assert.deepEqual(
+    redone(NAVIGATION.replace('"Calling now" (only', '"Calling now" (always')),
+    []
+  );
+});
+
+test("an article is redone when a page its Get here cites is renamed, moved or turned off by default", () => {
+  // ENG-22880: "Phone" became "Phone & dialling".
+  assert.deepEqual(
+    redone(NAVIGATION.replace('"Phone"', '"Phone & dialling"')),
+    ["phone"]
+  );
+  assert.deepEqual(
+    redone(
+      NAVIGATION.replace(', "Members"', "").replace(
+        '"Earnings"',
+        '"Earnings", "Members"'
+      )
+    ),
+    ["members"]
+  );
+  assert.deepEqual(
+    redone(
       NAVIGATION.replace(', "Campaigns"', "").replace(
         '"Deals"',
         '"Deals", "Campaigns"'
-      ),
-      false
+      )
     ),
-    undefined
+    ["campaigns"]
   );
-  assert.equal(reusedSection(cache, "members", NAVIGATION, true), undefined);
+  assert.deepEqual(
+    redone(
+      NAVIGATION.replace('"Campaigns"', '"Campaigns" (only where turned on)')
+    ),
+    ["campaigns"]
+  );
 });
 
-test("a section stored under the old key is reused while the navigation it cites is the same", () => {
-  const cache = { old: PHONE };
-  const legacy = { key: "old", navigation: NAVIGATION };
-  assert.equal(reusedSection(cache, "new", NEW_PAGES, false, legacy), PHONE);
-  assert.equal(reusedSection(cache, "new", RENAMED, false, legacy), undefined);
-  assert.equal(reusedSection(cache, "new", NEW_PAGES, true, legacy), undefined);
-  assert.equal(reusedSection(cache, "new", NEW_PAGES, false), undefined);
+test("a page of the same name in the other menu doesn't redo a section", () => {
+  assert.deepEqual(
+    redone(NAVIGATION.replace('"Sequences", "Meetings"', '"Meetings"')),
+    ["sequence-settings"]
+  );
+  assert.deepEqual(
+    redone(NAVIGATION.replace('"Sequences", "Calling', '"Calling')),
+    ["sequences"]
+  );
+});
+
+test("--full reuses nothing", () => {
+  const cache = storedUnder(NAVIGATION);
+  assert.equal(
+    reusedArticleSection(cache, call("phone"), NAVIGATION, true),
+    undefined
+  );
+});
+
+test("main's sections stored under the key before ENG-22818 are reused while the navigation they cite is the same", () => {
+  const phone = call("phone");
+  const cache = {
+    [guideCallKey(
+      "m",
+      "p",
+      NAVIGATION,
+      phone.article.title,
+      phone.article.slug,
+      phone.article.text
+    )]: SECTIONS.phone,
+  };
+  const newPage = NAVIGATION.replace('"Meetings"', '"Meetings", "Skills"');
+  const renamed = NAVIGATION.replace('"Phone"', '"Phone & dialling"');
+  assert.equal(
+    reusedArticleSection(cache, phone, newPage, false, NAVIGATION),
+    SECTIONS.phone
+  );
+  assert.equal(
+    reusedArticleSection(cache, phone, renamed, false, NAVIGATION),
+    undefined
+  );
+  assert.equal(
+    reusedArticleSection(cache, phone, newPage, true, NAVIGATION),
+    undefined
+  );
+  assert.equal(reusedArticleSection(cache, phone, newPage, false), undefined);
 });

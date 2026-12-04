@@ -43,12 +43,13 @@ import {
   checkedGuideCall,
   countedGuideAttempt,
   type GuideLimits,
+  guideArticleKey,
   guideArtifactsEqual,
   guideCallKey,
   guideLimitsCitations,
   joinGuideLimits,
   parseGuideCache,
-  reusedSection,
+  reusedArticleSection,
   splitGuideSections,
   storedSection,
 } from "../agent/lib/widget-guide-cache.js";
@@ -454,36 +455,27 @@ const reviewNote = (slug: string) =>
 /**
  * Each article's section is stored under a key of its own inputs, so a rerun
  * distills only the articles that changed and leaves every other section as
- * it was, word for word. The navigation stays out of the key: a section is
- * redone only when a label its "Get here:" line cites moved or went (ENG-22818).
+ * it was, word for word, unless a label its "Get here:" line cites moved or
+ * went (ENG-22818).
  */
-const articleKey = (a: Article, navigation?: string) =>
-  guideCallKey(
-    MODEL,
-    DISTILL_PROMPT,
-    ...(navigation === undefined ? [] : [navigation]),
-    a.title,
-    a.slug,
-    a.text,
-    ...correctionKeyInputs(a.slug)
-  );
-/**
- * Main's sections are stored under the key before ENG-22818, which held the
- * navigation they were distilled with: the one main's guide shows.
- */
+const articleCall = (a: Article) => ({
+  article: a,
+  corrections: correctionKeyInputs(a.slug),
+  model: MODEL,
+  prompt: DISTILL_PROMPT,
+});
+/** The navigation main's guide was distilled under, as its guide shows it. */
 const MAIN_NAVIGATION = MAIN_GUIDE.match(
   /\n## Navigation\n([\s\S]*?)\nEach article below opens/u
 )?.[1];
 const distilled = new Map<string, string>();
 const pending = available.filter((a) => {
-  const text = reusedSection(
+  const text = reusedArticleSection(
     productGuideCache,
-    articleKey(a),
+    articleCall(a),
     SIDEBAR,
     values.full ?? false,
-    MAIN_NAVIGATION === undefined
-      ? undefined
-      : { key: articleKey(a, MAIN_NAVIGATION), navigation: MAIN_NAVIGATION }
+    MAIN_NAVIGATION
   );
   if (text !== undefined) {
     distilled.set(a.slug, text);
@@ -905,7 +897,7 @@ const limits = joinGuideLimits(
 for (const article of available) {
   if (!retryFailed.has(article.slug)) {
     cache.set(
-      articleKey(article),
+      guideArticleKey(articleCall(article)),
       storedSection(distilled.get(article.slug) ?? "", SIDEBAR)
     );
   }

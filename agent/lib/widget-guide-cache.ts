@@ -53,33 +53,73 @@ const navigationHash = (section: string, navigation: string) =>
 export const storedSection = (section: string, navigation: string): string =>
   JSON.stringify({ navigation: navigationHash(section, navigation), section });
 
+/** One article's distill: the article and everything else its section depends on. */
+export interface GuideArticleCall {
+  article: { slug: string; text: string; title: string };
+  corrections: readonly string[];
+  model: string;
+  prompt: string;
+}
+
+/**
+ * An article's cache key. The navigation stays out of it: a page added, moved
+ * or renamed elsewhere would otherwise redo every article (ENG-22818).
+ */
+export const guideArticleKey = ({
+  article,
+  corrections,
+  model,
+  prompt,
+}: GuideArticleCall): string =>
+  guideCallKey(
+    model,
+    prompt,
+    article.title,
+    article.slug,
+    article.text,
+    ...corrections
+  );
+
 /**
  * An article's stored section, when the navigation its "Get here:" line cites
- * hasn't changed since it was written: the article's key leaves the rest of
- * the navigation out, so a new or moved page elsewhere re-distils nothing
- * (ENG-22818). `legacy` is the key before ENG-22818, which held the whole
- * navigation, with the navigation main's guide was distilled under.
+ * hasn't changed since it was written. `mainNavigation` is the navigation
+ * main's guide shows: before ENG-22818 a section was keyed with the navigation
+ * it was distilled under, and main's sections are still stored that way. Drop
+ * it once a guide generated with the new keys has merged.
  */
-export function reusedSection(
+export function reusedArticleSection(
   cache: Readonly<Record<string, string>>,
-  key: string,
+  call: GuideArticleCall,
   navigation: string,
   full: boolean,
-  legacy?: { key: string; navigation: string }
+  mainNavigation?: string
 ): string | undefined {
-  const stored = cachedGuideText(cache, key, full);
+  const stored = cachedGuideText(cache, guideArticleKey(call), full);
   if (stored !== undefined) {
     const entry = STORED_SECTION.parse(JSON.parse(stored));
     return entry.navigation === navigationHash(entry.section, navigation)
       ? entry.section
       : undefined;
   }
-  if (!legacy) {
+  if (mainNavigation === undefined) {
     return;
   }
-  const old = cachedGuideText(cache, legacy.key, full);
+  const { article, corrections, model, prompt } = call;
+  const old = cachedGuideText(
+    cache,
+    guideCallKey(
+      model,
+      prompt,
+      mainNavigation,
+      article.title,
+      article.slug,
+      article.text,
+      ...corrections
+    ),
+    full
+  );
   return old !== undefined &&
-    navigationHash(old, legacy.navigation) === navigationHash(old, navigation)
+    navigationHash(old, mainNavigation) === navigationHash(old, navigation)
     ? old
     : undefined;
 }
