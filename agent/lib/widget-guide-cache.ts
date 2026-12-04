@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { citedNavigation } from "./widget-guide-sidebar.js";
 
 const GENERATED_FROM = /from Acquisity ([0-9a-f]{12})\./u;
 const CACHE_KEY = /^[0-9a-f]{64}$/u;
@@ -36,6 +37,83 @@ export const cachedGuideText = (
   full: boolean
 ): string | undefined =>
   full || !Object.hasOwn(cache, key) ? undefined : cache[key];
+
+/**
+ * An article's section as stored: the model's output, and a hash of where the
+ * navigation labels its "Get here:" line quotes sat when it was written.
+ */
+const STORED_SECTION = z.object({
+  navigation: z.string(),
+  section: z.string(),
+});
+
+const navigationHash = (section: string, navigation: string) =>
+  guideCallKey(citedNavigation(section, navigation));
+
+export const storedSection = (section: string, navigation: string): string =>
+  JSON.stringify({ navigation: navigationHash(section, navigation), section });
+
+/** One article's distill: the article and everything else its section depends on. */
+export interface GuideArticleCall {
+  article: { slug: string; text: string; title: string };
+  corrections: readonly string[];
+  model: string;
+  prompt: string;
+}
+
+/**
+ * An article's cache key. The navigation stays out of it: a page added, moved
+ * or renamed elsewhere would otherwise redo every article (ENG-22818).
+ */
+const articleInputs = ({ article, corrections }: GuideArticleCall) => [
+  article.title,
+  article.slug,
+  article.text,
+  ...corrections,
+];
+
+export const guideArticleKey = (call: GuideArticleCall): string =>
+  guideCallKey(call.model, call.prompt, ...articleInputs(call));
+
+/**
+ * An article's stored section, when the navigation its "Get here:" line cites
+ * hasn't changed since it was written. `mainNavigation` is the navigation
+ * main's guide shows: before ENG-22818 a section was keyed with the navigation
+ * it was distilled under, and main's sections are still stored that way. Drop
+ * it once a guide generated with the new keys has merged.
+ */
+export function reusedArticleSection(
+  cache: Readonly<Record<string, string>>,
+  call: GuideArticleCall,
+  navigation: string,
+  full: boolean,
+  mainNavigation?: string
+): string | undefined {
+  const stored = cachedGuideText(cache, guideArticleKey(call), full);
+  if (stored !== undefined) {
+    const entry = STORED_SECTION.parse(JSON.parse(stored));
+    return entry.navigation === navigationHash(entry.section, navigation)
+      ? entry.section
+      : undefined;
+  }
+  if (mainNavigation === undefined) {
+    return;
+  }
+  const old = cachedGuideText(
+    cache,
+    guideCallKey(
+      call.model,
+      call.prompt,
+      mainNavigation,
+      ...articleInputs(call)
+    ),
+    full
+  );
+  return old !== undefined &&
+    navigationHash(old, mainNavigation) === navigationHash(old, navigation)
+    ? old
+    : undefined;
+}
 
 export interface GuideCallStats {
   attempts: number;

@@ -442,3 +442,70 @@ export const withRealGroups = (sidebar: GuideSidebar, path: string) =>
         : whole;
     }
   );
+
+const GET_HERE_LINE = /^Get here: (.*)$/gmu;
+const SIDEBAR_LINE = /^- (?:Under the "[^"]+" heading|At the top): /u;
+const SETTINGS_LINE = /^- Settings menu\b/u;
+const QUALIFIER = /^ \((?:[^()]|\([^()]*\))*\)/u;
+
+type Menu = "other" | "settings" | "sidebar";
+
+const menuOf = (line: string): Menu => {
+  if (SIDEBAR_LINE.test(line)) {
+    return "sidebar";
+  }
+  return SETTINGS_LINE.test(line) ? "settings" : "other";
+};
+
+/** Each place `quoted` is quoted in `navigation`, by the menu it is in. */
+function placesOf(quoted: string, navigation: string) {
+  const places: { menu: Menu; place: string }[] = [];
+  for (const line of navigation.split("\n")) {
+    const menu = menuOf(line);
+    for (const part of line.split("; ")) {
+      for (
+        let at = part.indexOf(quoted);
+        at >= 0;
+        at = part.indexOf(quoted, at + 1)
+      ) {
+        const before = part.slice(0, at);
+        const head = before.slice(0, Math.max(before.lastIndexOf(": "), 0));
+        const after = QUALIFIER.exec(part.slice(at + quoted.length))?.[0];
+        places.push({ menu, place: `${quoted} ${head}${after ?? ""}` });
+      }
+    }
+  }
+  return places;
+}
+
+/**
+ * Where each label a section's "Get here:" line quotes sits in `navigation`,
+ * the guide's sidebar block: wherever the label is quoted, the text before the
+ * nearest ": " ahead of it in its line or `; ` part (its sidebar heading or
+ * settings group) and what follows it in brackets, such as "(only where turned
+ * on)". A label from "Settings" on is read in the settings menu and one before
+ * it in the sidebar, falling back to the other menu when it isn't there, so a
+ * page of the same name in the other menu doesn't count. A stored section is
+ * reused while this stays the same: a page added, moved or renamed elsewhere
+ * leaves it alone, and one moved or renamed in its own path sends it back
+ * (ENG-22818).
+ */
+export function citedNavigation(section: string, navigation: string): string {
+  const places = new Set<string>();
+  for (const [, path] of section.matchAll(GET_HERE_LINE)) {
+    let menu: Menu = "sidebar";
+    for (const { label } of labelsIn(path)) {
+      if (label === "Settings") {
+        menu = "settings";
+      }
+      const found = placesOf(`"${label}"`, navigation);
+      const kept = found.some((p) => p.menu === menu)
+        ? found.filter((p) => p.menu === menu || p.menu === "other")
+        : found;
+      for (const { place } of kept) {
+        places.add(place);
+      }
+    }
+  }
+  return [...places].sort().join("\n");
+}
