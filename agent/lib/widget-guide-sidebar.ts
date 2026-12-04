@@ -499,8 +499,7 @@ export function citedNavigation(section: string, navigation: string): string {
         menu = "settings";
       }
       const found = placesOf(`"${label}"`, navigation);
-      const inMenu = found.filter((p) => p.menu === menu);
-      const kept = inMenu.length
+      const kept = found.some((p) => p.menu === menu)
         ? found.filter((p) => p.menu === menu || p.menu === "other")
         : found;
       for (const { place } of kept) {
