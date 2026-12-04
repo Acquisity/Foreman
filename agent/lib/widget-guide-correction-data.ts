@@ -182,6 +182,17 @@ const ONLY_BACKGROUND_PAUSE = new RegExp(
     IN_CLAUSE(String.raw`\bpaus`),
   "imu"
 );
+/**
+ * Lowering limits given as only for hand-set ones: any lowering goes ahead,
+ * and only raising hand-set limits waits (Acquisity ENG-22850, ENG-23028). A
+ * clause naming automatic limits too is left alone.
+ */
+const LOWER_HAND_SET = new RegExp(
+  CLAUSE +
+    String.raw`(?![^.;\n]*\bautomatic)` +
+    String.raw`[^.;\n]*\blower(?:s|ed|ing)?\b(?:(?!\brais)[^.;,\n]){0,80}?\b(?:hand[- ]set|set by hand|by hand|manually set|set manually)\b`,
+  "imu"
+);
 /** That only those go ahead: "only" with them, or every other ask (or "otherwise") waits. */
 const BACKGROUND_ONLY = new RegExp(
   CLAUSE +
@@ -721,8 +732,13 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   },
   {
     keepWords: 76,
-    note: 'No preset skips everything: on every setting, "Ask me first", "Co-pilot" and "Autopilot" alike, the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a question a lead asked the AI SDR, and a new webhook waits for "Create webhook". Never write that Autopilot never asks. Keep that list, in the section and as a "What Acquisity cannot do" line. "Keep going if I\'m busy" (Owners and Admins change it): the Acquisity Agent goes ahead after a day only when a background job asked to pause a campaign, switch off one email in a campaign, or lower the daily sending limits of a campaign whose limits were set by hand, all three in one sentence, and every other ask still waits; never say pausing is the only one; the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait; it never acts on an ask older than 7 days, or when you\'re set to "Ask every time". Say these exceptions on any line about "Keep going if I\'m busy" going ahead. Also keep what each Acquisity Agent preset does ("Ask me first" asks before any change; "Co-pilot" asks before spending credits or deleting for good; "Autopilot" does everything else straight away), the page\'s tabs and who sees each ("All agents"; "Acquisity Agent", only you; "Cold Email Agent", only Owners and Admins; "AI SDR"), and that Client users don\'t see "Agent permissions".',
-    reject: [AUTOPILOT_NEVER_ASKS, KEEP_GOING_UNSCOPED, ONLY_BACKGROUND_PAUSE],
+    note: 'No preset skips everything: on every setting, "Ask me first", "Co-pilot" and "Autopilot" alike, the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a question a lead asked the AI SDR, and a new webhook waits for "Create webhook". Never write that Autopilot never asks. Keep that list, in the section and as a "What Acquisity cannot do" line. "Keep going if I\'m busy" (Owners and Admins change it): the Acquisity Agent goes ahead after a day only when a background job asked to pause a campaign, switch off one email in a campaign, or lower a campaign\'s daily sending limits, all three in one sentence, and every other ask still waits, such as raising limits set by hand; never say pausing is the only one, and never say only hand-set limits are lowered: any lowering goes ahead; the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait; it never acts on an ask older than 7 days, or when you\'re set to "Ask every time". Say these exceptions on any line about "Keep going if I\'m busy" going ahead. Also keep what each Acquisity Agent preset does ("Ask me first" asks before any change; "Co-pilot" asks before spending credits or deleting for good; "Autopilot" does everything else straight away), the page\'s tabs and who sees each ("All agents"; "Acquisity Agent", only you; "Cold Email Agent", only Owners and Admins; "AI SDR"), and that Client users don\'t see "Agent permissions".',
+    reject: [
+      AUTOPILOT_NEVER_ASKS,
+      KEEP_GOING_UNSCOPED,
+      ONLY_BACKGROUND_PAUSE,
+      LOWER_HAND_SET,
+    ],
     require: [
       ALWAYS_ASKS,
       /"Create webhook"/u,
