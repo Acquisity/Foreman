@@ -9,9 +9,10 @@
 // Each section opens with a "Get here:" line built from the article and the
 // sidebar in apps/web/lib/sidebar/catalog.ts at the same ref, so a step's path
 // sits in the section it cites.
-// Each model call's output is stored in a separate JSON cache under a hash of its
-// inputs (model, prompt, sidebar, articles), so a rerun calls the model only
-// for the batches whose inputs changed; --full ignores those stored outputs.
+// Each article's section is stored in a separate JSON cache under a hash of the
+// article and prompt, with where the navigation labels its "Get here:" line
+// quotes sat, so a rerun calls the model only for articles that changed or
+// whose cited navigation did; --full ignores those stored outputs.
 // A run that changes nothing but the commit leaves the file as it was.
 // Needs CLIPROXY_BASE_URL and CLIPROXY_API_KEY: every call is a Claude call
 // through the CLI Proxy (ENG-15082, ENG-20629).
@@ -47,7 +48,9 @@ import {
   guideLimitsCitations,
   joinGuideLimits,
   parseGuideCache,
+  reusedSection,
   splitGuideSections,
+  storedSection,
 } from "../agent/lib/widget-guide-cache.js";
 import {
   batchProblems,
@@ -451,24 +454,36 @@ const reviewNote = (slug: string) =>
 /**
  * Each article's section is stored under a key of its own inputs, so a rerun
  * distills only the articles that changed and leaves every other section as
- * it was, word for word.
+ * it was, word for word. The navigation stays out of the key: a section is
+ * redone only when a label its "Get here:" line cites moved or went (ENG-22818).
  */
-const articleKey = (a: Article) =>
+const articleKey = (a: Article, navigation?: string) =>
   guideCallKey(
     MODEL,
     DISTILL_PROMPT,
-    SIDEBAR,
+    ...(navigation === undefined ? [] : [navigation]),
     a.title,
     a.slug,
     a.text,
     ...correctionKeyInputs(a.slug)
   );
+/**
+ * Main's sections are stored under the key before ENG-22818, which held the
+ * navigation they were distilled with: the one main's guide shows.
+ */
+const MAIN_NAVIGATION = MAIN_GUIDE.match(
+  /\n## Navigation\n([\s\S]*?)\nEach article below opens/u
+)?.[1];
 const distilled = new Map<string, string>();
 const pending = available.filter((a) => {
-  const text = cachedGuideText(
+  const text = reusedSection(
     productGuideCache,
     articleKey(a),
-    values.full ?? false
+    SIDEBAR,
+    values.full ?? false,
+    MAIN_NAVIGATION === undefined
+      ? undefined
+      : { key: articleKey(a, MAIN_NAVIGATION), navigation: MAIN_NAVIGATION }
   );
   if (text !== undefined) {
     distilled.set(a.slug, text);
@@ -889,7 +904,10 @@ const limits = joinGuideLimits(
 );
 for (const article of available) {
   if (!retryFailed.has(article.slug)) {
-    cache.set(articleKey(article), distilled.get(article.slug) ?? "");
+    cache.set(
+      articleKey(article),
+      storedSection(distilled.get(article.slug) ?? "", SIDEBAR)
+    );
   }
 }
 // A summary kept short of a required fact is asked for again next run.

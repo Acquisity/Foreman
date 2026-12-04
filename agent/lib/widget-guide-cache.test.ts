@@ -10,8 +10,10 @@ import {
   guideLimitsCitations,
   joinGuideLimits,
   parseGuideCache,
+  reusedSection,
   splitGuideLimits,
   splitGuideSections,
+  storedSection,
 } from "./widget-guide-cache.js";
 
 const FAILED_BATCH =
@@ -229,4 +231,75 @@ test("a stored summary lists every article its lines cite", () => {
     }),
     ["b", "a", "a"]
   );
+});
+
+/** Shaped like the guide's navigation block (scripts/widget-product-guide.ts SIDEBAR). */
+const NAVIGATION = [
+  'Left sidebar, top to bottom. Invite a client from "Settings" > "Members".',
+  '- Under the "CRM" heading: "Deals", "People", "Calling now" (only where turned on)',
+  '- Under the "Cold Email" heading: "Campaigns", "Email accounts"',
+  '- "Settings": click "Settings" at the bottom of the sidebar. Its left menu groups pages as the next line lists them.',
+  '- Settings menu, by group, as an owner sees it on a workspace with every feature on: "Account": "Profile", "Notifications"; "Workspace": "General", "Members"; "CRM": "Phone", "Meetings"; "Agents": "Permissions", "Cold Email Agent". "Account" and "Your calendar" hold each person\'s own settings.',
+].join("\n");
+const MEMBERS = `### Members {slug: workspace-settings/members}
+Get here: "Settings" > "Members"
+- Owners and admins invite people.`;
+const PHONE = `### Phone numbers {slug: crm/phone-numbers}
+Get here: "Settings" > "Phone"
+- Buy a number.`;
+const CAMPAIGNS = `### Campaigns {slug: cold-email-agent/campaigns}
+Get here: In the left sidebar, click "Campaigns"
+- Start a campaign.`;
+
+/** ENG-22818: Acquisity cb401a7c added "Skills" to the settings menu, and a sidebar page joins too. */
+const NEW_PAGES = NAVIGATION.replace(
+  '"Cold Email Agent"',
+  '"Skills", "Cold Email Agent"'
+).replace('"People", ', '"People", "Tasks", ');
+/** ENG-22880: "Phone" became "Phone & dialling". */
+const RENAMED = NAVIGATION.replace('"Phone"', '"Phone & dialling"');
+/** A page moved to another group. */
+const MOVED = NAVIGATION.replace(', "Members"', "")
+  .replace('"Meetings"', '"Meetings", "Members"')
+  .replace(', "Campaigns"', "");
+
+test("a new settings or sidebar page alone reuses every unchanged article's stored section", () => {
+  for (const section of [MEMBERS, PHONE, CAMPAIGNS]) {
+    const cache = { k: storedSection(section, NAVIGATION) };
+    assert.equal(reusedSection(cache, "k", NAVIGATION, false), section);
+    assert.equal(reusedSection(cache, "k", NEW_PAGES, false), section);
+  }
+});
+
+test("a stored section is redone when a page its Get here cites is renamed or moved", () => {
+  const cache = {
+    campaigns: storedSection(CAMPAIGNS, NAVIGATION),
+    members: storedSection(MEMBERS, NAVIGATION),
+    phone: storedSection(PHONE, NAVIGATION),
+  };
+  assert.equal(reusedSection(cache, "phone", RENAMED, false), undefined);
+  assert.equal(reusedSection(cache, "members", RENAMED, false), MEMBERS);
+  assert.equal(reusedSection(cache, "members", MOVED, false), undefined);
+  assert.equal(
+    reusedSection(
+      cache,
+      "campaigns",
+      NAVIGATION.replace(', "Campaigns"', "").replace(
+        '"Deals"',
+        '"Deals", "Campaigns"'
+      ),
+      false
+    ),
+    undefined
+  );
+  assert.equal(reusedSection(cache, "members", NAVIGATION, true), undefined);
+});
+
+test("a section stored under the old key is reused while the navigation it cites is the same", () => {
+  const cache = { old: PHONE };
+  const legacy = { key: "old", navigation: NAVIGATION };
+  assert.equal(reusedSection(cache, "new", NEW_PAGES, false, legacy), PHONE);
+  assert.equal(reusedSection(cache, "new", RENAMED, false, legacy), undefined);
+  assert.equal(reusedSection(cache, "new", NEW_PAGES, true, legacy), undefined);
+  assert.equal(reusedSection(cache, "new", NEW_PAGES, false), undefined);
 });

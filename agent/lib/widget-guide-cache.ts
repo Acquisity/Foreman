@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { citedNavigation } from "./widget-guide-sidebar.js";
 
 const GENERATED_FROM = /from Acquisity ([0-9a-f]{12})\./u;
 const CACHE_KEY = /^[0-9a-f]{64}$/u;
@@ -36,6 +37,50 @@ export const cachedGuideText = (
   full: boolean
 ): string | undefined =>
   full || !Object.hasOwn(cache, key) ? undefined : cache[key];
+
+/**
+ * An article's section as stored: the model's output, and a hash of where the
+ * navigation labels its "Get here:" line quotes sat when it was written.
+ */
+const STORED_SECTION = z.object({
+  navigation: z.string(),
+  section: z.string(),
+});
+
+const navigationHash = (section: string, navigation: string) =>
+  guideCallKey(citedNavigation(section, navigation));
+
+export const storedSection = (section: string, navigation: string): string =>
+  JSON.stringify({ navigation: navigationHash(section, navigation), section });
+
+/**
+ * An article's stored section, when the navigation its "Get here:" line cites
+ * hasn't changed since it was written: the article's key leaves the rest of
+ * the navigation out, so a new or moved page elsewhere re-distils nothing
+ * (ENG-22818). `legacy` is the key before ENG-22818, which held the whole
+ * navigation, with the navigation main's guide was distilled under.
+ */
+export function reusedSection(
+  cache: Readonly<Record<string, string>>,
+  key: string,
+  navigation: string,
+  full: boolean,
+  legacy?: { key: string; navigation: string }
+): string | undefined {
+  const stored = cachedGuideText(cache, key, full);
+  if (stored !== undefined) {
+    const entry = STORED_SECTION.parse(JSON.parse(stored));
+    return entry.navigation === navigationHash(entry.section, navigation)
+      ? entry.section
+      : undefined;
+  }
+  const old = legacy && cachedGuideText(cache, legacy.key, full);
+  return old !== undefined &&
+    legacy &&
+    navigationHash(old, legacy.navigation) === navigationHash(old, navigation)
+    ? old
+    : undefined;
+}
 
 export interface GuideCallStats {
   attempts: number;

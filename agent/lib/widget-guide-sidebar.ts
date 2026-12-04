@@ -442,3 +442,30 @@ export const withRealGroups = (sidebar: GuideSidebar, path: string) =>
         : whole;
     }
   );
+
+const GET_HERE_LINE = /^Get here: (.*)$/gmu;
+
+/**
+ * Where each label a section's "Get here:" line quotes sits in `navigation`,
+ * the guide's sidebar block: per line and `; ` part that quotes it, the text
+ * before the part's last ": " (its sidebar heading or settings group) and the
+ * one item that quotes it. A stored section is reused while this stays the
+ * same, so a page added, moved or renamed elsewhere in the navigation leaves
+ * it alone, and one moved or renamed in its own path sends it back (ENG-22818).
+ */
+export function citedNavigation(section: string, navigation: string): string {
+  const labels = [...section.matchAll(GET_HERE_LINE)].flatMap((m) =>
+    labelsIn(m[1]).map((l) => `"${l.label}"`)
+  );
+  const places = new Set<string>();
+  for (const part of navigation.split("\n").flatMap((l) => l.split("; "))) {
+    const cut = part.lastIndexOf(": ");
+    const head = cut < 0 ? "" : part.slice(0, cut);
+    for (const item of part.slice(cut < 0 ? 0 : cut + 2).split(", ")) {
+      for (const label of labels.filter((l) => item.includes(l))) {
+        places.add(`${label} ${head} ${item}`);
+      }
+    }
+  }
+  return [...places].sort().join("\n");
+}

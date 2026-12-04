@@ -78,13 +78,14 @@ jobs:
           git_read ls-remote --exit-code --heads origin refs/heads/bot/widget-guide > "$RUNNER_TEMP/bot-ref" || status=$?
           if [[ "$status" == 0 ]]; then
             git_read fetch --no-tags origin refs/heads/bot/widget-guide:refs/remotes/origin/bot/widget-guide
-            git show origin/bot/widget-guide:scripts/widget-product-guide.cache.json > scripts/widget-product-guide.cache.json
-            cp scripts/widget-product-guide.cache.json "$RUNNER_TEMP/bot-cache.json"
+            git show origin/bot/widget-guide:scripts/widget-product-guide.cache.json > "$RUNNER_TEMP/bot-cache.json"
             git show origin/bot/widget-guide:agent/lib/widget-product-guide.ts > "$RUNNER_TEMP/bot-guide.ts"
           elif [[ "$status" != 2 ]]; then
             exit "$status"
           fi
-          pnpm exec tsx --eval 'import { readFileSync } from "node:fs"; import { parseGuideCache } from "./agent/lib/widget-guide-cache.ts"; const cache = parseGuideCache(readFileSync("scripts/widget-product-guide.cache.json", "utf8")); console.log(Object.keys(cache).length === 0 ? "First run: full bootstrap regenerates every section." : "Loaded validated guide cache.");'
+          # The pending branch's outputs go over main's, so a section the pending
+          # branch redid but main still holds stays reusable (ENG-22818).
+          pnpm exec tsx --eval 'import { existsSync, readFileSync, writeFileSync } from "node:fs"; import { parseGuideCache } from "./agent/lib/widget-guide-cache.ts"; const file = "scripts/widget-product-guide.cache.json"; const bot = `${process.env.RUNNER_TEMP}/bot-cache.json`; const cache = { ...parseGuideCache(readFileSync(file, "utf8")), ...(existsSync(bot) ? parseGuideCache(readFileSync(bot, "utf8")) : {}) }; writeFileSync(file, `${JSON.stringify(cache, null, 2)}\n`); console.log(Object.keys(cache).length === 0 ? "First run: full bootstrap regenerates every section." : "Loaded validated guide cache.");'
       - name: Regenerate the guide
         env:
           CLIPROXY_BASE_URL: ${{ secrets.CLIPROXY_BASE_URL }}
