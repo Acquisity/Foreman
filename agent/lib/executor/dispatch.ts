@@ -30,11 +30,7 @@ import {
 } from "../widget-support-report.js";
 
 import { executorAuth } from "./auth.js";
-import {
-  DISPUTES_TOOLKIT,
-  type ExecutorToolkit,
-  FOREMAN_TOOLKIT_SLUG,
-} from "./endpoint.js";
+import { type ExecutorToolkit, FOREMAN_TOOLKIT_SLUG } from "./endpoint.js";
 import { ExecutorError, executorTransport } from "./transport.js";
 
 export type ProviderContext = Pick<ToolContext, "abortSignal" | "getToken"> &
@@ -173,10 +169,6 @@ const widgetLinearTicketInput = z.union([
   }),
 ]);
 
-/** The dispute write apps, live and sandbox; only the foreman-disputes connection holds them. */
-export const DISPUTE_WRITE_APP =
-  /^foreman-stripe-dispute-write(?:-sandbox)?\./u;
-
 type OperationPolicy =
   | ReturnType<typeof supportOperationPolicy>
   | ReturnType<typeof widgetOperationPolicy>;
@@ -185,24 +177,8 @@ type OperationPolicy =
 const operationPolicy = (ctx: ProviderContext): OperationPolicy =>
   supportOperationPolicy(ctx) ?? widgetOperationPolicy(ctx);
 
-/**
- * The toolkit a call runs in. A lane policy wins, so a support or widget
- * session asking for a dispute path is refused by its own allowlist; the
- * dispute write paths otherwise run only in the foreman-disputes toolkit.
- */
-const toolkitFor = (
-  policy: OperationPolicy,
-  path: string
-): ExecutorToolkit | undefined =>
-  policy?.toolkit ??
-  (DISPUTE_WRITE_APP.test(path) ? DISPUTES_TOOLKIT : undefined);
-
-async function connection(
-  ctx: ProviderContext,
-  policy: OperationPolicy,
-  path: string
-) {
-  const toolkit = toolkitFor(policy, path);
+async function connection(ctx: ProviderContext, policy: OperationPolicy) {
+  const toolkit: ExecutorToolkit | undefined = policy?.toolkit;
   // The token comes from this lane's own connector, never the shared one.
   const { token } = await ctx.getToken(
     executorAuth(toolkit ?? FOREMAN_TOOLKIT_SLUG)
@@ -268,7 +244,7 @@ export async function invokeProvider(
   assertLaneOperation(ctx, path, input);
   const policy = operationPolicy(ctx);
   policy?.assert(path, input);
-  const { wire, authorization } = await connection(ctx, policy, path);
+  const { wire, authorization } = await connection(ctx, policy);
   const key =
     policy && authorization
       ? policy.writeKey(path, input, authorization.version, operationKey)
@@ -316,7 +292,7 @@ export async function describeProvider(ctx: ProviderContext, path: string) {
   const policy = operationPolicy(ctx);
   // Describing a dispatcher is permitted; operation arguments are checked only when called.
   policy?.describe(path);
-  const { wire } = await connection(ctx, policy, path);
+  const { wire } = await connection(ctx, policy);
   return executorTransport.describe(wire, path);
 }
 

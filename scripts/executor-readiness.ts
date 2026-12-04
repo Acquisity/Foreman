@@ -166,22 +166,20 @@ if (process.argv.includes("--live")) {
   }
 }
 
-// Each lane's bot must reach exactly the apps its manifest selects: the
-// dispute-write apps only for disputes. Run on an operator machine only; the
+// Each lane's bot must reach exactly the apps its manifest selects. Run on an operator machine only; the
 // lane tokens are the bots' personal access tokens, never deployment config.
 if (process.argv.includes("--isolation")) {
   const organization = process.env.EXECUTOR_ORGANIZATION;
   const lanes = [
     ["foreman", "", process.env.EXECUTOR_LANE_TOKEN_FOREMAN],
     ["foreman-support", "support-", process.env.EXECUTOR_LANE_TOKEN_SUPPORT],
-    ["foreman-disputes", "disputes-", process.env.EXECUTOR_LANE_TOKEN_DISPUTES],
   ] as const;
   if (!(organization && lanes.every(([, , token]) => token))) {
     throw new Error(
-      "Set EXECUTOR_ORGANIZATION and EXECUTOR_LANE_TOKEN_FOREMAN, _SUPPORT and _DISPUTES to the lane bots' tokens."
+      "Set EXECUTOR_ORGANIZATION and EXECUTOR_LANE_TOKEN_FOREMAN and _SUPPORT to the lane bots' tokens."
     );
   }
-  // Three lanes, read together; each result is printed in lane order.
+  // Both lanes, read together; each result is printed in lane order.
   const results = await Promise.all(
     lanes.map(async ([lane, prefix, token]) => {
       const expected = new Set(

@@ -19,7 +19,6 @@ const sources: Record<string, string> = {
   ),
   "general prompt": GENERAL_PROMPT,
   "sla skill": readSource("../skills/sla-investigation/SKILL.md"),
-  "stripe disputes skill": readSource("../skills/stripe-disputes/SKILL.md"),
   "triage tools": readSource("../skills/triage/references/tools.md"),
 };
 

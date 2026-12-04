@@ -327,7 +327,7 @@ const HANDLERS: Record<LinearOperation, Handler> = {
         : null,
     };
   },
-  // Only the dispute evidence tool reads ticket bodies; triage never does.
+  // Only the migration ticket tool reads ticket bodies; triage never does.
   IssueBodies: () => ({ issues: { nodes: [] } }),
   IssueDocuments: (state, v) => {
     caseDocumentsOnly(state, v.id);

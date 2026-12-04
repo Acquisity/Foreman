@@ -1,7 +1,6 @@
 import { ConnectionAuthorizationFailedError } from "eve/connections";
 import { managedConnect } from "../managed-connect.js";
 import {
-  DISPUTES_TOOLKIT,
   type ExecutorToolkit,
   FOREMAN_TOOLKIT_SLUG,
   SUPPORT_TOOLKIT,
@@ -11,7 +10,6 @@ import {
 // personal access token of that lane's Executor v2 bot user. A bot reaches only
 // the apps shared with its group, so a lane never uses another lane's connector.
 const CONNECTOR_ENV = {
-  [DISPUTES_TOOLKIT]: "EXECUTOR_MCP_CONNECTOR_DISPUTES",
   [FOREMAN_TOOLKIT_SLUG]: "EXECUTOR_MCP_CONNECTOR_FOREMAN",
   [SUPPORT_TOOLKIT]: "EXECUTOR_MCP_CONNECTOR_SUPPORT",
 } as const satisfies Record<ExecutorToolkit, string>;

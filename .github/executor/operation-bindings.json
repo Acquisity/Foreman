@@ -127,11 +127,5 @@
   },
   "vercel.billingCharges": {
     "path": "foreman-vercel-billing-api.billing.listBillingCharges"
-  },
-  "stripe.disputes.update": {
-    "path": "foreman-stripe-dispute-write.disputes.updateDisputeEvidence"
-  },
-  "stripe.files.create": {
-    "path": "foreman-stripe-dispute-write.files.createDisputeEvidenceFile"
   }
 }

@@ -5,18 +5,8 @@ import type { SessionAuthContext, SessionContext } from "eve/context";
 import type { ApprovalContext } from "eve/tools/approval";
 import { operationPath } from "./executor/bindings.js";
 import { executorConnection } from "./executor/connection.js";
-import { DISPUTE_WRITE_APP } from "./executor/dispatch.js";
-import {
-  DISPUTES_TOOLKIT,
-  FOREMAN_TOOLKIT_SLUG,
-  toolkitUrl,
-} from "./executor/endpoint.js";
-import {
-  disputeOperationInputs,
-  disputeWireArgs,
-  operationInputs,
-  REQUIRED_HELPER_OPERATIONS,
-} from "./executor/operations.js";
+import { FOREMAN_TOOLKIT_SLUG, toolkitUrl } from "./executor/endpoint.js";
+import { operationInputs } from "./executor/operations.js";
 import { readSentryIssue, sentryIssueInput } from "./executor/sentry.js";
 import { ExecutorError, executorTransport } from "./executor/transport.js";
 import { stampInvestigationMemory, stampUnattended } from "./trust.js";
@@ -470,53 +460,6 @@ test("critic Sentry helper refuses arbitrary nested operations before authentica
   );
 });
 
-const DISPUTE_WRITE_PATH =
-  /dispute.*(?:update|close|submit|evidence)|createfile|\.files\.|filelink/iu;
-
-test("the Stripe dispute write lives only in the foreman-disputes toolkit", () => {
-  const read = (name: string) =>
-    JSON.parse(
-      readFileSync(
-        new URL(`../../.github/executor/${name}`, import.meta.url),
-        "utf8"
-      )
-    );
-  const shared = read("toolkit-manifest.json") as {
-    toolkit: { paths: string[] };
-  };
-  const disputes = read("disputes-toolkit-manifest.json") as {
-    toolkit: { paths: string[]; slug: string };
-  };
-  const bindings = read("operation-bindings.json") as Record<
-    string,
-    { path: string }
-  >;
-  assert.equal(disputes.toolkit.slug, DISPUTES_TOOLKIT);
-  const writes = Object.keys(disputeOperationInputs).map(
-    (operation) => bindings[operation]?.path
-  );
-  // Production binds the live writes; Preview binds the same two operations
-  // on the sandbox app, which is also mounted here.
-  for (const path of writes) {
-    assert.ok(disputes.toolkit.paths.includes(path), path);
-  }
-  assert.equal(disputes.toolkit.paths.length, writes.length * 2);
-  for (const path of disputes.toolkit.paths) {
-    assert.match(path, DISPUTE_WRITE_APP, path);
-  }
-  // The raw execute gateway runs any shared path, so no shared path may
-  // update a dispute, upload a file, or reach the write connection.
-  for (const path of shared.toolkit.paths) {
-    assert.doesNotMatch(path, DISPUTE_WRITE_APP, path);
-    assert.doesNotMatch(path, DISPUTE_WRITE_PATH, path);
-  }
-  assert.ok(
-    Object.keys(disputeOperationInputs).every(
-      (operation) => !REQUIRED_HELPER_OPERATIONS.includes(operation)
-    )
-  );
-});
-
 test("one toolkit contains platform operations and every helper binding", () => {
   const manifest = JSON.parse(
     readFileSync(
@@ -536,10 +479,7 @@ test("one toolkit contains platform operations and every helper binding", () => 
   const { toolkit } = manifest;
   assert.equal(toolkit.slug, FOREMAN_TOOLKIT_SLUG);
   assert.equal(new Set(toolkit.paths).size, toolkit.paths.length);
-  for (const [operation, binding] of Object.entries(bindings)) {
-    if (operation in disputeOperationInputs) {
-      continue;
-    }
+  for (const binding of Object.values(bindings)) {
     assert.ok(toolkit.paths.includes(binding.path), binding.path);
   }
   for (const suffix of [".save_issue", ".send-message", ".get_conversation"]) {
@@ -580,18 +520,6 @@ test("OpenAPI tools receive grouped v2 input; MCP tools keep flat input", () => 
     {
       body: { customer_id: "c", expand: [] },
       headers: { "x-api-version": "2.3.0" },
-    }
-  );
-  assert.deepEqual(
-    disputeWireArgs("stripe.disputes.update", {
-      dispute_id: "du_1",
-      "Idempotency-Key": "k",
-      submit: false,
-    }),
-    {
-      body: { submit: false },
-      headers: { "Idempotency-Key": "k" },
-      path: { dispute_id: "du_1" },
     }
   );
   const flat = { query: "select 1", use_replica: false };
