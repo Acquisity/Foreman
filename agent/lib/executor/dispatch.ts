@@ -30,7 +30,7 @@ import {
 } from "../widget-support-report.js";
 
 import { executorAuth } from "./auth.js";
-import { type ExecutorToolkit, FOREMAN_TOOLKIT_SLUG } from "./endpoint.js";
+import { FOREMAN_TOOLKIT_SLUG } from "./endpoint.js";
 import { ExecutorError, executorTransport } from "./transport.js";
 
 export type ProviderContext = Pick<ToolContext, "abortSignal" | "getToken"> &
@@ -178,7 +178,7 @@ const operationPolicy = (ctx: ProviderContext): OperationPolicy =>
   supportOperationPolicy(ctx) ?? widgetOperationPolicy(ctx);
 
 async function connection(ctx: ProviderContext, policy: OperationPolicy) {
-  const toolkit: ExecutorToolkit | undefined = policy?.toolkit;
+  const toolkit = policy?.toolkit;
   // The token comes from this lane's own connector, never the shared one.
   const { token } = await ctx.getToken(
     executorAuth(toolkit ?? FOREMAN_TOOLKIT_SLUG)
