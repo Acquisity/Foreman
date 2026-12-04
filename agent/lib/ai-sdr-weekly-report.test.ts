@@ -203,12 +203,16 @@ describe("readAiSdrWeeklyReport", () => {
     assert.equal(result.campaignTypes[0]?.method, "podcast");
     assert.equal(result.campaignTypes[0]?.bookedMeetingRate.report, 50);
     assert.equal(result.campaignTypes[1]?.bookedMeetings.report, 0);
-    assert.equal(result.lifecycle[4]?.count.report, 0);
+    assert.equal(result.lifecycle[2]?.count.report, 0);
     assert.equal(
       result.lifecycleConversion.bookedPerSlotsSent.wowPercentagePoints,
       -10
     );
-    assert.equal(result.lifecycleConversion.completedPerBooked.report, 50);
+    assert.deepEqual(
+      result.lifecycle.map(({ stage }) => stage),
+      ["slots_sent", "booked", "declined", "no_response"],
+      "replied and completed rows from the read are not reported"
+    );
   });
 
   test("uses n/a count deltas and zero rates for zero baselines", async () => {

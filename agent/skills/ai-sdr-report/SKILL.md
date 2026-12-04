@@ -18,8 +18,6 @@ Post exactly one message: three short, plain-language lines labelled `Trend:`, `
 - `Improvement:` the clearest gain on last week or the same week last month.
 - `Watch:` the clearest drop or risk, such as a falling lifecycle step or campaign type.
 
-Completed meetings lag because a meeting only completes after its date, so a low completed count is not a Watch item on its own.
-
 Booked meetings count every AI SDR booking made in the week, once per guest, including ones cancelled or declined since, so a week's count doesn't change later. Cancelled or declined since keeps growing for recent weeks, so a lower figure this week than last is not an Improvement on its own.
 
 Example (the 16 to 20 Nov 2026 report):
