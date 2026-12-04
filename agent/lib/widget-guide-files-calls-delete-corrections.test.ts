@@ -11,6 +11,10 @@ const INBOX = "ai-sdr/inbox";
 const CANCEL =
   "workspace-settings/faq/billing-subscriptions/how-do-i-cancel-my-acquisity-workspace-and-stop-all-billing";
 
+const OTHERS_FILES = /files someone else uploaded/u;
+const OUTCOME_AND_SUMMARY = /outcome and summary/u;
+const COVERS_OTHERS = /covers other workspaces/u;
+
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
 
@@ -48,7 +52,10 @@ test("Foreman#492's wrong lines are dropped and the right ones kept", () => {
 test("a section carrying a wrong claim is refused", () => {
   for (const [slug, line] of [
     [ROLES, "- Clients can't see others' files."],
-    [INBOX, '- Calls: "Number from their reply"; Client members see "Not called".'],
+    [
+      INBOX,
+      '- Calls: "Number from their reply"; Client members see "Not called".',
+    ],
     [
       CANCEL,
       "- Owner deleting the workspace also cancels domains, inboxes, phone numbers, and plan.",
@@ -102,9 +109,9 @@ test("the Help Centre's own lines and #492's right lines pass", () => {
 
 test("each corrected article tells the model what it misread", () => {
   const [roles] = correctionNotes(ROLES);
-  assert.match(roles ?? "", /files someone else uploaded/u);
+  assert.match(roles ?? "", OTHERS_FILES);
   const [inbox] = correctionNotes(INBOX);
-  assert.match(inbox ?? "", /outcome and summary/u);
+  assert.match(inbox ?? "", OUTCOME_AND_SUMMARY);
   const [cancel] = correctionNotes(CANCEL);
-  assert.match(cancel ?? "", /covers other workspaces/u);
+  assert.match(cancel ?? "", COVERS_OTHERS);
 });

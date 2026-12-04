@@ -466,6 +466,45 @@ const PAYMENTS_TAB_TIED_TO_STRIPE = new RegExp(
   "imu"
 );
 
+/**
+ * Clients said not to see files others uploaded, where they only can't change
+ * or remove them (ENG-23024).
+ */
+const CLIENT_FILES_HIDDEN = new RegExp(
+  CLAUSE +
+    IN_CLAUSE(String.raw`\bclients?\b`) +
+    IN_CLAUSE(
+      String.raw`\b(?:can[’']?t|cannot|can not|unable to|not able to|don[’']?t|do not|never)\s+(?:\w+\s+){0,2}?(?:see|view|open|access|read|download)\s+(?:[\w’'-]+\s+){0,3}?files?\b`
+    ),
+  "imu"
+);
+
+/**
+ * Client members said to see "Not called" for calls, where they see each
+ * call's outcome and summary and get "Not called" only for a call not placed
+ * for a workspace reason (ENG-23024).
+ */
+const CLIENT_CALLS_NOT_CALLED = new RegExp(
+  CLAUSE +
+    String.raw`(?![^.;\n]*\b(?:when|if|unless|wasn[’']?t placed|not placed|isn[’']?t placed|credits?|billing|reason)\b)` +
+    IN_CLAUSE(String.raw`\bclients?\b`) +
+    IN_CLAUSE(String.raw`\bNot called\b`),
+  "imu"
+);
+
+/**
+ * Deleting a workspace said to cancel its plan, with no word that a plan
+ * covering other workspaces stays (ENG-23024).
+ */
+const DELETE_CANCELS_PLAN = new RegExp(
+  CLAUSE +
+    String.raw`(?![^.;\n]*\b(?:unless|except|other workspaces?|another workspace|covers?|shared)\b)` +
+    IN_CLAUSE(
+      String.raw`\bdelet\w*\b[^.;\n]*(?:\b(?:cancels|cancell?ed|ends|stops)\b[^.;\n]*\bplans?\b|\bplans?\b[^.;\n]*\b(?:cancell?ed|ended|stopped)\b)`
+    ),
+  "imu"
+);
+
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   {
     note: `${CREDITS_NOTE} Domains are $18/year only when pre-warmed, so keep "Pre-warmed" on that price.`,
@@ -763,8 +802,12 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["white-label-partners/users-workspaces"],
   },
   {
-    note: 'A Client can change a deal they own or one with no owner, and can\'t change who owns a deal. Whenever you say which deals a Client can\'t change, say "no owner" in the same sentence. Members see and change every record only without Roles & Permissions, which is the default; with it on, a member\'s role sets which records they reach. Say "by default" or "without Roles & Permissions" on any line that says Members change every record.',
-    reject: [CLIENT_DEALS_WITHOUT_UNOWNED, MEMBERS_EVERY_RECORD_UNSCOPED],
+    note: "A Client can change a deal they own or one with no owner, and can't change who owns a deal. Whenever you say which deals a Client can't change, say \"no owner\" in the same sentence. Members see and change every record only without Roles & Permissions, which is the default; with it on, a member's role sets which records they reach. Say \"by default\" or \"without Roles & Permissions\" on any line that says Members change every record. Clients see files others uploaded; they only can't change or remove files someone else uploaded. Never say Clients can't see others' files.",
+    reject: [
+      CLIENT_DEALS_WITHOUT_UNOWNED,
+      MEMBERS_EVERY_RECORD_UNSCOPED,
+      CLIENT_FILES_HIDDEN,
+    ],
     slugs: ["crm/access-and-roles"],
   },
   {
@@ -794,11 +837,16 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     ],
   },
   {
-    note: 'Domains and inboxes billed with your plan are cancelled when the plan ends, and their billing stops. Only those billed on their own are cancelled separately, in "Email domains and inboxes". Never say cancelling the plan leaves domains and inboxes running without saying it is only the ones billed on their own.',
-    reject: [PLAN_CANCEL_KEEPS_DOMAINS],
+    note: 'Domains and inboxes billed with your plan are cancelled when the plan ends, and their billing stops. Only those billed on their own are cancelled separately, in "Email domains and inboxes". Never say cancelling the plan leaves domains and inboxes running without saying it is only the ones billed on their own. An Owner deleting the workspace cancels its domains, inboxes and phone numbers, and its plan only unless the plan covers other workspaces: say "unless it covers other workspaces" whenever you say deleting cancels the plan.',
+    reject: [PLAN_CANCEL_KEEPS_DOMAINS, DELETE_CANCELS_PLAN],
     slugs: [
       "workspace-settings/faq/billing-subscriptions/how-do-i-cancel-my-acquisity-workspace-and-stop-all-billing",
     ],
+  },
+  {
+    note: 'Client members see each AI phone call\'s outcome and summary, but not the recording or transcript. They see "Not called", without the reason, only when a call wasn\'t placed for a reason about the workspace, such as credits or phone billing. Never say Client members see "Not called" for calls without that reason in the same sentence.',
+    reject: [CLIENT_CALLS_NOT_CALLED],
+    slugs: ["ai-sdr/inbox"],
   },
   {
     note: 'Only the weekly test\'s recipients are fixed (work addresses at Google and Microsoft). A one-off test lets you choose under "Test inboxes": work and personal addresses at Google and Microsoft. Say "weekly" on any line about fixed recipients.',
