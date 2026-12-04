@@ -17,9 +17,6 @@ const resource = {
   status: z.number().int().optional(),
   "x-as-workspace": id,
 };
-/** The AI Acquisition client Slack reads, mirroring `.github/executor/specs/aia-slack.json`. */
-const slackChannel = z.string().regex(/^[CG][A-Z0-9]{2,30}$/u);
-const slackLimit = z.number().int().min(1).max(200);
 const runs = {
   cursor: z.string().optional(),
   from: z.string().optional(),
@@ -97,39 +94,6 @@ export const operationInputs = {
     period: z.string(),
     query: z.string(),
   }),
-  "slack.aia.channels": queryInput(
-    z.object({
-      cursor: z.string().optional(),
-      exclude_archived: z.boolean().optional(),
-      limit: slackLimit.optional(),
-      types: z.literal("private_channel"),
-    })
-  ),
-  "slack.aia.history": queryInput(
-    z.object({
-      channel: slackChannel,
-      cursor: z.string().optional(),
-      inclusive: z.boolean().optional(),
-      latest: z.string().optional(),
-      limit: slackLimit.optional(),
-      oldest: z.string().optional(),
-    })
-  ),
-  "slack.aia.replies": queryInput(
-    z.object({
-      channel: slackChannel,
-      cursor: z.string().optional(),
-      latest: z.string().optional(),
-      limit: slackLimit.optional(),
-      oldest: z.string().optional(),
-      ts: z.string().regex(/^\d{1,12}\.\d{1,8}$/u),
-    })
-  ),
-  "slack.aia.user": queryInput(
-    z.object({
-      user: z.string().regex(/^[UW][A-Z0-9]{2,30}$/u),
-    })
-  ),
   "stripe.charges.get": z
     .object({
       charge_id: id,

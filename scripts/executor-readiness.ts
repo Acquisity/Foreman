@@ -166,8 +166,9 @@ if (process.argv.includes("--live")) {
   }
 }
 
-// Each lane's bot must reach exactly the apps its manifest selects. Run on an operator machine only; the
-// lane tokens are the bots' personal access tokens, never deployment config.
+// Each lane's bot must reach exactly the apps its manifest selects. Run on an
+// operator machine only; the lane tokens are the bots' personal access tokens,
+// never deployment config.
 if (process.argv.includes("--isolation")) {
   const organization = process.env.EXECUTOR_ORGANIZATION;
   const lanes = [
