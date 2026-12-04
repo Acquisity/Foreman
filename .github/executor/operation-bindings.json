@@ -2,18 +2,6 @@
   "autumn.customer": {
     "path": "foreman-autumn-api.customersGet.readAutumnCustomer"
   },
-  "slack.aia.channels": {
-    "path": "foreman-aia-slack-api.conversationsList.listPrivateChannels"
-  },
-  "slack.aia.history": {
-    "path": "foreman-aia-slack-api.conversationsHistory.readChannelHistory"
-  },
-  "slack.aia.replies": {
-    "path": "foreman-aia-slack-api.conversationsReplies.readThreadReplies"
-  },
-  "slack.aia.user": {
-    "path": "foreman-aia-slack-api.usersInfo.readUser"
-  },
   "stripe.customers.get": {
     "path": "foreman-stripe-api.customers.readCustomer"
   },
@@ -127,11 +115,5 @@
   },
   "vercel.billingCharges": {
     "path": "foreman-vercel-billing-api.billing.listBillingCharges"
-  },
-  "stripe.disputes.update": {
-    "path": "foreman-stripe-dispute-write.disputes.updateDisputeEvidence"
-  },
-  "stripe.files.create": {
-    "path": "foreman-stripe-dispute-write.files.createDisputeEvidenceFile"
   }
 }
