@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { guideCallKey } from "./widget-guide-cache.js";
+import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
 import {
   batchProblems,
   correctionKeyInputs,
   correctionNotes,
   correctionPath,
-  GUIDE_CORRECTIONS,
   refusedSections,
   refuseSummaryLines,
   sectionProblems,
