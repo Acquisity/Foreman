@@ -65,20 +65,15 @@ export interface GuideArticleCall {
  * An article's cache key. The navigation stays out of it: a page added, moved
  * or renamed elsewhere would otherwise redo every article (ENG-22818).
  */
-export const guideArticleKey = ({
-  article,
-  corrections,
-  model,
-  prompt,
-}: GuideArticleCall): string =>
-  guideCallKey(
-    model,
-    prompt,
-    article.title,
-    article.slug,
-    article.text,
-    ...corrections
-  );
+const articleInputs = ({ article, corrections }: GuideArticleCall) => [
+  article.title,
+  article.slug,
+  article.text,
+  ...corrections,
+];
+
+export const guideArticleKey = (call: GuideArticleCall): string =>
+  guideCallKey(call.model, call.prompt, ...articleInputs(call));
 
 /**
  * An article's stored section, when the navigation its "Get here:" line cites
@@ -104,17 +99,13 @@ export function reusedArticleSection(
   if (mainNavigation === undefined) {
     return;
   }
-  const { article, corrections, model, prompt } = call;
   const old = cachedGuideText(
     cache,
     guideCallKey(
-      model,
-      prompt,
+      call.model,
+      call.prompt,
       mainNavigation,
-      article.title,
-      article.slug,
-      article.text,
-      ...corrections
+      ...articleInputs(call)
     ),
     full
   );
