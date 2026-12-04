@@ -107,7 +107,7 @@ const PERMISSIONS_RIGHT = [
   '- A new webhook waits for "Create webhook".',
   '- Cold Email Agent "Autopilot": spends credits, launches campaigns and clears out old leads without asking.',
   '- "Keep going if I\'m busy" is on the "All agents" tab; Owners and Admins change it.',
-  "- Acquisity Agent: goes ahead after a day only when a background job asked to pause a campaign, switch off one email or lower hand-set daily limits. Every other ask still waits for you.",
+  "- Acquisity Agent: goes ahead after a day only when a background job asked to pause a campaign, switch off one email or lower daily sending limits. Every other ask still waits for you.",
   "- Cold Email Agent: goes ahead after a day, but asks to clear out old leads and locked actions still wait.",
   '- Never acts on an ask older than 7 days, or when you\'re set to "Ask every time".',
 ];
@@ -206,7 +206,7 @@ test("Keep going summary lines must name their exceptions when they say it goes 
       '- "Keep going if I\'m busy" never acts on an ask older than 7 days, or when you\'re set to "Ask every time".'
     ),
     cite(
-      "- With \"Keep going if I'm busy\", the Acquisity Agent goes ahead after a day only on a background job's ask to pause a campaign, switch off one email or lower hand-set daily limits."
+      "- With \"Keep going if I'm busy\", the Acquisity Agent goes ahead after a day only on a background job's ask to pause a campaign, switch off one email or lower daily sending limits."
     ),
     cite(
       '- With "Keep going if I\'m busy", the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait.'
@@ -272,19 +272,21 @@ test("a summary missing a required fact is asked again, and the last try is kept
 });
 
 // The three sections the widget-guide run 46981675804 wrote at Acquisity
-// ee426fb3654c. Each is right, and refusing all three stopped the run.
+// ee426fb3654c. Each is right, and refusing all three stopped the run. Their
+// "lower hand-set limits" reads "lower daily limits" since any lowering goes
+// ahead (Acquisity ENG-22850, ENG-23028).
 const RUN_46981675804 = [
   [
     '- On every preset, always asks first: guest-invite meetings, own-mailbox email, bug reports, AI SDR lead-question answers; new webhooks wait for "Create webhook".',
-    '- "Keep going if I\'m busy" (Owners, Admins): after a day, Acquisity Agent proceeds only on background-job asks to pause a campaign, switch off an email or lower hand-set limits, others wait; Cold Email Agent proceeds, except clearing old leads and locked actions; never after 7 days or "Ask every time".',
+    '- "Keep going if I\'m busy" (Owners, Admins): after a day, Acquisity Agent proceeds only on background-job asks to pause a campaign, switch off an email or lower daily limits, others wait; Cold Email Agent proceeds, except clearing old leads and locked actions; never after 7 days or "Ask every time".',
   ],
   [
     '- Always asks first, on every preset: guest-invite meeting, email from your own mailbox, bug report, answer to a lead\'s AI SDR question; new webhook waits for "Create webhook".',
-    '- "Keep going if I\'m busy" (Owners, Admins): after a day Acquisity Agent proceeds only on background asks to pause a campaign, switch off one email or lower hand-set limits, Cold Email Agent proceeds except clearing old leads and locked actions; never over 7 days old or "Ask every time".',
+    '- "Keep going if I\'m busy" (Owners, Admins): after a day Acquisity Agent proceeds only on background asks to pause a campaign, switch off one email or lower daily limits, Cold Email Agent proceeds except clearing old leads and locked actions; never over 7 days old or "Ask every time".',
   ],
   [
     '- Every preset ("Ask me first", "Co-pilot", "Autopilot") still asks first for a guest meeting, an email from your mailbox, a bug report and an answer to a lead\'s AI SDR question; webhooks wait for "Create webhook".',
-    '- "Keep going if I\'m busy" (Owners, Admins): after a day, the Acquisity Agent proceeds only on a background job\'s ask to pause a campaign, switch off one email or lower hand-set limits; the Cold Email Agent proceeds except clearing old leads and locked actions; never after 7 days or on "Ask every time".',
+    '- "Keep going if I\'m busy" (Owners, Admins): after a day, the Acquisity Agent proceeds only on a background job\'s ask to pause a campaign, switch off one email or lower daily limits; the Cold Email Agent proceeds except clearing old leads and locked actions; never after 7 days or on "Ask every time".',
   ],
 ];
 
@@ -328,7 +330,7 @@ test("compressed wordings that say the opposite are refused", () => {
     [
       list,
       keepGoing.replace(
-        "proceeds only on background-job asks to pause a campaign, switch off an email or lower hand-set limits, others wait",
+        "proceeds only on background-job asks to pause a campaign, switch off an email or lower daily limits, others wait",
         "proceeds on any ask, background campaign pauses, emails and limits included"
       ),
     ],
@@ -348,10 +350,10 @@ test("compressed wordings that say the opposite are refused", () => {
 test("the Help Centre's own background-asks wording passes, and pausing alone is refused", () => {
   const right = section(PERMISSIONS, ...PERMISSIONS_RIGHT);
   const ours =
-    "goes ahead after a day only when a background job asked to pause a campaign, switch off one email or lower hand-set daily limits. Every other ask still waits for you.";
+    "goes ahead after a day only when a background job asked to pause a campaign, switch off one email or lower daily sending limits. Every other ask still waits for you.";
   for (const to of [
-    "goes ahead after a day with no reply when a background job asked to pause a campaign, switch off one email in a campaign, or lower the daily sending limits of a campaign whose limits you set by hand.\n- Every other ask from a background job still waits for you, such as switching an email back on, editing its words, raising a limit, resuming a campaign, replying to a lead or deleting anything.",
-    "goes ahead after a day on a background job's ask to pause a campaign, switch off an email or lower hand-set limits. Otherwise, wait for approval.",
+    "goes ahead after a day with no reply when a background job asked to pause a campaign, switch off one email in a campaign, or lower a campaign's daily sending limits.\n- Every other ask from a background job still waits for you, such as switching an email back on, editing its words, raising hand-set limits, resuming a campaign, replying to a lead or deleting anything.",
+    "goes ahead after a day on a background job's ask to pause a campaign, switch off an email or lower daily limits. Otherwise, wait for approval.",
   ]) {
     const text = right.replace(ours, to);
     assert.notEqual(text, right, to);
@@ -368,6 +370,47 @@ test("the Help Centre's own background-asks wording passes, and pausing alone is
   // Foreman#492's line at f8f1c443.
   const old = cite(
     '- With "Keep going if I\'m busy", the Acquisity Agent goes ahead after a day only when a background job asked to pause a campaign.'
+  );
+  assert.deepEqual(refuseSummaryLines({ cannot: [old], who: [] }).refused, [
+    old,
+  ]);
+});
+
+// Since Acquisity ENG-22850 any lowering of a campaign's daily sending limits
+// goes ahead, and only raising hand-set ones waits (permissions.mdx:71-72 at
+// c060eea05059). Foreman#492's two lines at 41abf79e kept the old rule
+// (ENG-23028).
+test("lowering only hand-set limits is refused, and raising them waiting is not", () => {
+  const right = section(PERMISSIONS, ...PERMISSIONS_RIGHT);
+  const ours =
+    "goes ahead after a day only when a background job asked to pause a campaign, switch off one email or lower daily sending limits. Every other ask still waits for you.";
+  for (const to of [
+    "goes ahead after a day only when a background job asked to pause a campaign, switch off one email or lower daily sending limits. Every other ask still waits, such as raising hand-set limits.",
+    "goes ahead after a day only when a background job asked to pause a campaign, switch off one email or lower daily sending limits, automatic or set by hand. Every other ask still waits for you.",
+    "goes ahead after a day only when a background job asked to pause a campaign, switch off one email or lower daily sending limits (even hand-set ones). Every other ask still waits for you.",
+    "goes ahead after a day only when a background job asked to pause a campaign, switch off one email or lower daily sending limits whether set by hand or not. Every other ask still waits for you.",
+    "goes ahead after a day only when a background job asked to pause a campaign, switch off one email or lower daily sending limits. Every other ask still waits for you. Lowered limits stay until you change them by hand.",
+    "goes ahead after a day only when a background job asked to pause a campaign, switch off one email or lower daily sending limits. Every other ask still waits for you. Lowered limits stay until you set them by hand.",
+  ]) {
+    const text = right.replace(ours, to);
+    assert.notEqual(text, right, to);
+    assert.deepEqual(sectionProblems(PERMISSIONS, text), [], to);
+  }
+  for (const to of [
+    "goes ahead after a day only when a background job asked to pause a campaign, switch off one email or lower hand-set daily limits. Every other ask still waits for you.",
+    "goes ahead after a day only when a background job asked to pause a campaign, switch off one email or lower the daily sending limits of a campaign whose limits were set by hand. Every other ask still waits for you.",
+  ]) {
+    const problems = sectionProblems(PERMISSIONS, right.replace(ours, to));
+    assert.match(problems.join(), MATCHES, to);
+  }
+  const wrong = section(
+    PERMISSIONS,
+    '- "Keep going if I\'m busy" (Owners, Admins): after a day, Acquisity Agent goes ahead only if a background job asked to pause a campaign, switch off one email in it, or lower hand-set daily sending limits; other asks wait. Cold Email Agent too, except clearing old leads, locked actions. Never acts past 7 days or on "Ask every time".'
+  );
+  assert.match(sectionProblems(PERMISSIONS, wrong).join(), MATCHES);
+  const cite = (line: string) => `${line} {slug: ${PERMISSIONS}}`;
+  const old = cite(
+    '- With "Keep going if I\'m busy", after a day the Acquisity Agent goes ahead only when a background job asked to pause a campaign, switch off one email in a campaign, or lower the daily sending limits of a campaign whose limits were set by hand; every other ask still waits.'
   );
   assert.deepEqual(refuseSummaryLines({ cannot: [old], who: [] }).refused, [
     old,
@@ -406,11 +449,11 @@ test("Agent Permissions is asked for room for main's facts and the correction's"
   assert.equal(batchWords([{ slug: "crm/deals", text: "x" }]), 60);
 });
 
-// Run 46989237174's second try, word for word: right but for the Keep going
-// line naming no role (ENG-22623).
+// Run 46989237174's second try, word for word but for "lower daily limits"
+// (ENG-23028): right but for the Keep going line naming no role (ENG-22623).
 const RUN_46989237174 = [
   '- Cannot skip asking, any preset: guest meetings, own-mailbox emails, bug reports, AI SDR lead answers; new webhook needs "Create webhook".',
-  '- "Keep going if I\'m busy": after a day, Acquisity Agent continues only background asks to pause a campaign, switch off one email or lower hand-set limits; Cold Email Agent continues except old-lead clearing, locked actions; never past 7 days or "Ask every time".',
+  '- "Keep going if I\'m busy": after a day, Acquisity Agent continues only background asks to pause a campaign, switch off one email or lower daily limits; Cold Email Agent continues except old-lead clearing, locked actions; never past 7 days or "Ask every time".',
 ];
 
 test('"cannot skip asking" and "old-lead clearing" pass, and their opposites are refused', () => {
