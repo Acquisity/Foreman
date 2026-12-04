@@ -837,7 +837,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     ],
   },
   {
-    note: 'Domains and inboxes billed with your plan are cancelled when the plan ends, and their billing stops. Only those billed on their own are cancelled separately, in "Email domains and inboxes". Never say cancelling the plan leaves domains and inboxes running without saying it is only the ones billed on their own. An Owner deleting the workspace cancels its domains, inboxes and phone numbers, and its plan only unless the plan covers other workspaces: say "unless it covers other workspaces" whenever you say deleting cancels the plan.',
+    note: 'Domains and inboxes billed with your plan are cancelled when the plan ends, and their billing stops. Only those billed on their own are cancelled separately, in "Email domains and inboxes". Never say cancelling the plan leaves domains and inboxes running without saying it is only the ones billed on their own. An Owner deleting the workspace cancels its domains, inboxes and phone numbers, and its plan unless the plan covers other workspaces: say "unless it covers other workspaces" whenever you say deleting cancels the plan.',
     reject: [PLAN_CANCEL_KEEPS_DOMAINS, DELETE_CANCELS_PLAN],
     slugs: [
       "workspace-settings/faq/billing-subscriptions/how-do-i-cancel-my-acquisity-workspace-and-stop-all-billing",
