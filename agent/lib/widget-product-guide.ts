@@ -801,7 +801,6 @@ export const PRODUCT_GUIDE = `# Acquisity product guide
 Distilled from the Acquisity help center (apps/web/content/docs at 3e8fc56201b1). Each article heading carries its slug in braces; the article lives at https://app.acquisity.ai/docs/<slug>.
 
 ## What every workspace may not have
-- Deleting a workspace is not available to anyone, owners included. {slug: workspace-settings/general}
 - The AI Website Builder ("Sites" in the sidebar) is not on every workspace: new workspaces may not get it (ENG-14707). Customers who see "Sites" can use it as described below. {slug: ai-website-builder}
 - Most features can be turned off for a workspace. When a customer does not see a feature in the sidebar, it may not be on for their workspace or their role.
 - Client users see "Client Portal", "Dashboard" (team members have "Home" instead), the CRM pages unless the CRM is off, and their own Personal settings. They see campaigns and the inbox only when their white-label partner has turned those on for clients, and even then not the setup, new campaign or email accounts pages. They never see the other tools, workspace settings, "Members" or "Billing". {slug: client-portal}
