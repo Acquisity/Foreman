@@ -20,7 +20,7 @@ export interface MigrationTicketScope {
 const THREAD_TS = /^\d{10}\.\d{6}$/u;
 const SLACK_USER = /^[UW][A-Z0-9]{2,30}$/u;
 
-/** The Slack workspace the AIA channels live in, as their permalinks show. */
+/** The Slack workspace the questions-only channels live in, as their permalinks show. */
 const SLACK_HOST = "acquisityworkspace.slack.com";
 
 const text = (value: unknown): string | undefined =>
@@ -28,7 +28,7 @@ const text = (value: unknown): string | undefined =>
 
 /**
  * The scope a session may file in, or null. Only a Slack webhook author in a
- * questions-only session, in a channel marked `filesTickets`, has one.
+ * questions-only session, in a questions-only channel, has one.
  */
 export function migrationTicketScope(
   auth: SessionAuthContext | null | undefined
@@ -47,7 +47,7 @@ export function migrationTicketScope(
     : undefined;
   if (
     !(
-      workspace?.filesTickets &&
+      workspace &&
       channelId &&
       threadTs &&
       THREAD_TS.test(threadTs) &&
@@ -129,9 +129,7 @@ export function migrationFiledReport(
   );
   const channelId = match?.[1];
   const reporter = match?.[2];
-  return channelId &&
-    reporter &&
-    QUESTIONS_ONLY_WORKSPACES[channelId]?.filesTickets
+  return channelId && reporter && QUESTIONS_ONLY_WORKSPACES[channelId]
     ? { channelId, reporter }
     : null;
 }

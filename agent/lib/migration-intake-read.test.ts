@@ -11,6 +11,7 @@ import { slackSessionAuth } from "./session-auth.js";
 
 const MIGRATION = "C0BQM9V6P47";
 const APP_PUBLISHING = "C0C8XP8HAFL";
+const UNMAPPED = "C0NOTMAPPED";
 
 const slackAuth = (channel: string): SessionAuthContext =>
   slackSessionAuth(
@@ -57,6 +58,23 @@ describe("a filed ticket reaches Foreman's triage", () => {
     });
   });
 
+  it("reads App Publishing's filed ticket as a triage ask too", async () => {
+    const appScope =
+      migrationTicketScope(slackAuth(APP_PUBLISHING)) ?? assert.fail();
+    const ask = await readAskFrom(
+      "ENG-20002",
+      { accessToken: "token" },
+      readsBack(
+        `#### What's wrong?\n\nRecharge failed.\n\n${migrationScopeBlock(appScope, "rep@example.com")}`
+      )
+    );
+    assert.deepEqual(ask, {
+      requester: "rep@example.com",
+      supportScope: null,
+      triageIntake: true,
+    });
+  });
+
   it("does not trust a scope block that is not at the very end", async () => {
     const ask = await readAskFrom(
       "ENG-20001",
@@ -69,7 +87,7 @@ describe("a filed ticket reaches Foreman's triage", () => {
       triageIntake: false,
     });
     assert.equal(
-      migrationFiledReport(filed.replace(MIGRATION, APP_PUBLISHING)),
+      migrationFiledReport(filed.replace(MIGRATION, UNMAPPED)),
       null
     );
   });
