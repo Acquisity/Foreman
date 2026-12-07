@@ -168,10 +168,155 @@ test("a failed model call is a short ask to send again", async () => {
   assert.match(answer.message, TRY_AGAIN);
 });
 
+const LEAK =
+  "Since glassOffered is true, I cannot offer the magnifying glass again. Since canInvestigate is true, you can ask for a teammate here.";
+const attempt = (text: string) => ({
+  cachedTokens: 0,
+  inputTokens: 1,
+  model: "m",
+  text,
+  ttftMs: 1,
+});
+const glassTurns = {
+  latest: "nothing is there",
+  turns: [
+    { role: "customer" as const, text: "where is my domain?" },
+    {
+      role: "assistant" as const,
+      text: "Tap the magnifying glass next to the message box and send your message again to have your account investigated.",
+    },
+  ],
+};
+const owner = { canInvestigate: true, role: "owner", workspace: "w" };
+
+test("a reply naming the app's note fields is written again, never sent", async (t) => {
+  const info = t.mock.method(console, "info", () => undefined);
+  const plain = "Check that the domain is in the list on the Domains page.";
+  const replies = [LEAK, plain];
+  const notes: string[] = [];
+  const answer = await answerFromGuide(
+    glassTurns,
+    { conversationId: "c", runId: "r" },
+    owner,
+    undefined,
+    {
+      generate: ({ messages }) => {
+        notes.push(messages[0]?.content ?? "");
+        return Promise.resolve(attempt(replies.shift() ?? plain));
+      },
+    }
+  );
+  assert.equal(answer.message, plain);
+  assert.equal(replies.length, 0);
+  // The earlier offer in the conversation is what tells the writer.
+  assert.ok(notes.every((note) => note.includes('"glassOffered":true')));
+  const lines = info.mock.calls.map((call) => call.arguments.join(" "));
+  assert.ok(lines.some((line) => line.includes("note_leak")));
+});
+
+test("when every attempt names a note field, braced or in any case, the customer gets a next step, never the setting", async (t) => {
+  t.mock.method(console, "info", () => undefined);
+  const leaks = [
+    LEAK,
+    "Since {glassOffered} is true, I cannot offer it.",
+    "Your {featuresOff} list hides that page.",
+    "Since {GlassOffered is true, try Settings.",
+    "CANINVESTIGATE is false here.",
+  ];
+  const ask = (leak: string, customer: typeof owner & { escalates?: true }) =>
+    answerFromGuide(
+      glassTurns,
+      { conversationId: "c", runId: "r" },
+      customer,
+      undefined,
+      { generate: () => Promise.resolve(attempt(leak)) }
+    );
+  const answers = await Promise.all(leaks.map((leak) => ask(leak, owner)));
+  for (const answer of answers) {
+    assert.equal(
+      answer.message,
+      "I'm not sure about that one. If it's about your own account, you can ask in this chat for the team to look into your workspace, and the team's answer will come here."
+    );
+  }
+  const escalating = await ask(LEAK, { ...owner, escalates: true });
+  assert.equal(
+    escalating.message,
+    "I'm not sure about that one. You can ask for a person right here in this chat at any time, and Support will answer here."
+  );
+});
+
+test("after an offer, the model itself receives the next-step rule and the note saying the glass was offered", async () => {
+  const inner = new MockLanguageModelV4({
+    doGenerate: {
+      content: [{ text: "Check the Domains page.", type: "text" }],
+      finishReason: { raw: "stop", unified: "stop" },
+      usage: {
+        inputTokens: { cacheRead: 0, cacheWrite: 0, noCache: 1, total: 1 },
+        outputTokens: { reasoning: 0, text: 5, total: 5 },
+      },
+      warnings: [],
+    },
+  });
+  const model = wrapLanguageModel({
+    middleware: simulateStreamingMiddleware(),
+    model: inner,
+  });
+  const answer = await answerFromGuide(
+    glassTurns,
+    { conversationId: "c", runId: "r" },
+    owner,
+    undefined,
+    { generate: (input) => defaultChatDeps.generate(input, model) }
+  );
+  assert.equal(answer.message, "Check the Domains page.");
+  const system = (inner.doGenerateCalls[0]?.prompt ?? [])
+    .filter((message) => message.role === "system")
+    .map((message) => message.content)
+    .join("\n");
+  assert.ok(
+    system.includes(
+      "when glassOffered is true, it was already offered, so never mention it again; answer the latest message with the next thing to try from the guide"
+    )
+  );
+  assert.ok(system.includes("The note is for you only: never name its fields"));
+  assert.ok(system.includes('"glassOffered":true'));
+});
+
+test("a leak and a model failure give the next step in either order, and a filing turn only the answer", async (t) => {
+  t.mock.method(console, "info", () => undefined);
+  const next =
+    "I'm not sure about that one. If it's about your own account, you can ask in this chat for the team to look into your workspace, and the team's answer will come here.";
+  const run = (
+    tries: (() => Promise<ReturnType<typeof attempt>>)[],
+    customer: typeof owner & { ticketFiling?: true } = owner
+  ) =>
+    answerFromGuide(
+      glassTurns,
+      { conversationId: "c", runId: "r" },
+      customer,
+      undefined,
+      {
+        generate: () =>
+          (tries.shift() ?? (() => Promise.reject(new Error("down"))))(),
+      }
+    );
+  const leak = () => Promise.resolve(attempt(LEAK));
+  const down = () => Promise.reject(new Error("down"));
+  const answers = await Promise.all([
+    run([leak, down]),
+    run([down, leak]),
+    run([leak, leak], { ...owner, ticketFiling: true }),
+  ]);
+  assert.deepEqual(
+    answers.map((answer) => answer.message),
+    [next, next, "I'm not sure about that one."]
+  );
+});
+
 test("the guide's own words never reach the customer", () => {
   assert.equal(
     customerWords(
-      'Get here: In the left sidebar, click "Workflows". The guide says so; buy inboxes in the guide\'s page {canInvestigate}.'
+      'Get here: In the left sidebar, click "Workflows". The guide says so; buy inboxes in the guide\'s page.'
     ),
     'In the left sidebar, click "Workflows". The help center says so; buy inboxes in the guide\'s page.'
   );
