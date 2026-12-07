@@ -513,6 +513,55 @@ const DELETE_CANCELS_PLAN = new RegExp(
   "imu"
 );
 
+/**
+ * The campaign row notes the Campaigns page lists, each with its meaning in the
+ * same clause, so "Built by agent" as a filter doesn't count as the row note.
+ */
+const ROW_NOTES = [
+  /Last reply/u,
+  /days left/u,
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE("Out of leads today") +
+      IN_CLAUSE(String.raw`\b(?:last|runs? out)\b`),
+    "mu"
+  ),
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE("Auto-pilot") +
+      IN_CLAUSE(String.raw`\bManual\b`) +
+      IN_CLAUSE(
+        String.raw`\b(?:by|on) (?:itself|its own)\b|\b(?:automatically|autonomously)\b`
+      ),
+    "mu"
+  ),
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE("Built by agent") +
+      IN_CLAUSE(
+        String.raw`\b(?:agent|it) built\b|\bbuilt by the (?:AI )?agent\b`
+      ),
+    "mu"
+  ),
+  /Waiting on your approval/u,
+];
+
+/** The meanings Foreman guessed in support chats (ENG-23467). */
+const ROW_NOTE_MISREAD = [
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE("Out of leads today") +
+      IN_CLAUSE(String.raw`\b(?:preview|daily limit)\b`),
+    "imu"
+  ),
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE(String.raw`\bManual\b`) +
+      IN_CLAUSE(String.raw`\bwrit(?:e|ing) (?:your|their) own\b`),
+    "imu"
+  ),
+];
+
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   {
     note: `${CREDITS_NOTE} Domains are $18/year only when pre-warmed, so keep "Pre-warmed" on that price.`,
@@ -878,15 +927,9 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   },
   {
     keepWords: 70,
-    note: 'A past version dropped the list of short notes a campaign row can show, so customers asking what one means got a guess. Keep every note with its meaning, as the article gives it: "Last reply 2 hours ago" is when the latest reply came in; "about 12 days left" or "Out of leads today" shows, on an active campaign, roughly how long its leads will last, so "Out of leads today" means its leads run out today; "Auto-pilot" or "Manual" shows, on an active campaign, whether the AI agent acts by itself; "Built by agent" means the AI agent built the campaign, and names the campaign it copied if it copied one; "Waiting on your approval" means the AI agent wants you to approve something.',
-    require: [
-      /Last reply/u,
-      /days left/u,
-      /Out of leads today/u,
-      /Auto-pilot/u,
-      /\bManual\b/u,
-      /Waiting on your approval/u,
-    ],
+    note: "A past version dropped the article's list of short notes a campaign row can show, so customers asking what one means got a guess. Keep every note in that list, each with its label and the meaning the article gives it, one line per note.",
+    reject: ROW_NOTE_MISREAD,
+    require: ROW_NOTES,
     slugs: ["cold-email-agent/campaigns"],
   },
 ];

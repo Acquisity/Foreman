@@ -1,19 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  correctionNotes,
+  correctionKeyInputs,
+  correctionWords,
   sectionProblems,
 } from "./widget-guide-corrections.js";
 
 const CAMPAIGNS = "cold-email-agent/campaigns";
-const OUT_OF_LEADS = /Out of leads today/u;
-const MANUAL = /"Manual"/u;
+const HEAD = `### Overview {slug: ${CAMPAIGNS}}\nGet here: In the left sidebar, click "Campaigns"`;
 
 // Main's section at Acquisity 99d1a7abf50a, word for word: it dropped the
 // page's row notes, so Foreman guessed what "Out of leads today" and "Manual"
 // mean (ENG-23467).
-const DROPPED_NOTES = `### Overview {slug: ${CAMPAIGNS}}
-Get here: In the left sidebar, click "Campaigns"
+const DROPPED_NOTES = `${HEAD}
 - Buttons: "New campaign", "Analytics", "Agent settings", "Review N decisions" (only when the agent awaits approval).
 - Numbers: "Contacted leads", "Positive replies", "Calls booked", "Active campaigns".
 - Filters: "Search campaigns", "Started: any time", status chips, "Built by agent", "Clear filters".
@@ -24,28 +23,61 @@ Get here: In the left sidebar, click "Campaigns"
 - Missing campaign: clear filters. Aggregates lag minutes; wait 15 minutes, then support chat.
 - Empty: "Set up inboxes", "New campaign"; "Clear sample data".`;
 
-const KEPT_NOTES = `### Overview {slug: ${CAMPAIGNS}}
-Get here: In the left sidebar, click "Campaigns"
-- Statuses: "Draft" not launched; "Active" sending; "Paused"; "Completed" all leads emailed.
-- Row notes: "Last reply 2 hours ago" when the latest reply came in; "about 12 days left" or "Out of leads today" on an active campaign, roughly how long its leads will last; "Auto-pilot" or "Manual" on an active campaign, whether the AI agent acts by itself; "Built by agent" the AI agent built it; "Waiting on your approval" the AI agent wants you to approve something.`;
+const FILTERS =
+  '- Filters: "Search campaigns", "Started: any time", status chips, "Built by agent", "Clear filters".';
+
+const NOTES = [
+  '- "Last reply 2 hours ago": when the latest reply came in.',
+  '- "about 12 days left" or "Out of leads today": on an active campaign, roughly how long its leads will last; "Out of leads today" means they run out today.',
+  '- "Auto-pilot" or "Manual": on an active campaign, whether the AI agent acts by itself.',
+  '- "Built by agent": the AI agent built it; names the campaign it copied, if any.',
+  '- "Waiting on your approval": the AI agent wants you to approve something.',
+];
+
+const withNotes = (notes: string[]) =>
+  [HEAD, FILTERS, "- Row notes:", ...notes].join("\n");
 
 test("the Campaigns section that dropped the row notes is refused", () => {
-  assert.deepEqual(sectionProblems(CAMPAIGNS, DROPPED_NOTES), [
-    `${CAMPAIGNS} lacks /Last reply/u`,
-    `${CAMPAIGNS} lacks /days left/u`,
-    `${CAMPAIGNS} lacks /Out of leads today/u`,
-    `${CAMPAIGNS} lacks /Auto-pilot/u`,
-    `${CAMPAIGNS} lacks /\\bManual\\b/u`,
-    `${CAMPAIGNS} lacks /Waiting on your approval/u`,
-  ]);
+  assert.notDeepEqual(sectionProblems(CAMPAIGNS, DROPPED_NOTES), []);
 });
 
 test("a Campaigns section that keeps every row note passes", () => {
-  assert.deepEqual(sectionProblems(CAMPAIGNS, KEPT_NOTES), []);
+  assert.deepEqual(sectionProblems(CAMPAIGNS, withNotes(NOTES)), []);
 });
 
-test("the Campaigns article tells the model to keep its row notes", () => {
-  const [note] = correctionNotes(CAMPAIGNS);
-  assert.match(note ?? "", OUT_OF_LEADS);
-  assert.match(note ?? "", MANUAL);
+test("dropping any one row note is refused, the Built by agent filter included", () => {
+  for (const dropped of NOTES) {
+    const section = withNotes(NOTES.filter((note) => note !== dropped));
+    assert.notDeepEqual(sectionProblems(CAMPAIGNS, section), [], dropped);
+  }
+});
+
+test("a note kept without its meaning is refused", () => {
+  for (const [full, bare] of [
+    [NOTES[1], '- "about 12 days left" or "Out of leads today".'],
+    [NOTES[2], '- "Auto-pilot" or "Manual".'],
+  ]) {
+    const section = withNotes(
+      NOTES.map((note) => (note === full ? bare : note))
+    );
+    assert.notDeepEqual(sectionProblems(CAMPAIGNS, section), [], bare);
+  }
+});
+
+test("the meanings Foreman guessed in chats are refused", () => {
+  for (const wrong of [
+    '- "Out of leads today": the daily free preview limit; leads last until tomorrow.',
+    '- "Manual": you write your own emails; "Auto-pilot": the AI agent acts by itself.',
+  ]) {
+    assert.notDeepEqual(
+      sectionProblems(CAMPAIGNS, withNotes([...NOTES, wrong])),
+      [],
+      wrong
+    );
+  }
+});
+
+test("the Campaigns article is redistilled with room for its notes", () => {
+  assert.equal(correctionKeyInputs(CAMPAIGNS).length, 1);
+  assert.ok(correctionWords(CAMPAIGNS) > 0);
 });
