@@ -732,7 +732,7 @@ export async function fileMigrationTicket(
     if (requester.status !== "known") {
       return {
         error:
-          "The requester's Slack email could not be read, so this ticket cannot be filed here. Ask them to report it with /acquisityasks.",
+          "The requester's Slack email could not be read, so this ticket cannot be filed here. Ask them to tag someone from the Acquisity team in this thread.",
       };
     }
     const covered = await candidateCheck(deps, ctx, complete);

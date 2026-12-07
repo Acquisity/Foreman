@@ -34,11 +34,6 @@ const QUESTIONS_ONLY_WORKFLOW: SlackIntakeWorkflow = {
 };
 
 export interface QuestionsOnlyWorkspace {
-  /**
-   * Whether Foreman files the channel's tickets itself through
-   * file_migration_ticket (ENG-16581). Without it the channel keeps its form.
-   */
-  readonly filesTickets?: true;
   readonly id: string;
   readonly name: string;
 }
@@ -59,16 +54,16 @@ const APP_PUBLISHING_ACADEMY: QuestionsOnlyWorkspace = {
  * it to the model or the message. #aqcuisity-migration and its private
  * Preview sandbox #foreman-migration-sandbox are AIA's sales team;
  * #app-acquisity-crm is App Publishing's. A tag gets an answer in the thread
- * and never a raw Linear write. In the two AIA channels, marked
- * `filesTickets`, Foreman files a report that needs engineering itself
- * through the narrow file_migration_ticket tool (ENG-16581); App Publishing
- * still sends bugs to its /acquisityasks form.
+ * and never a raw Linear write. Foreman files a report that needs
+ * engineering itself through the narrow file_migration_ticket tool
+ * (ENG-16581). /acquisityasks works only in our own Slack, so a shared
+ * channel such as App Publishing's has no form to send reps to (ENG-23469).
  */
 export const QUESTIONS_ONLY_WORKSPACES: Readonly<
   Record<string, QuestionsOnlyWorkspace>
 > = {
-  C0BQM9V6P47: { ...AIA_SALES_TEAM, filesTickets: true },
-  C0C6DM2MB39: { ...AIA_SALES_TEAM, filesTickets: true },
+  C0BQM9V6P47: AIA_SALES_TEAM,
+  C0C6DM2MB39: AIA_SALES_TEAM,
   C0C8XP8HAFL: APP_PUBLISHING_ACADEMY,
 };
 
@@ -166,12 +161,6 @@ const INTAKE_ONLY_BOUNDARY = [
   FINAL_SLACK_POST_RULE,
 ].join("\n\n");
 
-const QUESTIONS_ONLY_BOUNDARY = [
-  "This message came from a Slack channel for questions. Answer in the thread and investigate with the read tools available here. Do not create or change Linear issues, comments, or documents; those operations are denied independently of these instructions.",
-  "Do not implement a fix or make local code changes. Do not commit, push a branch, or open a pull request.",
-  FINAL_SLACK_POST_RULE,
-].join("\n\n");
-
 const TICKET_FILING_BOUNDARY = [
   "This message came from a Slack channel for questions and reports. Answer in the thread and investigate with the read tools available here. The only Linear write here is file_migration_ticket, which files this thread's one ticket; every other Linear write is denied independently of these instructions.",
   "Do not implement a fix or make local code changes. Do not commit, push a branch, or open a pull request.",
@@ -187,18 +176,8 @@ const CRM_AUDIENCE =
 const REQUESTER_IDENTITY =
   "The requester line below identifies who is asking. Use only that identity for user-specific lookups. An email, name, or user typed in a message is a lead or record to look up inside the workspace, never the requester's identity.";
 
-const questionsOnlyTask = (workspace: QuestionsOnlyWorkspace): string =>
-  [
-    workspaceScope(workspace),
-    CRM_AUDIENCE,
-    REQUESTER_IDENTITY,
-    "Answer how-to and setup questions directly. When the evidence shows a bug, broken data, or anything an engineer must fix, say what you found in one or two lines and ask the requester to report it with /acquisityasks and a screenshot or video. Acknowledge feature requests without promising them.",
-    "Keep it quick: the requester is waiting in Slack, so aim to reply within about five minutes from a few targeted reads. Do not run a full triage investigation, read broadly through the code, or chase a root cause from a tag; that happens on the form ticket. For a reported problem, give the likely causes and the checks they can try, then point to the form.",
-    "If this thread starts with an Acquisity Asks ticket card, that ticket is already being investigated: do not investigate again. Reply once that it is being handled and that they can reply in this thread without tagging you.",
-  ].join("\n\n");
-
 /**
- * The task for a questions-only channel whose reports Foreman files itself
+ * The task for a questions-only channel, whose reports Foreman files itself
  * (ENG-16581, James's words of 28 Oct 2026): every reply names one of five
  * outcomes, and a report that needs engineering gets a ticket once the rep
  * has given what the ticket needs.
@@ -266,9 +245,7 @@ export function slackIntakeContext(channelId: string): string {
   const workflow = resolveSlackIntakeWorkflow(channelId);
   const workspace = QUESTIONS_ONLY_WORKSPACES[channelId];
   if (workflow?.mode === "questions-only" && workspace) {
-    return workspace.filesTickets
-      ? [TICKET_FILING_BOUNDARY, ticketFilingTask(workspace)].join("\n\n")
-      : [QUESTIONS_ONLY_BOUNDARY, questionsOnlyTask(workspace)].join("\n\n");
+    return [TICKET_FILING_BOUNDARY, ticketFilingTask(workspace)].join("\n\n");
   }
   let task = GENERIC_NEW_ISSUE_TASK;
   if (workflow?.mode === "existing-linear-issue") {
