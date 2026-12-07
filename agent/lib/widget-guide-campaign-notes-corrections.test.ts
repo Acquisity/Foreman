@@ -66,6 +66,8 @@ test("a note kept without its meaning is refused", () => {
 
 test("the meanings Foreman guessed in chats are refused", () => {
   for (const wrong of [
+    "- The second label is the daily free preview limit.",
+    "- In the second mode, you write your own emails.",
     '- "Out of leads today": the daily free preview limit; leads last until tomorrow.',
     '- "Manual": you write your own emails; "Auto-pilot": the AI agent acts by itself.',
   ]) {
@@ -74,6 +76,21 @@ test("the meanings Foreman guessed in chats are refused", () => {
       [],
       wrong
     );
+  }
+});
+
+test("rewordings of the meanings pass", () => {
+  for (const [full, reworded] of [
+    [
+      NOTES[2],
+      '- "Auto-pilot" or "Manual": whether the AI agent acts automatically.',
+    ],
+    [NOTES[3], '- "Built by agent": the campaign was built by the AI agent.'],
+  ]) {
+    const section = withNotes(
+      NOTES.map((note) => (note === full ? reworded : note))
+    );
+    assert.deepEqual(sectionProblems(CAMPAIGNS, section), [], reworded);
   }
 });
 

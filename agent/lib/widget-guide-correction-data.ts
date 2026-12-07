@@ -531,7 +531,7 @@ const ROW_NOTES = [
       IN_CLAUSE("Auto-pilot") +
       IN_CLAUSE(String.raw`\bManual\b`) +
       IN_CLAUSE(
-        String.raw`\b(?:by|on) (?:itself|its own)\b|\b(?:automatically|autonomously)\b`
+        String.raw`(?:\b(?:by|on) (?:itself|its own)\b|\b(?:automatically|autonomously)\b)`
       ),
     "mu"
   ),
@@ -539,27 +539,20 @@ const ROW_NOTES = [
     CLAUSE +
       IN_CLAUSE("Built by agent") +
       IN_CLAUSE(
-        String.raw`\b(?:agent|it) built\b|\bbuilt by the (?:AI )?agent\b`
+        String.raw`(?:\b(?:agent|it) built\b|\bbuilt by the (?:AI )?agent\b)`
       ),
     "mu"
   ),
   /Waiting on your approval/u,
 ];
 
-/** The meanings Foreman guessed in support chats (ENG-23467). */
+/**
+ * The meanings Foreman guessed in support chats (ENG-23467). The Campaigns page
+ * mentions neither, so they are refused anywhere in its section.
+ */
 const ROW_NOTE_MISREAD = [
-  new RegExp(
-    CLAUSE +
-      IN_CLAUSE("Out of leads today") +
-      IN_CLAUSE(String.raw`\b(?:preview|daily limit)\b`),
-    "imu"
-  ),
-  new RegExp(
-    CLAUSE +
-      IN_CLAUSE(String.raw`\bManual\b`) +
-      IN_CLAUSE(String.raw`\bwrit(?:e|ing) (?:your|their) own\b`),
-    "imu"
-  ),
+  /\bpreview limit\b|\bdaily (?:free )?preview\b/iu,
+  /\bwrit(?:e|ing) (?:your|their) own emails?\b/iu,
 ];
 
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
