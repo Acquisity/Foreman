@@ -36,6 +36,7 @@ import {
 } from "./planetscale.js";
 import { SLACK_ANCHOR_PATTERN } from "./requester-reply.js";
 import {
+  ASK_FOR_A_TEAMMATE,
   lookupSlackRequester,
   type SlackRequester,
 } from "./slack-requester.js";
@@ -523,7 +524,7 @@ async function candidateCheck(
   const truncated = related.truncated || related.issues.length > MAX_CANDIDATES;
   return {
     candidates: shown,
-    reason: `Read these open tickets. If one covers this report, reply with its link and say the team is already working on it, and file nothing. Otherwise call again with exactly these identifiers in reviewedCandidates.${truncated ? " More matched than are shown, so sharper searchPhrases may find a closer match." : ""}`,
+    reason: `Read these open tickets. If one covers this report, say the team is already working on it, naming the ticket by its identifier only, never its link, title or description, and file nothing. Otherwise call again with exactly these identifiers in reviewedCandidates.${truncated ? " More matched than are shown, so sharper searchPhrases may find a closer match." : ""}`,
     truncated,
   };
 }
@@ -731,8 +732,7 @@ export async function fileMigrationTicket(
     const requester = await deps.requester(scope.userId);
     if (requester.status !== "known") {
       return {
-        error:
-          "The requester's Slack email could not be read, so this ticket cannot be filed here. Ask them to report it with /acquisityasks.",
+        error: `The requester's Slack email could not be read, so this ticket cannot be filed here. ${ASK_FOR_A_TEAMMATE}`,
       };
     }
     const covered = await candidateCheck(deps, ctx, complete);

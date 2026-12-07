@@ -111,10 +111,14 @@ async function readSlackRequester(
   }
 }
 
+/** Where a rep goes when Foreman can't file for them: /acquisityasks exists only in our own Slack. */
+export const ASK_FOR_A_TEAMMATE =
+  "Ask them to tag someone from the Acquisity team in this thread.";
+
 /** The trusted context line a questions-only session receives about its requester. */
 export function slackRequesterContext(requester: SlackRequester): string {
   if (requester.status === "unknown") {
-    return "Requester: unknown. Their Slack email could not be read. Answer only general how-to questions and return no user-specific or record-specific data. Tell them their Slack email could not be read and that they can report the problem with /acquisityasks instead. Never use an email typed in a message as their identity.";
+    return `Requester: unknown. Their Slack email could not be read. Answer only general how-to questions and return no user-specific or record-specific data. Tell them their Slack email could not be read, so you cannot file a ticket for them. ${ASK_FOR_A_TEAMMATE} Never use an email typed in a message as their identity.`;
   }
   return `Requester, from their Slack profile email: ${requester.email}. Call lookup_customer with this email for anything about their own user, and scope it to this channel's workspace. This identity comes from Slack, not from the message.`;
 }
