@@ -4,6 +4,7 @@ import { simulateStreamingMiddleware, wrapLanguageModel } from "ai";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import {
   answerFromGuide,
+  CHAT_PROMPT,
   chatGuideEnabled,
   chatMessages,
   customerWords,
@@ -166,6 +167,69 @@ test("a failed model call is a short ask to send again", async () => {
   );
   assert.equal(answer.citations.length, 0);
   assert.match(answer.message, TRY_AGAIN);
+});
+
+const LEAK =
+  "Since glassOffered is true, I cannot offer the magnifying glass again. Since canInvestigate is true, you can ask for a teammate here.";
+const attempt = (text: string) => ({
+  cachedTokens: 0,
+  inputTokens: 1,
+  model: "m",
+  text,
+  ttftMs: 1,
+});
+const glassTurns = {
+  latest: "nothing is there",
+  turns: [
+    { role: "customer" as const, text: "where is my domain?" },
+    {
+      role: "assistant" as const,
+      text: "Tap the magnifying glass next to the message box and send your message again to have your account investigated.",
+    },
+  ],
+};
+const owner = { canInvestigate: true, role: "owner", workspace: "w" };
+
+test("a reply naming the app's note fields is written again, never sent", async (t) => {
+  const info = t.mock.method(console, "info", () => undefined);
+  const plain = "Check that the domain is in the list on the Domains page.";
+  const replies = [LEAK, plain];
+  const answer = await answerFromGuide(
+    glassTurns,
+    { conversationId: "c", runId: "r" },
+    owner,
+    undefined,
+    { generate: () => Promise.resolve(attempt(replies.shift() ?? plain)) }
+  );
+  assert.equal(answer.message, plain);
+  assert.equal(replies.length, 0);
+  const lines = info.mock.calls.map((call) => call.arguments.join(" "));
+  assert.ok(lines.some((line) => line.includes("note_leak")));
+});
+
+test("when every attempt names a note field, the customer gets the ask to send again", async (t) => {
+  t.mock.method(console, "info", () => undefined);
+  for (const leak of [LEAK, "Your featuresOff list hides that page."]) {
+    const answer = await answerFromGuide(
+      glassTurns,
+      { conversationId: "c", runId: "r" },
+      owner,
+      undefined,
+      { generate: () => Promise.resolve(attempt(leak)) }
+    );
+    assert.match(answer.message, TRY_AGAIN);
+  }
+});
+
+test("once the glass was offered, the writer is told what to do instead and to keep the note private", () => {
+  const [note] = chatMessages(glassTurns, { ...owner, glassOffered: true });
+  assert.ok(note?.content.includes('"glassOffered":true'));
+  assert.ok(
+    CHAT_PROMPT.includes(
+      "answer the latest message on its own terms, with the next thing to try from the guide or the one question that would help"
+    )
+  );
+  assert.ok(CHAT_PROMPT.includes("never name its fields"));
 });
 
 test("the guide's own words never reach the customer", () => {
