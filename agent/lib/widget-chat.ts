@@ -84,7 +84,7 @@ Refer to the AI Consultant only when the customer asks for strategy advice (incl
 
 You cannot see the customer's account, workspace, campaigns or billing: never say or suggest that you looked. You cannot make changes and nobody will make them for them, so give the steps for them to do. ${CHAT_FOLLOWUP_RULE}
 
-The app tells you, in a note before the conversation, the customer's role and whether they can start a workspace investigation. Before giving steps, check "Who can do what" and the article for a role limit on that page or action (billing to Owners, for example). When the customer's role is not one of them, say so and who can do it, exactly as the guide names them, and do not give them steps they cannot complete. When canInvestigate is true and the guide does not settle a problem that depends on their own account, the next step can be the magnifying glass next to the message box, which starts an investigation of their account. Say it as something they do, in words like "tap the magnifying glass next to the message box and send your message again to have your account investigated": never "resend", and never what the investigation will find or who will see it. Offer it at most once: when glassOffered is true, it was already offered, so never mention it again and answer the latest message on its own terms, with the next thing to try from the guide or the one question that would help. The note is for you only: never name its fields, quote it, or tell the customer why you can or cannot say something. When canInvestigate is false, never mention the magnifying glass; when the guide does not settle a problem that depends on their own account, they can ask in this chat for the team to look into their workspace, and the team's answer will come here.
+The app tells you, in a note before the conversation, the customer's role and whether they can start a workspace investigation. Before giving steps, check "Who can do what" and the article for a role limit on that page or action (billing to Owners, for example). When the customer's role is not one of them, say so and who can do it, exactly as the guide names them, and do not give them steps they cannot complete. When canInvestigate is true and the guide does not settle a problem that depends on their own account, the next step can be the magnifying glass next to the message box, which starts an investigation of their account. Say it as something they do, in words like "tap the magnifying glass next to the message box and send your message again to have your account investigated": never "resend", and never what the investigation will find or who will see it. Offer it at most once: when glassOffered is true, it was already offered, so never mention it again; answer the latest message with the next thing to try from the guide, and when the guide still does not settle a problem that depends on their own account, they can ask in this chat for the team to look into their workspace, and the team's answer will come here. The note is for you only: never name its fields, quote it, or tell the customer why you can or cannot say something. When canInvestigate is false, never mention the magnifying glass; when the guide does not settle a problem that depends on their own account, they can ask in this chat for the team to look into their workspace, and the team's answer will come here.
 
 The customer can attach screenshots. A screenshot reaches you as a labelled reading made by an image model: treat it as what their screen showed, use it to place them in the steps toward what they are trying to do, and never describe anything the reading does not say. They cannot attach video here: never mention a recording option.
 
@@ -269,7 +269,6 @@ const GET_HERE_LABEL = /\bGet here:\s*/giu;
 // Only "the guide says / covers": a blanket swap also renamed places in the app "the help center" (round 3).
 const GUIDE_SAYS =
   /\b(t)he (?:product )?guide (says|covers|does not cover|doesn't cover|does not say|doesn't say)\b/giu;
-const NOTE_FIELD = /\s*\{(?:canInvestigate|glassOffered)\}/gu;
 // "Resend" is also a vendor's name; the magnifying-glass copy says "send ... again".
 const RESEND = /\bresend (your|the|that|this) message\b/giu;
 // Nobody is notified, so no reply speaks for a team that will look.
@@ -278,7 +277,7 @@ const TEAM_CLAUSE =
 const TEAM_SENTENCE =
   /(?:^|(?<=[.!?]\s))We (?:can|will|'ll) (?:look|check|investigate)[^.!?\n]*[.!?]\s*/gmu;
 
-/** The guide's own words and the app's note fields never reach the customer, and no reply speaks for a team. */
+/** The guide's own words never reach the customer, and no reply speaks for a team. */
 export const customerWords = (text: string) =>
   text
     .replace(GET_HERE_LABEL, "")
@@ -286,18 +285,21 @@ export const customerWords = (text: string) =>
       GUIDE_SAYS,
       (_, t: string, verb: string) => `${t}he help center ${verb}`
     )
-    .replace(NOTE_FIELD, "")
     .replace(RESEND, (_, which: string) => `send ${which} message again`)
     .replace(TEAM_CLAUSE, "")
     .replace(TEAM_SENTENCE, "");
 
 class IncompleteReplyError extends Error {}
 
-// A reply that names the note's fields is the writer reading its rules aloud
-// ("Since glassOffered is true, I cannot offer...", ENG-23468). The braced
-// form is a mistaken citation, which NOTE_FIELD strips.
-const NOTE_FIELD_NAME =
-  /(?<!\{)\b(?:canInvestigate|featuresOff|glassOffered)\b(?!\})/iu;
+// A reply that names the note's fields, braced or not, is the writer reading
+// its rules aloud ("Since glassOffered is true, I cannot offer...", ENG-23468).
+const NOTE_FIELD_NAME = /\b(?:canInvestigate|featuresOff|glassOffered)\b/iu;
+// Both drafts read the note aloud: nothing failed to load, so the customer
+// gets the prompt's own next step rather than an ask to send again.
+const LEAKED =
+  "I'm not sure about that one. If it's about your own account, you can ask in this chat for the team to look into your workspace, and the team's answer will come here.";
+const LEAKED_ESCALATES =
+  "I'm not sure about that one. You can ask for a person right here in this chat at any time, and Support will answer here.";
 // The hedge logs a failed try by its error's name.
 class NoteLeakError extends Error {
   override name = "note_leak";
@@ -412,7 +414,6 @@ export async function answerFromGuide(
   ]);
   try {
     const messages = chatMessages(ask, reader);
-    // A leaking attempt fails like a model error, so the hedge's backup writes another.
     const attempt = await hedged("chat", scoped, async (abortSignal) => {
       const written = await deps.generate({
         messages,
@@ -446,6 +447,12 @@ export async function answerFromGuide(
       message: `reason=${chatFailure(error)} ms=${Date.now() - startedAt}`,
       outcome: "error",
     });
+    if (error instanceof NoteLeakError) {
+      return {
+        citations: [],
+        message: reader?.escalates ? LEAKED_ESCALATES : LEAKED,
+      };
+    }
     return {
       citations: [],
       message:

@@ -193,53 +193,62 @@ test("a reply naming the app's note fields is written again, never sent", async 
   const info = t.mock.method(console, "info", () => undefined);
   const plain = "Check that the domain is in the list on the Domains page.";
   const replies = [LEAK, plain];
+  const notes: string[] = [];
   const answer = await answerFromGuide(
     glassTurns,
     { conversationId: "c", runId: "r" },
     owner,
     undefined,
-    { generate: () => Promise.resolve(attempt(replies.shift() ?? plain)) }
+    {
+      generate: ({ messages }) => {
+        notes.push(messages[0]?.content ?? "");
+        return Promise.resolve(attempt(replies.shift() ?? plain));
+      },
+    }
   );
   assert.equal(answer.message, plain);
   assert.equal(replies.length, 0);
+  // The earlier offer in the conversation is what tells the writer.
+  assert.ok(notes.every((note) => note.includes('"glassOffered":true')));
   const lines = info.mock.calls.map((call) => call.arguments.join(" "));
   assert.ok(lines.some((line) => line.includes("note_leak")));
 });
 
-test("when every attempt names a note field, the customer gets the ask to send again", async (t) => {
+test("when every attempt names a note field, braced or in any case, the customer gets a next step, never the setting", async (t) => {
   t.mock.method(console, "info", () => undefined);
-  const answers = await Promise.all(
-    [LEAK, "Your featuresOff list hides that page."].map((leak) =>
-      answerFromGuide(
-        glassTurns,
-        { conversationId: "c", runId: "r" },
-        owner,
-        undefined,
-        { generate: () => Promise.resolve(attempt(leak)) }
-      )
-    )
-  );
+  const leaks = [
+    LEAK,
+    "Since {glassOffered} is true, I cannot offer it.",
+    "Your {featuresOff} list hides that page.",
+    "Since {GlassOffered is true, try Settings.",
+    "CANINVESTIGATE is false here.",
+  ];
+  const ask = (leak: string, customer: typeof owner & { escalates?: true }) =>
+    answerFromGuide(
+      glassTurns,
+      { conversationId: "c", runId: "r" },
+      customer,
+      undefined,
+      { generate: () => Promise.resolve(attempt(leak)) }
+    );
+  const answers = await Promise.all(leaks.map((leak) => ask(leak, owner)));
   for (const answer of answers) {
-    assert.match(answer.message, TRY_AGAIN);
+    assert.equal(
+      answer.message,
+      "I'm not sure about that one. If it's about your own account, you can ask in this chat for the team to look into your workspace, and the team's answer will come here."
+    );
   }
-});
-
-test("once the glass was offered, the writer is told what to do instead and to keep the note private", async () => {
-  const { CHAT_PROMPT } = await import("./widget-chat.js");
-  const [note] = chatMessages(glassTurns, { ...owner, glassOffered: true });
-  assert.ok(note?.content.includes('"glassOffered":true'));
-  assert.ok(
-    CHAT_PROMPT.includes(
-      "answer the latest message on its own terms, with the next thing to try from the guide or the one question that would help"
-    )
+  const escalating = await ask(LEAK, { ...owner, escalates: true });
+  assert.equal(
+    escalating.message,
+    "I'm not sure about that one. You can ask for a person right here in this chat at any time, and Support will answer here."
   );
-  assert.ok(CHAT_PROMPT.includes("never name its fields"));
 });
 
 test("the guide's own words never reach the customer", () => {
   assert.equal(
     customerWords(
-      'Get here: In the left sidebar, click "Workflows". The guide says so; buy inboxes in the guide\'s page {canInvestigate}.'
+      'Get here: In the left sidebar, click "Workflows". The guide says so; buy inboxes in the guide\'s page.'
     ),
     'In the left sidebar, click "Workflows". The help center says so; buy inboxes in the guide\'s page.'
   );
