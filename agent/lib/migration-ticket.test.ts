@@ -39,6 +39,10 @@ const MIGRATION = "C0BQM9V6P47";
 const SANDBOX = "C0C6DM2MB39";
 const APP_PUBLISHING = "C0C8XP8HAFL";
 const UNMAPPED = "C0NOTMAPPED";
+const BY_IDENTIFIER_ONLY =
+  /by its identifier only, never its link, title or description/u;
+const APP_PUBLISHING_WORKSPACE =
+  /App Publishing Academy \(ca1c5b07-6ffc-4658-b317-584db40d53dc\)/u;
 const THREAD = "1789231558.984729";
 const AIA = QUESTIONS_ONLY_WORKSPACES[MIGRATION]?.id ?? "";
 const OTHER_ORG = "00000000-0000-4000-8000-000000000001";
@@ -446,6 +450,33 @@ describe("file_migration_ticket filing", () => {
     ]);
   });
 
+  it("files App Publishing's ticket in its own workspace and thread", async () => {
+    const appOrg = QUESTIONS_ONLY_WORKSPACES[APP_PUBLISHING]?.id ?? "";
+    const rec = recorder({ memberOf: { "rep@example.com": [appOrg] } });
+    const result = await fileMigrationTicket(
+      ctxFor(slackAuth(APP_PUBLISHING)),
+      complete,
+      rec.deps
+    );
+    assert.ok("identifier" in result);
+    const [input] = rec.created;
+    assert.equal(
+      input?.link.url,
+      "https://acquisityworkspace.slack.com/archives/C0C8XP8HAFL/p1789231558984729"
+    );
+    const description = String(input?.description);
+    assert.match(description, APP_PUBLISHING_WORKSPACE);
+    assert.doesNotMatch(description, PINNED_WORKSPACE_ID);
+    assert.ok(
+      description.endsWith(
+        migrationScopeBlock(
+          migrationTicketScope(slackAuth(APP_PUBLISHING)) ?? assert.fail(),
+          "rep@example.com"
+        )
+      )
+    );
+  });
+
   it("returns the thread's existing ticket instead of filing a second", async () => {
     const rec = recorder({
       existing: [
@@ -716,6 +747,7 @@ describe("file_migration_ticket related tickets", () => {
     );
     assert.ok("candidates" in result);
     assert.deepEqual(result.candidates, [candidate("ENG-15156")]);
+    assert.match(result.reason, BY_IDENTIFIER_ONLY);
     assert.equal(result.truncated, false);
     assert.equal(rec.created.length, 0);
   });
@@ -987,8 +1019,8 @@ describe("the real ticket write passes the questions-only gate", () => {
     }
   });
 });
-describe("eve offers file_migration_ticket only in a ticket-filing thread", () => {
-  it("admits the tool with stamped callbacks for the migration thread alone", {
+describe("eve offers file_migration_ticket only in a questions-only thread", () => {
+  it("admits the tool with stamped callbacks for questions-only threads alone", {
     skip: [COMPILED_MANIFEST_PATH, COMPILE_METADATA_PATH].every((path) =>
       existsSync(new URL(`../../${path}`, import.meta.url))
     )

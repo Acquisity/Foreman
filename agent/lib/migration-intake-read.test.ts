@@ -10,6 +10,7 @@ import { readAskFrom } from "./requester-reply.js";
 import { slackSessionAuth } from "./session-auth.js";
 
 const MIGRATION = "C0BQM9V6P47";
+const APP_PUBLISHING = "C0C8XP8HAFL";
 const UNMAPPED = "C0NOTMAPPED";
 
 const slackAuth = (channel: string): SessionAuthContext =>
@@ -49,6 +50,23 @@ describe("a filed ticket reaches Foreman's triage", () => {
       "ENG-20001",
       { accessToken: "token" },
       readsBack(filed)
+    );
+    assert.deepEqual(ask, {
+      requester: "rep@example.com",
+      supportScope: null,
+      triageIntake: true,
+    });
+  });
+
+  it("reads App Publishing's filed ticket as a triage ask too", async () => {
+    const appScope =
+      migrationTicketScope(slackAuth(APP_PUBLISHING)) ?? assert.fail();
+    const ask = await readAskFrom(
+      "ENG-20002",
+      { accessToken: "token" },
+      readsBack(
+        `#### What's wrong?\n\nRecharge failed.\n\n${migrationScopeBlock(appScope, "rep@example.com")}`
+      )
     );
     assert.deepEqual(ask, {
       requester: "rep@example.com",

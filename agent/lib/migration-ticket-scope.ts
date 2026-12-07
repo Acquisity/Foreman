@@ -20,7 +20,7 @@ export interface MigrationTicketScope {
 const THREAD_TS = /^\d{10}\.\d{6}$/u;
 const SLACK_USER = /^[UW][A-Z0-9]{2,30}$/u;
 
-/** The Slack workspace the AIA channels live in, as their permalinks show. */
+/** The Slack workspace the questions-only channels live in, as their permalinks show. */
 const SLACK_HOST = "acquisityworkspace.slack.com";
 
 const text = (value: unknown): string | undefined =>
