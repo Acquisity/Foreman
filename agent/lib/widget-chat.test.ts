@@ -4,7 +4,6 @@ import { simulateStreamingMiddleware, wrapLanguageModel } from "ai";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import {
   answerFromGuide,
-  CHAT_PROMPT,
   chatGuideEnabled,
   chatMessages,
   customerWords,
@@ -209,19 +208,24 @@ test("a reply naming the app's note fields is written again, never sent", async 
 
 test("when every attempt names a note field, the customer gets the ask to send again", async (t) => {
   t.mock.method(console, "info", () => undefined);
-  for (const leak of [LEAK, "Your featuresOff list hides that page."]) {
-    const answer = await answerFromGuide(
-      glassTurns,
-      { conversationId: "c", runId: "r" },
-      owner,
-      undefined,
-      { generate: () => Promise.resolve(attempt(leak)) }
-    );
+  const answers = await Promise.all(
+    [LEAK, "Your featuresOff list hides that page."].map((leak) =>
+      answerFromGuide(
+        glassTurns,
+        { conversationId: "c", runId: "r" },
+        owner,
+        undefined,
+        { generate: () => Promise.resolve(attempt(leak)) }
+      )
+    )
+  );
+  for (const answer of answers) {
     assert.match(answer.message, TRY_AGAIN);
   }
 });
 
-test("once the glass was offered, the writer is told what to do instead and to keep the note private", () => {
+test("once the glass was offered, the writer is told what to do instead and to keep the note private", async () => {
+  const { CHAT_PROMPT } = await import("./widget-chat.js");
   const [note] = chatMessages(glassTurns, { ...owner, glassOffered: true });
   assert.ok(note?.content.includes('"glassOffered":true'));
   assert.ok(

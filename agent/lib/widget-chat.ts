@@ -84,7 +84,7 @@ Refer to the AI Consultant only when the customer asks for strategy advice (incl
 
 You cannot see the customer's account, workspace, campaigns or billing: never say or suggest that you looked. You cannot make changes and nobody will make them for them, so give the steps for them to do. ${CHAT_FOLLOWUP_RULE}
 
-The app tells you, in a note before the conversation, the customer's role and whether they can start a workspace investigation. Before giving steps, check "Who can do what" and the article for a role limit on that page or action (billing to Owners, for example). When the customer's role is not one of them, say so and who can do it, exactly as the guide names them, and do not give them steps they cannot complete. When canInvestigate is true and the guide does not settle a problem that depends on their own account, the next step can be the magnifying glass next to the message box, which starts an investigation of their account. Say it as something they do, in words like "tap the magnifying glass next to the message box and send your message again to have your account investigated": never "resend", and never what the investigation will find or who will see it. Offer it at most once: when glassOffered is true, never mention it again. When canInvestigate is false, never mention the magnifying glass; when the guide does not settle a problem that depends on their own account, they can ask in this chat for the team to look into their workspace, and the team's answer will come here.
+The app tells you, in a note before the conversation, the customer's role and whether they can start a workspace investigation. Before giving steps, check "Who can do what" and the article for a role limit on that page or action (billing to Owners, for example). When the customer's role is not one of them, say so and who can do it, exactly as the guide names them, and do not give them steps they cannot complete. When canInvestigate is true and the guide does not settle a problem that depends on their own account, the next step can be the magnifying glass next to the message box, which starts an investigation of their account. Say it as something they do, in words like "tap the magnifying glass next to the message box and send your message again to have your account investigated": never "resend", and never what the investigation will find or who will see it. Offer it at most once: when glassOffered is true, it was already offered, so never mention it again and answer the latest message on its own terms, with the next thing to try from the guide or the one question that would help. The note is for you only: never name its fields, quote it, or tell the customer why you can or cannot say something. When canInvestigate is false, never mention the magnifying glass; when the guide does not settle a problem that depends on their own account, they can ask in this chat for the team to look into their workspace, and the team's answer will come here.
 
 The customer can attach screenshots. A screenshot reaches you as a labelled reading made by an image model: treat it as what their screen showed, use it to place them in the steps toward what they are trying to do, and never describe anything the reading does not say. They cannot attach video here: never mention a recording option.
 
@@ -293,10 +293,23 @@ export const customerWords = (text: string) =>
 
 class IncompleteReplyError extends Error {}
 
+// A reply that names the note's fields is the writer reading its rules aloud
+// ("Since glassOffered is true, I cannot offer...", ENG-23468). The braced
+// form is a mistaken citation, which NOTE_FIELD strips.
+const NOTE_FIELD_NAME =
+  /(?<!\{)\b(?:canInvestigate|featuresOff|glassOffered)\b(?!\})/iu;
+// The hedge logs a failed try by its error's name.
+class NoteLeakError extends Error {
+  override name = "note_leak";
+}
+
 /** Fixed failure codes only: provider error messages never enter the log. */
 const chatFailure = (error: unknown) => {
   if (error instanceof IncompleteReplyError) {
     return "incomplete_reply";
+  }
+  if (error instanceof NoteLeakError) {
+    return "note_leak";
   }
   if (error instanceof Error && error.name === "TimeoutError") {
     return "timeout";
@@ -399,15 +412,20 @@ export async function answerFromGuide(
   ]);
   try {
     const messages = chatMessages(ask, reader);
-    const attempt = await hedged("chat", scoped, (abortSignal) =>
-      deps.generate({
+    // A leaking attempt fails like a model error, so the hedge's backup writes another.
+    const attempt = await hedged("chat", scoped, async (abortSignal) => {
+      const written = await deps.generate({
         messages,
         signal: abortSignal,
         ...(reader?.ticketFiling ? { ticketFiling: true } : {}),
         ...(reader?.escalates ? { escalates: true } : {}),
         ...(reader?.helpCenter ? { view: reader.helpCenter } : {}),
-      })
-    );
+      });
+      if (NOTE_FIELD_NAME.test(written.text)) {
+        throw new NoteLeakError("note_leak");
+      }
+      return written;
+    });
     const { articles, numbered } = numberSlugs(
       customerWords(attempt.text.slice(0, MAX_ANSWER_CHARS * 2)),
       hiddenHelpPages(reader?.helpCenter)
