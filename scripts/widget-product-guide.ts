@@ -100,11 +100,14 @@ const MODEL = "anthropic/claude-sonnet-5.5";
  * Gemini Flash it invented limits, such as clients not seeing Meetings or a
  * "Record manual payment" button (ENG-20629). With thinking on, the full-guide
  * summary spent all 16,000 output tokens reasoning and never answered
- * (ENG-20607). With it off, the full guide took 6,700 tokens and 37s.
+ * (ENG-20607). With it off, the full guide took 6,700 tokens and 37s. Sonnet
+ * 5.5 turns thinking off with "between_tools"; it rejects "disabled".
  */
 const LIMITS_MODEL = MODEL;
 const LIMITS_MAX_TOKENS = 16_000;
-const NO_THINKING = { anthropic: { thinking: { type: "disabled" } } } as const;
+const NO_THINKING = {
+  anthropic: { thinking: { type: "between_tools" } },
+} as const;
 const DOCS = "apps/web/content/docs";
 const CATALOG = "apps/web/lib/sidebar/catalog.ts";
 const FEATURES = "apps/web/lib/features.ts";
