@@ -52,6 +52,17 @@ test("dropping any one row note is refused, the Built by agent filter included",
   }
 });
 
+test("the Built by agent filter described in the article's words isn't the row note", () => {
+  const section = [
+    HEAD,
+    '- Filter "Built by agent": shows only the campaigns the AI agent built for you.',
+    "- Row notes:",
+    ...NOTES.filter((note) => note !== NOTES[3]),
+  ].join("\n");
+  assert.notDeepEqual(sectionProblems(CAMPAIGNS, section), []);
+  assert.deepEqual(sectionProblems(CAMPAIGNS, `${section}\n${NOTES[3]}`), []);
+});
+
 test("a note kept without its meaning is refused", () => {
   for (const [full, bare] of [
     [NOTES[1], '- "about 12 days left" or "Out of leads today".'],
@@ -68,6 +79,7 @@ test("the meanings Foreman guessed in chats are refused", () => {
   for (const wrong of [
     "- The second label is the daily free preview limit.",
     "- In the second mode, you write your own emails.",
+    '- "Out of leads today": the leads run out when you reach the daily limit.',
     '- "Out of leads today": the daily free preview limit; leads last until tomorrow.',
     '- "Manual": you write your own emails; "Auto-pilot": the AI agent acts by itself.',
   ]) {

@@ -540,7 +540,8 @@ const ROW_NOTES = [
       IN_CLAUSE("Built by agent") +
       IN_CLAUSE(
         String.raw`(?:\b(?:agent|it) built\b|\bbuilt by the (?:AI )?agent\b)`
-      ),
+      ) +
+      String.raw`(?![^.;\n]*(?:\b[Ff]ilters?\b|\bshows? only\b))`,
     "mu"
   ),
   /Waiting on your approval/u,
@@ -548,10 +549,17 @@ const ROW_NOTES = [
 
 /**
  * The meanings Foreman guessed in support chats (ENG-23467). The Campaigns page
- * mentions neither, so they are refused anywhere in its section.
+ * mentions neither preview limits nor writing your own emails, so those are
+ * refused anywhere in its section.
  */
 const ROW_NOTE_MISREAD = [
   /\bpreview limit\b|\bdaily (?:free )?preview\b/iu,
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE("Out of leads today") +
+      IN_CLAUSE(String.raw`\bdaily limit\b`),
+    "imu"
+  ),
   /\bwrit(?:e|ing) (?:your|their) own emails?\b/iu,
 ];
 
