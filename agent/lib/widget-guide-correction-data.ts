@@ -878,7 +878,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   },
   {
     keepWords: 70,
-    note: 'A past version dropped the list of short notes a campaign row can show, so customers asking what one means got a guess (ENG-23467). Keep every note with its meaning, as the article gives it: "Last reply 2 hours ago" is when the latest reply came in; "about 12 days left" or "Out of leads today" shows, on an active campaign, roughly how long its leads will last, so "Out of leads today" means its leads run out today; "Auto-pilot" or "Manual" shows, on an active campaign, whether the AI agent acts by itself; "Built by agent" means the AI agent built the campaign, and names the campaign it copied if it copied one; "Waiting on your approval" means the AI agent wants you to approve something.',
+    note: 'A past version dropped the list of short notes a campaign row can show, so customers asking what one means got a guess. Keep every note with its meaning, as the article gives it: "Last reply 2 hours ago" is when the latest reply came in; "about 12 days left" or "Out of leads today" shows, on an active campaign, roughly how long its leads will last, so "Out of leads today" means its leads run out today; "Auto-pilot" or "Manual" shows, on an active campaign, whether the AI agent acts by itself; "Built by agent" means the AI agent built the campaign, and names the campaign it copied if it copied one; "Waiting on your approval" means the AI agent wants you to approve something.',
     require: [
       /Last reply/u,
       /days left/u,
