@@ -245,6 +245,43 @@ test("when every attempt names a note field, braced or in any case, the customer
   );
 });
 
+test("after an offer, the model itself receives the next-step rule and the note saying the glass was offered", async () => {
+  const inner = new MockLanguageModelV4({
+    doGenerate: {
+      content: [{ text: "Check the Domains page.", type: "text" }],
+      finishReason: { raw: "stop", unified: "stop" },
+      usage: {
+        inputTokens: { cacheRead: 0, cacheWrite: 0, noCache: 1, total: 1 },
+        outputTokens: { reasoning: 0, text: 5, total: 5 },
+      },
+      warnings: [],
+    },
+  });
+  const model = wrapLanguageModel({
+    middleware: simulateStreamingMiddleware(),
+    model: inner,
+  });
+  const answer = await answerFromGuide(
+    glassTurns,
+    { conversationId: "c", runId: "r" },
+    owner,
+    undefined,
+    { generate: (input) => defaultChatDeps.generate(input, model) }
+  );
+  assert.equal(answer.message, "Check the Domains page.");
+  const system = (inner.doGenerateCalls[0]?.prompt ?? [])
+    .filter((message) => message.role === "system")
+    .map((message) => message.content)
+    .join("\n");
+  assert.ok(
+    system.includes(
+      "when glassOffered is true, it was already offered, so never mention it again; answer the latest message with the next thing to try from the guide"
+    )
+  );
+  assert.ok(system.includes("The note is for you only: never name its fields"));
+  assert.ok(system.includes('"glassOffered":true'));
+});
+
 test("a leak and a model failure give the next step in either order, and a filing turn only the answer", async (t) => {
   t.mock.method(console, "info", () => undefined);
   const next =
