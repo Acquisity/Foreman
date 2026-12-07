@@ -38,6 +38,7 @@ import { QUESTIONS_ONLY_WORKSPACES } from "./slack-intake.js";
 const MIGRATION = "C0BQM9V6P47";
 const SANDBOX = "C0C6DM2MB39";
 const APP_PUBLISHING = "C0C8XP8HAFL";
+const UNMAPPED = "C0NOTMAPPED";
 const THREAD = "1789231558.984729";
 const AIA = QUESTIONS_ONLY_WORKSPACES[MIGRATION]?.id ?? "";
 const OTHER_ORG = "00000000-0000-4000-8000-000000000001";
@@ -823,11 +824,11 @@ describe("file_migration_ticket related tickets", () => {
 });
 
 describe("file_migration_ticket channel gating", () => {
-  it("is scoped to the migration channel and its sandbox only", () => {
+  it("is scoped to the questions-only channels only", () => {
     assert.ok(migrationTicketScope(slackAuth(MIGRATION)));
     assert.ok(migrationTicketScope(slackAuth(SANDBOX)));
-    // App Publishing stays questions-only with no ticket filing.
-    assert.equal(migrationTicketScope(slackAuth(APP_PUBLISHING)), null);
+    assert.ok(migrationTicketScope(slackAuth(APP_PUBLISHING)));
+    assert.equal(migrationTicketScope(slackAuth(UNMAPPED)), null);
     const ordinary = slackSessionAuth(
       {
         attributes: { channel_id: MIGRATION, thread_ts: THREAD, user_id: "U1" },
@@ -859,12 +860,12 @@ describe("file_migration_ticket channel gating", () => {
       );
       assert.ok("error" in result);
     }
-    const appPublishing = await fileMigrationTicket(
-      ctxFor(slackAuth(APP_PUBLISHING)),
+    const unmapped = await fileMigrationTicket(
+      ctxFor(slackAuth(UNMAPPED)),
       complete,
       rec.deps
     );
-    assert.ok("error" in appPublishing);
+    assert.ok("error" in unmapped);
     assert.equal(rec.created.length, 0);
   });
 
@@ -920,7 +921,7 @@ describe("file_migration_ticket channel gating", () => {
       (error: unknown) =>
         error instanceof ExecutorError && error.code === "questions_only"
     );
-    // App Publishing's questions-only session cannot file at all.
+    // App Publishing files only its thread's ticket: no other Linear write.
     await assert.rejects(
       invokeProvider(
         ctxFor(slackAuth(APP_PUBLISHING)),
@@ -1015,7 +1016,9 @@ describe("eve offers file_migration_ticket only in a ticket-filing thread", () =
     assert.deepEqual(await offered(slackAuth(SANDBOX), "sandbox"), [
       "file_migration_ticket",
     ]);
-    assert.deepEqual(await offered(slackAuth(APP_PUBLISHING), "app"), []);
+    assert.deepEqual(await offered(slackAuth(APP_PUBLISHING), "app"), [
+      "file_migration_ticket",
+    ]);
   });
 });
 

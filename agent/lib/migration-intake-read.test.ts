@@ -10,7 +10,7 @@ import { readAskFrom } from "./requester-reply.js";
 import { slackSessionAuth } from "./session-auth.js";
 
 const MIGRATION = "C0BQM9V6P47";
-const APP_PUBLISHING = "C0C8XP8HAFL";
+const UNMAPPED = "C0NOTMAPPED";
 
 const slackAuth = (channel: string): SessionAuthContext =>
   slackSessionAuth(
@@ -69,7 +69,7 @@ describe("a filed ticket reaches Foreman's triage", () => {
       triageIntake: false,
     });
     assert.equal(
-      migrationFiledReport(filed.replace(MIGRATION, APP_PUBLISHING)),
+      migrationFiledReport(filed.replace(MIGRATION, UNMAPPED)),
       null
     );
   });

@@ -124,7 +124,7 @@ describe("questions-only channel", () => {
     const appPublishing = slackIntakeContext(APP_PUBLISHING);
     assert.match(appPublishing, APP_PUBLISHING_ID);
     assert.match(appPublishing, APP_PUBLISHING_NAME);
-    assert.match(appPublishing, NO_LINEAR_WORK);
+    assert.match(appPublishing, ONLY_TICKET_WRITE);
     assert.doesNotMatch(appPublishing, WORKSPACE_ID);
     assert.doesNotMatch(appPublishing, WORKSPACE_NAME);
     const migration = slackIntakeContext(MIGRATION);
@@ -139,12 +139,16 @@ describe("questions-only channel", () => {
       const context = slackIntakeContext(channel);
       assert.match(context, WORKSPACE_ID);
       assert.match(context, WORKSPACE_NAME);
+    }
+    for (const channel of [MIGRATION, SANDBOX, APP_PUBLISHING]) {
+      const context = slackIntakeContext(channel);
       assert.match(context, ONLY_TICKET_WRITE);
       assert.match(context, TEXT_IS_NOT_IDENTITY);
       assert.match(context, KEEP_IT_QUICK);
       assert.match(context, CRM_FIRST);
       assert.match(context, CODE_OVER_HELP_CENTER);
-      // The form is gone for this channel: Foreman files the ticket itself.
+      // /acquisityasks works only in our own Slack, never in a shared
+      // channel: Foreman files the ticket itself (ENG-23469).
       assert.doesNotMatch(context, FORM_COMMAND);
       assert.doesNotMatch(context, NO_LINEAR_WORK);
       assert.doesNotMatch(context, INTAKE_LINEAR_WRITES);
@@ -171,17 +175,17 @@ describe("questions-only channel", () => {
     }
   });
 
-  it("keeps App Publishing questions-only, with its form and no ticket filing", () => {
+  it("files App Publishing's reports itself and never points to /acquisityasks", () => {
     const context = slackIntakeContext(APP_PUBLISHING);
-    assert.match(context, NO_LINEAR_WORK);
-    assert.match(context, FORM_COMMAND);
-    assert.doesNotMatch(context, ONLY_TICKET_WRITE);
-    assert.equal(
-      QUESTIONS_ONLY_WORKSPACES[APP_PUBLISHING]?.filesTickets,
-      undefined
+    for (const outcome of FIVE_OUTCOMES) {
+      assert.match(context, outcome);
+    }
+    assert.doesNotMatch(context, FORM_COMMAND);
+    assert.doesNotMatch(QUESTIONS_ONLY_REASON, FORM_COMMAND);
+    assert.doesNotMatch(
+      slackRequesterContext({ status: "unknown" }),
+      FORM_COMMAND
     );
-    assert.equal(QUESTIONS_ONLY_WORKSPACES[MIGRATION]?.filesTickets, true);
-    assert.equal(QUESTIONS_ONLY_WORKSPACES[SANDBOX]?.filesTickets, true);
   });
 
   it("stamps the session questions-only and intake-only", () => {
