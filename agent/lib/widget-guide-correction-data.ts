@@ -513,6 +513,56 @@ const DELETE_CANCELS_PLAN = new RegExp(
   "imu"
 );
 
+/**
+ * The campaign row notes the Campaigns page lists, each with its meaning in the
+ * same clause, so "Built by agent" as a filter doesn't count as the row note.
+ */
+const ROW_NOTES = [
+  /Last reply/u,
+  /days left/u,
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE("Out of leads today") +
+      IN_CLAUSE(String.raw`\b(?:last|runs? out)\b`),
+    "mu"
+  ),
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE("Auto-pilot") +
+      IN_CLAUSE(String.raw`\bManual\b`) +
+      IN_CLAUSE(
+        String.raw`(?:\b(?:by|on) (?:itself|its own)\b|\b(?:automatically|autonomously)\b)`
+      ),
+    "mu"
+  ),
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE("Built by agent") +
+      IN_CLAUSE(
+        String.raw`(?:\b(?:agent|it) built\b|\bbuilt by the (?:AI )?agent\b)`
+      ) +
+      String.raw`(?![^.;\n]*(?:\b[Ff]ilters?\b|\bshows? only\b))`,
+    "mu"
+  ),
+  /Waiting on your approval/u,
+];
+
+/**
+ * The meanings Foreman guessed in support chats (ENG-23467). The Campaigns page
+ * mentions neither preview limits nor writing your own emails, so those are
+ * refused anywhere in its section.
+ */
+const ROW_NOTE_MISREAD = [
+  /\bpreview limit\b|\bdaily (?:free )?preview\b/iu,
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE("Out of leads today") +
+      IN_CLAUSE(String.raw`\bdaily limit\b`),
+    "imu"
+  ),
+  /\bwrit(?:e|ing) (?:your|their) own emails?\b/iu,
+];
+
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   {
     note: `${CREDITS_NOTE} Domains are $18/year only when pre-warmed, so keep "Pre-warmed" on that price.`,
@@ -875,5 +925,12 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     note: '"Check DNS" is in the "…" menu at the top of the inbox\'s own page (open it from the row\'s "…" > "Open details"). The row\'s "…" menu doesn\'t have it. Say "at the top of the inbox page" wherever you give "Check DNS".',
     reject: CHECK_DNS_IN_ROW_MENU,
     slugs: ["cold-email-agent/email-accounts/domain-provisioning"],
+  },
+  {
+    keepWords: 70,
+    note: "A past version dropped the article's list of short notes a campaign row can show, so customers asking what one means got a guess. Keep every note in that list, each with its label and the meaning the article gives it, one line per note.",
+    reject: ROW_NOTE_MISREAD,
+    require: ROW_NOTES,
+    slugs: ["cold-email-agent/campaigns"],
   },
 ];
