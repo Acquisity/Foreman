@@ -294,12 +294,20 @@ class IncompleteReplyError extends Error {}
 // A reply that names the note's fields, braced or not, is the writer reading
 // its rules aloud ("Since glassOffered is true, I cannot offer...", ENG-23468).
 const NOTE_FIELD_NAME = /\b(?:canInvestigate|featuresOff|glassOffered)\b/iu;
-// Both drafts read the note aloud: nothing failed to load, so the customer
-// gets the prompt's own next step rather than an ask to send again.
+// A draft read the note aloud and none was usable: nothing failed to load, so
+// the customer gets the prompt's own next step rather than an ask to send
+// again. A filing turn's caller already appends where the team's answer comes.
+const LEAKED_FILING = "I'm not sure about that one.";
 const LEAKED =
   "I'm not sure about that one. If it's about your own account, you can ask in this chat for the team to look into your workspace, and the team's answer will come here.";
 const LEAKED_ESCALATES =
   "I'm not sure about that one. You can ask for a person right here in this chat at any time, and Support will answer here.";
+const leakedReply = (reader: KbCustomer | undefined) => {
+  if (reader?.ticketFiling) {
+    return LEAKED_FILING;
+  }
+  return reader?.escalates ? LEAKED_ESCALATES : LEAKED;
+};
 // The hedge logs a failed try by its error's name.
 class NoteLeakError extends Error {
   override name = "note_leak";
@@ -412,6 +420,7 @@ export async function answerFromGuide(
     AbortSignal.timeout(CHAT_TIMEOUT_MS),
     ...(signal ? [signal] : []),
   ]);
+  let leaked = false;
   try {
     const messages = chatMessages(ask, reader);
     const attempt = await hedged("chat", scoped, async (abortSignal) => {
@@ -423,6 +432,7 @@ export async function answerFromGuide(
         ...(reader?.helpCenter ? { view: reader.helpCenter } : {}),
       });
       if (NOTE_FIELD_NAME.test(written.text)) {
+        leaked = true;
         throw new NoteLeakError("note_leak");
       }
       return written;
@@ -447,11 +457,8 @@ export async function answerFromGuide(
       message: `reason=${chatFailure(error)} ms=${Date.now() - startedAt}`,
       outcome: "error",
     });
-    if (error instanceof NoteLeakError) {
-      return {
-        citations: [],
-        message: reader?.escalates ? LEAKED_ESCALATES : LEAKED,
-      };
+    if (leaked) {
+      return { citations: [], message: leakedReply(reader) };
     }
     return {
       citations: [],

@@ -245,6 +245,37 @@ test("when every attempt names a note field, braced or in any case, the customer
   );
 });
 
+test("a leak and a model failure give the next step in either order, and a filing turn only the answer", async (t) => {
+  t.mock.method(console, "info", () => undefined);
+  const next =
+    "I'm not sure about that one. If it's about your own account, you can ask in this chat for the team to look into your workspace, and the team's answer will come here.";
+  const run = (
+    tries: (() => Promise<ReturnType<typeof attempt>>)[],
+    customer: typeof owner & { ticketFiling?: true } = owner
+  ) =>
+    answerFromGuide(
+      glassTurns,
+      { conversationId: "c", runId: "r" },
+      customer,
+      undefined,
+      {
+        generate: () =>
+          (tries.shift() ?? (() => Promise.reject(new Error("down"))))(),
+      }
+    );
+  const leak = () => Promise.resolve(attempt(LEAK));
+  const down = () => Promise.reject(new Error("down"));
+  const answers = await Promise.all([
+    run([leak, down]),
+    run([down, leak]),
+    run([leak, leak], { ...owner, ticketFiling: true }),
+  ]);
+  assert.deepEqual(
+    answers.map((answer) => answer.message),
+    [next, next, "I'm not sure about that one."]
+  );
+});
+
 test("the guide's own words never reach the customer", () => {
   assert.equal(
     customerWords(
