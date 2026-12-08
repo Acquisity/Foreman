@@ -1071,6 +1071,10 @@ test("triage carries worked examples for its hardest calls", () => {
   assert.ok(feature.includes("the ticket stays open for Fixy's feature sweep"));
   assert.ok(feature.includes("**Not:** `Duplicate` of ENG-15932"));
   const howTo = examples.slice(examples.indexOf("### A how-to that closes"));
-  assert.ok(howTo.includes("`route_ticket` closes it Canceled;"));
+  assert.ok(
+    howTo.includes(
+      '`route_ticket` closes it Canceled with `helpTopic: { area: "account", question: "how to add a teammate" }`'
+    )
+  );
   assert.equal(howTo.includes("Needs grouping"), false);
 });
