@@ -76,12 +76,25 @@ export const FEATURE_LOGGED =
 const FEATURE_WORDS = 4000;
 const FEATURE_CONTEXT = 6000;
 
+const FEATURE_WHY =
+  "The customer asked for something Acquisity does not do yet: a feature request for the product team, not a fault to fix.";
+
+/** A feature request's Done when: it waits for the grouping sweep and a product decision, not a fix. */
+export const FEATURE_DONE_WHEN = [
+  "The request is grouped with others like it for the product team",
+  "The product team decides whether to build it",
+];
+
+/** The Support report's heading over the customer's own words, which a repeat ask is matched on. */
+export const CUSTOMER_ASK_HEADING = "## Customer's ask";
+
 export async function fileFeatureRequest(
   scope: WidgetContext,
   ask: { latest: string; turns?: Turns },
   runId: string,
   signal: AbortSignal,
-  file: WidgetDependencies["fileTicket"]
+  file: WidgetDependencies["fileTicket"],
+  draft: typeof draftHandoffTicket = draftHandoffTicket
 ): Promise<boolean> {
   if (!file) {
     return false;
@@ -94,6 +107,7 @@ export async function fileFeatureRequest(
   // "Please add that" names the feature only with the turns the router read
   // before it, kept to the newest that fit beside the ask.
   const earlier: string[] = [];
+  const history: NonNullable<Turns> = [];
   let room = FEATURE_CONTEXT;
   for (const turn of [...(ask.turns ?? [])].reverse()) {
     const line = `- ${turn.role === "customer" ? "Customer" : "Support"}: ${turn.text.trim().replace(/\s+/gu, " ")}`;
@@ -102,34 +116,50 @@ export async function fileFeatureRequest(
     }
     room -= line.length + 1;
     earlier.unshift(line);
+    history.unshift(turn);
   }
-  const context = earlier.length
-    ? `\n\nEarlier in the chat:\n${earlier.join("\n")}`
-    : "";
-  const filed = await file(
-    scope,
-    {
-      body: `The customer asked for something Acquisity does not do yet:\n\n${quoted}${context}`,
-      entry: "handoff",
-      feature: true,
-      report: [
-        "## Customer's ask",
-        quoted,
-        ...(earlier.length
-          ? ["## Earlier in the chat", earlier.join("\n")]
-          : []),
-      ],
-      summary: words,
-      title: words.replace(/\s+/gu, " ").slice(0, 120),
-    },
-    signal,
-    runId
-  ).catch((error: unknown) => {
-    if (signal.aborted) {
-      throw error;
-    }
-    return null;
-  });
+  // The guide's title and body (ENG-23747), from the same drafting call as
+  // every other widget ticket; a failed draft is titled from the customer's
+  // own words, as before.
+  const facts: HandoffFacts = {
+    ...(history.length ? { history } : {}),
+    latest: words,
+    why: FEATURE_WHY,
+  };
+  const filed = await draft(facts, signal)
+    .then((drafted) =>
+      file(
+        scope,
+        {
+          body: handoffTicketBody(
+            drafted,
+            facts,
+            scope,
+            new Date(),
+            FEATURE_DONE_WHEN
+          ),
+          entry: "handoff",
+          feature: true,
+          report: [
+            CUSTOMER_ASK_HEADING,
+            quoted,
+            ...(earlier.length
+              ? ["## Earlier in the chat", earlier.join("\n")]
+              : []),
+          ],
+          summary: words,
+          title: drafted.title.slice(0, 160),
+        },
+        signal,
+        runId
+      )
+    )
+    .catch((error: unknown) => {
+      if (signal.aborted) {
+        throw error;
+      }
+      return null;
+    });
   return Boolean(filed && "identifier" in filed && !("error" in filed));
 }
 
@@ -599,13 +629,19 @@ export async function fileInvestigatorTicket(
     latest:
       turns?.question ?? "(The customer's latest message could not be read.)",
     why: input.featureRequest
-      ? "The customer asked for something Acquisity does not do yet: a feature request for the product team, not a fault to fix."
+      ? FEATURE_WHY
       : "Foreman's investigation found something the team needs to act on.",
   };
   const draft = await deps.draft(facts, ctx.abortSignal);
   return await deps.file(ctx, {
     ...feature,
-    body: handoffTicketBody(draft, facts, scope, new Date()),
+    body: handoffTicketBody(
+      draft,
+      facts,
+      scope,
+      new Date(),
+      input.featureRequest ? FEATURE_DONE_WHEN : undefined
+    ),
     entry: "tool",
     report: handoffReport(facts),
     summary: `${input.title}\n\n${input.summary}`,

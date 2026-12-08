@@ -65,6 +65,8 @@ const filing = () => {
     overrides: {
       draft: () =>
         Promise.resolve({
+          example:
+            "The chat told me to open a Billing tab in Settings, but there isn't one.",
           open: "Check why the reply named a tab that does not exist.",
           title: "Foreman sent the customer to a Billing tab that isn't there",
           told: "Foreman said to open the Billing tab in Settings.",
@@ -199,6 +201,7 @@ test("widget_file_ticket drafts the ticket from the investigator's findings and 
       draft: (facts) => {
         drafted.push(facts);
         return Promise.resolve({
+          example: "My inbox stopped syncing and I can't send.",
           open: "Find why the inbox sync is refused.",
           title: "Customer's inbox stopped syncing",
           told: "Foreman said the team will look at it.",

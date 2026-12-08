@@ -215,7 +215,10 @@ export async function receiveProblemReport(
     .file(
       scope,
       {
-        body: handoffTicketBody(draft, facts, scope, deps.now()),
+        body: handoffTicketBody(draft, facts, scope, deps.now(), [
+          "The reply the customer reported is checked against the product",
+          "If it was wrong, what Foreman says next time is fixed",
+        ]),
         entry: "problem",
         feedback: {
           ...(input.earlier_ticket ? { earlier: input.earlier_ticket } : {}),

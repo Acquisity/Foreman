@@ -559,6 +559,39 @@ test("the same ask joins the chat's feature report without reopening it; a diffe
   assert.deepEqual(other.seen.created, ["feature"]);
 });
 
+test("a repeat ask whose drafted title is worded differently still joins the report that quotes the same words (ENG-23747)", async (t) => {
+  t.mock.method(globalThis, "fetch", () =>
+    Promise.reject(new Error("unexpected transport"))
+  );
+  const sms = "Can it text me when a lead replies?";
+  const quoted = {
+    ...featureTicket("ENG-22", "Text me when a lead replies"),
+    ask: sms,
+  };
+  const repeat = featureDeps([quoted]);
+  const again = await fileTicketFor(
+    scope,
+    {
+      ...featureAsk(sms),
+      title: "Let me get a text alert when a lead replies",
+    },
+    new AbortController().signal,
+    RUN,
+    repeat.deps
+  );
+  assert.equal("identifier" in again && again.identifier, "ENG-22");
+  assert.deepEqual(repeat.seen.created, []);
+  const other = featureDeps([quoted]);
+  await fileTicketFor(
+    scope,
+    { ...featureAsk("Please add a Zapier export"), title: "Export to Zapier" },
+    new AbortController().signal,
+    RUN,
+    other.deps
+  );
+  assert.deepEqual(other.seen.created, ["feature"]);
+});
+
 test("a shipped feature report is finished, so the ask files anew; one Canceled but still waiting to be grouped is joined", async (t) => {
   t.mock.method(globalThis, "fetch", () =>
     Promise.reject(new Error("unexpected transport"))
