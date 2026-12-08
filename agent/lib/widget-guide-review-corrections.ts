@@ -34,17 +34,6 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: ["crm/merging-records"],
   },
   {
-    note: 'For deals, pick one pipeline after uploading if every deal goes in the same one, or add "Pipeline" and "Stage" columns to the file. Any pipeline or stage the CRM doesn\'t have yet is created, so check the spelling first.',
-    require: [/\bPipeline"?\s+and\s+"?Stage\b/u],
-    slugs: ["crm/importing"],
-  },
-  {
-    note: 'An "iMessage line" is only in the full phone bundle: say so wherever you say owners and admins can request one, in the section and the role summary.',
-    rejectSummary: [/^(?![^\n]*\bbundle\b)[^\n]*\biMessage line\b/iu],
-    require: [/\bfull (?:phone )?bundle\b/iu],
-    slugs: ["crm/phone-numbers"],
-  },
-  {
     note: 'Clients get no AI tools by default, but on a white-label portal the partner can turn on the Cold Email Agent and AI SDR for clients. Say that exception on the "Client" line.',
     require: [/\bwhite-label\b/iu],
     slugs: ["workspace-settings/members"],

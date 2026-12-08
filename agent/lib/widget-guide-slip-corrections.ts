@@ -149,13 +149,20 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["cold-email-agent/faq/lead-search/can-i-search-by-city-or-state"],
   },
   {
-    note: 'A deal import adds any pipeline or stage in the file\'s "Pipeline" and "Stage" columns that the CRM doesn\'t have yet, so a misspelling ("Proposall") adds a second stage next to "Proposal": say to check the spelling first. Capitals and spaces at either end don\'t matter.',
-    require: [/\b(?:spelling|misspel|typo)/iu],
+    note: 'For deals, pick one pipeline after uploading if every deal goes in the same one, or add "Pipeline" and "Stage" columns to the file. A deal import adds any pipeline or stage in the file\'s "Pipeline" and "Stage" columns that the CRM doesn\'t have yet, so a misspelling ("Proposall") adds a second stage next to "Proposal": say to check the spelling first. Capitals and spaces at either end don\'t matter.',
+    require: [
+      /\b(?:spelling|misspel|typo)/iu,
+      /\bPipeline"?\s+and\s+"?Stage\b/u,
+    ],
     slugs: ["crm/importing"],
   },
   {
-    note: "A number's daily limit on new people is the smaller of the workspace limit (50 a day unless changed, at most 75) and the number's warm-up limit (20, 35 and 50 in its first three weeks). Only buying a new number is US only: outside the US a spare number is reused when there is one. Never say automatic numbers are US only.",
-    rejectSummary: [AUTOMATIC_NUMBERS_US_ONLY],
+    note: "A number's daily limit on new people is the smaller of the workspace limit (50 a day unless changed, at most 75) and the number's warm-up limit (20, 35 and 50 in its first three weeks). Only buying a new number is US only: outside the US a spare number is reused when there is one. Never say automatic numbers are US only. An \"iMessage line\" is only in the full phone bundle: say so wherever you say owners and admins can request one, in the section and the role summary.",
+    rejectSummary: [
+      AUTOMATIC_NUMBERS_US_ONLY,
+      /^(?![^\n]*\bbundle\b)[^\n]*\biMessage line\b/iu,
+    ],
+    require: [/\bfull (?:phone )?bundle\b/iu],
     slugs: ["crm/phone-numbers"],
   },
 ];
