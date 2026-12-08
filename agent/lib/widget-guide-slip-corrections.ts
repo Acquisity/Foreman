@@ -92,7 +92,7 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   {
     note: "Only the person who started a chat can rename or delete it; that needs no confirmation. Confirming is about a change the agent asks to make: only the person who asked for it confirms it. Keep the two rules on separate lines.",
     rejectSummary: [
-      /\b(?:renam|delet)[^\n]*?(?<!\b(?:no|not|without)\s)\bconfirm(?!ation)|(?<!\b(?:no|not|without)\s)\bconfirm(?!ation)[^\n]*\b(?:renam|delet)/iu,
+      /\b(?:renam|delet)[^\n]*?(?<!\b(?:no|not|without)\s)\bconfirm|(?<!\b(?:no|not|without)\s)\bconfirm[^\n]*\b(?:renam|delet)/iu,
     ],
     slugs: ["ai-consultant/acquisity-agent/chats"],
   },
