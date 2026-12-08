@@ -12,8 +12,7 @@ const FIXY_LABEL = "fixy";
 const TYPE_LABEL = "Chore";
 /** The Fixy McFixerson project, where the skill sync's review ticket goes. */
 const FIXY_PROJECT_ID = "741cd7c6-4152-4d57-afb3-76a07fc023cc";
-/** Linear's Medium. */
-const PRIORITY = 3;
+const MEDIUM_PRIORITY = 3;
 const PR_URL =
   /^https:\/\/github\.com\/Acquisity\/Foreman\/pull\/(?<number>\d{1,7})$/u;
 
@@ -168,7 +167,7 @@ export const fileOrReuseTicket = async (
         assigneeId: found.users.nodes[0]?.id,
         description: ticketDescription(kind, url),
         labelIds: [label(TYPE_LABEL)].filter(Boolean),
-        priority: PRIORITY,
+        priority: MEDIUM_PRIORITY,
         projectId: GENERATED_PR_KINDS[kind].project,
         stateId: found.workflowStates.nodes[0]?.id,
         teamId,

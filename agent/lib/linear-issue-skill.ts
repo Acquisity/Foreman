@@ -36,10 +36,6 @@ export const renderSkillFile = (
   return `${frontmatter}${header(commit)}\n${note}${body.trimEnd()}\n`;
 };
 
-/** The commit a rendered file names, or null. */
-export const syncedCommit = (rendered: string): string | null =>
-  SYNCED.exec(rendered)?.[1] ?? null;
-
 /** Whether two rendered copies differ in more than the commit they name. */
 export const sameContent = (a: string, b: string) =>
   a.replace(SYNCED, "") === b.replace(SYNCED, "");

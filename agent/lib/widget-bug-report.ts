@@ -342,7 +342,6 @@ const exampleSection = (
       ].join("\n\n")
     : `**Example** (paraphrased): "${sentence(draft.example).replaceAll('"', "'")}"`;
 
-/** A Done when list: each item one checkbox line. */
 const doneWhen = (items: string[]) =>
   ["**Done when**", ...items.map((item) => `- [ ] ${item}`)].join("\n");
 
@@ -362,7 +361,7 @@ const whoItHits = (scope: WidgetContext, at: Date) =>
  * and the whole conversation go in the Support report instead
  * (`handoffReport`), because they carry ids.
  */
-export const HANDOFF_DONE_WHEN = [
+const HANDOFF_DONE_WHEN = [
   "The customer gets an answer in the support chat",
   "What they asked for is done, or they are told why not",
 ];
