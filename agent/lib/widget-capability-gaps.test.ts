@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fileHelpTopic } from "./help-topic-gap.js";
 import { INTERNAL_ORGS } from "./internal-orgs.js";
 import {
   type CapabilityGap,
@@ -16,6 +15,7 @@ import {
   replyGaps,
   withDetails,
 } from "./widget-capability-gaps.js";
+import { fakeLinear } from "./widget-capability-gaps-fixtures.js";
 
 const MAILBOXES_ADDED =
   /Couldn't check: why a domain was suspended; whether its mailboxes still exist\.$/u;
@@ -24,10 +24,6 @@ const KEY_LINE = /^- Gap key: orders: why a domain order/mu;
 const COUNT_THREE = /^\* Conversations: 3$/mu;
 const COUNT_TWO = /^- Conversations: 2$/mu;
 const COUNT_ONE = /^- Conversations: 1$/mu;
-const COUNT_THREE_DASH = /^- Conversations: 3$/mu;
-const FOUND_BY_TRIAGE =
-  /^- Found by: Foreman's triage, from a how-to question it closed as user error$/mu;
-const RERUNS_CONVERSATIONS = /reruns the check/u;
 
 const result = (toolName: string, output: unknown, isError = false) => ({
   isError,
@@ -257,128 +253,6 @@ test("the description tells Fixy's reader no plan card waits and an action fix b
   assert.match(text, OWN_TICKET);
   assert.doesNotMatch(text, WAITS_FOR_APPROVAL);
 });
-
-interface Call {
-  name: string;
-  variables: Record<string, unknown>;
-}
-interface FakeIssue {
-  /** Days since the ticket was closed; open when unset. */
-  closedDaysAgo?: number;
-  comments: { body: string; id: string }[];
-  description: string;
-  id: string;
-  identifier: string;
-  labels: string[];
-}
-
-// The shape eve's LinearApiError has (measured on real Linear, SAN-284).
-const taken = () =>
-  Object.assign(
-    new Error("Linear GraphQL WidgetTicketComment failed with HTTP 200."),
-    {
-      body: {
-        data: null,
-        errors: [{ message: "conflict on insert of Comment" }],
-      },
-    }
-  );
-
-/**
- * A fake Linear holding one team, its labels, and the tickets and comments
- * written. A call named in `failing` throws once, after nothing was written.
- */
-const fakeLinear = (labels = ["Capability Gap", "Docs Gap"]) => {
-  const calls: Call[] = [];
-  const issues: FakeIssue[] = [];
-  const failing = new Set<string>();
-  const issueOf = (id: unknown) => issues.find((entry) => entry.id === id);
-  const request = <T>(
-    name: string,
-    _query: string,
-    variables: Record<string, unknown> = {}
-  ): Promise<T> => {
-    calls.push({ name, variables });
-    if (failing.delete(name)) {
-      return Promise.reject(new Error(`${name} timed out`));
-    }
-    const input = variables.input as Record<string, unknown> | undefined;
-    const answers: Record<string, () => unknown> = {
-      CapabilityGapCount: () => {
-        const issue = issueOf(variables.id);
-        if (issue) {
-          issue.description = String(variables.description);
-        }
-        return { issueUpdate: { success: true } };
-      },
-      CapabilityGapCreate: () => {
-        const issue: FakeIssue = {
-          comments: [],
-          description: String(input?.description),
-          id: `issue-${issues.length + 1}`,
-          identifier: `ENG-${issues.length + 1}`,
-          labels: [...((input?.labelIds as string[] | undefined) ?? [])],
-        };
-        issues.push(issue);
-        return { issueCreate: { issue } };
-      },
-      CapabilityGapDetails: () => {
-        for (const issue of issues) {
-          const comment = issue.comments.find((c) => c.id === variables.id);
-          if (comment) {
-            comment.body = String(variables.body);
-          }
-        }
-        return { commentUpdate: { success: true } };
-      },
-      CapabilityGapFind: () => ({
-        issueLabels: {
-          nodes: labels.map((label) => ({ id: `label-${label}`, name: label })),
-        },
-        issues: {
-          nodes: issues
-            .filter((issue) => issue.closedDaysAgo === undefined)
-            .slice(0, 1)
-            .map((issue) => ({
-              ...issue,
-              comments: { nodes: [...issue.comments] },
-              labels: { nodes: issue.labels.map((id) => ({ id })) },
-            })),
-        },
-        judged: {
-          nodes: issues
-            .filter(
-              ({ closedDaysAgo, comments }) =>
-                closedDaysAgo !== undefined &&
-                closedDaysAgo <= 30 &&
-                comments.some((c) => c.body.startsWith(String(variables.seen)))
-            )
-            .slice(0, 1)
-            .map(({ identifier }) => ({ identifier })),
-        },
-        teams: { nodes: [{ id: "team-eng" }] },
-      }),
-      CapabilityGapLabel: () => {
-        issueOf(variables.id)?.labels.push(String(variables.label));
-        return { issueAddLabel: { success: true } };
-      },
-      WidgetTicketComment: () => {
-        const issue = issueOf(input?.issueId);
-        const id = String(input?.id);
-        if (
-          !issue ||
-          issues.some((entry) => entry.comments.some((c) => c.id === id))
-        ) {
-          throw taken();
-        }
-        issue.comments.push({ body: String(input?.body), id });
-        return { commentCreate: { success: true } };
-      },
-    };
-    return Promise.resolve(answers[name]?.() as T);
-  };
-  return { calls, failing, issues, request };
-};
 
 const gap: CapabilityGap = {
   area: "billing",
@@ -875,130 +749,4 @@ test("the billing endpoint's refusal files no gap and silences the reply's billi
     ).map(({ area, fact }) => [area, fact]),
     [["billing", "the stripe section could not be read"]]
   );
-});
-
-test("three how-to tickets triage closed on one topic leave one Docs gap counted 3, with no master", async () => {
-  const linear = fakeLinear();
-  const file: typeof fileCapabilityGap = (filed, seen, abort, _request, team) =>
-    fileCapabilityGap(filed, seen, abort, linear.request as never, team);
-  const topic = {
-    area: "campaigns" as const,
-    question: "How to change the booking link in emails",
-  };
-  const results: { helpGap?: string }[] = [];
-  const warnings: string[] = [];
-  for (const identifier of ["ENG-101", "ENG-102", "ENG-103"]) {
-    results.push(
-      // biome-ignore lint/performance/noAwaitInLoops: each ticket counts on the one the first filed.
-      await fileHelpTopic(
-        topic,
-        "User Error",
-        { identifier, state: "Canceled", warnings },
-        "session-1",
-        signal,
-        file
-      )
-    );
-  }
-  assert.deepEqual(results, [
-    { helpGap: "ENG-1" },
-    { helpGap: "ENG-1" },
-    { helpGap: "ENG-1" },
-  ]);
-  assert.deepEqual(warnings, []);
-  assert.deepEqual(
-    linear.calls
-      .filter((c) => c.name === "CapabilityGapFind")
-      .map((c) => c.variables.team),
-    ["ENG", "ENG", "ENG"]
-  );
-  assert.equal(linear.issues.length, 1);
-  const [issue] = linear.issues;
-  const create = linear.calls.find((c) => c.name === "CapabilityGapCreate")
-    ?.variables.input as Record<string, unknown>;
-  assert.equal(
-    create.title,
-    "Docs gap: campaigns: how to change the booking link in emails"
-  );
-  assert.equal(create.parentId, undefined);
-  assert.deepEqual(issue?.labels, ["label-Docs Gap"]);
-  assert.match(issue?.description ?? "", COUNT_THREE_DASH);
-  assert.match(issue?.description ?? "", FOUND_BY_TRIAGE);
-  assert.doesNotMatch(issue?.description ?? "", RERUNS_CONVERSATIONS);
-  assert.deepEqual(
-    issue?.comments.map((c) => c.body),
-    [
-      "Seen in closed ticket ENG-101 (Foreman run session-1).",
-      "Seen in closed ticket ENG-102 (Foreman run session-1).",
-      "Seen in closed ticket ENG-103 (Foreman run session-1).",
-    ]
-  );
-});
-
-test("a how-to topic counts only for a User Error the route closed, in general words", async () => {
-  const linear = fakeLinear();
-  const file: typeof fileCapabilityGap = (filed, seen, abort, _request, team) =>
-    fileCapabilityGap(filed, seen, abort, linear.request as never, team);
-  const counted = async (
-    classification: string,
-    state: string,
-    question = "how to add a teammate"
-  ) => {
-    const routed = { identifier: "ENG-9", state, warnings: [] as string[] };
-    const filed = await fileHelpTopic(
-      { area: "account", question },
-      classification,
-      routed,
-      "session-1",
-      signal,
-      file
-    );
-    return { ...filed, warned: routed.warnings.length };
-  };
-  const untouched = { identifier: "ENG-9", warnings: [] as string[] };
-  assert.deepEqual(
-    await fileHelpTopic(undefined, "User Error", untouched, "s", signal, file),
-    {}
-  );
-  assert.deepEqual(untouched.warnings, []);
-  assert.deepEqual(await counted("Bug", "Canceled"), { warned: 1 });
-  assert.deepEqual(await counted("User Error", "Backlog"), { warned: 1 });
-  assert.deepEqual(await counted("User Error", "Done", "how to invite Sam"), {
-    warned: 1,
-  });
-  assert.equal(linear.issues.length, 0);
-  assert.deepEqual(await counted("User Error", "Done"), {
-    helpGap: "ENG-1",
-    warned: 0,
-  });
-});
-
-test("a SAN how-to counts on SAN, and a cancelled turn is rethrown rather than counted as a warning", async () => {
-  const teams: unknown[] = [];
-  const routed = {
-    identifier: "SAN-7",
-    state: "Canceled",
-    warnings: [] as string[],
-  };
-  const topic = { area: "account" as const, question: "how to add a teammate" };
-  await fileHelpTopic(
-    topic,
-    "User Error",
-    routed,
-    "s",
-    signal,
-    (_g, _s, _a, _r, team) => {
-      teams.push(team);
-      return Promise.resolve({ identifier: "SAN-1", outcome: "filed" });
-    }
-  );
-  assert.deepEqual(teams, ["SAN"]);
-  const controller = new AbortController();
-  controller.abort();
-  await assert.rejects(
-    fileHelpTopic(topic, "User Error", routed, "s", controller.signal, () =>
-      Promise.reject(new DOMException("aborted", "AbortError"))
-    )
-  );
-  assert.deepEqual(routed.warnings, []);
 });
