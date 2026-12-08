@@ -1,15 +1,17 @@
 import type { GuideCorrection } from "./widget-guide-correction-data.js";
 
+const CHAT_OWNER_ONLY =
+  /\bOwners?(?: and | or |\/)Admins?\b[^.;\n]*\b(?:can['’]?t|cannot|don['’]?t|do not)\b[^.;\n]*\bopen\b/iu;
+const AUTOMATIC_NUMBERS_US_ONLY =
+  /\bAutomatic numbers\b(?:(?!\b(?:buy|bought|purchas|spare|reuse))[^.;,\n])*\b(?:are|is|works?)\s+(?:only\s+)?(?:(?:available|limited)\s+(?:in|to)\s+|in\s+)?(?:the\s+)?(?:US|United States)\b/iu;
+const ADMINS_ONLY_ASSIGN =
+  /(?<!\bowners? (?:and|or|&) )(?<!\bowners?\/)\bAdmins:?\s+(?:assign|give|hand|"Numbers")/iu;
+
 /**
  * Corrections for the Help Centre facts the guide reviews from 29 Nov to
  * 4 Dec 2026 found dropped or garbled (ENG-23810's sub-issues). Each has a
  * note, and a check only where one can catch the wrong claim alone.
  */
-const CHAT_OWNER_ONLY =
-  /\bOwners?(?: and | or |\/)Admins?\b[^\n]*\b(?:can['’]?t|cannot|don['’]?t|do not)\b/iu;
-const AUTOMATIC_NUMBERS_US_ONLY =
-  /\bAutomatic numbers\b[^.;\n]*\b(?:are|is)\s+(?:only\s+)?(?:available\s+)?(?:in\s+the\s+)?(?:US|United States)\b/iu;
-
 export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   {
     path: '"Chat" in the "Home" / "Chat" toggle at the top of the left sidebar',
@@ -110,6 +112,8 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   },
   {
     note: 'Owners and admins both give reps numbers on the "Numbers" tab: "Assign member", "Reassign member" when the number already has a member, or "Hand over" when that member has left. Never say only admins do.',
+    reject: [ADMINS_ONLY_ASSIGN],
+    rejectSummary: [ADMINS_ONLY_ASSIGN],
     require: [/Reassign member/u, /Hand over/u],
     slugs: ["crm/calling-from-your-own-number"],
   },
