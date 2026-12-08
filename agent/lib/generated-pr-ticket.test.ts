@@ -24,6 +24,7 @@ const fakeLinear = (failLabelWrites = 0) => {
     labels: string[];
   }[] = [];
   const calls: string[] = [];
+  const created: Record<string, unknown>[] = [];
   const request = ((query: string, variables: Record<string, unknown>) => {
     const op = OPERATION.exec(query.slice(query.indexOf(")") + 1))?.[1] ?? "";
     calls.push(op);
@@ -40,11 +41,19 @@ const fakeLinear = (failLabelWrites = 0) => {
               },
             })),
         },
-        issueLabels: { nodes: [{ id: "label-fixy", team: null }] },
+        issueLabels: {
+          nodes: [
+            { id: "label-fixy", name: "fixy", team: null },
+            { id: "label-chore", name: "Chore", team: { id: "team-eng" } },
+          ],
+        },
         teams: { nodes: [{ id: "team-eng" }] },
+        users: { nodes: [{ id: "user-aaron" }] },
+        workflowStates: { nodes: [{ id: "state-todo" }] },
       });
     }
     if (op === "issueCreate") {
+      created.push({ ...input });
       const issue = {
         id: `id-${issues.length + 1}`,
         identifier: `ENG-${900 + issues.length}`,
@@ -72,7 +81,7 @@ const fakeLinear = (failLabelWrites = 0) => {
     }
     throw new Error(`unexpected ${op}`);
   }) as LinearRequest;
-  return { calls, issues, request };
+  return { calls, created, issues, request };
 };
 
 test("a new PR files one fixy ticket with the PR attached before the label starts Fixy", async () => {
@@ -95,6 +104,32 @@ test("a new PR files one fixy ticket with the PR attached before the label start
   assert.equal(
     linear.issues[0]?.title,
     "Review and merge the generated widget guide PR (Foreman#274)"
+  );
+  const { description, ...fields } = linear.created[0] ?? {};
+  assert.deepEqual(fields, {
+    assigneeId: "user-aaron",
+    labelIds: ["label-chore"],
+    priority: 3,
+    projectId: "84ab288a-6a7b-4316-ab6f-f67809a40211",
+    stateId: "state-todo",
+    teamId: "team-eng",
+    title: "Review and merge the generated widget guide PR (Foreman#274)",
+  });
+  for (const section of ["**Now:**", "**After:**", "**Done when**", "**Example**"]) {
+    assert.ok(String(description).includes(section), section);
+  }
+});
+
+test("the skill sync's ticket goes in the Fixy project", async () => {
+  const linear = fakeLinear();
+  await fileOrReuseTicket(linear.request, "skill", PR);
+  assert.equal(
+    linear.created[0]?.projectId,
+    "741cd7c6-4152-4d57-afb3-76a07fc023cc"
+  );
+  assert.equal(
+    linear.issues[0]?.title,
+    "Review and merge the generated linear-issue skill PR (Foreman#274)"
   );
 });
 

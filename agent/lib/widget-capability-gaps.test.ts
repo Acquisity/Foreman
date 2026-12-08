@@ -283,7 +283,7 @@ const taken = () =>
  * A fake Linear holding one team, its labels, and the tickets and comments
  * written. A call named in `failing` throws once, after nothing was written.
  */
-const fakeLinear = (labels = ["Capability Gap", "Docs Gap"]) => {
+const fakeLinear = (labels = ["Capability Gap", "Docs Gap", "Improvement"]) => {
   const calls: Call[] = [];
   const issues: FakeIssue[] = [];
   const failing = new Set<string>();
@@ -352,6 +352,8 @@ const fakeLinear = (labels = ["Capability Gap", "Docs Gap"]) => {
             .map(({ identifier }) => ({ identifier })),
         },
         teams: { nodes: [{ id: "team-eng" }] },
+        users: { nodes: [{ id: "user-aaron" }] },
+        workflowStates: { nodes: [{ id: "state-todo" }] },
       }),
       CapabilityGapLabel: () => {
         issueOf(variables.id)?.labels.push(String(variables.label));
@@ -413,13 +415,24 @@ test("a new gap files one ticket, comments for the conversation, then adds its k
       "CapabilityGapLabel",
     ]
   );
-  const create = linear.calls[1]?.variables.input as Record<string, unknown>;
-  assert.equal(
-    create.title,
-    "Capability gap: billing: the stripe section could not be read"
-  );
-  assert.equal(create.labelIds, undefined);
-  assert.deepEqual(linear.issues[0]?.labels, ["label-Capability Gap"]);
+  const { description, ...create } = linear.calls[1]?.variables
+    .input as Record<string, unknown>;
+  assert.deepEqual(create, {
+    assigneeId: "user-aaron",
+    labelIds: ["label-Improvement"],
+    priority: 4,
+    projectId: "84ab288a-6a7b-4316-ab6f-f67809a40211",
+    stateId: "state-todo",
+    teamId: "team-eng",
+    title: "The support chat couldn't read the stripe section of a customer's billing",
+  });
+  for (const section of ["**Now:**", "**After:**", "**Done when**", "**Example**", "## Capability gap"]) {
+    assert.ok(String(description).includes(section), section);
+  }
+  assert.deepEqual(linear.issues[0]?.labels, [
+    "label-Improvement",
+    "label-Capability Gap",
+  ]);
   assert.equal(
     linear.issues[0]?.comments[0]?.body,
     "Seen in support conversation conv-1 (Foreman run run-1). Reason: timeout."
@@ -451,14 +464,17 @@ test("a first comment that failed leaves the ticket without its kind label until
   const file = fileWith(linear);
   linear.failing.add("WidgetTicketComment");
   await assert.rejects(file("conv-1", "run-1"));
-  assert.deepEqual(linear.issues[0]?.labels, []);
+  assert.deepEqual(linear.issues[0]?.labels, ["label-Improvement"]);
   assert.deepEqual(await file("conv-1", "run-2"), {
     identifier: "ENG-1",
     outcome: "counted",
   });
   assert.equal(linear.issues.length, 1);
   assert.equal(linear.issues[0]?.comments.length, 1);
-  assert.deepEqual(linear.issues[0]?.labels, ["label-Capability Gap"]);
+  assert.deepEqual(linear.issues[0]?.labels, [
+    "label-Improvement",
+    "label-Capability Gap",
+  ]);
 });
 
 test("the find reads closed tickets by closure time and never treats Duplicate as open", async () => {
@@ -537,10 +553,14 @@ test("a conversation a closed ticket already judged writes nothing; a new conver
     ["CapabilityGapFind"]
   );
   assert.deepEqual(linear.calls.at(-1)?.variables, {
+    // A ticket filed before ENG-23747 still holds its key under the old title.
+    legacy: "Capability gap: billing: the stripe section could not be read",
+    owner: "Aaron Fraga",
     seen: "Seen in support conversation conv-1 ",
     since: "-P30D",
     team: "ENG",
-    title: "Capability gap: billing: the stripe section could not be read",
+    title:
+      "The support chat couldn't read the stripe section of a customer's billing",
   });
   assert.equal(linear.issues.length, 1);
   assert.deepEqual(await file("conv-2", "run-3"), {
@@ -647,15 +667,15 @@ test("what a reply couldn't check is one gap per area and kind, never a ticket p
     gaps.map((each) => [gapTitle(each), each.details]),
     [
       [
-        "Capability gap: orders: something a reply said could not be checked",
+        "The support chat tells customers it can't check their orders",
         ["why a domain was suspended", "the reason a domain is suspended"],
       ],
       [
-        "Docs gap: orders: a product question a reply said the Help Centre does not answer",
+        "The Help Centre doesn't answer customers' questions about orders",
         ["what suspended means"],
       ],
       [
-        "Capability gap: inboxes: something a reply said could not be checked",
+        "The support chat tells customers it can't check their inboxes and domains",
         ["one item that named workspace data, left out"],
       ],
     ]
@@ -808,7 +828,7 @@ test("a fact with the comment's separator in it stays one fact, and jobs is an a
   ]);
   assert.equal(
     gapTitle(jobsGap),
-    "Capability gap: jobs: something a reply said could not be checked"
+    "The support chat tells customers it can't check their background jobs"
   );
   assert.deepEqual(jobsGap.details, [
     "why a scrape failed, and when it retries",

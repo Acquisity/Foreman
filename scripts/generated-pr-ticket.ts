@@ -1,6 +1,6 @@
 // Files or reuses the Fixy ticket for an open generated PR. Called by .github/workflows/widget-guide.yml, and by the
 // widget tools workflow once it exists (ENG-20296):
-//   LINEAR_API_KEY=... tsx scripts/generated-pr-ticket.ts --kind guide|tools --pr <Foreman PR URL>
+//   LINEAR_API_KEY=... tsx scripts/generated-pr-ticket.ts --kind guide|skill|tools --pr <Foreman PR URL>
 import { parseArgs } from "node:util";
 import {
   fileOrReuseTicket,
@@ -19,7 +19,7 @@ if (!key) {
 if (
   !(values.kind && Object.hasOwn(GENERATED_PR_KINDS, values.kind) && values.pr)
 ) {
-  throw new Error("Usage: --kind guide|tools --pr <Foreman PR URL>");
+  throw new Error("Usage: --kind guide|skill|tools --pr <Foreman PR URL>");
 }
 const { identifier, addedLabel, reused } = await fileOrReuseTicket(
   linearRequest(key),

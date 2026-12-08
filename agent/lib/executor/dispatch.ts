@@ -45,6 +45,23 @@ const LINEAR_TICKET_MAX_BYTES = 64 * 1024;
 /** The Foreman Linear agent: delegating a ticket to it opens Foreman's triage session. */
 export const FOREMAN_LINEAR_AGENT = "d5325c6f-fbc8-451e-9fed-358667e58ad3";
 
+/**
+ * Fields every lane's ticket takes from the linear-issue guide (ENG-23747):
+ * a type label, a priority (3 is Medium, 2 High for a bug customers hit) and
+ * a project. Two of the guide's named exceptions hold here: a ticket
+ * delegated to Foreman stays in Triage while Foreman triages it, and
+ * `route_ticket` then sets Todo, the area's project and owner; a feature
+ * request waits in Backlog for the grouping sweep (FEATURE_TICKET).
+ */
+export const IMPROVEMENT_LABEL = "Improvement";
+const CHORE_LABEL = "Chore";
+const MEDIUM = 3;
+const HIGH = 2;
+/** The Support project, where a widget case waits until triage routes it to its area's project. */
+const SUPPORT_PROJECT = REFUND_TICKET.project;
+/** The CRM project, where the migration channels' tickets go. */
+const MIGRATION_PROJECT = "9c27321a-6027-499c-9235-7c3fcc3e0cd8";
+
 /** Every triaged widget ticket is Aaron's, with the work delegated to the Foreman Linear agent. A feature request is the exception (FEATURE_TICKET). */
 export const WIDGET_TICKET_OWNER = {
   assignee: SUPPORT_OWNER,
@@ -60,6 +77,8 @@ export const WIDGET_TICKET_OWNER = {
 const FEATURE_TICKET = {
   assignee: FALLBACK_OWNER,
   labels: [FEATURE_REQUEST_LABEL, NEEDS_GROUPING_LABEL],
+  priority: MEDIUM,
+  project: SUPPORT_PROJECT,
   state: "Backlog",
 } as const;
 
@@ -86,11 +105,15 @@ const widgetTicketShape = {
   links: z.tuple([
     z.strictObject({ title: z.literal(SUPPORT_CHAT_TITLE), url: z.string() }),
   ]),
+  priority: z.literal(MEDIUM),
 };
 /** The migration lane's ticket: the shared shape, its owner, and the thread link. */
 const migrationLinearTicketInput = z.strictObject({
   ...triageTicketShape,
   assignee: z.literal(MIGRATION_TICKET_OWNER.assignee),
+  labels: z.tuple([z.enum([BUG_LABEL, IMPROVEMENT_LABEL])]),
+  priority: z.literal(MEDIUM),
+  project: z.literal(MIGRATION_PROJECT),
   links: z.tuple([
     z.strictObject({
       title: z.string().regex(/^Ask from [^\n]{1,100}$/u),
@@ -141,18 +164,28 @@ const isMigrationLaneWrite = (
 };
 
 const widgetLinearTicketInput = z.union([
-  z.strictObject(widgetTicketShape),
   z.strictObject({
     ...widgetTicketShape,
-    labels: z.tuple([z.literal(REFUND_TICKET.labels[0])]),
+    labels: z.tuple([z.literal(IMPROVEMENT_LABEL)]),
+    project: z.literal(SUPPORT_PROJECT),
+  }),
+  z.strictObject({
+    ...widgetTicketShape,
+    labels: z.tuple([
+      z.literal(REFUND_TICKET.labels[0]),
+      z.literal(CHORE_LABEL),
+    ]),
     project: z.literal(REFUND_TICKET.project),
   }),
   z.strictObject({
     ...widgetTicketShape,
     labels: z.tuple([z.literal(BUG_LABEL)]),
+    priority: z.literal(HIGH),
+    project: z.literal(SUPPORT_PROJECT),
   }),
   z.strictObject({
     ...widgetTicketShape,
+    labels: z.tuple([z.literal(IMPROVEMENT_LABEL)]),
     project: z.literal(WIDGET_FEEDBACK_PROJECT_ID),
   }),
   z.strictObject({
@@ -163,6 +196,8 @@ const widgetLinearTicketInput = z.union([
       z.literal(FEATURE_TICKET.labels[1]),
     ]),
     links: widgetTicketShape.links,
+    priority: z.literal(FEATURE_TICKET.priority),
+    project: z.literal(FEATURE_TICKET.project),
     state: z.literal(FEATURE_TICKET.state),
     team: triageTicketShape.team,
     title: triageTicketShape.title,
@@ -297,15 +332,30 @@ export async function describeProvider(ctx: ProviderContext, path: string) {
 }
 
 /** Where each kind of widget ticket lands, and who holds it, beside the team every one shares. */
-const TRIAGED = { ...WIDGET_TICKET_OWNER, state: "Triage" } as const;
+const TRIAGED = {
+  ...WIDGET_TICKET_OWNER,
+  priority: MEDIUM,
+  state: "Triage",
+} as const;
 const KIND_FIELDS: Record<TicketKind | "bug", Record<string, unknown>> = {
-  bug: { ...TRIAGED, labels: [BUG_LABEL] },
-  case: TRIAGED,
+  // A bug customers hit is High. A case never takes Bug here: on an intake
+  // ticket Bug starts Fixy's bug flow, so only triage decides it.
+  bug: {
+    ...TRIAGED,
+    labels: [BUG_LABEL],
+    priority: HIGH,
+    project: SUPPORT_PROJECT,
+  },
+  case: { ...TRIAGED, labels: [IMPROVEMENT_LABEL], project: SUPPORT_PROJECT },
   feature: { ...FEATURE_TICKET, labels: [...FEATURE_TICKET.labels] },
-  feedback: { ...TRIAGED, project: WIDGET_FEEDBACK_PROJECT_ID },
+  feedback: {
+    ...TRIAGED,
+    labels: [IMPROVEMENT_LABEL],
+    project: WIDGET_FEEDBACK_PROJECT_ID,
+  },
   refund: {
     ...TRIAGED,
-    labels: [...REFUND_TICKET.labels],
+    labels: [...REFUND_TICKET.labels, CHORE_LABEL],
     project: REFUND_TICKET.project,
   },
 };
@@ -348,6 +398,8 @@ export async function createMigrationTicket(
   ctx: ProviderContext,
   input: {
     description: string;
+    /** Bug for something broken (a workaround included), Improvement for something worth improving. */
+    label: typeof BUG_LABEL | typeof IMPROVEMENT_LABEL;
     link: { title: string; url: string };
     title: string;
   }
@@ -358,7 +410,10 @@ export async function createMigrationTicket(
     {
       ...MIGRATION_TICKET_OWNER,
       description: input.description,
+      labels: [input.label],
       links: [input.link],
+      priority: MEDIUM,
+      project: MIGRATION_PROJECT,
       state: "Triage",
       team: "Engineering Team",
       title: input.title,
