@@ -101,7 +101,7 @@ test("completion accepts an Approved Feature Request a person resolved Done, as 
   assert.doesNotThrow(() => assertTriageOutputs(resolved, content, comments));
 });
 
-test("completion accepts a repeat report left open in Backlog for grouping (C6)", () => {
+test("completion accepts a repeat report left open in Backlog (C6)", () => {
   for (const classification of ["User Error", "Bug"]) {
     const grouped = {
       ...report,
@@ -110,7 +110,6 @@ test("completion accepts a repeat report left open in Backlog for grouping (C6)"
         "intercom-sourced",
         "Customer reported",
         ...(classification === "Bug" ? ["Bug"] : []),
-        "Needs grouping",
       ],
       parentId: null,
       project: null,

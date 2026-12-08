@@ -21,7 +21,6 @@ import { BARS } from "./triage-bars.js";
 import {
   classificationQuestion,
   closingFeaturePath,
-  groupingLabel,
   matchRoute,
   PATH_GAP,
   settleClassification,
@@ -673,10 +672,7 @@ export function resolveTriage(
   const state = PATH_STATE[ownership.path];
   const labels = billed
     ? [...new Set(input.sourceLabels)]
-    : [
-        ...resolveLabels(input, classification, answers),
-        ...groupingLabel(settled, state),
-      ];
+    : resolveLabels(input, classification, answers);
   const priority = resolvePriority(
     ownership.path,
     match?.candidate.priority,

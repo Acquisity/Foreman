@@ -1,6 +1,6 @@
 import { acquisityOrigin } from "./acquisity-origin.js";
 import { logOpsEvent } from "./ops-log.js";
-import { FEATURE_REQUEST_LABEL, NEEDS_GROUPING_LABEL } from "./owner-map.js";
+import { FEATURE_REQUEST_LABEL } from "./owner-map.js";
 import type { WidgetContext } from "./widget-scope.js";
 import { commentIdFor, linearAppRequest } from "./widget-ticket-followup.js";
 import { WIDGET_SCOPE_NOTICE } from "./widget-ticket-marker.js";
@@ -258,8 +258,6 @@ export async function saveSupportReport(
 
 /** A ticket linked to a support chat, with what kind of work it holds. */
 export interface LinkedTicket {
-  /** On a feature request, whether it still waits for the grouping sweep (Needs grouping). */
-  grouping?: boolean;
   identifier: string;
   kind: TicketKind;
   /** On a feedback ticket, the reply its report is about: a message id, or "none" for the whole chat. */
@@ -406,14 +404,7 @@ export async function linkedTickets(
         identifier: issue.identifier,
         kind,
         ...(kind === "feedback" && reported ? { reported } : {}),
-        ...(kind === "feature"
-          ? {
-              grouping: issue.labels.nodes.some(
-                ({ name }) => name === NEEDS_GROUPING_LABEL
-              ),
-              title: issue.title,
-            }
-          : {}),
+        ...(kind === "feature" ? { title: issue.title } : {}),
         stateType: issue.state.type,
         url: issue.url,
       },

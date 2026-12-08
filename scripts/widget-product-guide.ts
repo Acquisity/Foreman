@@ -579,9 +579,11 @@ const distillBatch = (batch: Article[], label: string, main?: MainReference) =>
   checkedGuideCall(
     label,
     BATCH_TRIES,
-    () => {
+    // The last try thinks less: a batch can spend every output token thinking
+    // and write nothing (run 48161826652), as the summary did (ENG-20607).
+    (last) => {
       const { prompt, system } = distillPrompts(batch, main);
-      return call(system, prompt, DISTILL_MAX_TOKENS);
+      return call(system, prompt, DISTILL_MAX_TOKENS, MODEL, !last);
     },
     (text, last) => {
       const repaired = relink(text);

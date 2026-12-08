@@ -32,6 +32,7 @@ const ISSUES: Record<string, FakeIssue> = {
 };
 
 const GROUPING = { id: "l-grouping", name: "Needs grouping" };
+const NEVER_JOINS = /never joins a master/u;
 
 /** ENG-1 as each classification leaves it: the labels the decision put on it. */
 const CLASSIFIED: Record<string, { id: string; name: string }[]> = {
@@ -77,7 +78,7 @@ describe("route_ticket never closes a bare duplicate (ENG-17138)", () => {
   for (const [classification, ticketLabels] of Object.entries(
     CLASSIFIED
   ).filter(([name]) => name !== "Feature Request")) {
-    it(`leaves a ${classification} duplicate of a lone closed report open, related and labelled Needs grouping`, async () => {
+    it(`leaves a ${classification} duplicate of a lone closed report open and related, with no Needs grouping label`, async () => {
       const fake = linear({ ticketLabels });
       const result = await routeTicket(
         {
@@ -94,10 +95,12 @@ describe("route_ticket never closes a bare duplicate (ENG-17138)", () => {
       const update = updateOf(fake);
       assert.equal(update?.stateId, "s-backlog");
       assert.equal(update?.parentId, undefined);
-      assert.ok(labelIdsOf(fake).includes("l-grouping"));
+      assert.equal(labelIdsOf(fake).includes("l-grouping"), false);
       assert.equal(result.duplicateOf, null);
       assert.equal(result.grouping, "needs-grouping");
-      assert.ok(result.warnings.some((w) => w.includes("Needs grouping")));
+      assert.ok(
+        result.warnings.some((w) => w.includes("stays open for a person"))
+      );
     });
   }
 
@@ -172,19 +175,51 @@ describe("route_ticket never closes a bare duplicate (ENG-17138)", () => {
 });
 
 describe("route_ticket keeps a related report open", () => {
-  it("parents a feature request related to a report under that report's open master, still in Backlog", async () => {
+  it("never parents an undecided feature request, even under its match's open master: Fixy's feature sweep places it (ENG-23749)", async () => {
     const fake = linear({ ticketLabels: CLASSIFIED["Feature Request"] });
     const result = await routeTicket(
       { issue: "ENG-1", relatedTo: "ENG-20", state: "Backlog" },
       { client: fake.fetchStub }
     );
     assert.deepEqual(fake.relationTypes, ["related"]);
-    assert.equal(updateOf(fake)?.parentId, "i-ENG-30");
+    assert.equal(updateOf(fake)?.parentId, undefined);
     assert.equal(updateOf(fake)?.stateId, "s-backlog");
+    assert.equal(result.grouping, "needs-grouping");
+    assert.ok(
+      result.warnings.some((w) =>
+        w.includes("Fixy's feature sweep closes it as a duplicate")
+      )
+    );
+  });
+
+  it("still parents an Approved feature request under its match's open master, the engineering master being built", async () => {
+    const fake = linear({
+      ticketLabels: [
+        { id: "l-fr", name: "Feature Request" },
+        { id: "l-ok", name: "Approved" },
+      ],
+    });
+    const result = await routeTicket(
+      { issue: "ENG-1", relatedTo: "ENG-20", state: "Backlog" },
+      { client: fake.fetchStub }
+    );
+    assert.equal(updateOf(fake)?.parentId, "i-ENG-30");
     assert.equal(result.grouping, "joined");
   });
 
-  it("labels a feature request related to a lone report Needs grouping, still in Backlog", async () => {
+  it("refuses an explicit master parent on an unapproved feature request, before any write (ENG-23749)", async () => {
+    const fake = linear({ ticketLabels: CLASSIFIED["Feature Request"] });
+    await assert.rejects(
+      routeTicket(
+        { issue: "ENG-1", parent: "ENG-30", state: "Backlog" },
+        { client: fake.fetchStub }
+      ),
+      NEVER_JOINS
+    );
+    assert.deepEqual(fake.writes(), []);
+  });
+
+  it("leaves a feature request related to a lone report in Backlog with no Needs grouping label", async () => {
     const fake = linear({ ticketLabels: CLASSIFIED["Feature Request"] });
     const result = await routeTicket(
       { issue: "ENG-1", relatedTo: "ENG-40", state: "Backlog" },
@@ -192,7 +227,7 @@ describe("route_ticket keeps a related report open", () => {
     );
     assert.deepEqual(fake.relationTypes, ["related"]);
     assert.equal(updateOf(fake)?.stateId, "s-backlog");
-    assert.ok(labelIdsOf(fake).includes("l-grouping"));
+    assert.equal(labelIdsOf(fake).includes("l-grouping"), false);
     assert.equal(result.grouping, "needs-grouping");
   });
 });
@@ -268,7 +303,7 @@ describe("route_ticket never closes an unapproved feature request (ENG-15932)", 
   });
 });
 
-describe("a report left for grouping leaves Triage (C6)", () => {
+describe("a report left open leaves Triage (C6)", () => {
   it("moves a non-feature repeat with no open master to Backlog with Aaron, not the match's owner", async () => {
     for (const ticketLabels of [CLASSIFIED.Bug, CLASSIFIED["User Error"]]) {
       const fake = linear({ ticketLabels });
@@ -327,7 +362,7 @@ describe("a failed update after the relation keeps the retry able to close (C5)"
 });
 
 describe("a declined request stays closed when it cannot join a master (R1)", () => {
-  it("keeps a Declined feature request Canceled, related to its lone match and labelled Needs grouping", async () => {
+  it("keeps a Declined feature request Canceled, related to its lone match", async () => {
     const fake = linear({
       ticketLabels: [
         { id: "l-fr", name: "Feature Request" },
@@ -341,7 +376,7 @@ describe("a declined request stays closed when it cannot join a master (R1)", ()
     assert.deepEqual(fake.relationTypes, ["related"]);
     assert.equal(updateOf(fake)?.stateId, "s-canceled");
     assert.equal(updateOf(fake)?.assigneeId, undefined);
-    assert.ok(labelIdsOf(fake).includes("l-grouping"));
+    assert.equal(labelIdsOf(fake).includes("l-grouping"), false);
     assert.equal(result.grouping, "needs-grouping");
   });
 });
