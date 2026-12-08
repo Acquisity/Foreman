@@ -4,6 +4,7 @@ import { guideCallKey } from "./widget-guide-cache.js";
 import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
 import {
   batchProblems,
+  batchVerdict,
   correctionKeyInputs,
   correctionNotes,
   correctionPath,
@@ -858,4 +859,42 @@ test("the log of a refused distillation shows each refused section's text", () =
     refusedSections([CLEAR_OUT, SPLIT, MEET], sections),
     `  refused section ${CLEAR_OUT}:\n${bad}\n  refused section ${MEET}:\n${badMeet}`
   );
+});
+
+test("on the last try a section short of a required fact is kept and reported, and a wrong claim still refuses it", () => {
+  // ENG-21344: a require no try met stopped three whole regenerations.
+  const forgot = new Map([
+    [FORGOT, `### Forgot password {slug: ${FORGOT}}\n- Check spam.`],
+  ]);
+  const early = batchVerdict([FORGOT], forgot, false);
+  assert.notDeepEqual(early.refuse, []);
+  assert.deepEqual(early.short, []);
+  const last = batchVerdict([FORGOT], forgot, true);
+  assert.deepEqual(last.refuse, []);
+  assert.deepEqual(last.short, batchProblems([FORGOT], forgot));
+  assert.notDeepEqual(last.short, []);
+  const slug = "cold-email-agent/deliverability/alerts-and-pausing";
+  const claim = new Map([
+    [
+      slug,
+      `### Alerts {slug: ${slug}}\n- To set pause rules, the guide says to ask support.`,
+    ],
+  ]);
+  assert.notDeepEqual(batchVerdict([slug], claim, true).refuse, []);
+});
+
+test("a summary line that cites the guide instead of the Help Centre is refused for every article", () => {
+  // Foreman#518: "...the guide does not say..." on lines citing three articles (ENG-22655).
+  const { kept, refused } = refuseSummaryLines({
+    cannot: [
+      "- Whether a reply can be undone, the guide does not say {slug: crm/conversations}.",
+      "- The guide states no such option {slug: cold-email-agent/concepts/credits}.",
+      "- Payments can't be refunded from the guide's page {slug: crm/payments}.",
+    ],
+    who: ["- The setup guide is for Owners {slug: onboarding}."],
+  });
+  assert.equal(refused.length, 2);
+  assert.deepEqual(kept.who, [
+    "- The setup guide is for Owners {slug: onboarding}.",
+  ]);
 });
