@@ -296,14 +296,20 @@ describe("widget-feedback skill", () => {
     assert.equal(allowed.match(/^- Write:/gmu)?.length, 1);
   });
 
-  it("closes a report only when the reply was right (ENG-23889)", () => {
+  it("closes a report only when the reply was right or its fix is live (ENG-23889)", () => {
     const close = skill.slice(skill.indexOf("## 7."));
-    assert.ok(close.startsWith("## 7. Close it when the reply was right"));
-    assert.ok(close.includes('only when the cause is "Not a real problem"'));
-    assert.ok(close.includes("Every other cause leaves the state as it is"));
+    assert.ok(
+      close.startsWith(
+        "## 7. Close it when the reply was right or the fix is live"
+      )
+    );
+    assert.ok(close.includes('- The cause is "Not a real problem"'));
+    assert.ok(close.includes("read Foreman's current production deployment"));
+    assert.ok(close.includes("a fix only on a main branch"));
+    assert.ok(close.includes("Every other case leaves the state as it is"));
     assert.ok(
       widgetFeedbackRoute(null).includes(
-        "Then set the ticket Done only when the diagnosis shows the reply was right"
+        "Then set the ticket Done only when the diagnosis shows the reply was right, or the cause is already fixed in Foreman's production deployment"
       )
     );
   });
