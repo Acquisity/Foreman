@@ -40,8 +40,8 @@ const WRONG = [
   "What your own AI writes never goes straight into use; it waits as suggestions.",
 ].map(line);
 
-// Main's lines at 37e81f4e, which keep "Where turned on", and #518's lines
-// that are true on every workspace.
+// Main's lines at 37e81f4e that keep "Where turned on", #518's lines that are
+// true on every workspace, and the wrong lines rewritten to the page.
 const RIGHT = [
   "Owners, Admins and Members can open Acquisity Brain and save changes; Client users don't see it.",
   'Where turned on, Owners and Admins add and edit "Your business" memories; Members can read them.',
