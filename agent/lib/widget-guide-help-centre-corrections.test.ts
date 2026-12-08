@@ -118,9 +118,15 @@ const WRONG_SECTIONS: [string, string][] = [
   ],
 ];
 
+/** A one-line section's wrong claims, not the facts it is too short to hold. */
+const wrongClaims = (slug: string, text: string) =>
+  sectionProblems(slug, text).filter((problem) =>
+    problem.includes(" matches ")
+  );
+
 test("a section carrying the wrong claim is refused", () => {
   for (const [slug, line] of WRONG_SECTIONS) {
-    assert.equal(sectionProblems(slug, section(slug, line)).length, 1, line);
+    assert.equal(wrongClaims(slug, section(slug, line)).length, 1, line);
   }
 });
 
@@ -170,6 +176,8 @@ const RIGHT_SECTIONS: [string, string[]][] = [
     [
       "- About 1,500-3,500 characters; recommended maximum around 6,000.",
       "- If you are past the recommended maximum, trim repeated claims.",
+      '- "Suggested rules" are rolling out to workspaces gradually.',
+      "- Replies from a Gmail or Outlook mailbox you connected yourself aren't read for suggestions.",
     ],
   ],
   [
@@ -289,7 +297,7 @@ const REWORDED: [string, string][] = [
 
 test("true rewordings of the corrected facts pass", () => {
   for (const [slug, line] of REWORDED) {
-    assert.deepEqual(sectionProblems(slug, section(slug, line)), [], line);
+    assert.deepEqual(wrongClaims(slug, section(slug, line)), [], line);
     const cited = `${line} {${slug}}`;
     assert.deepEqual(
       refuseSummaryLines({ cannot: [cited], who: [] }).refused,
@@ -314,7 +322,7 @@ test("rewordings of the wrong claims are still refused", () => {
     ],
     [DNS, '- Re-run: "…" on the row > "Check DNS".'],
   ] as const) {
-    assert.equal(sectionProblems(slug, section(slug, line)).length, 1, line);
+    assert.equal(wrongClaims(slug, section(slug, line)).length, 1, line);
   }
 });
 

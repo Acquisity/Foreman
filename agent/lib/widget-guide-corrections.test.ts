@@ -490,7 +490,8 @@ test("the sections Foreman#370 got wrong are refused, the right ones pass", () =
       section(
         SITE_CREDITS,
         'Get here: "Settings" > "Billing" > "Buy credits" (owners only).',
-        "Low balance: top up from the prompt, resend."
+        "Low balance: top up from the prompt, resend.",
+        "- 60 generations per hour per user, 300 per hour per workspace."
       ),
     ],
     [
