@@ -399,14 +399,24 @@ test("What we know so far lists sources that found something, then folds the res
   );
   assert.ok(
     body.startsWith(
-      "## What's happening\n\nThe customer wrote:\n\n> I found a bug"
-    )
+      "A customer reported a problem from the support chat.\n\n**Now:** The customer's words are in the Example below.\n**After:** It works the way the customer expects.\n\n**Done when**\n- [ ] "
+    ),
+    body
   );
   assert.ok(
     body.includes(
-      "One owner in Aaron Fraga's Workspace, reported from the support chat on 4 November 2026 at 10:30 UTC."
-    )
+      "**Example** (the customer's words, in the linked support chat):\n\n> I found a bug"
+    ),
+    body
   );
+  assert.ok(
+    body.includes(
+      "- Who it hits: One owner in their workspace, from the support chat on 4 November 2026 at 10:30 UTC. The workspace and its id are in the Support report."
+    ),
+    body
+  );
+  // The workspace is named only in the Support report (the guide names a workspace by link or id).
+  assert.ok(!body.includes(verifiedWidgetContext.organizationName));
   // Nothing is said about a source the customer or the app sent nothing for.
   assert.ok(!`${body}${report}`.includes("Jam"));
   assert.ok(!`${body}${report}`.includes("Browser"));
@@ -449,7 +459,7 @@ test("the body reads like any other ticket: no ids, links or code, which all go 
   assert.ok(report.includes("https://jam.dev/c/jam-123"));
 });
 
-test("an unstated expectation leaves out its section, and How to see it points to the Support report", () => {
+test("an unstated expectation says it should work as the customer expects, and How to see it points to the Support report", () => {
   const { body, report } = rendered({
     draft: fallbackDraft(turn),
     evidence,
@@ -458,10 +468,13 @@ test("an unstated expectation leaves out its section, and How to see it points t
     turn,
   });
   assert.ok(!body.includes("Not stated."));
-  assert.ok(!body.includes("## What should happen"));
+  assert.ok(
+    body.includes("+++ For whoever builds it\n\n- Who it hits: "),
+    body
+  );
   assert.ok(
     body.includes(
-      "## How to see it\n\n1. The page the customer was on is unknown.\n2. Do what the customer describes above.\n3. The recordings, screenshots and what Foreman's lookups found are in the Support report.\n\nNot reproduced yet.\n\n## Done when"
+      "- How to see it:\n1. The page the customer was on is unknown.\n2. Do what the customer describes in the Example.\n3. The recordings, screenshots and what Foreman's lookups found are in the Support report.\n- Not reproduced yet.\n\n+++\n\n**Example**"
     ),
     body
   );
@@ -473,11 +486,15 @@ test("an unstated expectation leaves out its section, and How to see it points t
   );
 });
 
-test("a stated expectation keeps its section", () => {
-  const { description } = rendered({
+test("a drafted ticket reads in the guide's shape, with the expectation as After and a paraphrased Example", () => {
+  const { body, description } = rendered({
     draft: {
-      impact: null,
-      title: "Campaign stays on Scheduling and never sends",
+      example:
+        "I set my campaign live yesterday and it still says Scheduling. None of my emails have gone out.",
+      impact: "None of their emails go out.",
+      summary:
+        "A customer's campaign never starts sending, so their outreach is stalled.",
+      title: "My campaign stays on Scheduling and never sends",
       whatShouldHappen: "The campaign starts sending.",
       whatsHappening: "The campaign stays on Scheduling.",
     },
@@ -487,8 +504,20 @@ test("a stated expectation keeps its section", () => {
     turn,
   });
   assert.ok(
-    description.includes(
-      "## What should happen\n\nThe campaign starts sending.\n\n## Who it hits"
+    body.startsWith(
+      "A customer's campaign never starts sending, so their outreach is stalled.\n\n**Now:** The campaign stays on Scheduling.\n**After:** The campaign starts sending.\n\n**Done when**\n"
+    ),
+    body
+  );
+  assert.ok(
+    body.endsWith(
+      '**Example** (paraphrased): "I set my campaign live yesterday and it still says Scheduling. None of my emails have gone out."'
+    ),
+    body
+  );
+  assert.ok(
+    body.includes(
+      "10:30 UTC. The workspace and its id are in the Support report. None of their emails go out."
     )
   );
   assert.ok(
@@ -605,7 +634,7 @@ test("with no browser capture, the page comes from the last PostHog page view an
   });
   assert.ok(
     description.includes(
-      "1. Open /dashboard/acme/crm/tasks, the page the customer was on (their last page view).\n2. Do what the customer describes above.\n3. The recordings, screenshots and what Foreman's lookups found are in the Support report."
+      "1. Open /dashboard/acme/crm/tasks, the page the customer was on (their last page view).\n2. Do what the customer describes in the Example.\n3. The recordings, screenshots and what Foreman's lookups found are in the Support report."
     ),
     description
   );

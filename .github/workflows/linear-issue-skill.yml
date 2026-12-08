@@ -1,0 +1,86 @@
+name: linear-issue-skill
+
+# Keeps Foreman's copy of Acquisity's linear-issue skill (agent/skills/linear-issue,
+# ENG-23747) in step with Acquisity main, with no model: when the skill there
+# changes, this opens or updates one PR on bot/linear-issue-skill and files the
+# Fixy ticket that reviews and merges it (ENG-20297).
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: linear-issue-skill
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  sync:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: Acquisity/Acquisity
+          ref: main
+          path: acquisity
+          token: ${{ secrets.WIDGET_GUIDE_TOKEN }}
+          persist-credentials: false
+          sparse-checkout: .agents/skills/linear-issue
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Compared with the pending PR's copy when one is open, so an unchanged
+      # skill pushes nothing, and a copy that matches main again closes the PR.
+      - name: Sync the skill and open, update or close the PR
+        env:
+          GH_TOKEN: ${{ secrets.WIDGET_GUIDE_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          dir=agent/skills/linear-issue
+          commit=$(git -C acquisity rev-parse HEAD)
+          if pnpm sync:linear-issue-skill --source acquisity --check; then
+            scripts/generated-pr.sh close bot/linear-issue-skill "Foreman's copy matches Acquisity's skill at $commit again, so this sync is no longer wanted ([run]($RUN_URL)). Its Fixy ticket can be closed with no merge."
+            exit 0
+          fi
+          open_pr=$(scripts/generated-pr.sh open bot/linear-issue-skill)
+          if [[ -n "$open_pr" ]]; then
+            git -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch --no-tags origin refs/heads/bot/linear-issue-skill:refs/remotes/origin/bot/linear-issue-skill
+            # restore, unlike checkout, also removes files the other tree lacks,
+            # so a pending PR that deletes a file compares as it is.
+            git restore --source=origin/bot/linear-issue-skill --staged --worktree -- "$dir"
+            if pnpm sync:linear-issue-skill --source acquisity --check; then
+              echo "The pending PR already has this skill; no commit or push."
+              exit 0
+            fi
+            git restore --source=HEAD --staged --worktree -- "$dir"
+          fi
+          pnpm sync:linear-issue-skill --source acquisity
+          git add -A -- "$dir"
+          cat > "$RUNNER_TEMP/body.md" <<EOF_BODY
+          Copied from Acquisity [${commit:0:12}](https://github.com/Acquisity/Acquisity/commit/$commit) \`.agents/skills/linear-issue\` by [this run]($RUN_URL), with no model, through \`scripts/sync-linear-issue-skill.ts\`.
+
+          Fixy reviews this PR and merges it once the review-bot loop clears, from the fixy-labelled Linear ticket the next step files: the diff changes only \`$dir\`, and each file is Acquisity's at that commit apart from the sync header, the dropped \`name\` line and the Foreman note in SKILL.md.
+          EOF_BODY
+          scripts/generated-pr.sh publish bot/linear-issue-skill foreman-linear-issue-skill "chore(skills): sync the linear-issue skill from Acquisity ${commit:0:12}" "$RUNNER_TEMP/body.md" "$dir"
+      # Runs on every pass, so an open sync PR always has its Fixy ticket.
+      - name: File or reuse the Fixy ticket
+        env:
+          GH_TOKEN: ${{ secrets.WIDGET_GUIDE_TOKEN }}
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+        run: scripts/generated-pr.sh ticket bot/linear-issue-skill skill

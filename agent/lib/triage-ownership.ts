@@ -10,11 +10,13 @@ import {
   AREAS,
   type AreaKey,
   areaForProject,
+  BUG_LABEL,
   DECLINED_LABEL,
   FALLBACK_AREA,
   FALLBACK_OWNER,
   FEATURE_REQUEST_LABEL,
   hasLabel,
+  IMPROVEMENT_LABEL,
   isAreaKey,
   isCrmArea,
   NEEDS_APPROVAL_LABEL,
@@ -215,6 +217,12 @@ function featureOwnership(
   };
 }
 
+/** A widget case is filed as an Improvement until triage proves its type (ENG-23747), so one type label stays. */
+const provisionalType = (labels: string[]) =>
+  labels.includes(BUG_LABEL) || labels.includes(FEATURE_REQUEST_LABEL)
+    ? [IMPROVEMENT_LABEL]
+    : [];
+
 export const ownershipRoute = (
   ownership: Ownership,
   labels: string[]
@@ -223,22 +231,30 @@ export const ownershipRoute = (
   assignee?: string;
   releaseDeveloper?: boolean;
   removeLabels?: string[];
-} => ({
-  addLabels: [
-    ...new Set([
-      ...labels,
-      ...(ownership.area ? [ownership.area.label] : []),
-      ...(ownership.approval === "needed" ? [NEEDS_APPROVAL_LABEL] : []),
-    ]),
-  ],
-  // A person's decision, Approved or Declined, ends the wait for approval,
-  // and a proven Bug is no longer a feature request waiting for one.
-  ...(ownership.approval === "approved" || ownership.path === "Declined"
-    ? { removeLabels: [NEEDS_APPROVAL_LABEL] }
-    : {}),
-  ...(ownership.dropsFeature
-    ? { removeLabels: [FEATURE_REQUEST_LABEL, NEEDS_APPROVAL_LABEL] }
-    : {}),
-  ...(ownership.assignee ? { assignee: ownership.assignee } : {}),
-  ...(ownership.releaseDeveloper ? { releaseDeveloper: true } : {}),
-});
+} => {
+  const removeLabels = [
+    // A person's decision, Approved or Declined, ends the wait for approval,
+    // and a proven Bug is no longer a feature request waiting for one.
+    ...(ownership.approval === "approved" || ownership.path === "Declined"
+      ? [NEEDS_APPROVAL_LABEL]
+      : []),
+    ...(ownership.dropsFeature
+      ? [FEATURE_REQUEST_LABEL, NEEDS_APPROVAL_LABEL]
+      : []),
+    ...provisionalType(labels),
+  ];
+  return {
+    addLabels: [
+      ...new Set([
+        ...labels,
+        ...(ownership.area ? [ownership.area.label] : []),
+        ...(ownership.approval === "needed" ? [NEEDS_APPROVAL_LABEL] : []),
+      ]),
+    ],
+    ...(removeLabels.length
+      ? { removeLabels: [...new Set(removeLabels)] }
+      : {}),
+    ...(ownership.assignee ? { assignee: ownership.assignee } : {}),
+    ...(ownership.releaseDeveloper ? { releaseDeveloper: true } : {}),
+  };
+};

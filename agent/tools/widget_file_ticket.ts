@@ -28,7 +28,14 @@ export const tool = defineTool({
       .describe(
         "What the customer is trying to achieve, what was tried, what is happening instead, and the expected outcome, with the evidence you found."
       ),
-    title: z.string().trim().min(1).max(160),
+    title: z
+      .string()
+      .trim()
+      .min(1)
+      .max(160)
+      .describe(
+        "What goes wrong for the customer, or what they want, in their words. The ticket's title and body are drafted from it and the summary."
+      ),
   }),
   outputSchema: z.union([
     z.object({

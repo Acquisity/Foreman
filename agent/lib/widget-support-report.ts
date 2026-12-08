@@ -258,6 +258,8 @@ export async function saveSupportReport(
 
 /** A ticket linked to a support chat, with what kind of work it holds. */
 export interface LinkedTicket {
+  /** On a feature request, the customer's own words its Support report quotes under its ask heading. */
+  ask?: string;
   identifier: string;
   kind: TicketKind;
   /** On a feedback ticket, the reply its report is about: a message id, or "none" for the whole chat. */
@@ -336,6 +338,17 @@ interface LinkedResponse {
   };
 }
 
+/** The quoted ask a front-door feature request's Support report holds (`fileFeatureRequest`). */
+const CUSTOMER_ASK = /^## Customer's ask\n\n((?:>[^\n]*(?:\n|$))+)/mu;
+const QUOTE_MARK = /^> ?/gmu;
+/** Linear stores Markdown with punctuation escaped (`a_b` comes back as `a\_b`). */
+const MARKDOWN_ESCAPE = /\\([\\`*_{}[\]()#+\-.!<>~|])/gu;
+const reportAsk = (content: string | null | undefined) =>
+  CUSTOMER_ASK.exec(content ?? "")?.[1]
+    ?.replace(QUOTE_MARK, "")
+    .replace(MARKDOWN_ESCAPE, "$1")
+    .trim();
+
 /** The chat and reply a feedback report is about, from its first machine line. */
 const FEEDBACK_LINE =
   /<!-- chat-widget-feedback conversation=([\w-]{1,128}) message=([\w-]{1,128}) /u;
@@ -396,6 +409,10 @@ export async function linkedTickets(
     }
     seen.add(issue.identifier);
     const kind = ticketKind(issue);
+    const ask =
+      kind === "feature"
+        ? reportAsk(issue.documents.nodes[0]?.content)
+        : undefined;
     const reported = FEEDBACK_LINE.exec(
       issue.documents.nodes[0]?.content ?? ""
     )?.[2];
@@ -404,7 +421,9 @@ export async function linkedTickets(
         identifier: issue.identifier,
         kind,
         ...(kind === "feedback" && reported ? { reported } : {}),
-        ...(kind === "feature" ? { title: issue.title } : {}),
+        ...(kind === "feature"
+          ? { ...(ask ? { ask } : {}), title: issue.title }
+          : {}),
         stateType: issue.state.type,
         url: issue.url,
       },

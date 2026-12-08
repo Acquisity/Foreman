@@ -30,6 +30,7 @@ import {
   threadKey,
 } from "./migration-ticket-scope.js";
 import { logOpsEvent } from "./ops-log.js";
+import { BUG_LABEL, IMPROVEMENT_LABEL } from "./owner-map.js";
 import {
   callPlanetscaleReadQuery,
   parseReadQueryResult,
@@ -99,7 +100,11 @@ export const migrationTicketInputSchema = z.strictObject({
     .describe(
       "Two to four phrasings of the symptom, used to find an open ticket that already covers it."
     ),
-  title: field(160).optional().describe("The mechanism, said out loud."),
+  title: field(160)
+    .optional()
+    .describe(
+      'What goes wrong for the rep, the way they would say it, in about 15 words or fewer, such as "Notes I add to a contact disappear after I refresh". Never the cause, a field or a code name.'
+    ),
   tried: field(1000).optional().describe("What the rep tried, step by step."),
   videoLink: z.url().max(500).optional(),
   visual: z
@@ -171,6 +176,7 @@ export interface MigrationTicketDeps {
     ctx: ProviderContext,
     input: {
       description: string;
+      label: typeof BUG_LABEL | typeof IMPROVEMENT_LABEL;
       link: { title: string; url: string };
       title: string;
     }
@@ -457,40 +463,59 @@ const missingFields = (input: MigrationTicketInput): string[] => {
   return missing;
 };
 
-/** The form's five-field description, then the server-written Slack scope block. */
+/** The ticket's type label: a workaround still needs the real fix. */
+export const migrationLabel = (input: Pick<Complete, "classification">) =>
+  input.classification === "worth_improving" ? IMPROVEMENT_LABEL : BUG_LABEL;
+
+const SENTENCE_END = /[.!?]$/u;
+const sentenceEnd = (text: string) =>
+  SENTENCE_END.test(text) ? text : `${text}.`;
+
+/**
+ * The linear-issue guide's shape (ENG-23747): what goes wrong and for whom,
+ * Now, After, Done when and an Example a reader sees first; the form's
+ * fields (the customer email, the workspace, the record, what Foreman
+ * checked, the screenshot and video) in the collapsible part; then the
+ * server-written Slack scope block, last, where the lane gate and the
+ * Linear session read it.
+ */
 export function migrationTicketDescription(
   input: Complete,
   scope: MigrationTicketScope,
   facts: { affectedEmail: string; record: string | null; reporterEmail: string }
 ): string {
-  const whatsWrong = [
-    `Outcome: ${CLASSIFICATION_LABEL[input.classification]}`,
-    `Who it hurts: ${clean(input.impact)}`,
-    `What they tried: ${clean(input.tried)}`,
-    `What happened: ${clean(input.happened)}`,
-    `What they expected: ${clean(input.expected)}`,
-    `Where: ${clean(input.where)}`,
-    `When: ${clean(input.when)}`,
-    `What Foreman checked: ${clean(input.checked)}`,
-    ...(input.workaroundGiven
-      ? [`Workaround given: ${clean(input.workaroundGiven)}`]
+  const where = clean(input.where);
+  const doneWhen = [
+    "**Done when**",
+    `- [ ] ${input.classification === "worth_improving" ? "The improvement is live" : "It works as the rep expected"} at ${where}`,
+    ...(input.classification === "workaround"
+      ? ["- [ ] The rep no longer needs the workaround"]
       : []),
-  ].join("\n\n");
+    "- [ ] The rep hears back in their Slack thread",
+  ].join("\n");
+  const form = [
+    `- Outcome: ${CLASSIFICATION_LABEL[input.classification]}`,
+    `- Customer email: ${facts.affectedEmail}`,
+    // Triage pins the workspace from this line (triage/references/lanes.md).
+    `- Workspace ID: ${scope.workspace.id}`,
+    `- Which lead? ${facts.record ?? "No record named."}`,
+    `- What they tried: ${clean(input.tried)}`,
+    `- Where: ${where}`,
+    `- When: ${clean(input.when)}`,
+    `- What Foreman checked: ${clean(input.checked)}`,
+    ...(input.workaroundGiven
+      ? [`- Workaround given: ${clean(input.workaroundGiven)}`]
+      : []),
+    `- Screenshot: ${input.screenshot ? clean(input.screenshot) : "None."}`,
+    `- Video link: ${input.videoLink ?? "None."}`,
+  ].join("\n");
   return [
-    "#### Customer Email",
-    facts.affectedEmail,
-    "#### Workspace name",
-    scope.workspace.name,
-    "#### Workspace ID",
-    scope.workspace.id,
-    "#### Which lead?",
-    facts.record ?? "No record named.",
-    "#### What's wrong?",
-    whatsWrong,
-    "#### Screenshot",
-    input.screenshot ? clean(input.screenshot) : "None.",
-    "#### Video link",
-    input.videoLink ?? "None.",
+    sentenceEnd(clean(input.impact)),
+    `**Now:** ${sentenceEnd(clean(input.happened))}`,
+    `**After:** ${sentenceEnd(clean(input.expected))}`,
+    doneWhen,
+    `+++ For whoever builds it\n\n${form}\n\n+++`,
+    `**Example** (from the rep's report): "${`I was in ${where}. ${sentenceEnd(clean(input.happened))}`.replaceAll('"', "'")}"`,
     migrationScopeBlock(scope, facts.reporterEmail),
   ].join("\n\n");
 }
@@ -755,6 +780,7 @@ export async function fileMigrationTicket(
         ...facts,
         reporterEmail: requester.email,
       }),
+      label: migrationLabel(complete),
       link,
       title: clean(complete.title).slice(0, 160),
     });

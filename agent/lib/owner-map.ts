@@ -2,6 +2,8 @@ export const SUPPORT_OWNER = "Aaron Fraga";
 export const FALLBACK_OWNER = "James Keeble";
 
 export const BUG_LABEL = "Bug";
+/** The guide's type label for a widget case until triage proves Bug or Feature Request (ENG-23747). */
+export const IMPROVEMENT_LABEL = "Improvement";
 export const FEATURE_REQUEST_LABEL = "Feature Request";
 export const APPROVED_LABEL = "Approved";
 export const NEEDS_APPROVAL_LABEL = "Needs approval";

@@ -779,7 +779,7 @@ test("the Intercom source files its report before the shared decision", () => {
     "there is no Linear issue at the start",
     "Never create a placeholder issue and never ask for a Linear identifier",
     "A money ask goes to billing-triage's Intercom source",
-    "titled with the claim minus customer identifiers",
+    "written by the `linear-issue` skill (a title in the customer's words with no customer identifiers",
     '`labels: ["intercom-sourced", "Customer reported"]`',
     '`links: [{ url: <canonical conversation URL>, title: "Intercom conversation" }]`',
     "Then run Stages 5 to 7 on it",

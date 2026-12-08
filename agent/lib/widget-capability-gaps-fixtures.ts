@@ -11,6 +11,7 @@ interface FakeIssue {
   id: string;
   identifier: string;
   labels: string[];
+  project?: string;
 }
 
 // The shape eve's LinearApiError has (measured on real Linear, SAN-284).
@@ -29,7 +30,9 @@ const taken = () =>
  * A fake Linear holding one team, its labels, and the tickets and comments
  * written. A call named in `failing` throws once, after nothing was written.
  */
-export const fakeLinear = (labels = ["Capability Gap", "Docs Gap"]) => {
+export const fakeLinear = (
+  labels = ["Capability Gap", "Docs Gap", "Improvement"]
+) => {
   const calls: Call[] = [];
   const issues: FakeIssue[] = [];
   const failing = new Set<string>();
@@ -59,9 +62,21 @@ export const fakeLinear = (labels = ["Capability Gap", "Docs Gap"]) => {
           id: `issue-${issues.length + 1}`,
           identifier: `ENG-${issues.length + 1}`,
           labels: [...((input?.labelIds as string[] | undefined) ?? [])],
+          project: input?.projectId as string | undefined,
         };
         issues.push(issue);
-        return { issueCreate: { issue } };
+        return {
+          issueCreate: {
+            issue: {
+              ...issue,
+              assignee: { id: input?.assigneeId },
+              labels: { nodes: issue.labels.map((id) => ({ id })) },
+              priority: input?.priority,
+              project: { id: input?.projectId },
+              state: { id: input?.stateId },
+            },
+          },
+        };
       },
       CapabilityGapDetails: () => {
         for (const issue of issues) {
@@ -71,6 +86,35 @@ export const fakeLinear = (labels = ["Capability Gap", "Docs Gap"]) => {
           }
         }
         return { commentUpdate: { success: true } };
+      },
+      CapabilityGapFields: () => {
+        const fix = variables.input as Record<string, unknown>;
+        if (failing.delete("CapabilityGapFields:refused")) {
+          return { issueUpdate: { issue: null, success: false } };
+        }
+        return {
+          issueUpdate: {
+            issue: {
+              assignee: { id: "user-aaron" },
+              labels: { nodes: [{ id: "label-Improvement" }] },
+              priority: 4,
+              project: {
+                id: fix.projectId ?? "84ab288a-6a7b-4316-ab6f-f67809a40211",
+              },
+              state: { id: "state-todo" },
+            },
+            success: true,
+          },
+        };
+      },
+      CapabilityGapFill: () => {
+        const issue = issueOf(variables.id);
+        if (issue) {
+          issue.project = String(
+            (variables.input as { projectId: string }).projectId
+          );
+        }
+        return { issueUpdate: { success: true } };
       },
       CapabilityGapFind: () => ({
         issueLabels: {
@@ -84,6 +128,7 @@ export const fakeLinear = (labels = ["Capability Gap", "Docs Gap"]) => {
               ...issue,
               comments: { nodes: [...issue.comments] },
               labels: { nodes: issue.labels.map((id) => ({ id })) },
+              project: issue.project ? { id: issue.project } : null,
             })),
         },
         judged: {
@@ -98,6 +143,8 @@ export const fakeLinear = (labels = ["Capability Gap", "Docs Gap"]) => {
             .map(({ identifier }) => ({ identifier })),
         },
         teams: { nodes: [{ id: "team-eng" }] },
+        users: { nodes: [{ id: "user-aaron" }] },
+        workflowStates: { nodes: [{ id: "state-todo" }] },
       }),
       CapabilityGapLabel: () => {
         issueOf(variables.id)?.labels.push(String(variables.label));

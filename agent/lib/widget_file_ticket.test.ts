@@ -4,6 +4,7 @@ import { verifiedWidgetContext as scope } from "./widget.fixture.js";
 import type { WidgetTicketReceipt } from "./widget-run-store.js";
 import type { WidgetContext } from "./widget-scope.js";
 import type { LinkedTicket } from "./widget-support-report.js";
+import { ask, created, linkedTicket } from "./widget-ticket.fixture.js";
 import {
   appTicketContext,
   conversationTicketNote,
@@ -22,14 +23,6 @@ const REFUND_LABEL = "9120e30d-e188-4972-940b-20005b7f6d03";
 const CHAT_WIDGET = "84ab288a-6a7b-4316-ab6f-f67809a40211";
 const BROKE_AGAIN = /- Customer: It broke again\./u;
 const OPENS_WITH_SCOPE = /^## Verified scope/u;
-
-const ask = (summary: string): WidgetTicketInput => ({
-  body: summary,
-  entry: "handoff",
-  report: ["## Conversation (oldest first)", `- Customer: ${summary}`],
-  summary,
-  title: "Support",
-});
 
 const reading = (
   project: string | null,
@@ -316,26 +309,6 @@ test("a follow-up that Linear refuses fails the filing, so nothing tells the cus
   assert.ok("error" in filed);
 });
 
-const linkedTicket = (
-  identifier: string,
-  kind: LinkedTicket["kind"],
-  stateType = "started"
-): LinkedTicket => ({
-  identifier,
-  kind,
-  stateType,
-  url: `https://linear.app/acquisity/issue/${identifier}/x`,
-});
-
-const created = (identifier: string) => () =>
-  Promise.resolve({
-    data: {
-      id: identifier,
-      url: `https://linear.app/acquisity/issue/${identifier}/x`,
-    },
-    ok: true as const,
-  });
-
 test("a ticket linked to the chat is found without searching descriptions, and its report gets the follow-up", async (t) => {
   t.mock.method(globalThis, "fetch", () =>
     Promise.reject(new Error("unexpected transport"))
@@ -448,162 +421,6 @@ test("a second refund ask lands on the chat's refund ticket, which is routed to 
   );
   assert.equal("identifier" in filed && filed.identifier, "ENG-21");
   assert.equal("refund" in filed && filed.refund, true);
-});
-
-const featureAsk = (summary: string) => ({
-  ...ask(summary),
-  feature: true as const,
-  title: summary,
-});
-const featureTicket = (
-  identifier: string,
-  title: string,
-  stateType = "backlog"
-): LinkedTicket => ({
-  ...linkedTicket(identifier, "feature", stateType),
-  title,
-});
-/** The filer's dependencies with these linked tickets; records what it creates, follows up and saves. */
-const featureDeps = (
-  linked: LinkedTicket[],
-  saved: WidgetTicketReceipt | null = null
-) => {
-  const seen = {
-    created: [] as string[],
-    followedUp: [] as { identifier: string; stateType: string }[],
-    read: 0,
-    saved: 0,
-  };
-  const deps = {
-    create: (_ctx: unknown, input: { kind: string }) => {
-      seen.created.push(input.kind);
-      return created("ENG-22")();
-    },
-    followUp: (ticket: { identifier: string; stateType: string }) => {
-      seen.followedUp.push({
-        identifier: ticket.identifier,
-        stateType: ticket.stateType,
-      });
-      return Promise.resolve();
-    },
-    linked: () => Promise.resolve(linked),
-    readReceipt: () => {
-      seen.read += 1;
-      return Promise.resolve(saved);
-    },
-    refund: () => assert.fail("a feature request is never a refund"),
-    report: () => Promise.resolve(true),
-    saveReceipt: () => {
-      seen.saved += 1;
-      return Promise.resolve();
-    },
-    search: () =>
-      Promise.resolve({ createdAfter: null, issues: [], truncated: false }),
-  };
-  return { deps: deps as never, seen };
-};
-const RUN = "cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd";
-
-test("a feature request beside the chat's bug ticket files its own report, never asking the refund check", async (t) => {
-  t.mock.method(globalThis, "fetch", () =>
-    Promise.reject(new Error("unexpected transport"))
-  );
-  const { deps, seen } = featureDeps([linkedTicket("ENG-20", "case")]);
-  const filed = await fileTicketFor(
-    scope,
-    featureAsk("Can it text me when a lead replies?"),
-    new AbortController().signal,
-    RUN,
-    deps
-  );
-  assert.deepEqual(filed, {
-    existing: false,
-    feature: true,
-    identifier: "ENG-22",
-    refund: false,
-    url: "https://linear.app/acquisity/issue/ENG-22/x",
-  });
-  assert.deepEqual(seen.created, ["feature"]);
-});
-
-test("the same ask joins the chat's feature report without reopening it; a different ask files its own", async (t) => {
-  t.mock.method(globalThis, "fetch", () =>
-    Promise.reject(new Error("unexpected transport"))
-  );
-  const sms = "Can it text me when a lead replies?";
-  const repeat = featureDeps([featureTicket("ENG-22", sms)]);
-  const again = await fileTicketFor(
-    scope,
-    featureAsk(` ${sms.toUpperCase()} `),
-    new AbortController().signal,
-    RUN,
-    repeat.deps
-  );
-  assert.equal("identifier" in again && again.identifier, "ENG-22");
-  assert.equal("feature" in again && again.feature, true);
-  assert.deepEqual(repeat.seen.created, []);
-  // Followed up as started, so a report the sweep closed is never moved back to Todo.
-  assert.deepEqual(repeat.seen.followedUp, [
-    { identifier: "ENG-22", stateType: "started" },
-  ]);
-  const other = featureDeps([featureTicket("ENG-22", sms)]);
-  await fileTicketFor(
-    scope,
-    featureAsk("Please add a Zapier export"),
-    new AbortController().signal,
-    RUN,
-    other.deps
-  );
-  assert.deepEqual(other.seen.created, ["feature"]);
-});
-
-test("a shipped or canceled feature report is finished, so the ask files anew; one Fixy's sweep closed as its feature's duplicate is joined", async (t) => {
-  t.mock.method(globalThis, "fetch", () =>
-    Promise.reject(new Error("unexpected transport"))
-  );
-  const sms = "Can it text me when a lead replies?";
-  for (const [ticket, files] of [
-    [featureTicket("ENG-22", sms, "completed"), true],
-    [featureTicket("ENG-22", sms, "canceled"), true],
-    [featureTicket("ENG-22", sms, "duplicate"), false],
-  ] as const) {
-    const { deps, seen } = featureDeps([ticket]);
-    // biome-ignore lint/performance/noAwaitInLoops: each case needs its own filer.
-    await fileTicketFor(
-      scope,
-      featureAsk(sms),
-      new AbortController().signal,
-      RUN,
-      deps
-    );
-    assert.deepEqual(seen.created, files ? ["feature"] : [], ticket.stateType);
-  }
-});
-
-test("in a mixed turn a feature request neither takes the run's receipt nor saves one, so the fault still files", async (t) => {
-  t.mock.method(globalThis, "fetch", () =>
-    Promise.reject(new Error("unexpected transport"))
-  );
-  const bugReceipt = {
-    existing: false,
-    identifier: "ENG-20",
-    refund: false,
-    url: "https://linear.app/acquisity/issue/ENG-20/x",
-  };
-  const { deps, seen } = featureDeps(
-    [linkedTicket("ENG-20", "case")],
-    bugReceipt
-  );
-  const filed = await fileTicketFor(
-    scope,
-    featureAsk("Can it text me when a lead replies?"),
-    new AbortController().signal,
-    RUN,
-    deps
-  );
-  assert.equal("identifier" in filed && filed.identifier, "ENG-22");
-  assert.equal(seen.saved, 0);
-  assert.equal(seen.read, 0);
 });
 
 test("a run files once: its saved receipt is returned before any refund check", async (t) => {

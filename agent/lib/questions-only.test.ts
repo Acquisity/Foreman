@@ -35,7 +35,8 @@ const NO_LINEAR_WORK = /Do not create or change Linear issues/u;
 const FORM_COMMAND = /\/acquisityasks/u;
 const TEXT_IS_NOT_IDENTITY = /never the requester's identity/u;
 const INTAKE_LINEAR_WRITES = /create or update Linear records/u;
-const GENERIC_NEW_ISSUE = /Create exactly one unassigned Linear issue/u;
+const GENERIC_NEW_ISSUE =
+  /Create exactly one Linear issue, written and filed by the linear-issue skill/u;
 const REP_EMAIL = /rep@example\.com/u;
 const CODE_OVER_HELP_CENTER = /help center covers little of the new CRM/u;
 const CRM_FIRST = /Check those areas before cold email or AI SDR/u;
