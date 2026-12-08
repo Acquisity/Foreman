@@ -1,5 +1,12 @@
 import type { GuideCorrection } from "./widget-guide-correction-data.js";
 
+const CHAT_OWNER_ONLY =
+  /\bOwners?(?: and | or |\/)Admins?\b[^.;\n]*\b(?:can['’]?t|cannot|don['’]?t|do not)\b[^.;\n]*\bopen\b/iu;
+const AUTOMATIC_NUMBERS_US_ONLY =
+  /\bAutomatic numbers\b(?:(?!\b(?:buy|bought|purchas|spare|reuse))[^.;,\n])*\b(?:are|is|works?)\s+(?:only\s+)?(?:(?:available|limited)\s+(?:in|to)\s+|in\s+)?(?:the\s+)?(?:US|United States)\b/iu;
+const ADMINS_ONLY_ASSIGN =
+  /(?<!\bowners? (?:and|or|&) )(?<!\bowners?\/)\bAdmins:?\s+(?:assign|give|hand|"Numbers")/iu;
+
 /**
  * The Acquisity Brain parts that sit in the page's acquisity_agent gate, off
  * for most workspaces (ENG-23163). Elsewhere every role opens the Brain and
@@ -118,20 +125,24 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["ai-sdr/faq/configuration/how-do-i-set-up-the-ai-sdr-from-scratch"],
   },
   {
-    note: "Only the person who started a chat can rename or delete it; that needs no confirmation. Confirming is about a change the agent asks to make: only the person who asked for it confirms it. Keep the two rules on separate lines.",
+    note: 'Only the person who started a chat can rename or delete it; that needs no confirmation. Confirming is about a change the agent asks to make: only the person who asked for it confirms it. Keep the two rules on separate lines. Chats are "Personal" by default: only the person who started a chat can open it, even from a link, and Owners and Admins can\'t open it either, until an Owner or Admin switches "Chat sharing" to "Shared with your team".',
     rejectSummary: [
       /\b(?:renam|delet)[^\n]*?(?<!\b(?:no|not|without)\s(?:\w+\s)?)\bconfirm|(?<!\b(?:no|not|without)\s(?:\w+\s)?)\bconfirm[^\n]*\b(?:renam|delet)/iu,
     ],
+    require: [CHAT_OWNER_ONLY],
     slugs: ["ai-consultant/acquisity-agent/chats"],
   },
   {
     keepWords: 40,
-    note: 'Keep: "Add task" at the top of the page; "Today" follows your own time zone; if your role lets you see your team, a picker at the top opens one teammate\'s day. "Calling now" lists each rep who has the Power Dialer open, for owners and admins.',
-    require: [/\bAdd task\b/u, /\btime zone\b/iu],
+    note: 'Keep: "Add task" at the top of the page; "Today" follows your own time zone; if your role lets you see your team, a picker at the top opens one teammate\'s day. "Calling now" lists each rep who has the Power Dialer open, for owners and admins. Keep the "Action queue" row: priority follow-ups, such as someone who just bought or a call to confirm.',
+    require: [/\bAdd task\b/u, /\btime zone\b/iu, /\bAction queue\b/u],
     slugs: ["crm/my-day"],
   },
   {
-    note: 'Owners and admins both give reps numbers ("Assign member"). Never say only admins do.',
+    note: 'Owners and admins both give reps numbers on the "Numbers" tab: "Assign member", "Reassign member" when the number already has a member, or "Hand over" when that member has left. Never say only admins do.',
+    reject: [ADMINS_ONLY_ASSIGN],
+    rejectSummary: [ADMINS_ONLY_ASSIGN],
+    require: [/Reassign member/u, /Hand over/u],
     slugs: ["crm/calling-from-your-own-number"],
   },
   {
@@ -159,5 +170,15 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   {
     path: 'In the left sidebar, click "Campaigns", then start a new campaign or add leads to one.',
     slugs: ["cold-email-agent/faq/lead-search/can-i-search-by-city-or-state"],
+  },
+  {
+    note: 'A deal import adds any pipeline or stage in the file\'s "Pipeline" and "Stage" columns that the CRM doesn\'t have yet, so a misspelling ("Proposall") adds a second stage next to "Proposal": say to check the spelling first. Capitals and spaces at either end don\'t matter.',
+    require: [/\b(?:spelling|misspel|typo)/iu],
+    slugs: ["crm/importing"],
+  },
+  {
+    note: "A number's daily limit on new people is the smaller of the workspace limit (50 a day unless changed, at most 75) and the number's warm-up limit (20, 35 and 50 in its first three weeks). Only buying a new number is US only: outside the US a spare number is reused when there is one. Never say automatic numbers are US only.",
+    rejectSummary: [AUTOMATIC_NUMBERS_US_ONLY],
+    slugs: ["crm/phone-numbers"],
   },
 ];
