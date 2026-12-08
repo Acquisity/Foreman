@@ -860,7 +860,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["crm/sequences"],
   },
   {
-    note: 'Owners and admins both see and change "Message when a second person answers": "Ask an owner or an admin. Only they can see and change it". Never say only admins have it.',
+    note: 'Owners and admins both see and change "Message when a second person answers", so tell anyone else to ask an owner or an admin. Never say only admins have it.',
     reject: [SECOND_PERSON_ADMINS_ONLY],
     slugs: ["crm/calling-several-people-at-once"],
   },
