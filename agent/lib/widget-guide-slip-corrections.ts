@@ -32,8 +32,12 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["workspace-settings/acquisity-brain"],
   },
   {
-    note: '"Agent mode" is also on "Settings" > "Agent permissions", on its "Cold Email Agent" tab; its "All agents" tab sets one preset for the Cold Email Agent and the Acquisity Agent together. Keep these as "What Acquisity cannot do" lines: "Email sending" shows only for workspaces that send through, or can connect, their own sending account; only custom thresholds and "What goes in your emails" need "Save changes"; "Sending schedule" keeps at least one day and needs the end time after the start; "Kind of campaign" keeps one kind on.',
-    require: [/\bCold Email Agent[*"' ]{0,4}tab\b/iu, /\bAll agents\b/iu],
+    note: '"Agent mode" is also on "Settings" > "Agent permissions", on its "Cold Email Agent" tab; its "All agents" tab sets one preset for the Cold Email Agent and the Acquisity Agent together. Keep these as "What Acquisity cannot do" lines: "Email sending" shows only for workspaces that send through, or can connect, their own sending account; only custom thresholds and "What goes in your emails" need "Save changes"; "Sending schedule" keeps at least one day and needs the end time after the start; "Kind of campaign" keeps one kind on. A workspace on the newer agent sees "Agent mode" instead of "Agent automation" and "Approvals". "How your emails sign off" (job title, company and extra lines under the inbox\'s name) shows only when some inboxes are new rather than pre-warmed, and applies only to new campaigns: emails already written keep their sign-off.',
+    require: [
+      /\bCold Email Agent[*"' ]{0,4}tab\b/iu,
+      /\bAll agents\b/iu,
+      /How your emails sign off/u,
+    ],
     requireSummary: { cannot: [/\bEmail sending\b/iu] },
     slugs: ["cold-email-agent/settings"],
   },
@@ -70,9 +74,10 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    keepWords: 60,
-    note: 'Keep the standard answers part: the podcast brief asks for the show name, link and host; the interview brief asks who runs it, what it\'s for, what people get and whether it\'s free; direct campaigns have no card. Keep "Only you can answer these", that the fee answer is "Free" by default, and the "Don\'t use this line" and "Use it again" buttons.',
+    keepWords: 120,
+    note: 'Keep the standard answers part: the podcast brief asks for the show name, link and host; the interview brief asks who runs it, what it\'s for, what people get and whether it\'s free; direct campaigns have no card. Keep "Only you can answer these", that the fee answer is "Free" by default, and the "Don\'t use this line" and "Use it again" buttons. The brief is this campaign\'s: say "this campaign\'s replies". Its limits: prices, guarantees and "never promise" lines aren\'t used until checked; "On phone calls" is shown only if your workspace has AI phone calls. When a changed line is word for word in other campaigns\' briefs, "Update all" ("Update it" with one campaign) or "Only this campaign". The Google reviews check: in "When they say yes" pick "Make something for them", then "Set up the Google reviews check workflow", then "Publish"; when the report ends on a call, set "Booking on the page" in the "Publish Report" step to "Show open times".',
     require: [
+      /Publish Report/u,
       /Only you can answer these/u,
       /\bFree\b[^\n]*\bby default\b|\bby default\b[^\n]*\bFree\b/u,
     ],

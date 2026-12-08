@@ -30,6 +30,7 @@ const ACCESS = [
   "- Clients always see only their own chats, even when chats are shared with the team.",
   "- It only sees the workspace you're in, and only what your role can see.",
   "- A Member sees only the CRM records, tasks and notes the CRM screens show them.",
+  "- Each reply uses AI credits.",
 ];
 
 test("the Acquisity Agent section keeps who can chat and what it sees", () => {
