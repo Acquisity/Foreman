@@ -54,8 +54,11 @@ const EXCERPT_CHARS = 80;
 const excerptTitle = (text: string | null) => {
   const words = (text ?? "").replaceAll(":", " ").trim().split(WORDS);
   let title = "";
-  for (const word of words) {
-    if (`${title} ${word}`.trim().length > EXCERPT_CHARS - 1) {
+  for (const [index, word] of words.entries()) {
+    if (
+      index === TITLE_WORDS ||
+      `${title} ${word}`.trim().length > EXCERPT_CHARS - 1
+    ) {
       return title ? `${title}…` : clip(word, EXCERPT_CHARS);
     }
     title = `${title} ${word}`.trim();

@@ -7,6 +7,13 @@
 // run ids, and the reason.
 import { z } from "zod";
 import { INTERNAL_ORGS } from "./internal-orgs.js";
+import {
+  FIX_FIELDS,
+  fieldsToFix,
+  type IssueFields,
+  SAVED_FIELDS,
+  type SavedFields,
+} from "./linear-issue-fields.js";
 import { logOpsEvent } from "./ops-log.js";
 import { SUPPORT_OWNER } from "./owner-map.js";
 import { WIDGET_FEEDBACK_PROJECT_ID } from "./widget-support-report.js";
@@ -490,7 +497,7 @@ const FIND = `query CapabilityGapFind($team: String!, $title: String!, $legacy: 
 /** How long after closing a ticket still counts as having judged its conversations; Duplicate sets canceledAt. */
 const JUDGED_WINDOW = "-P30D";
 const CREATE = `mutation CapabilityGapCreate($input: IssueCreateInput!) {
-  issueCreate(input: $input) { issue { id identifier project { id } assignee { id } state { id } } }
+  issueCreate(input: $input) { issue { id identifier ${SAVED_FIELDS} } }
 }`;
 const COUNT = `mutation CapabilityGapCount($id: String!, $description: String!) {
   issueUpdate(id: $id, input: { description: $description }) { success }
@@ -555,30 +562,22 @@ async function createGapTicket(
       reason: `Linear has no ${teamKey} team, ${TYPE_LABEL} label, Todo state or ${SUPPORT_OWNER}.`,
     };
   }
+  const fields: IssueFields = {
+    assigneeId,
+    labelIds: [typeLabel],
+    priority: GAP_PRIORITY,
+    projectId: WIDGET_FEEDBACK_PROJECT_ID,
+    stateId,
+  };
   const created = await request<{
     issueCreate: {
-      issue: {
-        assignee: { id: string } | null;
-        id: string;
-        identifier: string;
-        project: { id: string } | null;
-        state: { id: string } | null;
-      } | null;
+      issue: ({ id: string; identifier: string } & SavedFields) | null;
     };
   }>(
     "CapabilityGapCreate",
     CREATE,
     {
-      input: {
-        assigneeId,
-        description: gapDescription(gap),
-        labelIds: [typeLabel],
-        priority: GAP_PRIORITY,
-        projectId: WIDGET_FEEDBACK_PROJECT_ID,
-        stateId,
-        teamId,
-        title,
-      },
+      input: { ...fields, description: gapDescription(gap), teamId, title },
     },
     signal
   );
@@ -589,20 +588,26 @@ async function createGapTicket(
       reason: "Linear did not confirm the ticket.",
     };
   }
-  // Read back what Linear saved, as the guide asks; a field it dropped is
-  // reported, and the ticket still takes its conversation and kind label.
-  if (
-    issue.project?.id !== WIDGET_FEEDBACK_PROJECT_ID ||
-    issue.assignee?.id !== assigneeId ||
-    issue.state?.id !== stateId
-  ) {
-    logOpsEvent("widget.capability_gap", {
-      conversationId: seen.conversationId,
-      issue: issue.identifier,
-      outcome: "fields_missing",
-      runId: seen.runId,
-      tool: gap.area,
-    });
+  // Read back as the guide asks: a field Linear dropped is written again. A
+  // failed repair is reported; the ticket still takes its conversation and
+  // kind label, so the next conversation finds it by its title.
+  const fix = fieldsToFix(fields, issue);
+  if (fix) {
+    const fixed = await request<{ issueUpdate: { success: boolean } }>(
+      "CapabilityGapFields",
+      FIX_FIELDS,
+      { id: issue.id, input: fix },
+      signal
+    );
+    if (!fixed.issueUpdate?.success) {
+      logOpsEvent("widget.capability_gap", {
+        conversationId: seen.conversationId,
+        issue: issue.identifier,
+        outcome: "fields_missing",
+        runId: seen.runId,
+        tool: gap.area,
+      });
+    }
   }
   return { issue };
 }

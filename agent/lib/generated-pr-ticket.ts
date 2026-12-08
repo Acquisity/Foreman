@@ -1,6 +1,13 @@
 // Files the Fixy ticket for a PR a generator workflow opened (ENG-20297). Fixy reviews and merges those PRs; the
 // `fixy` label is what starts its run, so it is added last, after the PR is attached for the run to find.
 // The ticket follows the linear-issue skill (ENG-23747): Todo, Aaron, Medium, Chore and a project in the create call.
+import {
+  FIX_FIELDS,
+  fieldsToFix,
+  type IssueFields,
+  SAVED_FIELDS,
+  type SavedFields,
+} from "./linear-issue-fields.js";
 import { SUPPORT_OWNER } from "./owner-map.js";
 import { WIDGET_FEEDBACK_PROJECT_ID } from "./widget-support-report.js";
 
@@ -167,26 +174,23 @@ export const fileOrReuseTicket = async (
     );
   }
 
+  const fields: IssueFields = {
+    assigneeId,
+    labelIds: [typeLabelId],
+    priority: MEDIUM_PRIORITY,
+    projectId: GENERATED_PR_KINDS[kind].project,
+    stateId,
+  };
   const created = await linear<{
     issueCreate: {
-      issue: {
-        assignee: { id: string } | null;
-        id: string;
-        identifier: string;
-        project: { id: string } | null;
-        state: { id: string } | null;
-      } | null;
+      issue: ({ id: string; identifier: string } & SavedFields) | null;
     };
   }>(
-    "mutation($input:IssueCreateInput!){issueCreate(input:$input){issue{id identifier assignee{id} project{id} state{id}}}}",
+    `mutation($input:IssueCreateInput!){issueCreate(input:$input){issue{id identifier ${SAVED_FIELDS}}}}`,
     {
       input: {
-        assigneeId,
+        ...fields,
         description: ticketDescription(kind, url),
-        labelIds: [typeLabelId],
-        priority: MEDIUM_PRIORITY,
-        projectId: GENERATED_PR_KINDS[kind].project,
-        stateId,
         teamId,
         title,
       },
@@ -195,17 +199,6 @@ export const fileOrReuseTicket = async (
   const { issue } = created.issueCreate;
   if (!issue) {
     throw new Error("Linear did not confirm issueCreate");
-  }
-  // Read back what Linear saved, as the guide asks. The PR still gets attached
-  // and labelled, so Fixy's review starts; the gap is in the workflow log.
-  if (
-    issue.assignee?.id !== assigneeId ||
-    issue.project?.id !== GENERATED_PR_KINDS[kind].project ||
-    issue.state?.id !== stateId
-  ) {
-    console.warn(
-      `${issue.identifier} was created without its owner, project or Todo state`
-    );
   }
   await write(
     linear,
@@ -220,6 +213,15 @@ export const fileOrReuseTicket = async (
     }
   );
   await addFixyLabel(linear, issue.id, labelId);
+  // Read back as the guide asks: a field Linear dropped is written again, after
+  // the PR is attached so a failure here can't lead a retry to a second ticket.
+  const fix = fieldsToFix(fields, issue);
+  if (fix) {
+    await write(linear, "issueUpdate", FIX_FIELDS, {
+      id: issue.id,
+      input: fix,
+    });
+  }
   return { addedLabel: true, identifier: issue.identifier, reused: false };
 };
 

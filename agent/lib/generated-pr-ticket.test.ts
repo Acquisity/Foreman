@@ -64,7 +64,22 @@ const fakeLinear = (failLabelWrites = 0) => {
         urls: [],
       };
       issues.push(issue);
-      return Promise.resolve({ issueCreate: { issue } });
+      return Promise.resolve({
+        issueCreate: {
+          issue: {
+            ...issue,
+            assignee: { id: input?.assigneeId },
+            labels: {
+              nodes: ([] as string[])
+                .concat(input?.labelIds ?? [])
+                .map((id) => ({ id })),
+            },
+            priority: input?.priority,
+            project: { id: input?.projectId },
+            state: { id: input?.stateId },
+          },
+        },
+      });
     }
     if (op === "attachmentCreate") {
       issues.find((i) => i.id === input?.issueId)?.urls.push(input?.url ?? "");

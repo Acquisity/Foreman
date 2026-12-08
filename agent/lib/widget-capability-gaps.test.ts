@@ -317,7 +317,18 @@ const fakeLinear = (labels = ["Capability Gap", "Docs Gap", "Improvement"]) => {
           project: input?.projectId as string | undefined,
         };
         issues.push(issue);
-        return { issueCreate: { issue } };
+        return {
+          issueCreate: {
+            issue: {
+              ...issue,
+              assignee: { id: input?.assigneeId },
+              labels: { nodes: issue.labels.map((id) => ({ id })) },
+              priority: input?.priority,
+              project: { id: input?.projectId },
+              state: { id: input?.stateId },
+            },
+          },
+        };
       },
       CapabilityGapDetails: () => {
         for (const issue of issues) {
@@ -328,6 +339,7 @@ const fakeLinear = (labels = ["Capability Gap", "Docs Gap", "Improvement"]) => {
         }
         return { commentUpdate: { success: true } };
       },
+      CapabilityGapFields: () => ({ issueUpdate: { success: true } }),
       CapabilityGapFill: () => {
         const issue = issueOf(variables.id);
         if (issue) {
@@ -480,6 +492,39 @@ test("a gap ticket filed before ENG-23747 gets the gap project when the next con
   assert.ok(
     !linear.calls.slice(writes).some(({ name }) => name === "CapabilityGapFill")
   );
+});
+
+test("a field Linear drops on a new gap ticket is written again", async () => {
+  const linear = fakeLinear();
+  const create = linear.request;
+  const dropping = ((
+    name: string,
+    query: string,
+    variables: Record<string, unknown> = {}
+  ) =>
+    create<{ issueCreate: { issue: Record<string, unknown> } }>(
+      name,
+      query,
+      variables
+    ).then((answer) =>
+      name === "CapabilityGapCreate"
+        ? {
+            issueCreate: {
+              issue: { ...answer.issueCreate.issue, project: null },
+            },
+          }
+        : answer
+    )) as typeof create;
+  await fileCapabilityGap(
+    gap,
+    { conversationId: "conv-1", organizationId: CUSTOMER_ORG, runId: "run-1" },
+    signal,
+    dropping as never
+  );
+  const fill = linear.calls.find(({ name }) => name === "CapabilityGapFields");
+  assert.deepEqual(fill?.variables.input, {
+    projectId: "84ab288a-6a7b-4316-ab6f-f67809a40211",
+  });
 });
 
 test("a gap whose owner, Todo state or type label Linear can't find files nothing", async () => {

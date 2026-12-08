@@ -196,3 +196,21 @@ test("a gap's title is plain and fixed by its key, so the open ticket is found a
     "The support chat tells customers it can't check their email accounts"
   );
 });
+
+test("a title written from the customer's words when the draft fails stays within 15 words", () => {
+  const { title } = bugReportTicket({
+    draft: fallbackDraft({
+      ...turn,
+      question:
+        "I can see all of my leads but I can't add any of them to a list",
+    }),
+    evidence: nothing,
+    reportedAt: at,
+    scope: verifiedWidgetContext,
+    turn,
+  });
+  assert.equal(
+    title,
+    "I can see all of my leads but I can't add any of them to…"
+  );
+});
