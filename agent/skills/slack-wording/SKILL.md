@@ -38,7 +38,7 @@ If missing evidence materially limits the answer, name the product fact that rem
 - **Financial**: the phrasing for every money ask, which carries a bucket and a discretion note, never a triage classification. Say what happened and what happens next and by whom, in plain words, never a promise to move money; never mention Stripe/Autumn/billing systems.
 - **Bug**: identified a bug and passed it to the team; keep it short. Say the team is already working on this, or working on a fix, only when a matching engineering issue covering the same problem is In Progress or current explicit evidence shows active engineering work; this holds when the requester's own ticket is new or a Duplicate. Finding a duplicate, or creating or routing a Todo ticket, does not show active work. Never imply a delivery date or a deployed fix.
 - **Duplicate**: say it is already reported and with the team.
-- **Backlog/low-impact**: say it is logged as low impact, without promising a next action.
+- **Backlog/low-impact**: say it is real but low impact, so it is closed for now, without promising a next action; a new report of the same problem reopens the question.
 
 ## Automatic reporter updates
 

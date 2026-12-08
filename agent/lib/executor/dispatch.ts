@@ -345,8 +345,8 @@ const KIND_FIELDS: Record<TicketKind | "bug", Record<string, unknown>> = {
   },
   case: { ...TRIAGED, labels: [IMPROVEMENT_LABEL], project: SUPPORT_PROJECT },
   feature: { ...FEATURE_TICKET, labels: [...FEATURE_TICKET.labels] },
-  // The widget-feedback route comments and never moves the ticket, so a
-  // report on a reply waits in Todo rather than in Triage.
+  // The widget-feedback route comments and closes only a report with
+  // nothing left to fix, so a report on a reply waits in Todo, not Triage.
   feedback: {
     ...TRIAGED,
     labels: [IMPROVEMENT_LABEL],
