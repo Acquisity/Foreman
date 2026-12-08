@@ -55,7 +55,7 @@ import {
   storedSection,
 } from "../agent/lib/widget-guide-cache.js";
 import {
-  batchVerdict,
+  batchRefusals,
   checkSummary,
   correctionKeyInputs,
   correctionNotes,
@@ -622,7 +622,7 @@ const distillBatch = (batch: Article[], label: string, main?: MainReference) =>
       assertOwnAnswers(repaired);
       const batchSlugs = batch.map((a) => a.slug);
       const sections = splitGuideSections(repaired);
-      const { refuse } = batchVerdict(batchSlugs, sections, last);
+      const refuse = batchRefusals(batchSlugs, sections, last);
       if (refuse.length) {
         console.log(refusedSections(batchSlugs, sections));
         throw new Error(`corrections refused: ${refuse.join("; ")}`);
@@ -767,13 +767,11 @@ const lostReport = stillBehind.map(
  * Sections kept on a last try short of a fact their correction requires: they
  * are reported and stay out of the cache, so the next run asks again.
  */
-const unsettled = new Set(
-  slugs.filter((slug) => {
-    const problems = sectionProblems(slug, distilled.get(slug) ?? "");
-    lostReport.push(...problems);
-    return problems.length > 0;
-  })
+const shortOfFacts = slugs.flatMap((slug) =>
+  sectionProblems(slug, distilled.get(slug) ?? "")
 );
+lostReport.push(...shortOfFacts);
+const unsettled = new Set(shortOfFacts.map((problem) => problem.split(" ")[0]));
 
 const linked = distilledText();
 /**

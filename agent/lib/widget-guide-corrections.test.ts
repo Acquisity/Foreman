@@ -4,7 +4,7 @@ import { guideCallKey } from "./widget-guide-cache.js";
 import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
 import {
   batchProblems,
-  batchVerdict,
+  batchRefusals,
   correctionKeyInputs,
   correctionNotes,
   correctionPath,
@@ -867,13 +867,12 @@ test("on the last try a section short of a required fact is kept and reported, a
   const forgot = new Map([
     [FORGOT, `### Forgot password {slug: ${FORGOT}}\n- Check spam.`],
   ]);
-  const early = batchVerdict([FORGOT], forgot, false);
-  assert.notDeepEqual(early.refuse, []);
-  assert.deepEqual(early.short, []);
-  const last = batchVerdict([FORGOT], forgot, true);
-  assert.deepEqual(last.refuse, []);
-  assert.deepEqual(last.short, batchProblems([FORGOT], forgot));
-  assert.notDeepEqual(last.short, []);
+  assert.deepEqual(
+    batchRefusals([FORGOT], forgot, false),
+    batchProblems([FORGOT], forgot)
+  );
+  assert.notDeepEqual(batchRefusals([FORGOT], forgot, false), []);
+  assert.deepEqual(batchRefusals([FORGOT], forgot, true), []);
   const slug = "cold-email-agent/deliverability/alerts-and-pausing";
   const claim = new Map([
     [
@@ -881,7 +880,7 @@ test("on the last try a section short of a required fact is kept and reported, a
       `### Alerts {slug: ${slug}}\n- To set pause rules, the guide says to ask support.`,
     ],
   ]);
-  assert.notDeepEqual(batchVerdict([slug], claim, true).refuse, []);
+  assert.notDeepEqual(batchRefusals([slug], claim, true), []);
 });
 
 test("a summary line that cites the guide instead of the Help Centre is refused for every article", () => {

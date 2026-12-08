@@ -81,30 +81,19 @@ export const batchProblems = (
   slugs.flatMap((slug) => sectionProblems(slug, sections.get(slug) ?? ""));
 
 /**
- * Whether a batch's sections are refused. On the last try a section that only
- * lacks a required fact is kept and reported (`short`), as a summary is: a
+ * Why a batch's sections are refused. On the last try a section that only
+ * lacks a required fact is kept, as a summary is, and the run reports it: a
  * require no try met stopped three whole regenerations (ENG-21344). A wrong
  * claim refuses it on every try.
  */
-export function batchVerdict(
+export const batchRefusals = (
   slugs: readonly string[],
   sections: Map<string, string>,
   last: boolean
-): { refuse: string[]; short: string[] } {
-  const problems = batchProblems(slugs, sections);
-  if (!last) {
-    return { refuse: problems, short: [] };
-  }
-  const short = slugs.flatMap((slug) =>
-    (bySlug.get(slug)?.require ?? [])
-      .filter((pattern) => !pattern.test(sections.get(slug) ?? ""))
-      .map((pattern) => `${slug} lacks ${pattern}`)
+): string[] =>
+  batchProblems(slugs, sections).filter(
+    (problem) => !(last && problem.includes(" lacks /"))
   );
-  return {
-    refuse: problems.filter((problem) => !short.includes(problem)),
-    short,
-  };
-}
 
 /** Each refused section's text, for the log of a refused distillation. */
 export const refusedSections = (
