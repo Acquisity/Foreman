@@ -228,7 +228,7 @@ test("a feedback ticket linked to the chat names the reply its first report is a
   );
 });
 
-test("a linked Feature Request reads as a feature request with its title and whether it still waits for grouping", async () => {
+test("a linked Feature Request reads as a feature request with its title", async () => {
   const report = verifiedScopeSection(scope, "tool");
   const node = (identifier: string, labels: string[], type: string) => {
     const linked = linkNode(identifier, report);
@@ -247,7 +247,7 @@ test("a linked Feature Request reads as a feature request with its title and whe
     SupportChatTickets: {
       attachmentsForURL: {
         nodes: [
-          node("ENG-7", ["Feature Request", "Needs grouping"], "backlog"),
+          node("ENG-7", ["Feature Request"], "backlog"),
           node("ENG-8", ["Feature Request", "Declined"], "canceled"),
         ],
       },
@@ -255,7 +255,6 @@ test("a linked Feature Request reads as a feature request with its title and whe
   });
   assert.deepEqual(await linkedTickets(scope.conversationId, signal, request), [
     {
-      grouping: true,
       identifier: "ENG-7",
       kind: "feature",
       stateType: "backlog",
@@ -263,7 +262,6 @@ test("a linked Feature Request reads as a feature request with its title and whe
       url: "https://linear.app/acquisity/issue/ENG-7/x",
     },
     {
-      grouping: false,
       identifier: "ENG-8",
       kind: "feature",
       stateType: "canceled",

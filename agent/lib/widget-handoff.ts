@@ -79,9 +79,9 @@ const FEATURE_CONTEXT = 6000;
 const FEATURE_WHY =
   "The customer asked for something Acquisity does not do yet: a feature request for the product team, not a fault to fix.";
 
-/** A feature request's Done when: it waits for the grouping sweep and a product decision, not a fix. */
+/** A feature request's Done when: it waits for Fixy's feature sweep and a product decision, not a fix. */
 export const FEATURE_DONE_WHEN = [
-  "The request is grouped with others like it for the product team",
+  "The request is matched to its feature's ticket for the product team",
   "The product team decides whether to build it",
 ];
 

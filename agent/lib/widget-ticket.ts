@@ -163,15 +163,13 @@ async function legacyTickets(
 const CLOSED_UNDONE = new Set(["canceled", "duplicate"]);
 
 /**
- * A feature request counts while the grouping sweep reads it, as Fixy's
- * feature-report.ts counts it: open, or Canceled and still Needs grouping. A
- * shipped one is finished, so a new ask files a new report rather than
- * reopening it.
+ * A feature request counts as Fixy's feature-report.ts counts it: open, or
+ * closed by Fixy's feature sweep as a duplicate of its feature's ticket, which
+ * still counts the ask (ENG-23749). A shipped or canceled one is finished, so
+ * a new ask files a new report rather than reopening it.
  */
-const featureOpen = ({ grouping, stateType }: ConversationTicket) =>
-  stateType === "canceled"
-    ? grouping === true
-    : !["completed", "duplicate"].includes(stateType);
+const featureOpen = ({ stateType }: ConversationTicket) =>
+  !["completed", "canceled"].includes(stateType);
 
 const normalized = (text: string) =>
   text.replace(/\s+/gu, " ").trim().toLowerCase();
@@ -288,7 +286,7 @@ export interface WidgetTicketInput {
   /** The plain body, with no ids and no code block. */
   body: string;
   entry: WidgetEntry;
-  /** A request for something the product does not do (ENG-22153): filed for the feature grouping, never classified. */
+  /** A request for something the product does not do (ENG-22153): filed for Fixy's feature sweep, never classified. */
   feature?: true;
   /**
    * For a customer's Report a problem: the reply it is about ("none" for the

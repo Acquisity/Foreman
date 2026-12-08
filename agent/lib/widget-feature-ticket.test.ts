@@ -19,11 +19,9 @@ const featureAsk = (summary: string) => ({
 const featureTicket = (
   identifier: string,
   title: string,
-  stateType = "backlog",
-  grouping = true
+  stateType = "backlog"
 ): LinkedTicket => ({
   ...linkedTicket(identifier, "feature", stateType),
-  grouping,
   title,
 });
 /** The filer's dependencies with these linked tickets; records what it creates, follows up and saves. */
@@ -153,15 +151,15 @@ test("a repeat ask whose drafted title is worded differently still joins the rep
   assert.deepEqual(other.seen.created, ["feature"]);
 });
 
-test("a shipped feature report is finished, so the ask files anew; one Canceled but still waiting to be grouped is joined", async (t) => {
+test("a shipped or canceled feature report is finished, so the ask files anew; one Fixy's sweep closed as its feature's duplicate is joined", async (t) => {
   t.mock.method(globalThis, "fetch", () =>
     Promise.reject(new Error("unexpected transport"))
   );
   const sms = "Can it text me when a lead replies?";
   for (const [ticket, files] of [
-    [featureTicket("ENG-22", sms, "completed", false), true],
-    [featureTicket("ENG-22", sms, "canceled", false), true],
-    [featureTicket("ENG-22", sms, "canceled", true), false],
+    [featureTicket("ENG-22", sms, "completed"), true],
+    [featureTicket("ENG-22", sms, "canceled"), true],
+    [featureTicket("ENG-22", sms, "duplicate"), false],
   ] as const) {
     const { deps, seen } = featureDeps([ticket]);
     // biome-ignore lint/performance/noAwaitInLoops: each case needs its own filer.
@@ -172,11 +170,7 @@ test("a shipped feature report is finished, so the ask files anew; one Canceled 
       RUN,
       deps
     );
-    assert.deepEqual(
-      seen.created,
-      files ? ["feature"] : [],
-      `${ticket.stateType} grouping=${ticket.grouping}`
-    );
+    assert.deepEqual(seen.created, files ? ["feature"] : [], ticket.stateType);
   }
 });
 

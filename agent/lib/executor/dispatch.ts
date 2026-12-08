@@ -13,7 +13,6 @@ import {
   FALLBACK_OWNER,
   FEATURE_REQUEST_LABEL,
   IMPROVEMENT_LABEL,
-  NEEDS_GROUPING_LABEL,
   SUPPORT_OWNER,
 } from "../owner-map.js";
 import { supportOperationPolicy } from "../support/policy.js";
@@ -52,7 +51,7 @@ export const FOREMAN_LINEAR_AGENT = "d5325c6f-fbc8-451e-9fed-358667e58ad3";
  * a project. Two of the guide's named exceptions hold here: a ticket
  * delegated to Foreman stays in Triage while Foreman triages it, and
  * `route_ticket` then sets Todo, the area's project and owner; a feature
- * request waits in Backlog for the grouping sweep (FEATURE_TICKET).
+ * request waits in Backlog for Fixy's feature sweep (FEATURE_TICKET).
  */
 const CHORE_LABEL = "Chore";
 const MEDIUM = 3;
@@ -69,14 +68,14 @@ export const WIDGET_TICKET_OWNER = {
 } as const;
 
 /**
- * A widget feature request (ENG-22153) waits in Backlog for Fixy's grouping
- * sweep, which puts it under a master in #feature-requests. It is not
- * delegated, so Foreman's triage never routes it, and it is James's, as the
- * feature requests triage routes are.
+ * A widget feature request (ENG-22153) waits in Backlog for Fixy's feature
+ * sweep, which makes it its feature's ticket or closes it as a duplicate of
+ * that ticket (ENG-23749). It is not delegated, so Foreman's triage never
+ * routes it, and it is James's, as the feature requests triage routes are.
  */
 const FEATURE_TICKET = {
   assignee: FALLBACK_OWNER,
-  labels: [FEATURE_REQUEST_LABEL, NEEDS_GROUPING_LABEL],
+  labels: [FEATURE_REQUEST_LABEL],
   priority: MEDIUM,
   project: SUPPORT_PROJECT,
   state: "Backlog",
@@ -192,10 +191,7 @@ const widgetLinearTicketInput = z.union([
   z.strictObject({
     assignee: z.literal(FEATURE_TICKET.assignee),
     description: triageTicketShape.description,
-    labels: z.tuple([
-      z.literal(FEATURE_TICKET.labels[0]),
-      z.literal(FEATURE_TICKET.labels[1]),
-    ]),
+    labels: z.tuple([z.literal(FEATURE_TICKET.labels[0])]),
     links: widgetTicketShape.links,
     priority: z.literal(FEATURE_TICKET.priority),
     project: z.literal(FEATURE_TICKET.project),

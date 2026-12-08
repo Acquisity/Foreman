@@ -155,7 +155,7 @@ describe("fail open below 0.7 on an explanation", () => {
       assert.ok(decision.outcome === "route");
       assert.equal(decision.classification, path);
       assert.equal(decision.route.state, "Canceled");
-      assert.ok(decision.route.addLabels.includes("Needs grouping"));
+      assert.equal(decision.route.addLabels.includes("Needs grouping"), false);
     });
   }
 
@@ -198,7 +198,7 @@ describe("fail open below 0.7 on an explanation", () => {
     );
     assert.ok(decision.outcome === "route");
     assert.equal(decision.route.state, "Canceled");
-    assert.ok(decision.route.addLabels.includes("Needs grouping"));
+    assert.equal(decision.route.addLabels.includes("Needs grouping"), false);
     assert.equal(decision.route.addLabels.includes("Feature Request"), false);
   });
 });
@@ -354,7 +354,7 @@ describe("Cubic review of #259, decisions", () => {
     );
   });
 
-  it("labels an explanation resolved Done with a recorded change Needs grouping too", () => {
+  it("never labels an explanation resolved Done Needs grouping: nothing reads it since ENG-23749", () => {
     const decision = resolveTriage(
       triageInput({ changeMade: RECORDED_CHANGE }),
       bugAnswers({
@@ -364,7 +364,7 @@ describe("Cubic review of #259, decisions", () => {
     );
     assert.ok(decision.outcome === "route");
     assert.equal(decision.route.state, "Done");
-    assert.ok(decision.route.addLabels.includes("Needs grouping"));
+    assert.equal(decision.route.addLabels.includes("Needs grouping"), false);
   });
 });
 

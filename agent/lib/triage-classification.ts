@@ -4,7 +4,6 @@ import {
   DECLINED_LABEL,
   FEATURE_REQUEST_LABEL,
   hasLabel,
-  NEEDS_GROUPING_LABEL,
 } from "./owner-map.js";
 import { BARS } from "./triage-bars.js";
 
@@ -102,19 +101,6 @@ export const closingFeaturePath = (
   !hasLabel(ticketLabels, DECLINED_LABEL) &&
   pathChoice === "Resolved by triage" &&
   pathConfidence < BARS.path;
-
-const CLOSING_STATES = ["Canceled", "Done", "Duplicate"];
-
-/** An explanation that closes carries the grouping label, so repeat confusion is counted. */
-export const groupingLabel = (
-  classification: TriageClassification,
-  state: string
-): string[] =>
-  (classification === "User Error" ||
-    classification === "Platform Limitation") &&
-  CLOSING_STATES.includes(state)
-    ? [NEEDS_GROUPING_LABEL]
-    : [];
 
 /** A feature request never closes on a match: it stays open, related to it. */
 export const splitMatch = <T extends { candidate: { identifier: string } }>(

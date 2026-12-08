@@ -160,7 +160,7 @@ test("a report on a Foreman reply goes to the chat widget project", async () => 
   });
 });
 
-test("a feature request waits in Backlog for the feature grouping, undelegated, in only that shape", async () => {
+test("a feature request waits in Backlog for Fixy's feature sweep, undelegated, in only that shape", async () => {
   const [call] = await withTransport(() =>
     createWidgetTicket(ctx(), {
       body: "Report",
@@ -172,7 +172,7 @@ test("a feature request waits in Backlog for the feature grouping, undelegated, 
   assert.deepEqual(call?.[2], {
     assignee: "James Keeble",
     description: `Report\n\n${POINTER}`,
-    labels: ["Feature Request", "Needs grouping"],
+    labels: ["Feature Request"],
     links: link(),
     priority: 3,
     project: "P-ENG-20",
@@ -185,7 +185,7 @@ test("a feature request waits in Backlog for the feature grouping, undelegated, 
   const feature = {
     assignee: "James Keeble",
     description: "x",
-    labels: ["Feature Request", "Needs grouping"],
+    labels: ["Feature Request"],
     links: link(),
     priority: 3,
     project: "P-ENG-20",
@@ -194,10 +194,10 @@ test("a feature request waits in Backlog for the feature grouping, undelegated, 
     title: "Unsafe",
   };
   const calls = await withTransport(async () => {
-    // Delegated, so triage would route it; one label short; or in Triage.
+    // Delegated, so triage would route it; labelled otherwise; or in Triage.
     for (const unsafe of [
       { ...feature, delegate: WIDGET_TICKET_OWNER.delegate },
-      { ...feature, labels: ["Feature Request"] },
+      { ...feature, labels: ["Feature Request", "Needs grouping"] },
       { ...feature, state: "Triage" },
     ]) {
       // biome-ignore lint/performance/noAwaitInLoops: each refusal is checked in turn.

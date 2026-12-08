@@ -690,8 +690,8 @@ describe("capability report", () => {
         .get(lane)
         ?.rows.find((row) => row.kind === "tool" && row.source === "tools/")
         ?.entries ?? 0;
-    assert.equal(slack.catalogChars, 70_206);
-    assert.equal(repository.catalogChars, 95_789);
+    assert.equal(slack.catalogChars, 70_319);
+    assert.equal(repository.catalogChars, 95_902);
     assert.equal(slack.catalogChars, intake.catalogChars);
     assert.ok(repository.catalogChars > slack.catalogChars);
 
