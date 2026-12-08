@@ -437,8 +437,8 @@ test("a stale article's summary call carries its lines from main, with their exc
 - A draft whose numbers aren't in its source isn't saved, except a "Tone of voice" draft {slug: a}.
 - No undo {slug: c}.`;
   const note = previousSummaryNote(main, ["a", "b"], ["a", "b", "c"]);
-  assert.match(note, /Only owners bill \{slug: b\}/u);
-  assert.match(note, /except a "Tone of voice" draft/u);
-  assert.doesNotMatch(note, /No undo/u);
+  assert.ok(note.includes("- Only owners bill {slug: b}."));
+  assert.ok(note.includes('except a "Tone of voice" draft {slug: a}.'));
+  assert.ok(!note.includes("No undo"));
   assert.equal(previousSummaryNote(main, ["d"], ["a", "b", "c", "d"]), "");
 });

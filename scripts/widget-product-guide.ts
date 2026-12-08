@@ -49,17 +49,20 @@ import {
   guideLimitsCitations,
   joinGuideLimits,
   parseGuideCache,
+  previousSummaryNote,
   reusedArticleSection,
   splitGuideSections,
   storedSection,
 } from "../agent/lib/widget-guide-cache.js";
 import {
-  batchProblems,
+  batchVerdict,
   checkSummary,
   correctionKeyInputs,
   correctionNotes,
   correctionPath,
   refusedSections,
+  refuseSummaryLines,
+  sectionProblems,
   summaryOutcome,
 } from "../agent/lib/widget-guide-corrections.js";
 import {
@@ -508,6 +511,12 @@ const mainBySlug = splitGuideSections(mainSections);
 const RETRY_LIMIT = 12;
 const sourceText = new Map(available.map((a) => [a.slug, a.text]));
 
+/** Main's role and limit summary, without the article sections below it. */
+const MAIN_SUMMARY = MAIN_GUIDE.slice(
+  MAIN_GUIDE.indexOf("\n## Who can do what"),
+  MAIN_GUIDE.indexOf("\n## Articles\n")
+);
+
 const MAIN_SHA = MAIN_GUIDE.match(/content\/docs at ([0-9a-f]{12})\)/u)?.[1];
 
 /** Main's section for a retry, without its heading so the article is headed once. */
@@ -545,27 +554,44 @@ const mainReference = (a: Article, was: number): MainReference => {
 };
 
 /**
- * Main's section goes with an article distilled again for losing ground
- * against it, so the retry keeps the facts the page still states (ENG-21319).
+ * Main's section goes with every article distilled again, so a rewrite keeps
+ * the cautions, conditions and exceptions the page still states, which no
+ * label or word count measures (ENG-23810), and with a retry for losing ground
+ * against it (ENG-21319).
  */
-const previousNote = (slug: string, main?: MainReference) =>
-  main
-    ? `\n\nPREVIOUS SECTION for ${slug} (not part of the article; your last version dropped facts this one kept): keep every fact below that the article still states, and add what the article states that it lacks${main.added.length ? `, including what the article added since: "${main.added.join('", "')}"` : ""}.\n${main.section}`
-    : "";
+const previousNote = (slug: string, main: MainReference, retry: boolean) =>
+  `\n\nPREVIOUS SECTION for ${slug} (not part of the article; ${retry ? "your last version dropped facts this one kept" : "the guide's current section for it"}): keep every fact below that the article still states, with its conditions and exceptions, drop any it no longer states, and add what the article states that it lacks${main.added.length ? `, including what the article added since: "${main.added.join('", "')}"` : ""}.\n${main.section}`;
+
+/** Main's section for each article it has, as the first distill's reference. */
+const firstReferences = (batch: Article[]) =>
+  new Map(
+    batch.flatMap((a) => {
+      const was = answerWords(mainBySlug.get(a.slug) ?? "").get(a.slug);
+      return was === undefined
+        ? []
+        : [[a.slug, mainReference(a, was)] as const];
+    })
+  );
 
 const DISTILL_MAX_TOKENS = 32_000;
-const distillPrompts = (batch: Article[], main?: MainReference) => ({
-  prompt: batch
-    .map(
-      (a) =>
-        `ARTICLE title: ${a.title}\nslug: ${a.slug}\nwords: ${articleWords(a, main?.words)}\n\n${a.text}${reviewNote(a.slug).join("")}${previousNote(a.slug, main)}`
-    )
-    .join("\n\n=====\n\n"),
-  system: DISTILL_PROMPT.replace(
-    "WORDS",
-    String(batchWords(batch, main?.words))
-  ).replace("SIDEBAR_BLOCK", SIDEBAR),
-});
+/** A retry passes its one article's reference; a first distill uses main's for each. */
+const distillPrompts = (batch: Article[], retry?: MainReference) => {
+  const references = retry
+    ? new Map([[batch[0].slug, retry]])
+    : firstReferences(batch);
+  return {
+    prompt: batch
+      .map((a) => {
+        const main = references.get(a.slug);
+        return `ARTICLE title: ${a.title}\nslug: ${a.slug}\nwords: ${articleWords(a, main?.words)}\n\n${a.text}${reviewNote(a.slug).join("")}${main ? previousNote(a.slug, main, Boolean(retry)) : ""}`;
+      })
+      .join("\n\n=====\n\n"),
+    system: DISTILL_PROMPT.replace(
+      "WORDS",
+      String(batchWords(batch, (slug) => references.get(slug)?.words))
+    ).replace("SIDEBAR_BLOCK", SIDEBAR),
+  };
+};
 
 /** Whether this distill call's output is stored, so making it costs nothing. */
 const distillStored = (batch: Article[], main?: MainReference) => {
@@ -587,7 +613,7 @@ const distillBatch = (batch: Article[], label: string, main?: MainReference) =>
       const { prompt, system } = distillPrompts(batch, main);
       return call(system, prompt, DISTILL_MAX_TOKENS);
     },
-    (text) => {
+    (text, last) => {
       const repaired = relink(text);
       assertGuideSections(
         repaired,
@@ -596,10 +622,10 @@ const distillBatch = (batch: Article[], label: string, main?: MainReference) =>
       assertOwnAnswers(repaired);
       const batchSlugs = batch.map((a) => a.slug);
       const sections = splitGuideSections(repaired);
-      const problems = batchProblems(batchSlugs, sections);
-      if (problems.length) {
+      const { refuse } = batchVerdict(batchSlugs, sections, last);
+      if (refuse.length) {
         console.log(refusedSections(batchSlugs, sections));
-        throw new Error(`corrections refused: ${problems.join("; ")}`);
+        throw new Error(`corrections refused: ${refuse.join("; ")}`);
       }
       return repaired;
     }
@@ -737,6 +763,17 @@ const lostReport = stillBehind.map(
   (loss) =>
     `${loss.slug} (${loss.now} words, ${loss.was} on main${loss.dropped.length ? `; dropped "${loss.dropped.join('", "')}"` : ""})`
 );
+/**
+ * Sections kept on a last try short of a fact their correction requires: they
+ * are reported and stay out of the cache, so the next run asks again.
+ */
+const unsettled = new Set(
+  slugs.filter((slug) => {
+    const problems = sectionProblems(slug, distilled.get(slug) ?? "");
+    lostReport.push(...problems);
+    return problems.length > 0;
+  })
+);
 
 const linked = distilledText();
 /**
@@ -803,6 +840,20 @@ for (const slug of slugs) {
     refused.delete(slug);
   }
 }
+/**
+ * A section the model gave no "Get here:" line keeps main's, while it is still
+ * a usable path, before borrowing a parent's (ENG-22037).
+ */
+const mainPaths = new Map(
+  slugs.flatMap((slug) => {
+    const path = mainBySlug
+      .get(slug)
+      ?.split("\n")
+      .map((line) => line.match(GET_HERE)?.[1])
+      .find(Boolean);
+    return path && usablePath(slug, path) ? [[slug, path] as const] : [];
+  })
+);
 const body = lines
   .flatMap((line) => {
     if (GET_HERE.test(line)) {
@@ -812,7 +863,7 @@ const body = lines
     if (!slug) {
       return [line];
     }
-    const path = getHereFor(slug, paths, refused);
+    const path = getHereFor(slug, paths, refused, mainPaths);
     return [
       line,
       ...(path ? [`Get here: ${path}`] : []),
@@ -874,7 +925,7 @@ if (stale.length) {
               "About 2,000 words in total.",
               "Write nothing for an article that states no role limit or unsupported thing."
             ),
-        `${whole ? body : stale.map((slug) => finished.get(slug)).join("\n\n")}${stale.flatMap(reviewNote).join("")}`,
+        `${whole ? body : stale.map((slug) => finished.get(slug)).join("\n\n")}${stale.flatMap(reviewNote).join("")}${previousSummaryNote(MAIN_SUMMARY, stale, slugs)}`,
         LIMITS_MAX_TOKENS,
         LIMITS_MODEL,
         false
@@ -893,11 +944,15 @@ if (stale.length) {
     summarised.set(slug, kept);
   }
 }
+// Stored lines go through the checks too, so a new check clears them.
 const limits = joinGuideLimits(
-  slugs.map((slug) => summarised.get(slug) ?? { cannot: [], who: [] })
+  slugs.map(
+    (slug) =>
+      refuseSummaryLines(summarised.get(slug) ?? { cannot: [], who: [] }).kept
+  )
 );
 for (const article of available) {
-  if (!retryFailed.has(article.slug)) {
+  if (!(retryFailed.has(article.slug) || unsettled.has(article.slug))) {
     cache.set(
       guideArticleKey(articleCall(article)),
       storedSection(distilled.get(article.slug) ?? "", SIDEBAR)

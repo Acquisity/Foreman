@@ -80,6 +80,32 @@ export const batchProblems = (
 ): string[] =>
   slugs.flatMap((slug) => sectionProblems(slug, sections.get(slug) ?? ""));
 
+/**
+ * Whether a batch's sections are refused. On the last try a section that only
+ * lacks a required fact is kept and reported (`short`), as a summary is: a
+ * require no try met stopped three whole regenerations (ENG-21344). A wrong
+ * claim refuses it on every try.
+ */
+export function batchVerdict(
+  slugs: readonly string[],
+  sections: Map<string, string>,
+  last: boolean
+): { refuse: string[]; short: string[] } {
+  const problems = batchProblems(slugs, sections);
+  if (!last) {
+    return { refuse: problems, short: [] };
+  }
+  const short = slugs.flatMap((slug) =>
+    (bySlug.get(slug)?.require ?? [])
+      .filter((pattern) => !pattern.test(sections.get(slug) ?? ""))
+      .map((pattern) => `${slug} lacks ${pattern}`)
+  );
+  return {
+    refuse: problems.filter((problem) => !short.includes(problem)),
+    short,
+  };
+}
+
 /** Each refused section's text, for the log of a refused distillation. */
 export const refusedSections = (
   slugs: readonly string[],
@@ -93,7 +119,15 @@ export const refusedSections = (
     )
     .join("\n");
 
+/**
+ * A summary line that cites the guide itself, which a customer can't open,
+ * rather than restating its article (Foreman#518, ENG-22655).
+ */
+const CITES_THE_GUIDE =
+  /\bthe guide (?:says|states|does(?:n['’]t| not) (?:say|state)|gives no|mentions no)\b/iu;
+
 const lineRefused = (line: string) =>
+  CITES_THE_GUIDE.test(line) ||
   [...line.matchAll(GUIDE_CITATION)].some((m) => {
     const c = bySlug.get(m[1].trim());
     return [...(c?.reject ?? []), ...(c?.rejectSummary ?? [])].some((pattern) =>

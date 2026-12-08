@@ -402,10 +402,14 @@ export const withoutRetiredStart = (
 export const getHereFor = (
   slug: string,
   paths: ReadonlyMap<string, string>,
-  refused: ReadonlySet<string>
+  refused: ReadonlySet<string>,
+  previous: ReadonlyMap<string, string> = new Map()
 ): string | undefined => {
   if (paths.has(slug) || refused.has(slug)) {
     return paths.get(slug);
+  }
+  if (previous.has(slug)) {
+    return previous.get(slug);
   }
   for (let parent = slug; parent.includes("/"); ) {
     parent = parent.slice(0, parent.lastIndexOf("/"));
