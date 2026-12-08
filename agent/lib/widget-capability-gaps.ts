@@ -42,8 +42,11 @@ export interface CapabilityGap {
   kind: "docs" | "tool";
   /** Why the read failed (error, timeout), for an endpoint or tool result. */
   reason?: string;
-  /** `reply`: the extraction pass read it from what the reply said it could not check. */
-  source: "code" | "investigator" | "reply";
+  /**
+   * `reply`: the extraction pass read it from what the reply said it could not check.
+   * `triage`: a how-to question Foreman's triage closed as user error (ENG-23845).
+   */
+  source: "code" | "investigator" | "reply" | "triage";
 }
 
 export const gapKey = (gap: Pick<CapabilityGap, "area" | "fact">) =>
@@ -304,9 +307,11 @@ export const distinctGaps = (gaps: readonly CapabilityGap[]) => {
 };
 
 export interface GapOccurrence {
+  /** The support conversation, or the closed ticket when `ticket` is set. */
   conversationId: string;
   organizationId: string;
   runId: string;
+  ticket?: true;
 }
 
 const LABELS = { docs: "Docs Gap", tool: "Capability Gap" } as const;
@@ -323,6 +328,7 @@ const FOUND_BY = {
   investigator: "the investigator",
   reply:
     "the extraction pass, from what a reply told the customer it couldn't check",
+  triage: "Foreman's triage, from a how-to question it closed as user error",
 } as const;
 
 const INTRO = {
@@ -330,12 +336,22 @@ const INTRO = {
   reply:
     "A support reply told a customer it couldn't check something in this area. Each comment below lists what, in general terms; test each against the conversation before building.",
   tool: "The support widget could not check this for a customer: no Foreman tool or support endpoint returns it, or the read failed.",
+  triage:
+    "Customers asked how to do this, and Foreman's triage closed each question as user error: the Help Centre or the screen already covers it, but they didn't find it. Each comment below names one closed ticket that asked. Fixy's daily triage reads this ticket only once three tickets have asked, and judges whether a Help Centre page or the screen should change so customers stop asking.",
 } as const;
+
+const introOf = (gap: CapabilityGap) =>
+  gap.source === "reply" || gap.source === "triage"
+    ? INTRO[gap.source]
+    : INTRO[gap.kind];
+
+const CONVERSATIONS_NOTE =
+  "Each comment below names one support conversation that hit this gap. Fixy's daily triage judges whether this would have changed the reply and can be known from our data, and adds the `fixy` label only when there is something to build; otherwise it cancels the ticket with the reason, with no plan card, question card or draft (Aaron, 2026-11-25). A fix that would add an action, write customer data or move money becomes its own ENG ticket without the `fixy` label, linked from this one. After a read or Help Centre fix is live, Fixy reruns the check for each conversation and answers the ones whose question it now answers and that are still waiting.";
 
 export const gapDescription = (gap: CapabilityGap) =>
   [
-    INTRO[gap.source === "reply" ? "reply" : gap.kind],
-    "Each comment below names one support conversation that hit this gap. Fixy's daily triage judges whether this would have changed the reply and can be known from our data, and adds the `fixy` label only when there is something to build; otherwise it cancels the ticket with the reason, with no plan card, question card or draft (Aaron, 2026-11-25). A fix that would add an action, write customer data or move money becomes its own ENG ticket without the `fixy` label, linked from this one. After a read or Help Centre fix is live, Fixy reruns the check for each conversation and answers the ones whose question it now answers and that are still waiting.",
+    introOf(gap),
+    ...(gap.source === "triage" ? [] : [CONVERSATIONS_NOTE]),
     "## Capability gap",
     [
       `- Gap key: ${gapKey(gap)}`,
@@ -353,11 +369,14 @@ export const countedDescription = (description: string, count: number) =>
   );
 
 const OCCURRENCE = "Seen in support conversation ";
+const TICKET_OCCURRENCE = "Seen in closed ticket ";
+const seenAs = (seen: GapOccurrence) =>
+  `${seen.ticket ? TICKET_OCCURRENCE : OCCURRENCE}${seen.conversationId}`;
 const COULD_NOT_CHECK = " Couldn't check: ";
 const TRAILING_STOP = /\.$/u;
 const occurrenceBody = (gap: CapabilityGap, seen: GapOccurrence) =>
   [
-    `${OCCURRENCE}${seen.conversationId} (Foreman run ${seen.runId}).`,
+    `${seenAs(seen)} (Foreman run ${seen.runId}).`,
     ...(gap.reason ? [`Reason: ${gap.reason}.`] : []),
   ].join(" ") +
   (gap.details?.length
@@ -427,7 +446,10 @@ interface Found {
 }
 
 const occurrences = (comments: readonly { body: string }[]) =>
-  comments.filter((comment) => comment.body.startsWith(OCCURRENCE)).length;
+  comments.filter(
+    ({ body }) =>
+      body.startsWith(OCCURRENCE) || body.startsWith(TICKET_OCCURRENCE)
+  ).length;
 
 export type GapFiling =
   | { identifier: string; outcome: "counted" | "filed" | "judged" | "seen" }
@@ -457,7 +479,7 @@ export async function fileCapabilityGap(
     "CapabilityGapFind",
     FIND,
     {
-      seen: `${OCCURRENCE}${seen.conversationId} `,
+      seen: `${seenAs(seen)} `,
       since: JUDGED_WINDOW,
       team: teamKey,
       title,

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { linearAuth } from "#lib/constants.js";
 import { executorClient } from "#lib/executor/client.js";
 import { questionsOnlyPolicy } from "#lib/github/approval.js";
+import { fileHelpTopic } from "#lib/help-topic-gap.js";
 import { LINEAR_ISSUE_ID_PATTERN } from "#lib/investigation-memory/scope.js";
 import { recordJoin } from "#lib/known-issue-gate.js";
 import { masterCreatedAfter } from "#lib/linear-api.js";
@@ -25,6 +26,7 @@ import {
 } from "#lib/triage-log.js";
 import { isTriageReplay } from "#lib/triage-replay/mode.js";
 import { isStatusFollowUp } from "#lib/trust.js";
+import { GAP_AREAS } from "#lib/widget-capability-gaps.js";
 
 const identifier = z.string().trim().regex(LINEAR_ISSUE_ID_PATTERN);
 const LINEAR_TIMEOUT_MS = 15_000;
@@ -84,6 +86,7 @@ export default defineTool({
     "The match's relation is written before the update, because Linear will not move a ticket to Duplicate without it; when the relation fails nothing is written. " +
     "links attach urls as resources on the ticket. Use the returned projectId for memory recording. " +
     "The fixy label is reserved: only hand_to_fixy adds it and only a person removes it. On a ticket carrying the fixy label, Fixy owns state and assignee: a call that sets either fails before any write. A Done or Canceled ticket from an Asks channel is never moved back to an open state; a move to another closed state still works. " +
+    "For a how-to question decided User Error that this call closes Canceled or Done, pass helpTopic: it is counted on that topic's one open Docs gap ticket, which Fixy's daily gap triage reads once three tickets have asked; any other route ignores it with a warning, and a counting failure is only a warning. " +
     "routed true with warnings means the ticket was updated but a link or the read-back after it failed; read the warning before retrying only that part.",
   async execute(input, ctx) {
     // hand_to_fixy reads whether a join to a known issue was tried.
@@ -168,6 +171,13 @@ export default defineTool({
       if (lost) {
         ticket.warnings.push(lost);
       }
+      const help = await fileHelpTopic(
+        input.helpTopic,
+        triageDecisions.get()[input.issue]?.classification,
+        ticket,
+        ctx.session.id,
+        ctx.abortSignal
+      );
       logOpsEvent("triage.decision", {
         ...routeDecisionEvent(triageDecisions.get(), {
           ...input,
@@ -175,7 +185,7 @@ export default defineTool({
         }),
         sessionId: ctx.session.id,
       });
-      return joined({ routed: true as const, ...ticket });
+      return joined({ routed: true as const, ...ticket, ...help });
     } catch (error) {
       if (ctx.abortSignal.aborted) {
         throw error;
@@ -210,6 +220,22 @@ export default defineTool({
     duplicateOf: identifier
       .optional()
       .describe("Mark this ticket a duplicate of that issue."),
+    helpTopic: z
+      .object({
+        area: z.enum(GAP_AREAS),
+        question: z
+          .string()
+          .trim()
+          .min(3)
+          .max(160)
+          .describe(
+            "What the customer wanted to do, in general lower-case words starting 'how to', with no names, addresses, links or numbers, such as 'how to change the booking link in emails'. Reuse an open how-to Docs gap's words exactly when it is the same question."
+          ),
+      })
+      .optional()
+      .describe(
+        "The topic of a how-to question decided User Error, counted on its Docs gap ticket."
+      ),
     inheritAssigneeFrom: identifier
       .optional()
       .describe(
@@ -257,6 +283,10 @@ export default defineTool({
     assignee: z.string().nullable().optional(),
     error: z.string().optional(),
     grouping: z.enum(["joined", "needs-grouping"]).nullable().optional(),
+    helpGap: z
+      .string()
+      .optional()
+      .describe("The Docs gap ticket this how-to was counted on."),
     identifier: z.string().optional(),
     labels: z.array(z.string()).optional(),
     parentIdentifier: z.string().nullable().optional(),

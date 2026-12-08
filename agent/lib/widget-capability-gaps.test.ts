@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { fileHelpTopic } from "./help-topic-gap.js";
 import { INTERNAL_ORGS } from "./internal-orgs.js";
 import {
   type CapabilityGap,
@@ -23,6 +24,10 @@ const KEY_LINE = /^- Gap key: orders: why a domain order/mu;
 const COUNT_THREE = /^\* Conversations: 3$/mu;
 const COUNT_TWO = /^- Conversations: 2$/mu;
 const COUNT_ONE = /^- Conversations: 1$/mu;
+const COUNT_THREE_DASH = /^- Conversations: 3$/mu;
+const FOUND_BY_TRIAGE =
+  /^- Found by: Foreman's triage, from a how-to question it closed as user error$/mu;
+const RERUNS_CONVERSATIONS = /reruns the check/u;
 
 const result = (toolName: string, output: unknown, isError = false) => ({
   isError,
@@ -870,4 +875,94 @@ test("the billing endpoint's refusal files no gap and silences the reply's billi
     ).map(({ area, fact }) => [area, fact]),
     [["billing", "the stripe section could not be read"]]
   );
+});
+
+test("three how-to tickets triage closed on one topic leave one Docs gap counted 3, with no master", async () => {
+  const linear = fakeLinear();
+  const file: typeof fileCapabilityGap = (filed, seen, abort) =>
+    fileCapabilityGap(filed, seen, abort, linear.request as never);
+  const topic = {
+    area: "campaigns" as const,
+    question: "How to change the booking link in emails",
+  };
+  const results: { helpGap?: string }[] = [];
+  const warnings: string[] = [];
+  for (const identifier of ["ENG-101", "ENG-102", "ENG-103"]) {
+    results.push(
+      // biome-ignore lint/performance/noAwaitInLoops: each ticket counts on the one the first filed.
+      await fileHelpTopic(
+        topic,
+        "User Error",
+        { identifier, state: "Canceled", warnings },
+        "session-1",
+        signal,
+        file
+      )
+    );
+  }
+  assert.deepEqual(results, [
+    { helpGap: "ENG-1" },
+    { helpGap: "ENG-1" },
+    { helpGap: "ENG-1" },
+  ]);
+  assert.deepEqual(warnings, []);
+  assert.equal(linear.issues.length, 1);
+  const [issue] = linear.issues;
+  const create = linear.calls.find((c) => c.name === "CapabilityGapCreate")
+    ?.variables.input as Record<string, unknown>;
+  assert.equal(
+    create.title,
+    "Docs gap: campaigns: how to change the booking link in emails"
+  );
+  assert.equal(create.parentId, undefined);
+  assert.deepEqual(issue?.labels, ["label-Docs Gap"]);
+  assert.match(issue?.description ?? "", COUNT_THREE_DASH);
+  assert.match(issue?.description ?? "", FOUND_BY_TRIAGE);
+  assert.doesNotMatch(issue?.description ?? "", RERUNS_CONVERSATIONS);
+  assert.deepEqual(
+    issue?.comments.map((c) => c.body),
+    [
+      "Seen in closed ticket ENG-101 (Foreman run session-1).",
+      "Seen in closed ticket ENG-102 (Foreman run session-1).",
+      "Seen in closed ticket ENG-103 (Foreman run session-1).",
+    ]
+  );
+});
+
+test("a how-to topic counts only for a User Error the route closed, in general words", async () => {
+  const linear = fakeLinear();
+  const file: typeof fileCapabilityGap = (filed, seen, abort) =>
+    fileCapabilityGap(filed, seen, abort, linear.request as never);
+  const counted = async (
+    classification: string,
+    state: string,
+    question = "how to add a teammate"
+  ) => {
+    const routed = { identifier: "ENG-9", state, warnings: [] as string[] };
+    const filed = await fileHelpTopic(
+      { area: "account", question },
+      classification,
+      routed,
+      "session-1",
+      signal,
+      file
+    );
+    return { ...filed, warned: routed.warnings.length };
+  };
+  const untouched = { identifier: "ENG-9", warnings: [] as string[] };
+  assert.deepEqual(
+    await fileHelpTopic(undefined, "User Error", untouched, "s", signal, file),
+    {}
+  );
+  assert.deepEqual(untouched.warnings, []);
+  assert.deepEqual(await counted("Bug", "Canceled"), { warned: 1 });
+  assert.deepEqual(await counted("User Error", "Backlog"), { warned: 1 });
+  assert.deepEqual(await counted("User Error", "Done", "how to invite Sam"), {
+    warned: 1,
+  });
+  assert.equal(linear.issues.length, 0);
+  assert.deepEqual(await counted("User Error", "Done"), {
+    helpGap: "ENG-1",
+    warned: 0,
+  });
 });
