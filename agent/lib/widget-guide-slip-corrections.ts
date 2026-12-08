@@ -166,7 +166,11 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
       /^(?![^\n]*\bbundle\b)(?![^\n]*\b(?:can['’]?t|cannot|not|never)\b)[^\n]*\biMessage line\b/iu,
     ],
     require: [/\bfull (?:phone )?bundle\b/iu],
-    requireSummary: { who: [/\bRequest number\b|\brequest\b[^\n]*\bline\b/iu] },
+    requireSummary: {
+      who: [
+        /\b(?:owners?|admins?)\b[^\n]*\bRequest number\b[^\n]*\bbundle\b|\b(?:owners?|admins?)\b[^\n]*\bbundle\b[^\n]*\bRequest number\b/iu,
+      ],
+    },
     slugs: ["crm/phone-numbers"],
   },
 ];

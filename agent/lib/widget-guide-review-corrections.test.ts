@@ -6,6 +6,7 @@ import {
   failedChecks,
   refuseSummaryLines,
   sectionProblems,
+  summaryOutcome,
 } from "./widget-guide-corrections.js";
 import { REVIEW_CORRECTIONS } from "./widget-guide-review-corrections.js";
 import { PRODUCT_GUIDE } from "./widget-product-guide.js";
@@ -209,4 +210,23 @@ test("the facts the review found still dropped are asked for", () => {
     assert.notDeepEqual(sectionProblems(slug, section(slug, thin)), [], thin);
     assert.deepEqual(sectionProblems(slug, section(slug, full)), [], full);
   }
+});
+
+test("a can't line alone doesn't stand in for who can request a phone line", () => {
+  const summary = (...who: string[]) =>
+    [
+      "## Who can do what",
+      ...who.map((line) => `${line} {${PHONE}}`),
+      "## What Acquisity cannot do",
+    ].join("\n");
+  const negativeOnly = summary(
+    '- Owners and admins can use "Request number" to get a phone line or iMessage line.',
+    "- Members cannot request an iMessage line."
+  );
+  assert.equal(summaryOutcome(negativeOnly, [PHONE]).missing.length, 1);
+  const full = summary(
+    '- Owners and admins can use "Request number" for a phone line, or an iMessage line on the full phone bundle.',
+    "- Members cannot request an iMessage line."
+  );
+  assert.deepEqual(summaryOutcome(full, [PHONE]).missing, []);
 });
