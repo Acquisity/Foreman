@@ -38,6 +38,7 @@ const WRONG = [
   "Everyone in the workspace sees and edits the same Acquisity Brain, except the booking link and how it books calls, which are each person's own.",
   'Memories in the Brain are knowledge, not rules, even when one says "never".',
   "What your own AI writes never goes straight into use; it waits as suggestions.",
+  'Members can save their name and links on the "Details" tab.',
 ].map(line);
 
 // Main's lines at 37e81f4e that keep "Where turned on", #518's lines that are
@@ -59,6 +60,12 @@ const RIGHT = [
   'The AI SDR\'s knowledge-base parts in Brain are knowledge, not rules, even when one says "never".',
   "What you paste from your own AI never goes straight into use; it waits as suggestions.",
   'Nothing waiting under "Waiting for you" is used until you accept it.',
+  "Output pasted from your own AI never goes straight into use; it waits as suggestions.",
+  "Owners, Admins and Members can describe your business in the Brain and save it.",
+  "Members can tell the Acquisity Agent about your business in a chat.",
+  'On workspaces with the Acquisity Agent layout, Owners and Admins edit "Your business"; Members can read them.',
+  'With the Acquisity Agent, Members can read "Your business" but only Owners and Admins change it.',
+  'Where turned on, Members save their name and links on the "Details" tab.',
   "When you connect a Google or Outlook business mailbox, the Acquisity Agent skips a conversation when everyone else in it uses a personal address such as Gmail or Outlook.",
 ].map(line);
 

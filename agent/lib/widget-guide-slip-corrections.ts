@@ -4,10 +4,11 @@ import type { GuideCorrection } from "./widget-guide-correction-data.js";
  * The Acquisity Brain parts that sit in the page's acquisity_agent gate, off
  * for most workspaces (ENG-23163). Elsewhere every role opens the Brain and
  * saves changes, so a role line naming one of them must keep its condition.
+ * Case-sensitive, so the tab names don't match "your business" in a sentence.
  */
-const BRAIN_AGENT_LAYOUT = String.raw`\b(?:Your business|Just you|Just for you|Waiting for you|Let your own AI|(?:three )?tabs|connected AI|couldn['’]?t answer|older (?:cold email )?setup|(?:business )?mailbox|Teach Acquisity|Custom memories)\b`;
-const BRAIN_ROLE = String.raw`\b(?:Owners?|Admins?|Members?|anyone|everyone(?! else))\b`;
-const BRAIN_TURNED_ON = String.raw`(?![^\n]*\bwhere\b[^\n]{0,60}?\bturned on\b|[^\n]*\bwithout the Acquisity Agent\b)`;
+const BRAIN_AGENT_LAYOUT = String.raw`\b(?:Your business|Just you|Just for you|Waiting for you|Let your own AI|Details|(?:three )?[Tt]abs?|connected AI|couldn['’]?t answer|older (?:cold email )?setup|(?:business )?mailbox|Teach Acquisity|Custom memories)\b`;
+const BRAIN_ROLE = String.raw`\b(?:[Oo]wners?|[Aa]dmins?|[Mm]embers?|[Aa]nyone|[Ee]veryone(?! else))\b`;
+const BRAIN_CONDITION = String.raw`[^\n]*(?:\b[Ww]here\b[^\n]{0,60}?\bturned on\b|\bAcquisity Agent layout\b|\b[Ww]ith(?:out)? the Acquisity Agent,)`;
 
 /**
  * Corrections for the Help Centre facts the guide reviews from 29 Nov to
@@ -30,20 +31,23 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
       /^(?![^\n]*\bTone of voice\b)[^\n]*\bwords and numbers\b[^\n]*\b(?:isn['’]?t|is not|not|never) saved\b/iu,
       /\bdon['’]?t sign with\b[^\n]*\bexcept(?:ion)?\b/iu,
       new RegExp(
-        String.raw`^${BRAIN_TURNED_ON}(?=[^\n]*${BRAIN_ROLE})[^\n]*${BRAIN_AGENT_LAYOUT}`,
-        "iu"
+        String.raw`^(?!${BRAIN_CONDITION})(?=[^\n]*${BRAIN_ROLE})[^\n]*${BRAIN_AGENT_LAYOUT}`,
+        "u"
       ),
       new RegExp(
-        String.raw`^${BRAIN_TURNED_ON}[^\n]*\bedits? the same\b`,
+        String.raw`^(?!${BRAIN_CONDITION})[^\n]*\bedits? the same\b`,
         "iu"
       ),
       /^(?![^\n]*\bknowledge[- ]base\b)[^\n]*\bmemor(?:y|ies)\b[^\n]*\bknowledge,? not rules\b/iu,
-      /^(?![^\n]*\b(?:paste|connected)\b)[^\n]*\bown AI\b[^\n]*\bnever\b[^\n]*\bstraight into use\b/iu,
+      /^(?![^\n]*\b(?:past(?:e|ed|ing)|connected)\b)[^\n]*\bown AI\b[^\n]*\bnever\b[^\n]*\bstraight into use\b/iu,
     ],
     requireSummary: {
       cannot: [/\bpublic API\b[^\n]*\bneeds only\b/iu],
       who: [
-        /^(?=[^\n]*\bwhere\b[^\n]{0,60}?\bturned on\b)(?=[^\n]*\bYour business\b)[^\n]*\bMembers\b/imu,
+        new RegExp(
+          String.raw`^(?=${BRAIN_CONDITION})(?=[^\n]*\bYour business\b)[^\n]*\bMembers\b`,
+          "mu"
+        ),
       ],
     },
     slugs: ["workspace-settings/acquisity-brain"],
