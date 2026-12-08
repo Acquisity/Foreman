@@ -469,9 +469,7 @@ test("an unstated expectation says it should work as the customer expects, and H
   });
   assert.ok(!body.includes("Not stated."));
   assert.ok(
-    body.includes(
-      "+++ For whoever builds it\n\n- Who it hits: "
-    ),
+    body.includes("+++ For whoever builds it\n\n- Who it hits: "),
     body
   );
   assert.ok(
@@ -494,7 +492,8 @@ test("a drafted ticket reads in the guide's shape, with the expectation as After
       example:
         "I set my campaign live yesterday and it still says Scheduling. None of my emails have gone out.",
       impact: "None of their emails go out.",
-      summary: "A customer's campaign never starts sending, so their outreach is stalled.",
+      summary:
+        "A customer's campaign never starts sending, so their outreach is stalled.",
       title: "My campaign stays on Scheduling and never sends",
       whatShouldHappen: "The campaign starts sending.",
       whatsHappening: "The campaign stays on Scheduling.",
@@ -516,7 +515,11 @@ test("a drafted ticket reads in the guide's shape, with the expectation as After
     ),
     body
   );
-  assert.ok(body.includes("10:30 UTC. The workspace and its id are in the Support report. None of their emails go out."));
+  assert.ok(
+    body.includes(
+      "10:30 UTC. The workspace and its id are in the Support report. None of their emails go out."
+    )
+  );
   assert.ok(
     description.includes(
       "- [ ] If it's a bug: the campaign starts sending on the customer's workspace"

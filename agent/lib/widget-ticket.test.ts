@@ -154,7 +154,7 @@ test("a report on a Foreman reply goes to the chat widget project", async () => 
     links: link(),
     priority: 3,
     project: WIDGET_FEEDBACK_PROJECT_ID,
-    state: "Triage",
+    state: "Todo",
     team: "Engineering Team",
     title: "Foreman named the wrong plan",
   });

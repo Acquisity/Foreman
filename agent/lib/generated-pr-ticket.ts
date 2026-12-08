@@ -66,7 +66,10 @@ const prNumber = (url: string): string => {
 export const ticketTitle = (kind: GeneratedPrKind, url: string): string =>
   `Review and merge the generated ${GENERATED_PR_KINDS[kind].name} PR (Foreman#${prNumber(url)})`;
 
-export const ticketDescription = (kind: GeneratedPrKind, url: string): string => {
+export const ticketDescription = (
+  kind: GeneratedPrKind,
+  url: string
+): string => {
   const { name, review, source } = GENERATED_PR_KINDS[kind];
   return [
     `${source} changed, so its generator opened a ${name} PR that needs a review before it reaches Foreman.`,
@@ -125,7 +128,7 @@ export const fileOrReuseTicket = async (
     users: { nodes: { id: string }[] };
     workflowStates: { nodes: { id: string }[] };
   }>(
-    "query($url:String!,$team:String!,$labels:[String!]!,$owner:String!){attachmentsForURL(url:$url){nodes{issue{id identifier state{type} labels{nodes{id}}}}} teams(filter:{key:{eq:$team}}){nodes{id}} issueLabels(filter:{name:{in:$labels}}){nodes{id name team{id}}} users(filter:{name:{eq:$owner}}){nodes{id}} workflowStates(filter:{team:{key:{eq:$team}},name:{eq:\"Todo\"}}){nodes{id}}}",
+    'query($url:String!,$team:String!,$labels:[String!]!,$owner:String!){attachmentsForURL(url:$url){nodes{issue{id identifier state{type} labels{nodes{id}}}}} teams(filter:{key:{eq:$team}}){nodes{id}} issueLabels(filter:{name:{in:$labels}}){nodes{id name team{id}}} users(filter:{name:{eq:$owner}}){nodes{id}} workflowStates(filter:{team:{key:{eq:$team}},name:{eq:"Todo"}}){nodes{id}}}',
     {
       labels: [FIXY_LABEL, TYPE_LABEL],
       owner: SUPPORT_OWNER,
@@ -136,8 +139,7 @@ export const fileOrReuseTicket = async (
   const teamId = found.teams.nodes[0]?.id;
   const label = (name: string) =>
     found.issueLabels.nodes.find(
-      (node) =>
-        node.name === name && (!node.team || node.team.id === teamId)
+      (node) => node.name === name && (!node.team || node.team.id === teamId)
     )?.id;
   const labelId = label(FIXY_LABEL);
   if (!(teamId && labelId)) {
@@ -150,7 +152,7 @@ export const fileOrReuseTicket = async (
     .map((node) => node.issue)
     .find((ticket) => ticket && !CLOSED_STATES.has(ticket.state.type));
   if (open) {
-    const addedLabel = !open.labels.nodes.some((label) => label.id === labelId);
+    const addedLabel = !open.labels.nodes.some((node) => node.id === labelId);
     if (addedLabel) {
       await addFixyLabel(linear, open.id, labelId);
     }

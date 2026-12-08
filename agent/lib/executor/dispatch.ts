@@ -112,14 +112,14 @@ const migrationLinearTicketInput = z.strictObject({
   ...triageTicketShape,
   assignee: z.literal(MIGRATION_TICKET_OWNER.assignee),
   labels: z.tuple([z.enum([BUG_LABEL, IMPROVEMENT_LABEL])]),
-  priority: z.literal(MEDIUM),
-  project: z.literal(MIGRATION_PROJECT),
   links: z.tuple([
     z.strictObject({
       title: z.string().regex(/^Ask from [^\n]{1,100}$/u),
       url: z.string().max(200),
     }),
   ]),
+  priority: z.literal(MEDIUM),
+  project: z.literal(MIGRATION_PROJECT),
 });
 /** The only other migration write: cancelling a newer duplicate of this thread the tool verified. */
 const migrationCancelInput = z.strictObject({
@@ -187,6 +187,7 @@ const widgetLinearTicketInput = z.union([
     ...widgetTicketShape,
     labels: z.tuple([z.literal(IMPROVEMENT_LABEL)]),
     project: z.literal(WIDGET_FEEDBACK_PROJECT_ID),
+    state: z.literal("Todo"),
   }),
   z.strictObject({
     assignee: z.literal(FEATURE_TICKET.assignee),
@@ -348,10 +349,13 @@ const KIND_FIELDS: Record<TicketKind | "bug", Record<string, unknown>> = {
   },
   case: { ...TRIAGED, labels: [IMPROVEMENT_LABEL], project: SUPPORT_PROJECT },
   feature: { ...FEATURE_TICKET, labels: [...FEATURE_TICKET.labels] },
+  // The widget-feedback route comments and never moves the ticket, so a
+  // report on a reply waits in Todo rather than in Triage.
   feedback: {
     ...TRIAGED,
     labels: [IMPROVEMENT_LABEL],
     project: WIDGET_FEEDBACK_PROJECT_ID,
+    state: "Todo",
   },
   refund: {
     ...TRIAGED,

@@ -415,8 +415,11 @@ test("a new gap files one ticket, comments for the conversation, then adds its k
       "CapabilityGapLabel",
     ]
   );
-  const { description, ...create } = linear.calls[1]?.variables
-    .input as Record<string, unknown>;
+  const created = linear.calls[1] ?? assert.fail("no create call");
+  const { description, ...create } = created.variables.input as Record<
+    string,
+    unknown
+  >;
   assert.deepEqual(create, {
     assigneeId: "user-aaron",
     labelIds: ["label-Improvement"],
@@ -424,9 +427,16 @@ test("a new gap files one ticket, comments for the conversation, then adds its k
     projectId: "84ab288a-6a7b-4316-ab6f-f67809a40211",
     stateId: "state-todo",
     teamId: "team-eng",
-    title: "The support chat couldn't read the stripe section of a customer's billing",
+    title:
+      "The support chat couldn't read the stripe section of a customer's billing",
   });
-  for (const section of ["**Now:**", "**After:**", "**Done when**", "**Example**", "## Capability gap"]) {
+  for (const section of [
+    "**Now:**",
+    "**After:**",
+    "**Done when**",
+    "**Example**",
+    "## Capability gap",
+  ]) {
     assert.ok(String(description).includes(section), section);
   }
   assert.deepEqual(linear.issues[0]?.labels, [

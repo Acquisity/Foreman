@@ -9,12 +9,12 @@ import { z } from "zod";
 import { INTERNAL_ORGS } from "./internal-orgs.js";
 import { logOpsEvent } from "./ops-log.js";
 import { SUPPORT_OWNER } from "./owner-map.js";
+import { WIDGET_FEEDBACK_PROJECT_ID } from "./widget-support-report.js";
 import {
   commentIdFor,
   commentOnce,
   linearAppRequest,
 } from "./widget-ticket-followup.js";
-import { WIDGET_FEEDBACK_PROJECT_ID } from "./widget-support-report.js";
 
 export const GAP_TOOL = "report_capability_gap";
 
@@ -346,7 +346,9 @@ const UNREAD = /^the (.+) could not be read$/u;
  * The ticket's title in plain words (ENG-23747). It is fixed by the gap key
  * and kind, because the open ticket for a key is found by its title.
  */
-export const gapTitle = (gap: Pick<CapabilityGap, "area" | "fact" | "kind">) => {
+export const gapTitle = (
+  gap: Pick<CapabilityGap, "area" | "fact" | "kind">
+) => {
   const area = areaWords(gap.area);
   if (gap.fact === REPLY_FACTS[gap.kind]) {
     return gap.kind === "docs"

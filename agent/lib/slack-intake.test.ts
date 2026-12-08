@@ -139,7 +139,9 @@ describe("intake-only channels", () => {
     assert.equal(context.includes("channel: triage, billing-triage"), true);
     assert.equal(context.includes("billing-triage"), true);
     assert.equal(
-      context.includes("Create exactly one unassigned Linear issue"),
+      context.includes(
+        "Create exactly one Linear issue, written and filed by the linear-issue skill"
+      ),
       false
     );
     assert.equal(context.includes("no dedicated channel skill yet"), false);

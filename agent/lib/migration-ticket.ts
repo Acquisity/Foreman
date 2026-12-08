@@ -16,7 +16,6 @@ import {
 } from "./linear-api.js";
 import type { LinearResponse } from "./linear-response.js";
 import { confirmedIssue } from "./linear-ticket-report.js";
-import { BUG_LABEL } from "./owner-map.js";
 import {
   customerEmailSchema,
   lookupCustomer,
@@ -32,6 +31,7 @@ import {
   threadKey,
 } from "./migration-ticket-scope.js";
 import { logOpsEvent } from "./ops-log.js";
+import { BUG_LABEL } from "./owner-map.js";
 import {
   callPlanetscaleReadQuery,
   parseReadQueryResult,
@@ -104,7 +104,7 @@ export const migrationTicketInputSchema = z.strictObject({
   title: field(160)
     .optional()
     .describe(
-      "What goes wrong for the rep, the way they would say it, in about 15 words or fewer, such as \"Notes I add to a contact disappear after I refresh\". Never the cause, a field or a code name."
+      'What goes wrong for the rep, the way they would say it, in about 15 words or fewer, such as "Notes I add to a contact disappear after I refresh". Never the cause, a field or a code name.'
     ),
   tried: field(1000).optional().describe("What the rep tried, step by step."),
   videoLink: z.url().max(500).optional(),
@@ -468,8 +468,9 @@ const missingFields = (input: MigrationTicketInput): string[] => {
 export const migrationLabel = (input: Pick<Complete, "classification">) =>
   input.classification === "worth_improving" ? IMPROVEMENT_LABEL : BUG_LABEL;
 
+const SENTENCE_END = /[.!?]$/u;
 const sentenceEnd = (text: string) =>
-  /[.!?]$/u.test(text) ? text : `${text}.`;
+  SENTENCE_END.test(text) ? text : `${text}.`;
 
 /**
  * The linear-issue guide's shape (ENG-23747): what goes wrong and for whom,

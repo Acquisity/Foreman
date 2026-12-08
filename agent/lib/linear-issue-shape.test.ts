@@ -1,0 +1,187 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { ticketDescription, ticketTitle } from "./generated-pr-ticket.js";
+import { verifiedWidgetContext } from "./widget.fixture.js";
+import type { Evidence, EvidenceSource } from "./widget-bug-evidence.js";
+import {
+  bugReportTicket,
+  fallbackDraft,
+  fallbackHandoffDraft,
+  handoffTicketBody,
+} from "./widget-bug-report.js";
+import {
+  type CapabilityGap,
+  gapDescription,
+  gapTitle,
+} from "./widget-capability-gaps.js";
+import { FEATURE_DONE_WHEN } from "./widget-handoff.js";
+
+process.env.ACQUISITY_ORIGIN ??= "https://app.acquisity.ai";
+
+// Every ticket a Foreman code lane writes, checked against the linear-issue
+// guide's shape (ENG-23747): a short plain title, then the opening lines, Now,
+// After, Done when and the Example, in that order.
+const SECTIONS = [
+  "**Now:** ",
+  "**After:** ",
+  "**Done when**\n- [ ] ",
+  "**Example** (",
+];
+const WORDS = /\s+/u;
+
+const assertShape = (lane: string, title: string, body: string) => {
+  assert.ok(title.split(WORDS).length <= 15, `${lane} title: ${title}`);
+  assert.ok(!title.startsWith("Capability gap:"), `${lane} title: ${title}`);
+  assert.ok(
+    !(body.startsWith("**") || body.startsWith("#")),
+    `${lane} opens with the problem`
+  );
+  let at = 0;
+  for (const section of SECTIONS) {
+    const found = body.indexOf(section, at);
+    assert.ok(found > at, `${lane}: ${section}`);
+    at = found;
+  }
+  const open = body.split("\n").filter((line) => line.startsWith("+++")).length;
+  assert.equal(open % 2, 0, `${lane}: every collapsible part is closed`);
+};
+
+const at = new Date("2026-12-08T10:00:00.000Z");
+const turn = {
+  messageId: "55555555-5555-4555-8555-555555555555",
+  question: "My campaign stays on Scheduling and never sends.",
+};
+const nothing: Record<EvidenceSource, Evidence> = {
+  Axiom: { status: "empty" },
+  Browser: { status: "not_sent" },
+  Inngest: { status: "empty" },
+  Jam: { status: "not_sent" },
+  PostHog: { status: "empty" },
+  Sentry: { status: "empty" },
+};
+const drafted = {
+  example: "I set my campaign live and it still says Scheduling.",
+  impact: null,
+  summary: "A customer's campaign never starts sending.",
+  title: "My campaign stays on Scheduling and never sends",
+  whatShouldHappen: "The campaign starts sending.",
+  whatsHappening: "The campaign stays on Scheduling.",
+};
+const facts = {
+  latest: "Can it text me when a lead replies?",
+  why: "The customer asked for something Acquisity does not do yet.",
+};
+const handoff = {
+  example: "I want a text when a lead replies.",
+  open: "Pass the request to the product team.",
+  title: "Text me when a lead replies",
+  told: "Foreman said it can't do that yet.",
+  wants: "The customer wants a text alert when a lead replies.",
+};
+
+test("every code lane's ticket has the guide's title and sections", () => {
+  for (const draft of [drafted, fallbackDraft(turn)]) {
+    const { body, title } = bugReportTicket({
+      draft,
+      evidence: nothing,
+      reportedAt: at,
+      scope: verifiedWidgetContext,
+      turn,
+    });
+    assertShape(`bug${"fallback" in draft ? " fallback" : ""}`, title, body);
+  }
+  for (const draft of [handoff, fallbackHandoffDraft(facts)]) {
+    const lane = `handoff${"fallback" in draft ? " fallback" : ""}`;
+    assertShape(
+      lane,
+      draft.title,
+      handoffTicketBody(draft, facts, verifiedWidgetContext, at)
+    );
+    assertShape(
+      `feature ${lane}`,
+      draft.title,
+      handoffTicketBody(
+        draft,
+        facts,
+        verifiedWidgetContext,
+        at,
+        FEATURE_DONE_WHEN
+      )
+    );
+  }
+  const gaps: CapabilityGap[] = [
+    {
+      area: "billing",
+      fact: "the stripe section could not be read",
+      kind: "tool",
+      source: "code",
+    },
+    {
+      area: "inboxes",
+      fact: "whether a domain is still active at the registrar",
+      kind: "tool",
+      source: "investigator",
+    },
+    {
+      area: "inboxes",
+      fact: "something a reply said could not be checked",
+      kind: "tool",
+      source: "reply",
+    },
+    {
+      area: "ai-sdr",
+      fact: "a product question a reply said the Help Centre does not answer",
+      kind: "docs",
+      source: "reply",
+    },
+  ];
+  for (const gap of gaps) {
+    assertShape(`gap ${gap.area}`, gapTitle(gap), gapDescription(gap));
+    assert.ok(
+      gapDescription(gap).includes("\n\n## Capability gap\n\n- Gap key: ")
+    );
+  }
+  const pr = "https://github.com/Acquisity/Foreman/pull/518";
+  for (const kind of ["guide", "skill", "tools"] as const) {
+    assertShape(
+      `generated ${kind}`,
+      ticketTitle(kind, pr),
+      ticketDescription(kind, pr)
+    );
+  }
+});
+
+test("a gap's title is plain and fixed by its key, so the open ticket is found again", () => {
+  assert.equal(
+    gapTitle({
+      area: "campaigns",
+      fact: "the whole check could not be read",
+      kind: "tool",
+    }),
+    "The support chat couldn't read a customer's campaigns"
+  );
+  assert.equal(
+    gapTitle({
+      area: "inboxes",
+      fact: "whether a domain is still active at the registrar",
+      kind: "tool",
+    }),
+    "The support chat can't tell customers whether a domain is still active at the registrar"
+  );
+  assert.equal(
+    gapTitle({
+      area: "lead-pipeline",
+      fact: "a product question a reply said the Help Centre does not answer",
+      kind: "docs",
+    }),
+    "The Help Centre doesn't answer customers' questions about lead lists"
+  );
+  assert.equal(
+    gapTitle({
+      area: "email-accounts",
+      fact: "something a reply said could not be checked",
+      kind: "tool",
+    }),
+    "The support chat tells customers it can't check their email accounts"
+  );
+});

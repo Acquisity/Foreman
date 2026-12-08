@@ -344,7 +344,9 @@ interface LinkedResponse {
 const CUSTOMER_ASK = /^## Customer's ask\n\n((?:>[^\n]*(?:\n|$))+)/mu;
 const QUOTE_MARK = /^> ?/gmu;
 const reportAsk = (content: string | null | undefined) =>
-  CUSTOMER_ASK.exec(content ?? "")?.[1]?.replace(QUOTE_MARK, "").trim();
+  CUSTOMER_ASK.exec(content ?? "")?.[1]
+    ?.replace(QUOTE_MARK, "")
+    .trim();
 
 /** The chat and reply a feedback report is about, from its first machine line. */
 const FEEDBACK_LINE =
@@ -406,7 +408,10 @@ export async function linkedTickets(
     }
     seen.add(issue.identifier);
     const kind = ticketKind(issue);
-    const ask = kind === "feature" ? reportAsk(issue.documents.nodes[0]?.content) : undefined;
+    const ask =
+      kind === "feature"
+        ? reportAsk(issue.documents.nodes[0]?.content)
+        : undefined;
     const reported = FEEDBACK_LINE.exec(
       issue.documents.nodes[0]?.content ?? ""
     )?.[2];

@@ -115,7 +115,12 @@ test("a new PR files one fixy ticket with the PR attached before the label start
     teamId: "team-eng",
     title: "Review and merge the generated widget guide PR (Foreman#274)",
   });
-  for (const section of ["**Now:**", "**After:**", "**Done when**", "**Example**"]) {
+  for (const section of [
+    "**Now:**",
+    "**After:**",
+    "**Done when**",
+    "**Example**",
+  ]) {
     assert.ok(String(description).includes(section), section);
   }
 });

@@ -301,7 +301,8 @@ export const fallbackHandoffDraft = (facts: HandoffFacts): HandoffDraft => {
         : longest
     ),
     told: told ? blockquote(told, 500) : NOTHING_YET,
-    wants: "A customer in the support chat needs the team. Their words are in the Example below.",
+    wants:
+      "A customer in the support chat needs the team. Their words are in the Example below.",
   };
 };
 

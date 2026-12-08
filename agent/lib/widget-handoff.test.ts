@@ -426,7 +426,9 @@ test("a long pasted log and model text starting with a heading still fit, with t
   );
   assert.ok(report.length <= 4000, String(report.length));
   assert.ok(report.includes("**After:** open word"));
-  assert.ok(report.includes("**Now:** Foreman told the customer: -$20 told word"));
+  assert.ok(
+    report.includes("**Now:** Foreman told the customer: -$20 told word")
+  );
   assert.ok(report.includes("- What the customer wrote last:\n\n> x\n> x"));
   assert.ok(report.includes('**Example** (paraphrased): "example word'));
   assertLinked(writes[0]);

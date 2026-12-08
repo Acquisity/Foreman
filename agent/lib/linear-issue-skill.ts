@@ -7,7 +7,8 @@ export const SKILL_TARGET = "agent/skills/linear-issue";
 
 const FRONTMATTER = /^---\n([\s\S]*?)\n---\n/u;
 const NAME_LINE = /^name:.*\n?/mu;
-const SYNCED = /^<!-- Synced from Acquisity\/Acquisity [^\n]* at ([0-9a-f]{40})\. [^\n]*-->\n/mu;
+const SYNCED =
+  /^<!-- Synced from Acquisity\/Acquisity [^\n]* at ([0-9a-f]{40})\. [^\n]*-->\n/mu;
 
 const header = (commit: string) =>
   `<!-- Synced from Acquisity/Acquisity ${SKILL_SOURCE} at ${commit}. Do not edit here: change Acquisity's skill, and the daily linear-issue-skill workflow opens the sync PR (scripts/sync-linear-issue-skill.ts). -->\n`;
