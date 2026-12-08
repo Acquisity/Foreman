@@ -296,15 +296,14 @@ describe("widget-feedback skill", () => {
     assert.equal(allowed.match(/^- Write:/gmu)?.length, 1);
   });
 
-  it("closes a report only when nothing is left to fix (ENG-23889)", () => {
+  it("closes a report only when the reply was right (ENG-23889)", () => {
     const close = skill.slice(skill.indexOf("## 7."));
-    assert.ok(close.startsWith("## 7. Close it when nothing is left to fix"));
-    assert.ok(close.includes('- The cause is "Not a real problem"'));
-    assert.ok(close.includes("- The fix is already live"));
-    assert.ok(close.includes("Otherwise leave the state as it is"));
+    assert.ok(close.startsWith("## 7. Close it when the reply was right"));
+    assert.ok(close.includes('only when the cause is "Not a real problem"'));
+    assert.ok(close.includes("Every other cause leaves the state as it is"));
     assert.ok(
       widgetFeedbackRoute(null).includes(
-        "Then set the ticket Done only when the skill's close step says nothing is left to fix"
+        "Then set the ticket Done only when the diagnosis shows the reply was right"
       )
     );
   });

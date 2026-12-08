@@ -1,10 +1,10 @@
 ---
-description: "Diagnosing a chat widget feedback ticket in the Acquisity Chat Widget project: read the report and transcript, the widget run's log lines, the Sentry replay and errors, and the help articles involved, name the cause, post one comment with the fix, and close the report when nothing is left to fix. Load only when the session says the issue is chat widget feedback. Not for triage, billing, or Slack asks."
+description: "Diagnosing a chat widget feedback ticket in the Acquisity Chat Widget project: read the report and transcript, the widget run's log lines, the Sentry replay and errors, and the help articles involved, name the cause, post one comment with the fix, and close the report when the reply was right. Load only when the session says the issue is chat widget feedback. Not for triage, billing, or Slack asks."
 ---
 
 # Widget feedback
 
-A customer or a support teammate flagged a chat widget reply as wrong. Find out why the widget answered the way it did and tell the ticket's owner exactly what to change. You diagnose and comment. You do not fix. When the diagnosis leaves nothing to fix, you close the report, so it does not sit open with nobody on it (ENG-23889).
+A customer or a support teammate flagged a chat widget reply as wrong. Find out why the widget answered the way it did and tell the ticket's owner exactly what to change. You diagnose and comment. You do not fix. When the diagnosis shows the reply was right, you close the report, so it does not sit open with nobody on it (ENG-23889).
 
 ## What you may do
 
@@ -67,17 +67,14 @@ Post one comment on this ticket with `save_comment`. Plain prose, at most three 
 2. The cause, with the evidence that shows it.
 3. The exact fix: the article path and the wording to add or change, the prompt or rule to change, or the code location in the widget. For "not a real problem", say why the reply was right.
 
-When step 7 closes the report, end the comment with one sentence saying it is closed and why: the reply was right, or what already fixed it and where (the article path as it reads on main today, or the merged change).
+When step 7 closes the report, end the comment with one sentence saying it is closed because the reply was right.
 
 Do not paste raw logs, customer emails, or ids beyond the run and conversation. Post it once; if it fails, say so in the session response rather than posting again, and do not close the report.
 
-## 7. Close it when nothing is left to fix
+## 7. Close it when the reply was right
 
-After the comment is posted, set the ticket's state to Done with one `save_issue` call carrying only the ticket id and the state, when either holds:
+After the comment is posted, set the ticket's state to Done with one `save_issue` call carrying only the ticket id and the state, only when the cause is "Not a real problem": the reply was right and complete, and the evidence settles it.
 
-- The cause is "Not a real problem": the reply was right and complete.
-- The fix is already live: the help article on the Acquisity repository's main branch now says what the reply should have said, or the widget code or prompt on Foreman's main branch already behaves the way the comment's fix asks, and you read it there in this session.
-
-Otherwise leave the state as it is: the ticket's owner holds it until the fix ships, and whoever ships it closes it. When the evidence does not settle the cause, leave it open too. A reopened report, or a reply on a closed one, gets a fresh diagnosis the same way.
+Every other cause leaves the state as it is, even when an article or code on a main branch already looks right: the widget answers from its generated product guide and the deployed code, so a source change on main is not yet what customers get, and a right article does not rule out a wrong article pick, a gate cut or a UI fault. The ticket's owner holds it until the fix ships, and whoever ships it closes it. When the evidence does not settle the cause, leave it open too. A reopened report, or a reply on a closed one, gets a fresh diagnosis the same way.
 
 End the session with one short line pointing at the comment, and saying whether the report was closed.
