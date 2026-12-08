@@ -32,6 +32,7 @@ const ISSUES: Record<string, FakeIssue> = {
 };
 
 const GROUPING = { id: "l-grouping", name: "Needs grouping" };
+const NEVER_JOINS = /never joins a master/u;
 
 /** ENG-1 as each classification leaves it: the labels the decision put on it. */
 const CLASSIFIED: Record<string, { id: string; name: string }[]> = {
@@ -204,6 +205,18 @@ describe("route_ticket keeps a related report open", () => {
     );
     assert.equal(updateOf(fake)?.parentId, "i-ENG-30");
     assert.equal(result.grouping, "joined");
+  });
+
+  it("refuses an explicit master parent on an unapproved feature request, before any write (ENG-23749)", async () => {
+    const fake = linear({ ticketLabels: CLASSIFIED["Feature Request"] });
+    await assert.rejects(
+      routeTicket(
+        { issue: "ENG-1", parent: "ENG-30", state: "Backlog" },
+        { client: fake.fetchStub }
+      ),
+      NEVER_JOINS
+    );
+    assert.deepEqual(fake.writes(), []);
   });
 
   it("leaves a feature request related to a lone report in Backlog with no Needs grouping label", async () => {

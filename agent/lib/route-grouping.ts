@@ -448,6 +448,11 @@ export async function planRoute(
 ): Promise<RoutePlan> {
   refuseMatchMisuse(issue, input);
   refuseSelfDecline(input);
+  if (input.parent !== undefined && featureAsk(issue, input)) {
+    throw new Error(
+      `${issue.identifier} is an unapproved Feature Request, which never joins a master: Fixy's feature sweep closes it as a duplicate of its feature's ticket. Drop parent. Nothing was written.`
+    );
+  }
   refuseUnapprovedClose(issue, input, opts.bugDecided === true);
   // Resolve the match before the first write, so a bad identifier fails the
   // whole call rather than leaving a routed ticket with no relation.
