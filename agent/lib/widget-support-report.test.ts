@@ -163,13 +163,18 @@ test("a report too long to keep whole keeps its verified scope and its last line
 const linkNode = (
   identifier: string,
   report: string | null,
-  title = "Support chat"
+  title = "Support chat",
+  issue: {
+    labels?: { nodes: { id: string; name: string }[] };
+    project?: { id: string } | null;
+  } = {}
 ) => ({
   issue: {
     documents: { nodes: report === null ? [] : [{ content: report }] },
     identifier,
     labels: { nodes: [] },
     project: { id: "84ab288a-6a7b-4316-ab6f-f67809a40211" },
+    ...issue,
     state: { type: "triage" },
     url: `https://linear.app/acquisity/issue/${identifier}/x`,
   },
@@ -398,4 +403,31 @@ test("a chat whose Foreman links all fail the report check is logged, so a drift
   );
   assert.equal(warned.length, 1);
   assert.ok(String(warned[0]).includes("widget.ticket.links_unowned"));
+});
+
+test("a feature report's quoted ask reads back as the customer wrote it, after Linear escapes its Markdown (ENG-23747)", async () => {
+  const ask = "Can the export_csv button add *all* leads? [soon]";
+  const stored = supportReportContent(scope, "handoff", [
+    "## Customer's ask",
+    `> ${ask}`,
+  ])
+    .replaceAll("\n- ", "\n* ")
+    .replaceAll("_", "\\_")
+    .replaceAll("*all*", "\\*all\\*")
+    .replaceAll("[soon]", "\\[soon\\]");
+  const { request } = linear({
+    SupportChatTickets: {
+      attachmentsForURL: {
+        nodes: [
+          linkNode("ENG-7", stored, "Support chat", {
+            labels: { nodes: [{ id: "fr", name: "Feature Request" }] },
+            project: null,
+          }),
+        ],
+      },
+    },
+  });
+  const [ticket] = await linkedTickets(scope.conversationId, signal, request);
+  assert.equal(ticket?.kind, "feature");
+  assert.equal(ticket?.ask, ask);
 });

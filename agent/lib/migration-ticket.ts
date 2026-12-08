@@ -6,7 +6,6 @@ import {
   cancelMigrationTicket,
   createMigrationTicket,
   type ExecutorOutcome,
-  IMPROVEMENT_LABEL,
   type ProviderContext,
 } from "./executor/dispatch.js";
 import {
@@ -31,7 +30,7 @@ import {
   threadKey,
 } from "./migration-ticket-scope.js";
 import { logOpsEvent } from "./ops-log.js";
-import { BUG_LABEL } from "./owner-map.js";
+import { BUG_LABEL, IMPROVEMENT_LABEL } from "./owner-map.js";
 import {
   callPlanetscaleReadQuery,
   parseReadQueryResult,
@@ -497,8 +496,9 @@ export function migrationTicketDescription(
   const form = [
     `- Outcome: ${CLASSIFICATION_LABEL[input.classification]}`,
     `- Customer email: ${facts.affectedEmail}`,
-    `- Workspace: ${scope.workspace.name} (${scope.workspace.id})`,
-    `- Which lead: ${facts.record ?? "No record named."}`,
+    // Triage pins the workspace from this line (triage/references/lanes.md).
+    `- Workspace ID: ${scope.workspace.id}`,
+    `- Which lead? ${facts.record ?? "No record named."}`,
     `- What they tried: ${clean(input.tried)}`,
     `- Where: ${where}`,
     `- When: ${clean(input.when)}`,
@@ -515,7 +515,7 @@ export function migrationTicketDescription(
     `**After:** ${sentenceEnd(clean(input.expected))}`,
     doneWhen,
     `+++ For whoever builds it\n\n${form}\n\n+++`,
-    `**Example** (paraphrased): "I was in ${where}. ${sentenceEnd(clean(input.happened))}"`,
+    `**Example** (from the rep's report): "${`I was in ${where}. ${sentenceEnd(clean(input.happened))}`.replaceAll('"', "'")}"`,
     migrationScopeBlock(scope, facts.reporterEmail),
   ].join("\n\n");
 }

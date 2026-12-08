@@ -378,6 +378,7 @@ describe("CodeRabbit review of #259, decisions", () => {
     assert.equal(decision.classification, "Bug");
     assert.deepEqual([...(decision.route.removeLabels ?? [])].sort(), [
       "Feature Request",
+      "Improvement",
       "Needs approval",
     ]);
   });

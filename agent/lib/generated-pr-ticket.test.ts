@@ -11,6 +11,7 @@ const PR = "https://github.com/Acquisity/Foreman/pull/274";
 const OPERATION = /\{(\w+)/u;
 const LABEL_UNCONFIRMED = /did not confirm issueAddLabel/u;
 const NOT_FOUND = /Entity not found/u;
+const CHORE_MISSING = /Chore label/u;
 
 // Shaped like Linear's measured answers: attachmentsForURL, teams and issueLabels (fixy is workspace-wide).
 const fakeLinear = (failLabelWrites = 0) => {
@@ -136,6 +137,22 @@ test("the skill sync's ticket goes in the Fixy project", async () => {
     linear.issues[0]?.title,
     "Review and merge the generated linear-issue skill PR (Foreman#274)"
   );
+});
+
+test("a ticket whose owner, Todo state or Chore label Linear can't find is not created", async () => {
+  const calls: string[] = [];
+  const request = ((query: string) => {
+    calls.push(query);
+    return Promise.resolve({
+      attachmentsForURL: { nodes: [] },
+      issueLabels: { nodes: [{ id: "label-fixy", name: "fixy", team: null }] },
+      teams: { nodes: [{ id: "team-eng" }] },
+      users: { nodes: [{ id: "user-aaron" }] },
+      workflowStates: { nodes: [{ id: "state-todo" }] },
+    });
+  }) as LinearRequest;
+  await assert.rejects(fileOrReuseTicket(request, "guide", PR), CHORE_MISSING);
+  assert.equal(calls.length, 1);
 });
 
 test("an updated PR reuses its open ticket, and a closed one gets a new ticket", async () => {

@@ -61,13 +61,14 @@ jobs:
           open_pr=$(scripts/generated-pr.sh open bot/linear-issue-skill)
           if [[ -n "$open_pr" ]]; then
             git -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch --no-tags origin refs/heads/bot/linear-issue-skill:refs/remotes/origin/bot/linear-issue-skill
-            git checkout origin/bot/linear-issue-skill -- "$dir"
+            # restore, unlike checkout, also removes files the other tree lacks,
+            # so a pending PR that deletes a file compares as it is.
+            git restore --source=origin/bot/linear-issue-skill --staged --worktree -- "$dir"
             if pnpm sync:linear-issue-skill --source acquisity --check; then
               echo "The pending PR already has this skill; no commit or push."
               exit 0
             fi
-            git checkout HEAD -- "$dir"
-            git clean -fdq -- "$dir"
+            git restore --source=HEAD --staged --worktree -- "$dir"
           fi
           pnpm sync:linear-issue-skill --source acquisity
           git add -A -- "$dir"

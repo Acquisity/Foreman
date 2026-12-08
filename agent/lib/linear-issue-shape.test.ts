@@ -29,8 +29,9 @@ const SECTIONS = [
 ];
 const WORDS = /\s+/u;
 
-const assertShape = (lane: string, title: string, body: string) => {
-  assert.ok(title.split(WORDS).length <= 15, `${lane} title: ${title}`);
+// About 15 words; a gap title also names its fact and area, which the guide puts before shortness.
+const assertShape = (lane: string, title: string, body: string, words = 15) => {
+  assert.ok(title.split(WORDS).length <= words, `${lane} title: ${title}`);
   assert.ok(!title.startsWith("Capability gap:"), `${lane} title: ${title}`);
   assert.ok(
     !(body.startsWith("**") || body.startsWith("#")),
@@ -136,7 +137,7 @@ test("every code lane's ticket has the guide's title and sections", () => {
     },
   ];
   for (const gap of gaps) {
-    assertShape(`gap ${gap.area}`, gapTitle(gap), gapDescription(gap));
+    assertShape(`gap ${gap.area}`, gapTitle(gap), gapDescription(gap), 20);
     assert.ok(
       gapDescription(gap).includes("\n\n## Capability gap\n\n- Gap key: ")
     );
@@ -147,6 +148,16 @@ test("every code lane's ticket has the guide's title and sections", () => {
       `generated ${kind}`,
       ticketTitle(kind, pr),
       ticketDescription(kind, pr)
+    );
+  }
+});
+
+test("one fact in two areas gives two titles, so each area keeps its own ticket", () => {
+  for (const kind of ["docs", "tool"] as const) {
+    const fact = "why a domain was suspended";
+    assert.notEqual(
+      gapTitle({ area: "orders", fact, kind }),
+      gapTitle({ area: "inboxes", fact, kind })
     );
   }
 });
@@ -166,7 +177,7 @@ test("a gap's title is plain and fixed by its key, so the open ticket is found a
       fact: "whether a domain is still active at the registrar",
       kind: "tool",
     }),
-    "The support chat can't tell customers whether a domain is still active at the registrar"
+    "The support chat can't tell customers whether a domain is still active at the registrar, for their inboxes and domains"
   );
   assert.equal(
     gapTitle({

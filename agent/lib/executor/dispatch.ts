@@ -12,6 +12,7 @@ import {
   BUG_LABEL,
   FALLBACK_OWNER,
   FEATURE_REQUEST_LABEL,
+  IMPROVEMENT_LABEL,
   NEEDS_GROUPING_LABEL,
   SUPPORT_OWNER,
 } from "../owner-map.js";
@@ -53,7 +54,6 @@ export const FOREMAN_LINEAR_AGENT = "d5325c6f-fbc8-451e-9fed-358667e58ad3";
  * `route_ticket` then sets Todo, the area's project and owner; a feature
  * request waits in Backlog for the grouping sweep (FEATURE_TICKET).
  */
-export const IMPROVEMENT_LABEL = "Improvement";
 const CHORE_LABEL = "Chore";
 const MEDIUM = 3;
 const HIGH = 2;

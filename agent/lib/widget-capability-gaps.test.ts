@@ -265,6 +265,7 @@ interface FakeIssue {
   id: string;
   identifier: string;
   labels: string[];
+  project?: string;
 }
 
 // The shape eve's LinearApiError has (measured on real Linear, SAN-284).
@@ -313,6 +314,7 @@ const fakeLinear = (labels = ["Capability Gap", "Docs Gap", "Improvement"]) => {
           id: `issue-${issues.length + 1}`,
           identifier: `ENG-${issues.length + 1}`,
           labels: [...((input?.labelIds as string[] | undefined) ?? [])],
+          project: input?.projectId as string | undefined,
         };
         issues.push(issue);
         return { issueCreate: { issue } };
@@ -326,6 +328,15 @@ const fakeLinear = (labels = ["Capability Gap", "Docs Gap", "Improvement"]) => {
         }
         return { commentUpdate: { success: true } };
       },
+      CapabilityGapFill: () => {
+        const issue = issueOf(variables.id);
+        if (issue) {
+          issue.project = String(
+            (variables.input as { projectId: string }).projectId
+          );
+        }
+        return { issueUpdate: { success: true } };
+      },
       CapabilityGapFind: () => ({
         issueLabels: {
           nodes: labels.map((label) => ({ id: `label-${label}`, name: label })),
@@ -338,6 +349,7 @@ const fakeLinear = (labels = ["Capability Gap", "Docs Gap", "Improvement"]) => {
               ...issue,
               comments: { nodes: [...issue.comments] },
               labels: { nodes: issue.labels.map((id) => ({ id })) },
+              project: issue.project ? { id: issue.project } : null,
             })),
         },
         judged: {
@@ -447,6 +459,34 @@ test("a new gap files one ticket, comments for the conversation, then adds its k
     linear.issues[0]?.comments[0]?.body,
     "Seen in support conversation conv-1 (Foreman run run-1). Reason: timeout."
   );
+});
+
+test("a gap ticket filed before ENG-23747 gets the gap project when the next conversation reaches it", async () => {
+  const linear = fakeLinear();
+  linear.issues.push({
+    comments: [],
+    description: "## Capability gap\n\n- Conversations: 0",
+    id: "old-1",
+    identifier: "ENG-1",
+    labels: ["label-Capability Gap"],
+  });
+  await fileWith(linear)("conv-1", "run-1");
+  assert.equal(
+    linear.issues[0]?.project,
+    "84ab288a-6a7b-4316-ab6f-f67809a40211"
+  );
+  const writes = linear.calls.length;
+  await fileWith(linear)("conv-2", "run-2");
+  assert.ok(
+    !linear.calls.slice(writes).some(({ name }) => name === "CapabilityGapFill")
+  );
+});
+
+test("a gap whose owner, Todo state or type label Linear can't find files nothing", async () => {
+  const linear = fakeLinear(["Capability Gap", "Docs Gap"]);
+  const filed = await fileWith(linear)("conv-1", "run-1");
+  assert.equal(filed.outcome, "failed");
+  assert.equal(linear.issues.length, 0);
 });
 
 test("a second conversation counts once on the open ticket; the same conversation again changes nothing", async () => {

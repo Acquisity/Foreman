@@ -146,6 +146,9 @@ export const fileOrReuseTicket = async (
       `Linear has no ${TEAM_KEY} team or no ${FIXY_LABEL} label for it`
     );
   }
+  const assigneeId = found.users.nodes[0]?.id;
+  const stateId = found.workflowStates.nodes[0]?.id;
+  const typeLabelId = label(TYPE_LABEL);
 
   const open = found.attachmentsForURL.nodes
     .map((node) => node.issue)
@@ -158,18 +161,32 @@ export const fileOrReuseTicket = async (
     return { addedLabel, identifier: open.identifier, reused: true };
   }
 
+  if (!(assigneeId && stateId && typeLabelId)) {
+    throw new Error(
+      `Linear has no ${SUPPORT_OWNER}, Todo state or ${TYPE_LABEL} label for ${TEAM_KEY}`
+    );
+  }
+
   const created = await linear<{
-    issueCreate: { issue: { id: string; identifier: string } | null };
+    issueCreate: {
+      issue: {
+        assignee: { id: string } | null;
+        id: string;
+        identifier: string;
+        project: { id: string } | null;
+        state: { id: string } | null;
+      } | null;
+    };
   }>(
-    "mutation($input:IssueCreateInput!){issueCreate(input:$input){issue{id identifier}}}",
+    "mutation($input:IssueCreateInput!){issueCreate(input:$input){issue{id identifier assignee{id} project{id} state{id}}}}",
     {
       input: {
-        assigneeId: found.users.nodes[0]?.id,
+        assigneeId,
         description: ticketDescription(kind, url),
-        labelIds: [label(TYPE_LABEL)].filter(Boolean),
+        labelIds: [typeLabelId],
         priority: MEDIUM_PRIORITY,
         projectId: GENERATED_PR_KINDS[kind].project,
-        stateId: found.workflowStates.nodes[0]?.id,
+        stateId,
         teamId,
         title,
       },
@@ -178,6 +195,17 @@ export const fileOrReuseTicket = async (
   const { issue } = created.issueCreate;
   if (!issue) {
     throw new Error("Linear did not confirm issueCreate");
+  }
+  // Read back what Linear saved, as the guide asks. The PR still gets attached
+  // and labelled, so Fixy's review starts; the gap is in the workflow log.
+  if (
+    issue.assignee?.id !== assigneeId ||
+    issue.project?.id !== GENERATED_PR_KINDS[kind].project ||
+    issue.state?.id !== stateId
+  ) {
+    console.warn(
+      `${issue.identifier} was created without its owner, project or Todo state`
+    );
   }
   await write(
     linear,

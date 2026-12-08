@@ -343,9 +343,12 @@ interface LinkedResponse {
 /** The quoted ask a front-door feature request's Support report holds (`fileFeatureRequest`). */
 const CUSTOMER_ASK = /^## Customer's ask\n\n((?:>[^\n]*(?:\n|$))+)/mu;
 const QUOTE_MARK = /^> ?/gmu;
+/** Linear stores Markdown with punctuation escaped (`a_b` comes back as `a\_b`). */
+const MARKDOWN_ESCAPE = /\\([\\`*_{}[\]()#+\-.!<>~|])/gu;
 const reportAsk = (content: string | null | undefined) =>
   CUSTOMER_ASK.exec(content ?? "")?.[1]
     ?.replace(QUOTE_MARK, "")
+    .replace(MARKDOWN_ESCAPE, "$1")
     .trim();
 
 /** The chat and reply a feedback report is about, from its first machine line. */

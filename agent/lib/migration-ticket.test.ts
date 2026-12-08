@@ -51,8 +51,8 @@ const RECORD = "11111111-1111-4111-8111-111111111111";
 const REPORTER_AS_CUSTOMER = /^- Customer email: rep@example\.com$/mu;
 const TEAMMATE_AS_CUSTOMER = /^- Customer email: teammate@example\.com$/mu;
 const REPORTER_EMAIL = /rep@example\.com/u;
-const RESOLVED_RECORD = /^- Which lead: Pat Lead \(contact 11111111/mu;
-const PINNED_WORKSPACE_ID = /^- Workspace: [^\n]* \(1cfacf97-/mu;
+const RESOLVED_RECORD = /^- Which lead\? Pat Lead \(contact 11111111/mu;
+const PINNED_WORKSPACE_ID = /^- Workspace ID: 1cfacf97-/mu;
 const IMPACT_LINE = /^The rep cannot text any lead/u;
 const WORKAROUND_LINE =
   /Workaround given: Send the text from the person's record page\./u;
@@ -63,12 +63,12 @@ const TICKET_PARTS = [
   "\n\n**Done when**\n- [ ] ",
   "\n\n+++ For whoever builds it\n\n- Outcome: ",
   "\n- Customer email: ",
-  "\n- Workspace: ",
-  "\n- Which lead: ",
+  "\n- Workspace ID: ",
+  "\n- Which lead? ",
   "\n- What Foreman checked: ",
   "\n- Screenshot: ",
   "\n- Video link: ",
-  "\n\n+++\n\n**Example** (paraphrased): ",
+  "\n\n+++\n\n**Example** (from the rep's report): ",
 ];
 
 const slackAuth = (
