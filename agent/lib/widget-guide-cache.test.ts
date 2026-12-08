@@ -450,12 +450,11 @@ test("each try is told whether it is the last, so the last can think less", asyn
   const out = await checkedGuideCall(
     "batch 4",
     3,
-    async (last) => {
+    (last) => {
       lasts.push(last);
-      if (!last) {
-        throw new Error("distill call ended with length");
-      }
-      return { fresh: true, text: "answer" };
+      return last
+        ? Promise.resolve({ fresh: true, text: "answer" })
+        : Promise.reject(new Error("distill call ended with length"));
     },
     (text) => text
   );
