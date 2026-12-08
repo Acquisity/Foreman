@@ -356,6 +356,7 @@ test("a chat's rename and delete needing no confirmation passes, tying them to c
     cannot: [
       `- A chat's rename and delete need no confirmation, and only the starter can do them; chats are "Personal" by default, so Owners and Admins can't open another person's chat. {${CHATS}}`,
       `- Only the person who started a chat can rename or delete it. {${CHATS}}`,
+      `- Renaming or deleting a chat does not need confirmation. {${CHATS}}`,
       `- Only the chat's starter can rename or delete it, and only the requester can confirm. {${CHATS}}`,
       `- Deleting a chat requires confirmation from its starter. {${CHATS}}`,
     ],
