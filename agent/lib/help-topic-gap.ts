@@ -18,9 +18,10 @@ const CLOSED = new Set(["Canceled", "Done"]);
 const NOT_COUNTED = "helpTopic was not counted:";
 
 /**
- * Counts the routed ticket's how-to topic on its Docs gap and returns that
- * ticket, or adds a warning saying why it wasn't counted; never throws. A
- * triage replay counts nothing.
+ * Counts the routed ticket's how-to topic on its Docs gap, in the ticket's own
+ * team so a SAN test never counts on ENG, and returns that gap, or adds a
+ * warning saying why it wasn't counted. Only a cancelled turn throws. A triage
+ * replay checks the topic but writes nothing.
  */
 export async function fileHelpTopic(
   topic: HelpTopic | undefined,
@@ -30,7 +31,7 @@ export async function fileHelpTopic(
   signal: AbortSignal,
   file: typeof fileCapabilityGap = fileCapabilityGap
 ): Promise<{ helpGap?: string }> {
-  if (!topic || isTriageReplay()) {
+  if (!topic) {
     return {};
   }
   if (classification !== "User Error" || !CLOSED.has(routed.state ?? "")) {
@@ -46,25 +47,31 @@ export async function fileHelpTopic(
     );
     return {};
   }
+  if (isTriageReplay()) {
+    return {};
+  }
   const gap: CapabilityGap = {
     area: topic.area,
     fact,
     kind: "docs",
     source: "triage",
   };
+  const [team] = routed.identifier.split("-");
   const filed = await file(
     gap,
-    {
-      conversationId: routed.identifier,
-      organizationId: "",
-      runId,
-      ticket: true,
-    },
-    signal
-  ).catch((error: unknown) => ({
-    outcome: "failed" as const,
-    reason: error instanceof Error ? error.message : "error",
-  }));
+    { runId, ticket: routed.identifier },
+    signal,
+    undefined,
+    team
+  ).catch((error: unknown) => {
+    if (signal.aborted) {
+      throw error;
+    }
+    return {
+      outcome: "failed" as const,
+      reason: error instanceof Error ? error.message : "error",
+    };
+  });
   if (filed.outcome === "failed") {
     routed.warnings.push(`${NOT_COUNTED} ${filed.reason}`);
     return {};

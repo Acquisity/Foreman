@@ -170,6 +170,7 @@ export const lists = {
   states: [
     { createdAt: LISTED, id: "s-todo", name: "Todo" },
     { createdAt: LISTED, id: "s-dup", name: "Duplicate" },
+    { createdAt: LISTED, id: "s-canceled", name: "Canceled" },
   ],
   users: [
     {

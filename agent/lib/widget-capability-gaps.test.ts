@@ -398,7 +398,7 @@ const fileWith =
   (conversationId: string, runId: string) =>
     fileCapabilityGap(
       filed,
-      { conversationId, organizationId: CUSTOMER_ORG, runId },
+      { conversationId, runId },
       signal,
       linear.request as never
     );
@@ -471,7 +471,7 @@ test("the find reads closed tickets by closure time and never treats Duplicate a
   const linear = fakeLinear();
   await fileCapabilityGap(
     gap,
-    { conversationId: "conv-1", organizationId: CUSTOMER_ORG, runId: "run-1" },
+    { conversationId: "conv-1", runId: "run-1" },
     signal,
     ((name: string, query: string, variables?: Record<string, unknown>) => {
       queries.push(query);
@@ -879,8 +879,8 @@ test("the billing endpoint's refusal files no gap and silences the reply's billi
 
 test("three how-to tickets triage closed on one topic leave one Docs gap counted 3, with no master", async () => {
   const linear = fakeLinear();
-  const file: typeof fileCapabilityGap = (filed, seen, abort) =>
-    fileCapabilityGap(filed, seen, abort, linear.request as never);
+  const file: typeof fileCapabilityGap = (filed, seen, abort, _request, team) =>
+    fileCapabilityGap(filed, seen, abort, linear.request as never, team);
   const topic = {
     area: "campaigns" as const,
     question: "How to change the booking link in emails",
@@ -906,6 +906,12 @@ test("three how-to tickets triage closed on one topic leave one Docs gap counted
     { helpGap: "ENG-1" },
   ]);
   assert.deepEqual(warnings, []);
+  assert.deepEqual(
+    linear.calls
+      .filter((c) => c.name === "CapabilityGapFind")
+      .map((c) => c.variables.team),
+    ["ENG", "ENG", "ENG"]
+  );
   assert.equal(linear.issues.length, 1);
   const [issue] = linear.issues;
   const create = linear.calls.find((c) => c.name === "CapabilityGapCreate")
@@ -931,8 +937,8 @@ test("three how-to tickets triage closed on one topic leave one Docs gap counted
 
 test("a how-to topic counts only for a User Error the route closed, in general words", async () => {
   const linear = fakeLinear();
-  const file: typeof fileCapabilityGap = (filed, seen, abort) =>
-    fileCapabilityGap(filed, seen, abort, linear.request as never);
+  const file: typeof fileCapabilityGap = (filed, seen, abort, _request, team) =>
+    fileCapabilityGap(filed, seen, abort, linear.request as never, team);
   const counted = async (
     classification: string,
     state: string,
@@ -965,4 +971,34 @@ test("a how-to topic counts only for a User Error the route closed, in general w
     helpGap: "ENG-1",
     warned: 0,
   });
+});
+
+test("a SAN how-to counts on SAN, and a cancelled turn is rethrown rather than counted as a warning", async () => {
+  const teams: unknown[] = [];
+  const routed = {
+    identifier: "SAN-7",
+    state: "Canceled",
+    warnings: [] as string[],
+  };
+  const topic = { area: "account" as const, question: "how to add a teammate" };
+  await fileHelpTopic(
+    topic,
+    "User Error",
+    routed,
+    "s",
+    signal,
+    (_g, _s, _a, _r, team) => {
+      teams.push(team);
+      return Promise.resolve({ identifier: "SAN-1", outcome: "filed" });
+    }
+  );
+  assert.deepEqual(teams, ["SAN"]);
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(
+    fileHelpTopic(topic, "User Error", routed, "s", controller.signal, () =>
+      Promise.reject(new DOMException("aborted", "AbortError"))
+    )
+  );
+  assert.deepEqual(routed.warnings, []);
 });

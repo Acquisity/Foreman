@@ -307,12 +307,15 @@ export const distinctGaps = (gaps: readonly CapabilityGap[]) => {
 };
 
 export interface GapOccurrence {
-  /** The support conversation, or the closed ticket when `ticket` is set. */
   conversationId: string;
   organizationId: string;
   runId: string;
-  ticket?: true;
 }
+
+/** Where one filing saw the gap: a widget conversation, or a ticket triage closed (ENG-23845). */
+export type GapSeen =
+  | Pick<GapOccurrence, "conversationId" | "runId">
+  | { runId: string; ticket: string };
 
 const LABELS = { docs: "Docs Gap", tool: "Capability Gap" } as const;
 const COUNT_LINE = /^([-*] Conversations: )(\d{1,9})$/mu;
@@ -328,6 +331,7 @@ const FOUND_BY = {
   investigator: "the investigator",
   reply:
     "the extraction pass, from what a reply told the customer it couldn't check",
+  // Fixy's gap triage (bot/linear/src/gap-triage.ts) holds a ticket with this wording until three tickets have asked.
   triage: "Foreman's triage, from a how-to question it closed as user error",
 } as const;
 
@@ -370,11 +374,13 @@ export const countedDescription = (description: string, count: number) =>
 
 const OCCURRENCE = "Seen in support conversation ";
 const TICKET_OCCURRENCE = "Seen in closed ticket ";
-const seenAs = (seen: GapOccurrence) =>
-  `${seen.ticket ? TICKET_OCCURRENCE : OCCURRENCE}${seen.conversationId}`;
+const seenId = (seen: GapSeen) =>
+  "ticket" in seen ? seen.ticket : seen.conversationId;
+const seenAs = (seen: GapSeen) =>
+  `${"ticket" in seen ? TICKET_OCCURRENCE : OCCURRENCE}${seenId(seen)}`;
 const COULD_NOT_CHECK = " Couldn't check: ";
 const TRAILING_STOP = /\.$/u;
-const occurrenceBody = (gap: CapabilityGap, seen: GapOccurrence) =>
+const occurrenceBody = (gap: CapabilityGap, seen: GapSeen) =>
   [
     `${seenAs(seen)} (Foreman run ${seen.runId}).`,
     ...(gap.reason ? [`Reason: ${gap.reason}.`] : []),
@@ -469,7 +475,7 @@ export type GapFiling =
  */
 export async function fileCapabilityGap(
   gap: CapabilityGap,
-  seen: GapOccurrence,
+  seen: GapSeen,
   signal: AbortSignal,
   request: typeof linearAppRequest = linearAppRequest,
   teamKey = "ENG"
@@ -505,7 +511,7 @@ export async function fileCapabilityGap(
     (node) => node.name === LABELS[gap.kind]
   )?.id;
   const commentId = (issueId: string) =>
-    commentIdFor(`capability-gap:${issueId}:${seen.conversationId}`);
+    commentIdFor(`capability-gap:${issueId}:${seenId(seen)}`);
   const record = (issueId: string) =>
     commentOnce(
       issueId,
