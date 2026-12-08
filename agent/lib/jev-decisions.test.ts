@@ -863,6 +863,23 @@ test("a reply at the claim limit is still checked in full", async () => {
   );
 });
 
+test("a low-impact ticket closes Canceled with nobody left on it (ENG-23889)", () => {
+  for (const classification of ["bug", "user_error", "platform_limitation"]) {
+    const decision = resolveTriage(
+      triageInput(),
+      bugAnswers({
+        area: pick("ai_sdr"),
+        classification: pick(classification),
+        path: pick("Backlog/low-impact"),
+      })
+    );
+    assert.ok(decision.outcome === "route", classification);
+    assert.equal(decision.path, "Backlog/low-impact", classification);
+    assert.equal(decision.route.state, "Canceled", classification);
+    assert.equal(decision.route.assignee, undefined, classification);
+  }
+});
+
 test("a confirmed Bug that needs no developer still carries its Area label", () => {
   for (const path of ["Backlog/low-impact", "Resolved by triage"]) {
     const decision = resolveTriage(
@@ -1051,13 +1068,6 @@ test("an open follow-up a person owes goes to Aaron instead of being left with n
     [
       "Support/Financial",
       { classification: pick("user_error"), path: pick("Support/Financial") },
-    ],
-    [
-      "Backlog/low-impact",
-      {
-        classification: pick("platform_limitation"),
-        path: pick("Backlog/low-impact"),
-      },
     ],
     [
       "unapproved request on the engineering path",
