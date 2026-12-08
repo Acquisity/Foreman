@@ -46,7 +46,7 @@ const GROUPING = { id: "l-grouping", name: "Needs grouping" };
 const linear = (over: Parameters<typeof fakeLinear>[0] = {}) =>
   fakeLinear({ issues: ISSUES, teamLabels: [GROUPING], ...over });
 
-/** A report left open for grouping: related to its match, no state, no parent, the grouping label. */
+/** A report left open: related to its match, in Backlog, no parent, and no Needs grouping label (ENG-23749). */
 const leftOpen = async (
   fake: ReturnType<typeof fakeLinear>,
   routed: Promise<{ grouping: string | null; warnings: string[] }>,
@@ -59,7 +59,10 @@ const leftOpen = async (
   const update = fake.updates()[0]?.variables.input as Record<string, unknown>;
   assert.equal(update.stateId, "s-backlog");
   assert.equal(update.parentId, undefined);
-  assert.ok((update.labelIds as string[]).includes("l-grouping"));
+  assert.equal(
+    ((update.labelIds as string[] | undefined) ?? []).includes("l-grouping"),
+    false
+  );
   assert.equal(result.grouping, "needs-grouping");
   assert.match(result.warnings.join(" "), why);
 };
@@ -129,7 +132,7 @@ describe("routeTicket duplicates", () => {
     assert.equal(result.duplicateOf, "ENG-20");
   });
 
-  it("leaves a Bug duplicate of a lone report open for grouping and says how to make the master (ENG-17138)", async () => {
+  it("leaves a Bug duplicate of a lone report open and says how to make the master (ENG-17138)", async () => {
     const fake = linear();
     await leftOpen(
       fake,
@@ -142,7 +145,7 @@ describe("routeTicket duplicates", () => {
     );
   });
 
-  it("never closes a non-Bug duplicate of a lone report: it stays open, related and labelled for grouping (ENG-17138)", async () => {
+  it("never closes a non-Bug duplicate of a lone report: it stays open, related (ENG-17138)", async () => {
     const fake = linear({ ticketLabels: NOT_A_BUG });
     await leftOpen(
       fake,
@@ -255,7 +258,7 @@ describe("routeTicket duplicate masters, review fixes", () => {
     assert.deepEqual(fake.writes(), []);
   });
 
-  it("leaves a non-Bug duplicate under a stale master open for grouping instead of closing it unparented (C4)", async () => {
+  it("leaves a non-Bug duplicate under a stale master open instead of closing it unparented (C4)", async () => {
     const fake = linear({ ticketLabels: NOT_A_BUG });
     await leftOpen(
       fake,
