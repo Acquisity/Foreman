@@ -3,10 +3,13 @@
 // The ticket follows the linear-issue skill (ENG-23747): Todo, Aaron, Medium, Chore and a project in the create call.
 import {
   FIX_FIELDS,
+  type FixResult,
+  fieldNames,
   fieldsToFix,
   type IssueFields,
   SAVED_FIELDS,
   type SavedFields,
+  stillWrong,
 } from "./linear-issue-fields.js";
 import { SUPPORT_OWNER } from "./owner-map.js";
 import { WIDGET_FEEDBACK_PROJECT_ID } from "./widget-support-report.js";
@@ -216,11 +219,17 @@ export const fileOrReuseTicket = async (
   // Read back as the guide asks: a field Linear dropped is written again, after
   // the PR is attached so a failure here can't lead a retry to a second ticket.
   const fix = fieldsToFix(fields, issue);
-  if (fix) {
-    await write(linear, "issueUpdate", FIX_FIELDS, {
-      id: issue.id,
-      input: fix,
-    });
+  const missing =
+    fix &&
+    stillWrong(
+      fields,
+      fix,
+      await linear<FixResult>(FIX_FIELDS, { id: issue.id, input: fix })
+    );
+  if (missing) {
+    throw new Error(
+      `${issue.identifier} was saved without its ${fieldNames(missing)}; set them in Linear`
+    );
   }
   return { addedLabel: true, identifier: issue.identifier, reused: false };
 };

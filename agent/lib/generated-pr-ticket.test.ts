@@ -14,7 +14,7 @@ const NOT_FOUND = /Entity not found/u;
 const CHORE_MISSING = /Chore label/u;
 
 // Shaped like Linear's measured answers: attachmentsForURL, teams and issueLabels (fixy is workspace-wide).
-const fakeLinear = (failLabelWrites = 0) => {
+const fakeLinear = (failLabelWrites = 0, dropLabelsOnCreate = false) => {
   let labelFailures = failLabelWrites;
   const issues: {
     id: string;
@@ -58,7 +58,7 @@ const fakeLinear = (failLabelWrites = 0) => {
       const issue = {
         id: `id-${issues.length + 1}`,
         identifier: `ENG-${900 + issues.length}`,
-        labels: [],
+        labels: [] as string[],
         state: { type: "triage" },
         title: input?.title ?? "",
         urls: [],
@@ -70,14 +70,33 @@ const fakeLinear = (failLabelWrites = 0) => {
             ...issue,
             assignee: { id: input?.assigneeId },
             labels: {
-              nodes: ([] as string[])
-                .concat(input?.labelIds ?? [])
-                .map((id) => ({ id })),
+              nodes: dropLabelsOnCreate
+                ? []
+                : ([] as string[])
+                    .concat(input?.labelIds ?? [])
+                    .map((id) => ({ id })),
             },
             priority: input?.priority,
             project: { id: input?.projectId },
             state: { id: input?.stateId },
           },
+        },
+      });
+    }
+    if (op === "issueUpdate") {
+      const issue = issues.find((i) => i.id === variables.id);
+      const fix = variables.input as { addedLabelIds?: string[] };
+      issue?.labels.push(...(fix.addedLabelIds ?? []));
+      return Promise.resolve({
+        issueUpdate: {
+          issue: {
+            assignee: { id: "user-aaron" },
+            labels: { nodes: (issue?.labels ?? []).map((id) => ({ id })) },
+            priority: 3,
+            project: { id: "84ab288a-6a7b-4316-ab6f-f67809a40211" },
+            state: { id: "state-todo" },
+          },
+          success: true,
         },
       });
     }
@@ -168,6 +187,19 @@ test("a ticket whose owner, Todo state or Chore label Linear can't find is not c
   }) as LinearRequest;
   await assert.rejects(fileOrReuseTicket(request, "guide", PR), CHORE_MISSING);
   assert.equal(calls.length, 1);
+});
+
+test("a type label Linear drops is added back without taking fixy off", async () => {
+  const linear = fakeLinear(0, true);
+  await fileOrReuseTicket(linear.request, "guide", PR);
+  assert.deepEqual(linear.calls, [
+    "attachmentsForURL",
+    "issueCreate",
+    "attachmentCreate",
+    "issueAddLabel",
+    "issueUpdate",
+  ]);
+  assert.deepEqual(linear.issues[0]?.labels, ["label-fixy", "label-chore"]);
 });
 
 test("an updated PR reuses its open ticket, and a closed one gets a new ticket", async () => {

@@ -21,7 +21,7 @@ test("a ticket Linear saved as sent needs nothing written again", () => {
   assert.equal(fieldsToFix(sent, saved), null);
 });
 
-test("every field Linear dropped is written again, keeping labels it added", () => {
+test("every field Linear dropped is written again, and labels are only added", () => {
   assert.deepEqual(
     fieldsToFix(sent, {
       assignee: null,
@@ -31,8 +31,8 @@ test("every field Linear dropped is written again, keeping labels it added", () 
       state: { id: "triage" },
     }),
     {
+      addedLabelIds: ["chore"],
       assigneeId: "aaron",
-      labelIds: ["fixy", "chore"],
       priority: 3,
       projectId: "widget",
       stateId: "todo",

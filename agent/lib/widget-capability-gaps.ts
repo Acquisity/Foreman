@@ -9,10 +9,14 @@ import { z } from "zod";
 import { INTERNAL_ORGS } from "./internal-orgs.js";
 import {
   FIX_FIELDS,
+  type FieldFix,
+  type FixResult,
+  fieldNames,
   fieldsToFix,
   type IssueFields,
   SAVED_FIELDS,
   type SavedFields,
+  stillWrong,
 } from "./linear-issue-fields.js";
 import { logOpsEvent } from "./ops-log.js";
 import { SUPPORT_OWNER } from "./owner-map.js";
@@ -549,7 +553,10 @@ async function createGapTicket(
   found: Found,
   teamKey: string,
   { request, signal }: { request: typeof linearAppRequest; signal: AbortSignal }
-): Promise<{ issue: { id: string; identifier: string } } | GapFiling> {
+): Promise<
+  | { issue: { id: string; identifier: string }; missing: FieldFix | null }
+  | GapFiling
+> {
   const teamId = found.teams.nodes[0]?.id;
   const assigneeId = found.users.nodes[0]?.id;
   const stateId = found.workflowStates.nodes[0]?.id;
@@ -592,25 +599,45 @@ async function createGapTicket(
   // failed repair is reported; the ticket still takes its conversation and
   // kind label, so the next conversation finds it by its title.
   const fix = fieldsToFix(fields, issue);
-  if (fix) {
-    const fixed = await request<{ issueUpdate: { success: boolean } }>(
-      "CapabilityGapFields",
-      FIX_FIELDS,
-      { id: issue.id, input: fix },
-      signal
+  const missing =
+    fix &&
+    stillWrong(
+      fields,
+      fix,
+      await request<FixResult>(
+        "CapabilityGapFields",
+        FIX_FIELDS,
+        { id: issue.id, input: fix },
+        signal
+      )
     );
-    if (!fixed.issueUpdate?.success) {
-      logOpsEvent("widget.capability_gap", {
-        conversationId: seen.conversationId,
-        issue: issue.identifier,
-        outcome: "fields_missing",
-        runId: seen.runId,
-        tool: gap.area,
-      });
-    }
+  if (missing) {
+    logOpsEvent("widget.capability_gap", {
+      conversationId: seen.conversationId,
+      issue: issue.identifier,
+      outcome: "fields_missing",
+      runId: seen.runId,
+      tool: gap.area,
+    });
   }
-  return { issue };
+  return { issue, missing };
 }
+
+/**
+ * A new ticket's outcome. One Linear saved without a required field keeps
+ * its conversation and kind label, so the next conversation finds it, and
+ * the run reports the filing failed, naming the fields still wrong.
+ */
+const filedOutcome = (
+  identifier: string,
+  missing: FieldFix | null
+): GapFiling =>
+  missing
+    ? {
+        outcome: "failed",
+        reason: `${identifier} was saved without its ${fieldNames(missing)}.`,
+      }
+    : { identifier, outcome: "filed" };
 
 /**
  * Files the gap's ticket or counts this conversation on the open one. Each
@@ -726,13 +753,13 @@ export async function fileCapabilityGap(
   if (!("issue" in created)) {
     return created;
   }
-  const { issue } = created;
+  const { issue, missing } = created;
   await record(issue.id);
   await write("CapabilityGapLabel", ADD_LABEL, {
     id: issue.id,
     label: kindLabel,
   });
-  return { identifier: issue.identifier, outcome: "filed" };
+  return filedOutcome(issue.identifier, missing);
 }
 
 const GAPS_MS = 60_000;

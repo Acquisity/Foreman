@@ -339,7 +339,26 @@ const fakeLinear = (labels = ["Capability Gap", "Docs Gap", "Improvement"]) => {
         }
         return { commentUpdate: { success: true } };
       },
-      CapabilityGapFields: () => ({ issueUpdate: { success: true } }),
+      CapabilityGapFields: () => {
+        const fix = variables.input as Record<string, unknown>;
+        if (failing.delete("CapabilityGapFields:refused")) {
+          return { issueUpdate: { issue: null, success: false } };
+        }
+        return {
+          issueUpdate: {
+            issue: {
+              assignee: { id: "user-aaron" },
+              labels: { nodes: [{ id: "label-Improvement" }] },
+              priority: 4,
+              project: {
+                id: fix.projectId ?? "84ab288a-6a7b-4316-ab6f-f67809a40211",
+              },
+              state: { id: "state-todo" },
+            },
+            success: true,
+          },
+        };
+      },
       CapabilityGapFill: () => {
         const issue = issueOf(variables.id);
         if (issue) {
@@ -525,6 +544,42 @@ test("a field Linear drops on a new gap ticket is written again", async () => {
   assert.deepEqual(fill?.variables.input, {
     projectId: "84ab288a-6a7b-4316-ab6f-f67809a40211",
   });
+});
+
+test("a repair Linear refuses reports the filing failed, and the ticket keeps its conversation and kind label", async () => {
+  const linear = fakeLinear();
+  linear.failing.add("CapabilityGapFields:refused");
+  const create = linear.request;
+  const dropping = ((
+    name: string,
+    query: string,
+    variables: Record<string, unknown> = {}
+  ) =>
+    create<{ issueCreate: { issue: Record<string, unknown> } }>(
+      name,
+      query,
+      variables
+    ).then((answer) =>
+      name === "CapabilityGapCreate"
+        ? {
+            issueCreate: {
+              issue: { ...answer.issueCreate.issue, assignee: null },
+            },
+          }
+        : answer
+    )) as typeof create;
+  const filed = await fileCapabilityGap(
+    gap,
+    { conversationId: "conv-1", organizationId: CUSTOMER_ORG, runId: "run-1" },
+    signal,
+    dropping as never
+  );
+  assert.deepEqual(filed, {
+    outcome: "failed",
+    reason: "ENG-1 was saved without its assignee.",
+  });
+  assert.equal(linear.issues[0]?.comments.length, 1);
+  assert.ok(linear.issues[0]?.labels.includes("label-Capability Gap"));
 });
 
 test("a gap whose owner, Todo state or type label Linear can't find files nothing", async () => {
