@@ -33,15 +33,19 @@ test("each article has at most one correction, so none silently replaces another
   );
 });
 
-// Main's guide at 37e81f4e (Acquisity 99d1a7abf50a) still says these two
-// wrong things; every other section these corrections cover passes their
-// rejects, so a regeneration isn't stopped by a too-strict check (ENG-21344).
+// Main's guide at 37e81f4e (Acquisity 99d1a7abf50a) still says two wrong
+// things; every other section these corrections cover passes their rejects,
+// so a regeneration isn't stopped by a too-strict check (ENG-21344). A
+// regeneration that fixes those two leaves none failing.
 test("main's sections pass these corrections' rejects, except the two still wrong", () => {
   const sections = splitGuideSections(PRODUCT_GUIDE);
   const failing = REVIEW_CORRECTIONS.flatMap((c) => c.slugs).filter(
     (slug) => claims(slug, sections.get(slug) ?? "").length
   );
-  assert.deepEqual(failing, [FIRST, ONBOARDING]);
+  assert.deepEqual(
+    failing.filter((slug) => slug !== FIRST && slug !== ONBOARDING),
+    []
+  );
 });
 
 // Wrong lines are Foreman#518's (ENG-23227) or main's at 37e81f4e. Right lines
@@ -101,6 +105,30 @@ test("the Help Centre's own lines for these articles pass", () => {
       LOCAL,
       "- Catch-all emails are kept aside for free and cost 2 credits each once added.",
     ],
+    [
+      FIRST,
+      "- Leads: a CSV (free, no minimum) or described people, at least 100.",
+    ],
+    [
+      FIRST,
+      "- Leads: upload a CSV with no minimum, or describe people, at least 100 needed.",
+    ],
+    [
+      FIRST,
+      "- CSV upload: free, no minimum. Or describe people, at least 100.",
+    ],
+    [
+      MINE,
+      '- "Unassigned" shows for admins and owners, and anyone who sees every conversation.',
+    ],
+    [
+      MINE,
+      '- "Unassigned" is for admins, owners and anyone else who can see every conversation.',
+    ],
+    [
+      AGENT,
+      '- If nobody answers within 24 hours, the agent proceeds only when that change is set to "Run automatically" and only in "Autopilot".',
+    ],
   ];
   for (const [slug, line] of right) {
     assert.deepEqual(claims(slug, section(slug, line)), [], line);
@@ -139,6 +167,7 @@ test("summary lines that drop a condition are refused, and the full ones kept", 
     who: [
       `- Owners and admins can use "Request number" to get a phone line or iMessage line. {${PHONE}}`,
       `- Owners and admins can request an iMessage line, only in the full phone bundle. {${PHONE}}`,
+      `- Members cannot request an iMessage line. {${PHONE}}`,
     ],
   });
   assert.equal(refused.length, 2);
@@ -148,6 +177,36 @@ test("summary lines that drop a condition are refused, and the full ones kept", 
     ],
     who: [
       `- Owners and admins can request an iMessage line, only in the full phone bundle. {${PHONE}}`,
+      `- Members cannot request an iMessage line. {${PHONE}}`,
     ],
   });
+});
+
+test("the facts the review found still dropped are asked for", () => {
+  const cases: [string, string, string][] = [
+    [
+      "cold-email-agent/email-accounts/buying-inboxes",
+      '- "Provisioning failed": click "Retry". "We\'ve refunded your order": click "Got it".',
+      '- "Provisioning failed": setup stopped and isn\'t retried automatically; click "Retry". "We\'ve refunded your order": to your card (5-10 business days), as credit, or as a new credit for a discount.',
+    ],
+    [
+      "crm/contact-hours-and-calling-settings",
+      '- "Outcomes" (Power Dialer only); hand-sent texts go out.',
+      '- "Team" picker: whole workspace or one team; "Change for this team only"; "Go back to workspace settings".',
+    ],
+    [
+      "crm/calling-a-list",
+      '- Skipped: "Already a customer", "Called recently".',
+      '- Who gets skipped: "Already a customer", "Called recently".',
+    ],
+    [
+      "ai-consultant/acquisity-agent/memories",
+      "- Needs Acquisity Brain, with the Cold Email Agent. Lessons from recorded calls.",
+      "- Needs Acquisity Brain, with the Cold Email Agent. A call lesson never quotes a call or names anyone; each rep can turn this off.",
+    ],
+  ];
+  for (const [slug, thin, full] of cases) {
+    assert.notDeepEqual(sectionProblems(slug, section(slug, thin)), [], thin);
+    assert.deepEqual(sectionProblems(slug, section(slug, full)), [], full);
+  }
 });

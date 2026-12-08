@@ -18,8 +18,11 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["ai-consultant/acquisity-agent/answer-cards"],
   },
   {
-    note: "Memories need Acquisity Brain, which comes with the Cold Email Agent: without it the agent saves no memories. Say so.",
-    require: [/\bCold Email Agent\b/iu],
+    note: "Memories need Acquisity Brain, which comes with the Cold Email Agent: without it the agent saves no memories. Say so. Keep the recorded-calls lessons: a lesson is a pattern across many calls, never quotes a call and never names a person or company, and each rep can turn this off for their own calls.",
+    require: [
+      /\bCold Email Agent\b/iu,
+      /\bnever quotes\b|\bturn (?:this|it) off\b/iu,
+    ],
     slugs: ["ai-consultant/acquisity-agent/memories"],
   },
   {
@@ -160,9 +163,10 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     note: "A number's daily limit on new people is the smaller of the workspace limit (50 a day unless changed, at most 75) and the number's warm-up limit (20, 35 and 50 in its first three weeks). Only buying a new number is US only: outside the US a spare number is reused when there is one. Never say automatic numbers are US only. An \"iMessage line\" is only in the full phone bundle: say so wherever you say owners and admins can request one, in the section and the role summary.",
     rejectSummary: [
       AUTOMATIC_NUMBERS_US_ONLY,
-      /^(?![^\n]*\bbundle\b)[^\n]*\biMessage line\b/iu,
+      /^(?![^\n]*\bbundle\b)(?![^\n]*\b(?:can['’]?t|cannot|not|never)\b)[^\n]*\biMessage line\b/iu,
     ],
     require: [/\bfull (?:phone )?bundle\b/iu],
+    requireSummary: { who: [/\bRequest number\b|\brequest\b[^\n]*\bline\b/iu] },
     slugs: ["crm/phone-numbers"],
   },
 ];

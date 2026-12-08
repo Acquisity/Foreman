@@ -53,7 +53,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   {
     note: "The 100-person minimum is only for people you describe or find with filters. A CSV upload (name, email and industry for each person) has no minimum and uses no credits. Put the minimum beside described people, never after both sources.",
     reject: [
-      /\bCSV\b[^\n]*\bor\b[^\n(]*,\s*(?:minimum|min\.?|at least) 100\b/iu,
+      /^(?![^\n]*\b(?:no minimum|free)\b)[^\n]*\bCSV\b[^\n]*\bor\b[^\n(]*,\s*(?:minimum|min\.?|at least) 100\b/imu,
     ],
     slugs: ["cold-email-agent/getting-started/your-first-campaign"],
   },
@@ -71,14 +71,16 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     note: '"Unassigned" shows only to people who can see every conversation: owners, admins and anyone else whose role sees every conversation. Never say it is for admins.',
-    reject: [/\bUnassigned\b[^.;\n]*\bfor admins\b/iu],
+    reject: [
+      /^(?![^\n]*\b(?:owners?|anyone|everyone)\b)[^\n]*\bUnassigned\b[^.;\n]*\bfor admins\b/imu,
+    ],
     slugs: ["crm/conversations", "crm/conversations-mine"],
   },
   {
     keepWords: 60,
     note: 'Keep: if nobody answers a question within 24 hours, the agent goes ahead with its plan only in "Autopilot" and only when that kind of change is set to "Run automatically", in one sentence. "Run actions when approvals expire" acts only when that switch is on. A new rule in "What you\'ve taught it" is followed by the Cold Email Agent only by default, until you change "Who follows it". Only Owners and Admins can use "Undo" in "Settings" > "Agent permissions".',
     reject: [
-      /\bonly in "?Autopilot\b(?![^\n]*Run automatically)/iu,
+      /^(?![^\n]*Run automatically)[^\n]*\bonly in "?Autopilot\b/imu,
       /^(?![^\n]*\b(?:until|by default|unless)\b)[^\n]*\bnew rules?\b[^.;\n]*\bonly\b[^.;\n]*\bCold Email Agent\b/imu,
     ],
     require: [
@@ -101,7 +103,18 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    note: 'On the "Calling" page, "Queues" and "Outcomes" both show only when the Power Dialer is on. Texts you send by hand still go out outside contact hours.',
+    note: 'On the "Calling" page, "Queues" and "Outcomes" both show only when the Power Dialer is on. Texts you send by hand still go out outside contact hours. Keep the per-team settings: the "Team" picker at the top of "Calling" chooses the whole workspace or one team; "Change for this team only" (on "Inbound", "Confirmation" and each calling list under "Queues") gives that team its own settings, and "Go back to workspace settings" undoes it. A team is also reached from "Settings" > "Phone & dialling" > "Team calls" > "Edit".',
+    require: [/Change for this team only/iu],
     slugs: ["crm/contact-hours-and-calling-settings"],
+  },
+  {
+    note: 'Keep both banners whole: "Provisioning failed" means setup stopped and isn\'t being retried automatically, so click "Retry". "We\'ve refunded your order" says how the money came back where we can confirm it: to your card (banks usually take 5-10 business days to show it), as account credit, or as a new credit in place of a discount you used.',
+    require: [/\bretried automatically\b/iu, /\bbusiness days\b/iu],
+    slugs: ["cold-email-agent/email-accounts/buying-inboxes"],
+  },
+  {
+    note: 'Put the skip reasons under the article\'s "Who gets skipped" heading, by name.',
+    require: [/Who gets skipped/iu],
+    slugs: ["crm/calling-a-list"],
   },
 ];
