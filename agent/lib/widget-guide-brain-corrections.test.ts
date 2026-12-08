@@ -8,6 +8,15 @@ import {
 
 const BRAIN = "workspace-settings/acquisity-brain";
 
+const NOTE_FACTS = [
+  /Where turned on/u,
+  /finished the older cold email setup/u,
+  /Teach Acquisity about your business/u,
+  /connected AI saves/iu,
+  /knowledge base/iu,
+  /tells an agent what to do/u,
+];
+
 const line = (text: string) => `- ${text} {${BRAIN}}`;
 
 // Wrong lines are Foreman#518's at 654ae7c3 (ENG-23163) and the ones its
@@ -45,11 +54,12 @@ const RIGHT = [
   "Where turned on, after you connect a Google or Outlook business mailbox, Members get drafts for their own writing style; Owners and Admins also get drafts for the workspace.",
   "Without the Acquisity Agent layout, everyone in the workspace sees and edits the same Acquisity Brain, except the booking link and how it books calls.",
   'Your booking link and "How it books calls" are your own: each person who opens Acquisity Brain sees and saves their own.',
-  "\"Job title\" is your own title and is the same as \"Job title\" in \"Settings\" > \"Profile\"; each teammate sets their own.",
-  "Your \"Just for you\" memories are never compared with the workspace's when checking for duplicates or disagreements.",
-  "The AI SDR's knowledge-base parts in Brain are knowledge, not rules, even when one says \"never\".",
+  '"Job title" is your own title and is the same as "Job title" in "Settings" > "Profile"; each teammate sets their own.',
+  'Your "Just for you" memories are never compared with the workspace\'s when checking for duplicates or disagreements.',
+  'The AI SDR\'s knowledge-base parts in Brain are knowledge, not rules, even when one says "never".',
   "What you paste from your own AI never goes straight into use; it waits as suggestions.",
   'Nothing waiting under "Waiting for you" is used until you accept it.',
+  "When you connect a Google or Outlook business mailbox, the Acquisity Agent skips a conversation when everyone else in it uses a personal address such as Gmail or Outlook.",
 ].map(line);
 
 test("Brain role lines about the Acquisity Agent layout without its condition are dropped", () => {
@@ -63,25 +73,17 @@ test("Brain lines that keep the condition, or are true everywhere, are kept", ()
 });
 
 test("the role summary is asked again until Members' Your business limit keeps its condition", () => {
-  const summary = (lines: string[]) =>
-    ["## Who can do what", ...lines].join("\n");
-  assert.deepEqual(
-    [...summaryOutcome(summary(WRONG), [BRAIN]).short],
-    [BRAIN]
-  );
-  assert.equal(summaryOutcome(summary(RIGHT), [BRAIN]).short.size, 0);
+  const whoMissing = (lines: string[]) =>
+    summaryOutcome(["## Who can do what", ...lines].join("\n"), [
+      BRAIN,
+    ]).missing.filter((gap) => gap.includes('("who")'));
+  assert.equal(whoMissing(WRONG).length, 1);
+  assert.deepEqual(whoMissing(RIGHT), []);
 });
 
 test("the Brain note names the Acquisity Agent layout's condition and the page's other conditions", () => {
   const [note] = correctionNotes(BRAIN);
-  for (const fact of [
-    /Where turned on/u,
-    /finished the older cold email setup/u,
-    /Teach Acquisity about your business/u,
-    /connected AI saves/iu,
-    /knowledge base/iu,
-    /tells an agent what to do/u,
-  ]) {
+  for (const fact of NOTE_FACTS) {
     assert.match(note, fact);
   }
 });

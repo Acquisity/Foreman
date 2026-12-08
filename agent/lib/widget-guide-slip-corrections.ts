@@ -1,6 +1,15 @@
 import type { GuideCorrection } from "./widget-guide-correction-data.js";
 
 /**
+ * The Acquisity Brain parts that sit in the page's acquisity_agent gate, off
+ * for most workspaces (ENG-23163). Elsewhere every role opens the Brain and
+ * saves changes, so a role line naming one of them must keep its condition.
+ */
+const BRAIN_AGENT_LAYOUT = String.raw`\b(?:Your business|Just you|Just for you|Waiting for you|Let your own AI|(?:three )?tabs|connected AI|couldn['’]?t answer|older (?:cold email )?setup|(?:business )?mailbox|Teach Acquisity|Custom memories)\b`;
+const BRAIN_ROLE = String.raw`\b(?:Owners?|Admins?|Members?|anyone|everyone(?! else))\b`;
+const BRAIN_TURNED_ON = String.raw`(?![^\n]*\bwhere\b[^\n]{0,60}?\bturned on\b|[^\n]*\bwithout the Acquisity Agent\b)`;
+
+/**
  * Corrections for the Help Centre facts the guide reviews from 29 Nov to
  * 4 Dec 2026 found dropped or garbled (ENG-23810's sub-issues). Each has a
  * note, and a check only where one can catch the wrong claim alone.
@@ -16,12 +25,27 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["ai-consultant/acquisity-agent/memories"],
   },
   {
-    note: 'A draft whose words and numbers aren\'t in its source isn\'t saved, except a "Tone of voice" draft, which may reword its source: only its numbers and any currency beside them must be there. A summary line about drafts and their source says that exception. A draft campaign made through the public API needs only who you sell to and what you sell, not your job title: say so next to the job-title rule. AI SDR replies never sign with your job title; the owner\'s title is used only to name them as the host of a call. Never call that an exception to signing. Only the three tabs, "Waiting for you", "Let your own AI fill this in", memories and drafts belong to the Acquisity Agent layout; "Proof and how you sound" and "How it books calls" are each turned on separately, so never put them under the Acquisity Agent layout.',
+    note: 'A draft whose words and numbers aren\'t in its source isn\'t saved, except a "Tone of voice" draft, which may reword its source: only its numbers and any currency beside them must be there. A summary line about drafts and their source says that exception. A draft campaign made through the public API needs only who you sell to and what you sell, not your job title: say so next to the job-title rule. AI SDR replies never sign with your job title; the owner\'s title is used only to name them as the host of a call. Never call that an exception to signing. Only the three tabs, "Waiting for you", "Let your own AI fill this in", memories and drafts belong to the Acquisity Agent layout; "Proof and how you sound" and "How it books calls" are each turned on separately, so never put them under the Acquisity Agent layout. Most workspaces don\'t have that layout, and there Owners, Admins and Members all open the Brain and save changes, so start every role line about one of its parts (the tabs, "Your business", "Just you", "Waiting for you", "Let your own AI fill this in", the connected AI, the AI SDR\'s unanswered questions, mailbox drafts, the older-setup draft) with "Where turned on", and say "Everyone sees and edits the same Brain" only of workspaces without it. The older-setup draft runs only if the workspace finished the older cold email setup and its Brain is still empty. The AI SDR\'s unanswered questions also show in "Teach Acquisity about your business", not only when you ask the Acquisity Agent. What you paste from your own AI waits as suggestions, but what a connected AI saves goes into "Your business" right away. Only the AI SDR knowledge base parts copied in are knowledge, not rules; a memory written as a rule, such as "Never offer discounts", is a rule to the AI SDR, and a "Use when" line makes a memory a rule only when it tells an agent what to do.',
     rejectSummary: [
       /^(?![^\n]*\bTone of voice\b)[^\n]*\bwords and numbers\b[^\n]*\b(?:isn['’]?t|is not|not|never) saved\b/iu,
       /\bdon['’]?t sign with\b[^\n]*\bexcept(?:ion)?\b/iu,
+      new RegExp(
+        String.raw`^${BRAIN_TURNED_ON}(?=[^\n]*${BRAIN_ROLE})[^\n]*${BRAIN_AGENT_LAYOUT}`,
+        "iu"
+      ),
+      new RegExp(
+        String.raw`^${BRAIN_TURNED_ON}[^\n]*\bedits? the same\b`,
+        "iu"
+      ),
+      /^(?![^\n]*\bknowledge[- ]base\b)[^\n]*\bmemor(?:y|ies)\b[^\n]*\bknowledge,? not rules\b/iu,
+      /^(?![^\n]*\b(?:paste|connected)\b)[^\n]*\bown AI\b[^\n]*\bnever\b[^\n]*\bstraight into use\b/iu,
     ],
-    requireSummary: { cannot: [/\bpublic API\b[^\n]*\bneeds only\b/iu] },
+    requireSummary: {
+      cannot: [/\bpublic API\b[^\n]*\bneeds only\b/iu],
+      who: [
+        /^(?=[^\n]*\bwhere\b[^\n]{0,60}?\bturned on\b)(?=[^\n]*\bYour business\b)[^\n]*\bMembers\b/imu,
+      ],
+    },
     slugs: ["workspace-settings/acquisity-brain"],
   },
   {
