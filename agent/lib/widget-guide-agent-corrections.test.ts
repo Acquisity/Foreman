@@ -548,7 +548,7 @@ const ASKS_EACH = [
   "- Always asks first, on every preset, before a bug report.",
   "- Always asks first, on every preset, before answering a lead's question to the AI SDR.",
 ];
-const KEEP_GOING = RUN_46981675804[0][1];
+const [[, KEEP_GOING]] = RUN_46981675804;
 const WEBHOOK = '- A new webhook waits for "Create webhook".';
 
 test("the four always-asks cases pass on separate lines and fail when one is missing", () => {
