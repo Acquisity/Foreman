@@ -34,7 +34,6 @@ import { generateText } from "ai";
 import { modelFor } from "../agent/lib/models.js";
 import {
   articleWords,
-  BOLD_LABEL,
   batchWords,
 } from "../agent/lib/widget-guide-allowance.js";
 import {
@@ -60,9 +59,10 @@ import {
   correctionKeyInputs,
   correctionNotes,
   correctionPath,
+  describeCheck,
+  failedChecks,
   refusedSections,
   refuseSummaryLines,
-  sectionProblems,
   summaryOutcome,
 } from "../agent/lib/widget-guide-corrections.js";
 import {
@@ -70,6 +70,11 @@ import {
   pageIsOptIn,
   spellOutOptInGates,
 } from "../agent/lib/widget-guide-gates.js";
+import {
+  type MainReference,
+  previousNote,
+  referenceFor,
+} from "../agent/lib/widget-guide-references.js";
 import {
   fromFirstSidebarPage,
   getHereFor,
@@ -511,56 +516,21 @@ const mainBySlug = splitGuideSections(mainSections);
 const RETRY_LIMIT = 12;
 const sourceText = new Map(available.map((a) => [a.slug, a.text]));
 
-/** Main's role and limit summary, without the article sections below it. */
-const MAIN_SUMMARY = MAIN_GUIDE.slice(
-  MAIN_GUIDE.indexOf("\n## Who can do what"),
-  MAIN_GUIDE.indexOf("\n## Articles\n")
-);
-
 const MAIN_SHA = MAIN_GUIDE.match(/content\/docs at ([0-9a-f]{12})\)/u)?.[1];
 
-/** Main's section for a retry, without its heading so the article is headed once. */
-interface MainReference {
-  /** Bold labels the page gained since main's guide was distilled. */
-  added: string[];
-  section: string;
-  words: number;
-}
-
-/**
- * Main's section for an article that lost ground against it. The words asked
- * for grow with the page since main's commit, and the labels it gained are
- * named, so a part the page added (Dialling speed, ENG-21319) is covered.
- */
-const mainReference = (a: Article, was: number): MainReference => {
-  let before: string | undefined;
+/** Main's page text at the commit its guide was distilled from, if it had the page. */
+const mainPageText = (a: Article): string | undefined => {
   try {
-    before = MAIN_SHA
+    return MAIN_SHA
       ? stripMdx(scrub(git("show", `${MAIN_SHA}:${a.file}`))).body
       : undefined;
   } catch {
     // The page is new since main's commit, or that commit isn't fetched.
   }
-  const labels = [...new Set(a.text.match(BOLD_LABEL))];
-  return {
-    added: before
-      ? labels.filter((l) => !before.includes(l)).map((l) => l.slice(2, -2))
-      : [],
-    section: (mainBySlug.get(a.slug) ?? "").split("\n").slice(1).join("\n"),
-    words: Math.round(
-      was * Math.max(1, before ? a.text.length / before.length : 1)
-    ),
-  };
 };
 
-/**
- * Main's section goes with every article distilled again, so a rewrite keeps
- * the cautions, conditions and exceptions the page still states, which no
- * label or word count measures (ENG-23810), and with a retry for losing ground
- * against it (ENG-21319).
- */
-const previousNote = (slug: string, main: MainReference, retry: boolean) =>
-  `\n\nPREVIOUS SECTION for ${slug} (not part of the article; ${retry ? "your last version dropped facts this one kept" : "the guide's current section for it"}): keep every fact below that the article still states, with its conditions and exceptions, drop any it no longer states, and add what the article states that it lacks${main.added.length ? `, including what the article added since: "${main.added.join('", "')}"` : ""}.\n${main.section}`;
+const mainReference = (a: Article, was: number): MainReference =>
+  referenceFor(a.text, mainPageText(a), mainBySlug.get(a.slug) ?? "", was);
 
 /** Main's section for each article it has, as the first distill's reference. */
 const firstReferences = (batch: Article[]) =>
@@ -763,15 +733,12 @@ const lostReport = stillBehind.map(
   (loss) =>
     `${loss.slug} (${loss.now} words, ${loss.was} on main${loss.dropped.length ? `; dropped "${loss.dropped.join('", "')}"` : ""})`
 );
-/**
- * Sections kept on a last try short of a fact their correction requires: they
- * are reported and stay out of the cache, so the next run asks again.
- */
+// Kept on a last try short of a required fact: reported, and asked again next run.
 const shortOfFacts = slugs.flatMap((slug) =>
-  sectionProblems(slug, distilled.get(slug) ?? "")
+  failedChecks(slug, distilled.get(slug) ?? "")
 );
-lostReport.push(...shortOfFacts);
-const unsettled = new Set(shortOfFacts.map((problem) => problem.split(" ")[0]));
+lostReport.push(...shortOfFacts.map(describeCheck));
+const unsettled = new Set(shortOfFacts.map((check) => check.slug));
 
 const linked = distilledText();
 /**
@@ -787,6 +754,7 @@ const linked = distilledText();
  */
 const SECTION_HEAD = /^### .*\{slug: ([^}]+)\}$/u;
 const GET_HERE = /^Get here: (.*)$/u;
+const MAIN_GET_HERE = /^Get here: (.*)$/mu;
 const HELP_CENTER_PATH =
   /\bnot stated\b|\bFAQ\b|\bhelp center\b|"Getting Started"|\bsee (?:the )?\S+ section\b/iu;
 const pageOptIn = new Set(available.filter((a) => a.optIn).map((a) => a.slug));
@@ -838,17 +806,10 @@ for (const slug of slugs) {
     refused.delete(slug);
   }
 }
-/**
- * A section the model gave no "Get here:" line keeps main's, while it is still
- * a usable path, before borrowing a parent's (ENG-22037).
- */
+// A section with no "Get here:" line keeps main's usable one before a parent's (ENG-22037).
 const mainPaths = new Map(
   slugs.flatMap((slug) => {
-    const path = mainBySlug
-      .get(slug)
-      ?.split("\n")
-      .map((line) => line.match(GET_HERE)?.[1])
-      .find(Boolean);
+    const path = mainBySlug.get(slug)?.match(MAIN_GET_HERE)?.[1];
     return path && usablePath(slug, path) ? [[slug, path] as const] : [];
   })
 );
@@ -894,10 +855,13 @@ const stale = slugs.filter((slug) => {
     limitsKey(slug),
     values.full ?? false
   );
-  if (text !== undefined) {
-    summarised.set(slug, JSON.parse(text));
+  const stored: GuideLimits | undefined = text && JSON.parse(text);
+  // A stored summary a newer check refuses a line of is written again.
+  if (stored && !refuseSummaryLines(stored).refused.length) {
+    summarised.set(slug, stored);
+    return false;
   }
-  return text === undefined;
+  return true;
 });
 // A stored line that also cites a changed article is written again with it.
 const changedSlugs = new Set(stale);
@@ -923,7 +887,7 @@ if (stale.length) {
               "About 2,000 words in total.",
               "Write nothing for an article that states no role limit or unsupported thing."
             ),
-        `${whole ? body : stale.map((slug) => finished.get(slug)).join("\n\n")}${stale.flatMap(reviewNote).join("")}${previousSummaryNote(MAIN_SUMMARY, stale, slugs)}`,
+        `${whole ? body : stale.map((slug) => finished.get(slug)).join("\n\n")}${stale.flatMap(reviewNote).join("")}${previousSummaryNote(MAIN_GUIDE, stale, slugs)}`,
         LIMITS_MAX_TOKENS,
         LIMITS_MODEL,
         false
@@ -942,12 +906,8 @@ if (stale.length) {
     summarised.set(slug, kept);
   }
 }
-// Stored lines go through the checks too, so a new check clears them.
 const limits = joinGuideLimits(
-  slugs.map(
-    (slug) =>
-      refuseSummaryLines(summarised.get(slug) ?? { cannot: [], who: [] }).kept
-  )
+  slugs.map((slug) => summarised.get(slug) ?? { cannot: [], who: [] })
 );
 for (const article of available) {
   if (!(retryFailed.has(article.slug) || unsettled.has(article.slug))) {

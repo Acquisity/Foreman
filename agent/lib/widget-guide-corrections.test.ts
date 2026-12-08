@@ -889,11 +889,12 @@ test("a summary line that cites the guide instead of the Help Centre is refused 
     cannot: [
       "- Whether a reply can be undone, the guide does not say {slug: crm/conversations}.",
       "- The guide states no such option {slug: cold-email-agent/concepts/credits}.",
-      "- Payments can't be refunded from the guide's page {slug: crm/payments}.",
+      "- Members can't change roles; the guide's review note says to ask an owner or an admin {slug: workspace-settings/members}.",
+      "- Warm up slowly: the guide advises 30 to 40 a day {slug: cold-email-agent/email-accounts/warmup}.",
     ],
     who: ["- The setup guide is for Owners {slug: onboarding}."],
   });
-  assert.equal(refused.length, 2);
+  assert.equal(refused.length, 4);
   assert.deepEqual(kept.who, [
     "- The setup guide is for Owners {slug: onboarding}.",
   ]);

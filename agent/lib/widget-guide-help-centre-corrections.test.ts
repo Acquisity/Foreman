@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   correctionNotes,
   correctionPath,
+  failedChecks,
   refuseSummaryLines,
   sectionProblems,
 } from "./widget-guide-corrections.js";
@@ -120,9 +121,7 @@ const WRONG_SECTIONS: [string, string][] = [
 
 /** A one-line section's wrong claims, not the facts it is too short to hold. */
 const wrongClaims = (slug: string, text: string) =>
-  sectionProblems(slug, text).filter((problem) =>
-    problem.includes(" matches ")
-  );
+  failedChecks(slug, text).filter((check) => check.kind === "claim");
 
 test("a section carrying the wrong claim is refused", () => {
   for (const [slug, line] of WRONG_SECTIONS) {
@@ -348,4 +347,20 @@ test("the older domain-cancel correction takes the shared billed-on-their-own wo
     ).length,
     1
   );
+});
+
+// The run at Acquisity 8c8999febd6f refused the first line, true facts and all.
+test("a chat's rename and delete needing no confirmation passes, tying them to confirming doesn't", () => {
+  const CHATS = "ai-consultant/acquisity-agent/chats";
+  const { refused } = refuseSummaryLines({
+    cannot: [
+      `- A chat's rename and delete need no confirmation, and only the starter can do them; chats are "Personal" by default, so Owners and Admins can't open another person's chat. {${CHATS}}`,
+      `- Only the person who started a chat can rename or delete it. {${CHATS}}`,
+      `- Only the chat's starter can rename or delete it, and only the requester can confirm. {${CHATS}}`,
+    ],
+    who: [],
+  });
+  assert.deepEqual(refused, [
+    `- Only the chat's starter can rename or delete it, and only the requester can confirm. {${CHATS}}`,
+  ]);
 });

@@ -60,18 +60,33 @@ export const correctionWords = (slug: string): number =>
 export const correctionPath = (slug: string): string | undefined =>
   bySlug.get(slug)?.path;
 
-/** Why an article's distilled section is refused; empty when it passes. */
-export function sectionProblems(slug: string, section: string): string[] {
+/** One check an article's section failed. */
+export interface SectionCheck {
+  /** "claim": it matches a reject; "missing": it lacks a require. */
+  kind: "claim" | "missing";
+  pattern: RegExp;
+  slug: string;
+}
+
+/** The checks an article's distilled section fails; empty when it passes. */
+export function failedChecks(slug: string, section: string): SectionCheck[] {
   const c = bySlug.get(slug);
   return [
     ...(c?.reject ?? [])
       .filter((pattern) => pattern.test(section))
-      .map((pattern) => `${slug} matches ${pattern}`),
+      .map((pattern) => ({ kind: "claim" as const, pattern, slug })),
     ...(c?.require ?? [])
       .filter((pattern) => !pattern.test(section))
-      .map((pattern) => `${slug} lacks ${pattern}`),
+      .map((pattern) => ({ kind: "missing" as const, pattern, slug })),
   ];
 }
+
+export const describeCheck = ({ kind, pattern, slug }: SectionCheck) =>
+  `${slug} ${kind === "claim" ? "matches" : "lacks"} ${pattern}`;
+
+/** Why an article's distilled section is refused; empty when it passes. */
+export const sectionProblems = (slug: string, section: string): string[] =>
+  failedChecks(slug, section).map(describeCheck);
 
 /** Why a batch's sections are refused; empty when every one passes. */
 export const batchProblems = (
@@ -91,9 +106,10 @@ export const batchRefusals = (
   sections: Map<string, string>,
   last: boolean
 ): string[] =>
-  batchProblems(slugs, sections).filter(
-    (problem) => !(last && problem.includes(" lacks /"))
-  );
+  slugs
+    .flatMap((slug) => failedChecks(slug, sections.get(slug) ?? ""))
+    .filter((check) => !(last && check.kind === "missing"))
+    .map(describeCheck);
 
 /** Each refused section's text, for the log of a refused distillation. */
 export const refusedSections = (
@@ -113,7 +129,7 @@ export const refusedSections = (
  * rather than restating its article (Foreman#518, ENG-22655).
  */
 const CITES_THE_GUIDE =
-  /\bthe guide (?:says|states|does(?:n['’]t| not) (?:say|state)|gives no|mentions no)\b/iu;
+  /\bthe guide(?:['’]s\b|\s+(?:says|states|advises|recommends|suggests|notes|does(?:n['’]t| not) (?:say|state)|gives no|mentions no)\b)/iu;
 
 const lineRefused = (line: string) =>
   CITES_THE_GUIDE.test(line) ||

@@ -233,7 +233,8 @@ export const joinGuideLimits = (limits: readonly GuideLimits[]): string =>
   `${WHO}\n\n${limits.flatMap((l) => l.who).join("\n")}\n\n${CANNOT}\n\n${limits.flatMap((l) => l.cannot).join("\n")}`;
 
 /**
- * The summary lines main's guide has for the articles being summarised again,
+ * The summary lines main's guide has for the articles being summarised again
+ * (only its summary: article bullets below it can cite a slug too),
  * so a rewrite keeps each exception and condition they carried (ENG-23810).
  * Empty when main has none for them.
  */
@@ -242,7 +243,12 @@ export function previousSummaryNote(
   stale: readonly string[],
   slugs: readonly string[]
 ): string {
-  const { limits } = splitGuideLimits(mainGuide, slugs);
+  const end = mainGuide.indexOf("\n## Articles\n");
+  const summary = mainGuide.slice(
+    Math.max(0, mainGuide.indexOf(WHO)),
+    end < 0 ? undefined : end
+  );
+  const { limits } = splitGuideLimits(summary, slugs);
   const lines = stale.flatMap((slug) => {
     const was = limits.get(slug);
     return was ? [...was.who, ...was.cannot] : [];
