@@ -12,7 +12,6 @@ import {
   BUG_LABEL,
   FALLBACK_OWNER,
   FEATURE_REQUEST_LABEL,
-  NEEDS_GROUPING_LABEL,
   SUPPORT_OWNER,
 } from "../owner-map.js";
 import { supportOperationPolicy } from "../support/policy.js";
@@ -52,14 +51,14 @@ export const WIDGET_TICKET_OWNER = {
 } as const;
 
 /**
- * A widget feature request (ENG-22153) waits in Backlog for Fixy's grouping
- * sweep, which puts it under a master in #feature-requests. It is not
- * delegated, so Foreman's triage never routes it, and it is James's, as the
- * feature requests triage routes are.
+ * A widget feature request (ENG-22153) waits in Backlog for Fixy's feature
+ * sweep, which makes it its feature's ticket or closes it as a duplicate of
+ * that ticket (ENG-23749). It is not delegated, so Foreman's triage never
+ * routes it, and it is James's, as the feature requests triage routes are.
  */
 const FEATURE_TICKET = {
   assignee: FALLBACK_OWNER,
-  labels: [FEATURE_REQUEST_LABEL, NEEDS_GROUPING_LABEL],
+  labels: [FEATURE_REQUEST_LABEL],
   state: "Backlog",
 } as const;
 
@@ -158,10 +157,7 @@ const widgetLinearTicketInput = z.union([
   z.strictObject({
     assignee: z.literal(FEATURE_TICKET.assignee),
     description: triageTicketShape.description,
-    labels: z.tuple([
-      z.literal(FEATURE_TICKET.labels[0]),
-      z.literal(FEATURE_TICKET.labels[1]),
-    ]),
+    labels: z.tuple([z.literal(FEATURE_TICKET.labels[0])]),
     links: widgetTicketShape.links,
     state: z.literal(FEATURE_TICKET.state),
     team: triageTicketShape.team,

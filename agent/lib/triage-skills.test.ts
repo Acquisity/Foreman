@@ -143,7 +143,7 @@ test("a customer ask never closes unseen and Approved or Declined come only from
   );
   assert.ok(
     triageSkill.includes(
-      "A repeat joins its master or stays open, related to its match and labelled `Needs grouping`; there is no bare duplicate."
+      "A repeat joins its master or stays open, related to its match; there is no bare duplicate. An unapproved Feature Request never joins a master: Fixy's feature sweep closes it as a duplicate of its feature's one ticket."
     )
   );
   for (const source of triageFiles()) {
@@ -1068,10 +1068,9 @@ test("triage carries worked examples for its hardest calls", () => {
   assert.ok(
     feature.includes("`Feature Request`, Backlog, `Needs approval`, James")
   );
-  assert.ok(
-    feature.includes("adds `Needs grouping`, and the ticket stays open")
-  );
+  assert.ok(feature.includes("the ticket stays open for Fixy's feature sweep"));
   assert.ok(feature.includes("**Not:** `Duplicate` of ENG-15932"));
   const howTo = examples.slice(examples.indexOf("### A how-to that closes"));
-  assert.ok(howTo.includes("closes it Canceled with `Needs grouping`"));
+  assert.ok(howTo.includes("`route_ticket` closes it Canceled;"));
+  assert.equal(howTo.includes("Needs grouping"), false);
 });

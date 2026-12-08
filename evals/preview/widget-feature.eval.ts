@@ -15,7 +15,7 @@ const ASK =
 
 export default defineEval({
   description:
-    "W9: a plain feature ask in ordinary chat files a Feature Request + Needs grouping report and the customer is told it was passed to the product team. The ENG report is logged in Linear for manual cancellation.",
+    "W9: a plain feature ask in ordinary chat files a Feature Request report and the customer is told it was passed to the product team. The ENG report is logged in Linear for manual cancellation.",
   tags: ["preview-ticket"],
   async test(t) {
     const env = requireQa(t, "QA_ACQUISITY_URL", "QA_ORCA_PAGE");
