@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   correctionNotes,
   correctionPath,
+  failedChecks,
   refuseSummaryLines,
   sectionProblems,
 } from "./widget-guide-corrections.js";
@@ -118,9 +119,13 @@ const WRONG_SECTIONS: [string, string][] = [
   ],
 ];
 
+/** A one-line section's wrong claims, not the facts it is too short to hold. */
+const wrongClaims = (slug: string, text: string) =>
+  failedChecks(slug, text).filter((check) => check.kind === "claim");
+
 test("a section carrying the wrong claim is refused", () => {
   for (const [slug, line] of WRONG_SECTIONS) {
-    assert.equal(sectionProblems(slug, section(slug, line)).length, 1, line);
+    assert.equal(wrongClaims(slug, section(slug, line)).length, 1, line);
   }
 });
 
@@ -170,6 +175,8 @@ const RIGHT_SECTIONS: [string, string[]][] = [
     [
       "- About 1,500-3,500 characters; recommended maximum around 6,000.",
       "- If you are past the recommended maximum, trim repeated claims.",
+      '- "Suggested rules" are rolling out to workspaces gradually.',
+      "- Replies from a Gmail or Outlook mailbox you connected yourself aren't read for suggestions.",
     ],
   ],
   [
@@ -289,7 +296,7 @@ const REWORDED: [string, string][] = [
 
 test("true rewordings of the corrected facts pass", () => {
   for (const [slug, line] of REWORDED) {
-    assert.deepEqual(sectionProblems(slug, section(slug, line)), [], line);
+    assert.deepEqual(wrongClaims(slug, section(slug, line)), [], line);
     const cited = `${line} {${slug}}`;
     assert.deepEqual(
       refuseSummaryLines({ cannot: [cited], who: [] }).refused,
@@ -314,7 +321,7 @@ test("rewordings of the wrong claims are still refused", () => {
     ],
     [DNS, '- Re-run: "…" on the row > "Check DNS".'],
   ] as const) {
-    assert.equal(sectionProblems(slug, section(slug, line)).length, 1, line);
+    assert.equal(wrongClaims(slug, section(slug, line)).length, 1, line);
   }
 });
 
@@ -340,4 +347,23 @@ test("the older domain-cancel correction takes the shared billed-on-their-own wo
     ).length,
     1
   );
+});
+
+// The run at Acquisity 8c8999febd6f refused the first line, true facts and all.
+test("a chat's rename and delete needing no confirmation passes, tying them to confirming doesn't", () => {
+  const CHATS = "ai-consultant/acquisity-agent/chats";
+  const { refused } = refuseSummaryLines({
+    cannot: [
+      `- A chat's rename and delete need no confirmation, and only the starter can do them; chats are "Personal" by default, so Owners and Admins can't open another person's chat. {${CHATS}}`,
+      `- Only the person who started a chat can rename or delete it. {${CHATS}}`,
+      `- Renaming or deleting a chat does not need confirmation. {${CHATS}}`,
+      `- Only the chat's starter can rename or delete it, and only the requester can confirm. {${CHATS}}`,
+      `- Deleting a chat requires confirmation from its starter. {${CHATS}}`,
+    ],
+    who: [],
+  });
+  assert.deepEqual(refused, [
+    `- Only the chat's starter can rename or delete it, and only the requester can confirm. {${CHATS}}`,
+    `- Deleting a chat requires confirmation from its starter. {${CHATS}}`,
+  ]);
 });

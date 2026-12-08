@@ -402,3 +402,22 @@ test("a sidebar page named under the wrong heading is named under its real one",
     '"Campaigns" (under "Cold Email") > the campaign > "Leads" tab.'
   );
 });
+
+test("a section the model gave no Get here line keeps main's before borrowing a parent's", () => {
+  // Foreman#439: "Can I search by city or state?" lost main's `"Campaigns"` (ENG-22037).
+  const city = "cold-email-agent/faq/lead-search/can-i-search-by-city-or-state";
+  const paths = new Map([["cold-email-agent/faq", '"Help Center"']]);
+  const previous = new Map([[city, '"Campaigns"']]);
+  assert.equal(getHereFor(city, paths, new Set(), previous), '"Campaigns"');
+  // A line the model wrote, or refused, still wins over main's.
+  assert.equal(
+    getHereFor(
+      city,
+      new Map([[city, '"Campaigns" > "New"']]),
+      new Set(),
+      previous
+    ),
+    '"Campaigns" > "New"'
+  );
+  assert.equal(getHereFor(city, paths, new Set([city]), previous), undefined);
+});

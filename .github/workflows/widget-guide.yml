@@ -119,7 +119,7 @@ jobs:
 
           Regenerated sections: $changed
 
-          Sections that still say much less than main's after a retry, or drop a label main's section quotes or a role it names (role: …), and role summaries missing a fact a correction requires: ${lost:-none}. Check each against its Help Centre page for dropped facts.
+          Sections that still say much less than main's after a retry, or drop a label main's section quotes or a role it names (role: …), and sections or role summaries missing a fact a correction requires (kept from the last try; the next run asks again): ${lost:-none}. Check each against its Help Centre page for dropped facts.
 
           Model calls: $calls successful responses over $attempts attempts, all through the CLI Proxy, which reports no cost ($unpriced unpriced calls).
 

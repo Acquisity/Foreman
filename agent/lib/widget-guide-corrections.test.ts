@@ -4,6 +4,7 @@ import { guideCallKey } from "./widget-guide-cache.js";
 import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
 import {
   batchProblems,
+  batchRefusals,
   correctionKeyInputs,
   correctionNotes,
   correctionPath,
@@ -489,7 +490,8 @@ test("the sections Foreman#370 got wrong are refused, the right ones pass", () =
       section(
         SITE_CREDITS,
         'Get here: "Settings" > "Billing" > "Buy credits" (owners only).',
-        "Low balance: top up from the prompt, resend."
+        "Low balance: top up from the prompt, resend.",
+        "- 60 generations per hour per user, 300 per hour per workspace."
       ),
     ],
     [
@@ -858,4 +860,42 @@ test("the log of a refused distillation shows each refused section's text", () =
     refusedSections([CLEAR_OUT, SPLIT, MEET], sections),
     `  refused section ${CLEAR_OUT}:\n${bad}\n  refused section ${MEET}:\n${badMeet}`
   );
+});
+
+test("on the last try a section short of a required fact is kept and reported, and a wrong claim still refuses it", () => {
+  // ENG-21344: a require no try met stopped three whole regenerations.
+  const forgot = new Map([
+    [FORGOT, `### Forgot password {slug: ${FORGOT}}\n- Check spam.`],
+  ]);
+  assert.deepEqual(
+    batchRefusals([FORGOT], forgot, false),
+    batchProblems([FORGOT], forgot)
+  );
+  assert.notDeepEqual(batchRefusals([FORGOT], forgot, false), []);
+  assert.deepEqual(batchRefusals([FORGOT], forgot, true), []);
+  const slug = "cold-email-agent/deliverability/alerts-and-pausing";
+  const claim = new Map([
+    [
+      slug,
+      `### Alerts {slug: ${slug}}\n- To set pause rules, the guide says to ask support.`,
+    ],
+  ]);
+  assert.notDeepEqual(batchRefusals([slug], claim, true), []);
+});
+
+test("a summary line that cites the guide instead of the Help Centre is refused for every article", () => {
+  // Foreman#518: "...the guide does not say..." on lines citing three articles (ENG-22655).
+  const { kept, refused } = refuseSummaryLines({
+    cannot: [
+      "- Whether a reply can be undone, the guide does not say {slug: crm/conversations}.",
+      "- The guide states no such option {slug: cold-email-agent/concepts/credits}.",
+      "- Members can't change roles; the guide's review note says to ask an owner or an admin {slug: workspace-settings/members}.",
+      "- Warm up slowly: the guide advises 30 to 40 a day {slug: cold-email-agent/email-accounts/warmup}.",
+    ],
+    who: ["- The setup guide is for Owners {slug: onboarding}."],
+  });
+  assert.equal(refused.length, 4);
+  assert.deepEqual(kept.who, [
+    "- The setup guide is for Owners {slug: onboarding}.",
+  ]);
 });

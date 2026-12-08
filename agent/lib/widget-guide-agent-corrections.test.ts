@@ -539,3 +539,38 @@ test("the role summary must keep the Cold Email Agent tab's roles and Clients no
     []
   );
 });
+
+// Foreman#483, #487 and #506 wrote the four always-asks cases one per line, and
+// the check flagged every one of those runs as short (ENG-22702).
+const ASKS_EACH = [
+  "- Always asks first, on every preset, before a meeting that invites a guest.",
+  "- Always asks first, on every preset, before an email from your own mailbox.",
+  "- Always asks first, on every preset, before a bug report.",
+  "- Always asks first, on every preset, before answering a lead's question to the AI SDR.",
+];
+const [[, KEEP_GOING]] = RUN_46981675804;
+const WEBHOOK = '- A new webhook waits for "Create webhook".';
+
+test("the four always-asks cases pass on separate lines and fail when one is missing", () => {
+  const split = (asks: string[]) =>
+    section(
+      PERMISSIONS,
+      'Get here: "Settings" > "Agent permissions".',
+      ...asks,
+      WEBHOOK,
+      KEEP_GOING
+    );
+  assert.deepEqual(sectionProblems(PERMISSIONS, split(ASKS_EACH)), []);
+  const nested = [
+    "- On every preset, it always asks first before:",
+    ...ASKS_EACH.map((line) => `  - ${line.slice(line.indexOf("before") + 7)}`),
+  ];
+  assert.deepEqual(sectionProblems(PERMISSIONS, split(nested)), []);
+  for (const dropped of ASKS_EACH) {
+    const problems = sectionProblems(
+      PERMISSIONS,
+      split(ASKS_EACH.filter((line) => line !== dropped))
+    );
+    assert.notDeepEqual(problems, [], dropped);
+  }
+});

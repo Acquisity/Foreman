@@ -34,8 +34,12 @@ export const articleWords = (a: AllowanceArticle, mainWords = 0) =>
     mainWords
   ) + correctionWords(a.slug);
 
-export const batchWords = (batch: AllowanceArticle[], mainWords = 0) =>
+/** `mainWords` gives each article's floor from main's section. */
+export const batchWords = (
+  batch: AllowanceArticle[],
+  mainWords: (slug: string) => number | undefined = () => 0
+) =>
   Math.max(
     MIN_BATCH_WORDS,
-    batch.reduce((sum, a) => sum + articleWords(a, mainWords), 0)
+    batch.reduce((sum, a) => sum + articleWords(a, mainWords(a.slug)), 0)
   );

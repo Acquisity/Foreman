@@ -11,6 +11,7 @@ import {
   guideLimitsCitations,
   joinGuideLimits,
   parseGuideCache,
+  previousSummaryNote,
   reusedArticleSection,
   splitGuideLimits,
   splitGuideSections,
@@ -424,4 +425,20 @@ test("main's sections stored under the key before ENG-22818 are reused while the
     undefined
   );
   assert.equal(reusedArticleSection(cache, phone, newPage, false), undefined);
+});
+
+test("a stale article's summary call carries its lines from main, with their exceptions", () => {
+  const main = `## Who can do what
+
+- Only owners bill {slug: b}.
+
+## What Acquisity cannot do
+
+- A draft whose numbers aren't in its source isn't saved, except a "Tone of voice" draft {slug: a}.
+- No undo {slug: c}.`;
+  const note = previousSummaryNote(main, ["a", "b"], ["a", "b", "c"]);
+  assert.ok(note.includes("- Only owners bill {slug: b}."));
+  assert.ok(note.includes('except a "Tone of voice" draft {slug: a}.'));
+  assert.ok(!note.includes("No undo"));
+  assert.equal(previousSummaryNote(main, ["d"], ["a", "b", "c", "d"]), "");
 });
