@@ -97,6 +97,10 @@ test("the Help Centre's own lines for these articles pass", () => {
       LOCAL,
       '- Catch-all emails are kept aside for free; once "Send to catch-all emails" is on, each costs 2 credits when added.',
     ],
+    [
+      LOCAL,
+      "- Catch-all emails are kept aside for free and cost 2 credits each once added.",
+    ],
   ];
   for (const [slug, line] of right) {
     assert.deepEqual(claims(slug, section(slug, line)), [], line);

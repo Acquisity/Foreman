@@ -93,7 +93,9 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     note: 'Catch-all emails are kept aside for free, not added: a campaign adds and emails them only once "Send to catch-all emails" is on in its Settings tab, and each then costs 2 credits. Never say a kept catch-all costs credits before it is added.',
-    reject: [/\bkept\b[^.;\n]*\b2 credits\b/iu],
+    reject: [
+      /\bkept\b(?![^.;\n]*\b(?:free|once|added)\b)[^.;\n]*\b2 credits\b/iu,
+    ],
     slugs: [
       "cold-email-agent/faq/lead-search/why-did-my-local-search-find-fewer-businesses-than-the-preview",
     ],
