@@ -780,7 +780,7 @@ test("the Intercom source files its report before the shared decision", () => {
     "Never create a placeholder issue and never ask for a Linear identifier",
     "A money ask goes to billing-triage's Intercom source",
     "written by the `linear-issue` skill (a title in the customer's words with no customer identifiers",
-    '`labels: ["Bug"]` or `labels: ["Feature"]`',
+    '`labels: ["Bug"]`, or for a `Feature Request` `labels: ["Feature"]` and the line `Fixy kind: feature-request`',
     '`links: [{ url: <canonical conversation URL>, title: "Intercom conversation" }]`',
     "Then run Stages 5 to 7 on it",
     "Otherwise do not manufacture engineering work",

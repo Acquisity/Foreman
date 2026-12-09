@@ -171,7 +171,7 @@ test("a feature request waits in Backlog for Fixy's feature sweep, undelegated, 
   assertWidgetWire(call);
   assert.deepEqual(call?.[2], {
     assignee: "James Keeble",
-    description: `Report\n\n${POINTER}`,
+    description: `Report\n\nFixy kind: feature-request\n\n${POINTER}`,
     labels: ["Feature"],
     links: link(),
     priority: 3,

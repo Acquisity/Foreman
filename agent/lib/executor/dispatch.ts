@@ -72,6 +72,8 @@ export const WIDGET_TICKET_OWNER = {
  * that ticket (ENG-23749). It is not delegated, so Foreman's triage never
  * routes it, and it is James's, as the feature requests triage routes are.
  */
+/** The line Fixy's feature sweep finds a customer feature ask by, since no label marks one (ENG-23985). */
+export const FIXY_FEATURE_REQUEST_LINE = "Fixy kind: feature-request";
 const FEATURE_TICKET = {
   assignee: FALLBACK_OWNER,
   labels: [FEATURE_REQUEST_LABEL],
@@ -370,7 +372,11 @@ export async function createWidgetTicket(
     LINEAR_TICKET_PATH,
     {
       ...KIND_FIELDS[input.kind],
-      description: `${input.body}\n\n${SUPPORT_REPORT_POINTER}`,
+      description: [
+        input.body,
+        ...(input.kind === "feature" ? [FIXY_FEATURE_REQUEST_LINE] : []),
+        SUPPORT_REPORT_POINTER,
+      ].join("\n\n"),
       links: [
         {
           title: SUPPORT_CHAT_TITLE,
