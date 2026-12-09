@@ -4,7 +4,7 @@ export const FALLBACK_OWNER = "James Keeble";
 export const BUG_LABEL = "Bug";
 /** The guide's type label for a widget case until triage proves Bug or Feature Request (ENG-23747). */
 export const IMPROVEMENT_LABEL = "Improvement";
-/** A customer feature ask; the `Feature Request` label was folded into `Feature` on 9 Dec 2026 (ENG-23985). */
+/** The type label triage gives a feature request. It is ENG's ordinary `Feature` label, so it marks no customer ask (ENG-23985, ENG-23988). */
 export const FEATURE_REQUEST_LABEL = "Feature";
 
 export const AREA_KEYS = [

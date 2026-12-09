@@ -52,7 +52,7 @@ export const carriesBug = (
  * decision, never a label, so an engineer's own Feature ticket routes freely
  * (ENG-23988).
  */
-export function refuseFeatureClose(
+function refuseFeatureClose(
   issue: RouteIssue,
   input: RouteTicketInput,
   featureDecided: boolean
