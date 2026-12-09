@@ -1,4 +1,5 @@
 import type { GuideLimits } from "./widget-guide-cache.js";
+import { REVIEW_CORRECTIONS } from "./widget-guide-review-corrections.js";
 import { HELP_CENTRE_SLIP_CORRECTIONS } from "./widget-guide-slip-corrections.js";
 
 /**
@@ -821,8 +822,8 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     ],
   },
   {
-    note: 'Keep the "Who Has It" and "Good to Know" facts, each on its own line, in the section and as "Who can do what" lines: everyone in the workspace can chat with the Agent; Clients always see only their own chats, even when chats are shared with the team; it only sees the workspace you\'re in, and only what your role can see; a Member sees only the CRM records, tasks and notes the CRM screens show them.',
-    require: AGENT_ACCESS,
+    note: 'Keep the "Who Has It" and "Good to Know" facts, each on its own line, in the section and as "Who can do what" lines: everyone in the workspace can chat with the Agent; Clients always see only their own chats, even when chats are shared with the team; it only sees the workspace you\'re in, and only what your role can see; a Member sees only the CRM records, tasks and notes the CRM screens show them. Keep "Each reply uses AI credits" in the section.',
+    require: [...AGENT_ACCESS, /\bAI credits\b/iu],
     requireSummary: { who: AGENT_ACCESS },
     slugs: ["ai-consultant/acquisity-agent"],
   },
@@ -863,7 +864,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["ai-consultant/acquisity-agent/permissions"],
   },
   {
-    note: 'The 100-person minimum is only for people found by search ("Add N people"). A list added with "Upload a list instead" (CSV) has no minimum. Never say a campaign or list needs at least 100 people without saying it is for lists found by search.',
+    note: 'The 100-person minimum is only for people found by search ("Add N people"). A list added with "Upload a list instead" (CSV) has no minimum. Never say a campaign or list needs at least 100 people without saying it is for lists found by search. Before launch, read every email and change anything that doesn\'t sound like you, especially the first line of the first email.',
     rejectSummary: [HUNDRED_MINIMUM_UNSCOPED],
     slugs: [
       "cold-email-agent/campaigns/create-a-campaign",
@@ -935,10 +936,11 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     ],
   },
   {
-    keepWords: 50,
-    note: 'Around 6,000 characters is the recommended maximum, not a limit: say "recommended maximum" with it. "Suggested rules" are rolling out to workspaces gradually; a workspace that sees none isn\'t included yet. Replies sent from a Gmail or Outlook mailbox you connected yourself aren\'t read for suggestions, and "Teach and reply" answers aren\'t either, because "Teach and reply" already saves the answer to the knowledge base. A dismissed suggestion isn\'t suggested again; no new ones are added while 50 are waiting; at most 25 replies a day are read. Save unsaved "Rules" changes before adding a suggestion. The facts are plain-text, and a clear hand-off instruction is followed.',
+    keepWords: 90,
+    note: 'Around 6,000 characters is the recommended maximum, not a limit: say "recommended maximum" with it. "Suggested rules" are rolling out to workspaces gradually; a workspace that sees none isn\'t included yet. Replies sent from a Gmail or Outlook mailbox you connected yourself aren\'t read for suggestions, and "Teach and reply" answers aren\'t either, because "Teach and reply" already saves the answer to the knowledge base. A dismissed suggestion isn\'t suggested again; no new ones are added while 50 are waiting; at most 25 replies a day are read. Save unsaved "Rules" changes before adding a suggestion. The facts are plain-text, and a clear hand-off instruction is followed. Keep "Teach it something new" (owners and admins, only with Acquisity Brain): it saves one sentence to the Brain as a rule or fact, and the AI SDR follows it from its next reply; "Used in" is "All campaigns" by default, or "Choose campaigns". Resources are separate: "Show advanced settings" > "Resources".',
     reject: [KB_SIX_THOUSAND_LIMIT],
     require: [
+      /Teach it something new/u,
       /\brolling out\b|\bgradual/iu,
       /\bGmail\b[^\n]*\bOutlook\b|\bOutlook\b[^\n]*\bGmail\b/iu,
     ],
@@ -986,4 +988,5 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["cold-email-agent/campaigns"],
   },
   ...HELP_CENTRE_SLIP_CORRECTIONS,
+  ...REVIEW_CORRECTIONS,
 ];

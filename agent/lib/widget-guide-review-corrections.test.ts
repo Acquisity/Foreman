@@ -1,0 +1,232 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { splitGuideSections } from "./widget-guide-cache.js";
+import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
+import {
+  failedChecks,
+  refuseSummaryLines,
+  sectionProblems,
+  summaryOutcome,
+} from "./widget-guide-corrections.js";
+import { REVIEW_CORRECTIONS } from "./widget-guide-review-corrections.js";
+import { PRODUCT_GUIDE } from "./widget-product-guide.js";
+
+const MERGE = "crm/merging-records";
+const PHONE = "crm/phone-numbers";
+const FIRST = "cold-email-agent/getting-started/your-first-campaign";
+const ONBOARDING = "onboarding";
+const AGENT = "cold-email-agent/campaigns/managing-campaigns/ai-agent";
+const MINE = "crm/conversations-mine";
+const LOCAL =
+  "cold-email-agent/faq/lead-search/why-did-my-local-search-find-fewer-businesses-than-the-preview";
+
+const section = (slug: string, ...lines: string[]) =>
+  [`### Title {slug: ${slug}}`, ...lines].join("\n");
+const claims = (slug: string, text: string) =>
+  failedChecks(slug, text).filter((c) => c.kind === "claim");
+
+test("each article has at most one correction, so none silently replaces another", () => {
+  // corrections are looked up by slug in a Map: a second entry wins outright.
+  const slugs = GUIDE_CORRECTIONS.flatMap((c) => c.slugs);
+  assert.deepEqual(
+    slugs.filter((slug, i) => slugs.indexOf(slug) !== i),
+    []
+  );
+});
+
+// Main's guide at 37e81f4e (Acquisity 99d1a7abf50a) still says two wrong
+// things; every other section these corrections cover passes their rejects,
+// so a regeneration isn't stopped by a too-strict check (ENG-21344). A
+// regeneration that fixes those two leaves none failing.
+test("main's sections pass these corrections' rejects, except the two still wrong", () => {
+  const sections = splitGuideSections(PRODUCT_GUIDE);
+  const failing = REVIEW_CORRECTIONS.flatMap((c) => c.slugs).filter(
+    (slug) => claims(slug, sections.get(slug) ?? "").length
+  );
+  assert.deepEqual(
+    failing.filter((slug) => slug !== FIRST && slug !== ONBOARDING),
+    []
+  );
+});
+
+// Wrong lines are Foreman#518's (ENG-23227) or main's at 37e81f4e. Right lines
+// are written to the Help Centre at Acquisity 56eae6f2dd9.
+test("the wrong section lines from Foreman#518's reviews are refused", () => {
+  const wrong: [string, string][] = [
+    [
+      FIRST,
+      "- Leads: CSV (name, email, industry) or described people, minimum 100.",
+    ],
+    [
+      FIRST,
+      "- Leads: CSV (name, email, industry) or described people, min 100",
+    ],
+    [ONBOARDING, "- Creates no campaign or CRM data."],
+    [ONBOARDING, "- No campaign or CRM data is created."],
+    [
+      AGENT,
+      '- Plans for unanswered questions run after 24 hours only in "Autopilot".',
+    ],
+    [AGENT, "- New rules are followed only by the Cold Email Agent."],
+    [MINE, '- The "Unassigned" view is for admins.'],
+    [LOCAL, "- Catch-all emails: kept, 2 credits each."],
+  ];
+  for (const [slug, line] of wrong) {
+    assert.notDeepEqual(claims(slug, section(slug, line)), [], line);
+  }
+});
+
+test("the Help Centre's own lines for these articles pass", () => {
+  const right: [string, string][] = [
+    [
+      FIRST,
+      "- Leads: a CSV (name, email, industry; free, no minimum) or described people (at least 100).",
+    ],
+    [
+      ONBOARDING,
+      "- Onboarding does not create a cold email campaign, CRM contacts or client workspace data.",
+    ],
+    [
+      AGENT,
+      '- If nobody answers within 24 hours, the agent goes ahead only in "Autopilot" and only when that kind of change is set to "Run automatically".',
+    ],
+    [
+      AGENT,
+      '- A new rule is followed only by the Cold Email Agent by default, until you change "Who follows it".',
+    ],
+    [
+      MINE,
+      '- Owners, admins and anyone else who can see every conversation also get "Unassigned".',
+    ],
+    [
+      LOCAL,
+      '- Catch-all emails are kept aside for free; once "Send to catch-all emails" is on, each costs 2 credits when added.',
+    ],
+    [
+      LOCAL,
+      "- Catch-all emails are kept aside for free and cost 2 credits each once added.",
+    ],
+    [
+      FIRST,
+      "- Leads: a CSV (free, no minimum) or described people, at least 100.",
+    ],
+    [
+      FIRST,
+      "- Leads: upload a CSV with no minimum, or describe people, at least 100 needed.",
+    ],
+    [
+      FIRST,
+      "- CSV upload: free, no minimum. Or describe people, at least 100.",
+    ],
+    [
+      MINE,
+      '- "Unassigned" shows for admins and owners, and anyone who sees every conversation.',
+    ],
+    [
+      MINE,
+      '- "Unassigned" is for admins, owners and anyone else who can see every conversation.',
+    ],
+    [
+      AGENT,
+      '- If nobody answers within 24 hours, the agent proceeds only when that change is set to "Run automatically" and only in "Autopilot".',
+    ],
+  ];
+  for (const [slug, line] of right) {
+    assert.deepEqual(claims(slug, section(slug, line)), [], line);
+  }
+});
+
+test("a section missing a dropped label is asked for again", () => {
+  assert.notDeepEqual(
+    sectionProblems(
+      PHONE,
+      section(
+        PHONE,
+        '- Owners/admins: "Request number": "Phone line" or "iMessage line".'
+      )
+    ),
+    []
+  );
+  assert.deepEqual(
+    sectionProblems(
+      PHONE,
+      section(
+        PHONE,
+        '- Owners/admins: "Request number": "Phone line" or "iMessage line" (only in the full phone bundle).'
+      )
+    ),
+    []
+  );
+});
+
+test("summary lines that drop a condition are refused, and the full ones kept", () => {
+  const { kept, refused } = refuseSummaryLines({
+    cannot: [
+      `- "Merge all" leaves in the list pairs with two different real names or different owners. {${MERGE}}`,
+      `- "Merge all" leaves in the list other pairs with two different real names or different owners. {${MERGE}}`,
+    ],
+    who: [
+      `- Owners and admins can use "Request number" to get a phone line or iMessage line. {${PHONE}}`,
+      `- Owners and admins can request an iMessage line, only in the full phone bundle. {${PHONE}}`,
+      `- Members cannot request an iMessage line. {${PHONE}}`,
+    ],
+  });
+  assert.equal(refused.length, 2);
+  assert.deepEqual(kept, {
+    cannot: [
+      `- "Merge all" leaves in the list other pairs with two different real names or different owners. {${MERGE}}`,
+    ],
+    who: [
+      `- Owners and admins can request an iMessage line, only in the full phone bundle. {${PHONE}}`,
+      `- Members cannot request an iMessage line. {${PHONE}}`,
+    ],
+  });
+});
+
+test("the facts the review found still dropped are asked for", () => {
+  const cases: [string, string, string][] = [
+    [
+      "cold-email-agent/email-accounts/buying-inboxes",
+      '- "Provisioning failed": click "Retry". "We\'ve refunded your order": click "Got it".',
+      '- "Provisioning failed": setup stopped and isn\'t retried automatically; click "Retry". "We\'ve refunded your order": to your card (5-10 business days), as credit, or as a new credit for a discount.',
+    ],
+    [
+      "crm/contact-hours-and-calling-settings",
+      '- "Outcomes" (Power Dialer only); hand-sent texts go out.',
+      '- "Team" picker: whole workspace or one team; "Change for this team only"; "Go back to workspace settings". "Queues" and "Outcomes" only with the Power Dialer. Team ringing: up to 11 people. "Confirmation": "Text people to confirm their booked call", "Send the text", "Call people who haven\'t replied by", "The text". Sequence texts follow Sequences\' text hours.',
+    ],
+    [
+      "crm/calling-a-list",
+      '- Skipped: "Already a customer", "Called recently".',
+      '- Save any changes first. Check the Caller ID and ring time. In another tab the next call waits unless "Keep calling when I switch tabs" is on. Who gets skipped: "Already a customer", "Called recently".',
+    ],
+    [
+      "ai-consultant/acquisity-agent/memories",
+      "- Needs Acquisity Brain, with the Cold Email Agent. Lessons from recorded calls.",
+      "- Needs Acquisity Brain, with the Cold Email Agent. A call lesson never quotes a call or names anyone; each rep can turn this off.",
+    ],
+  ];
+  for (const [slug, thin, full] of cases) {
+    assert.notDeepEqual(sectionProblems(slug, section(slug, thin)), [], thin);
+    assert.deepEqual(sectionProblems(slug, section(slug, full)), [], full);
+  }
+});
+
+test("a can't line alone doesn't stand in for who can request a phone line", () => {
+  const summary = (...who: string[]) =>
+    [
+      "## Who can do what",
+      ...who.map((line) => `${line} {${PHONE}}`),
+      "## What Acquisity cannot do",
+    ].join("\n");
+  const negativeOnly = summary(
+    '- Owners and admins can use "Request number" to get a phone line or iMessage line.',
+    "- Members cannot request an iMessage line."
+  );
+  assert.equal(summaryOutcome(negativeOnly, [PHONE]).missing.length, 1);
+  const full = summary(
+    '- Owners and admins can use "Request number" for a phone line, or an iMessage line on the full phone bundle.',
+    "- Members cannot request an iMessage line."
+  );
+  assert.deepEqual(summaryOutcome(full, [PHONE]).missing, []);
+});

@@ -129,7 +129,7 @@ export const refusedSections = (
  * rather than restating its article (Foreman#518, ENG-22655).
  */
 const CITES_THE_GUIDE =
-  /\bthe guide(?:['’]s\b|\s+(?:says|states|advises|recommends|suggests|notes|does(?:n['’]t| not) (?:say|state)|gives no|mentions no)\b)/iu;
+  /\bthe guide(?:['’]s\b|\s+(?:says|states|advises|recommends|suggests|notes|does(?:n['’]t| not) (?:say|state|name|list|mention|specify)|gives no|mentions no)\b)/iu;
 
 const lineRefused = (line: string) =>
   CITES_THE_GUIDE.test(line) ||

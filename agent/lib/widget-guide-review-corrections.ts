@@ -1,0 +1,137 @@
+import type { GuideCorrection } from "./widget-guide-correction-data.js";
+
+/**
+ * Corrections for the Help Centre facts Foreman#518's reviews found dropped or
+ * garbled and the guide on main still lacks (ENG-23227). Each has a note, and
+ * a check only where one can catch the missing label or wrong claim alone.
+ */
+export const REVIEW_CORRECTIONS: GuideCorrection[] = [
+  {
+    note: "Without the Acquisity Agent it can't read your campaigns, CRM or call recordings: say to paste the exact campaign numbers, email copy, call notes or lead-list context in.",
+    require: [/\bcall notes\b/iu],
+    slugs: ["ai-consultant"],
+  },
+  {
+    keepWords: 40,
+    note: 'Keep the burnt-inbox steps in order: remove the inbox from active campaigns (switching "Enabled" off also stops warmup); check the list, the copy, whether it sent before it was ready, and SPF, DKIM and DMARC; buy a pre-warmed inbox (fastest) or a DFY inbox; swap the inboxes on each affected campaign\'s "Settings" tab; let the old inbox rest for weeks, or cancel its domain in "Settings" > "Billing" > "Email domains and inboxes".',
+    require: [/\bSettings"?\s+tab\b/iu, /\bweeks\b/iu],
+    slugs: ["cold-email-agent/email-accounts/health-and-troubleshooting"],
+  },
+  {
+    note: 'Disconnecting an Outlook account asks what happens to the emails it already copied in: "Keep them" leaves every email and person where it is; "Remove them" deletes those emails and the people added from them, except emails linked to a deal, emails a teammate\'s connected account also received, and people with deals, tasks, notes, other emails or changes by your team. Removing can\'t be undone.',
+    require: [/Remove them/u],
+    slugs: ["crm/faq/how-do-i-keep-personal-emails-out-of-my-crm"],
+  },
+  {
+    note: "When you disconnect a connected account, you choose whether to keep the emails it already copied into your CRM or remove them. Say that next to the disconnect line.",
+    slugs: ["account-settings"],
+  },
+  {
+    note: '"Merge all" leaves in the list the other pairs with two different real names or different owners: the word "other" matters, because two named people who are the only two on a phone number, and the "Brenda" and "Brenda G" case, merge even with different owners. Keep "other" in every "Merge all" line.',
+    rejectSummary: [
+      /\bMerge all\b(?![^\n]*\bother\b)[^\n]*\bdifferent owners\b/iu,
+    ],
+    slugs: ["crm/merging-records"],
+  },
+  {
+    note: 'Clients get no AI tools by default, but on a white-label portal the partner can turn on the Cold Email Agent and AI SDR for clients. Say that exception on the "Client" line.',
+    require: [/\bwhite-label\b/iu],
+    slugs: ["workspace-settings/members"],
+  },
+  {
+    note: 'Close and GoHighLevel also connect with "Paste a key instead" (a Close key, or a GoHighLevel private integration token and the sub-account\'s "Location ID"). A card that says "Could not check" means we couldn\'t reach the old CRM just now and nothing was disconnected: click "Check again".',
+    require: [/Paste a key instead/u, /Check again/u],
+    slugs: ["crm/moving-from-another-crm"],
+  },
+  {
+    note: 'Say "call type or meeting type" wherever you say what to check, as the article does.',
+    require: [/\bmeeting type\b/iu],
+    slugs: [
+      "ai-sdr/faq/scheduling-calendar/why-is-the-ai-sdr-booking-30-minute-events-when-i-set-it-to-15-minutes",
+    ],
+  },
+  {
+    note: "The 100-person minimum is only for people you describe or find with filters. A CSV upload (name, email and industry for each person) has no minimum and uses no credits. Put the minimum beside described people, never after both sources.",
+    reject: [
+      /^(?![^\n]*\b(?:no minimum|free)\b)[^\n]*\bCSV\b[^\n]*\bor\b[^\n(]*,\s*(?:minimum|min\.?|at least) 100\b/imu,
+    ],
+    slugs: ["cold-email-agent/getting-started/your-first-campaign"],
+  },
+  {
+    note: 'Keep the condition: when the campaign playbook starts a workflow on a yes and the same reply asks whether it\'s an AI, the workflow still starts, and the email with its result answers the question first. If that workflow places an AI phone call, it doesn\'t start and the conversation comes to you. Say "a workflow the campaign starts when a prospect says yes", never "yes-workflow".',
+    require: [/\bworkflow\b[^\n]*\byes\b|\byes\b[^\n]*\bworkflow\b/iu],
+    slugs: [
+      "ai-sdr/faq/inbox-replies/what-does-the-ai-sdr-say-when-someone-asks-if-its-an-ai",
+    ],
+  },
+  {
+    note: 'Name the screens "Get started" and "Ready". Onboarding does not create a cold email campaign, CRM contacts or client workspace data; but connecting email with email access shows your last 90 days of emails with people already in your CRM on their records. Never say it creates no CRM data.',
+    reject: [/\b(?:no|not?|doesn['’]t|does not|never)\b[^.;\n]*\bCRM data\b/iu],
+    slugs: ["onboarding"],
+  },
+  {
+    note: '"Unassigned" shows only to people who can see every conversation: owners, admins and anyone else whose role sees every conversation. Never say it is for admins.',
+    reject: [
+      /^(?![^\n]*\b(?:owners?|anyone|everyone)\b)[^\n]*\bUnassigned\b[^.;\n]*\bfor admins\b/imu,
+    ],
+    slugs: ["crm/conversations", "crm/conversations-mine"],
+  },
+  {
+    keepWords: 60,
+    note: 'Keep: if nobody answers a question within 24 hours, the agent goes ahead with its plan only in "Autopilot" and only when that kind of change is set to "Run automatically", in one sentence. "Run actions when approvals expire" acts only when that switch is on. A new rule in "What you\'ve taught it" is followed by the Cold Email Agent only by default, until you change "Who follows it". Only Owners and Admins can use "Undo" in "Settings" > "Agent permissions".',
+    reject: [
+      /^(?![^\n]*Run automatically)[^\n]*\bonly in "?Autopilot\b/imu,
+      /^(?![^\n]*\b(?:until|by default|unless)\b)[^\n]*\bnew rules?\b[^.;\n]*\bonly\b[^.;\n]*\bCold Email Agent\b/imu,
+    ],
+    require: [
+      /\bAutopilot\b[^\n]*\bRun automatically\b|\bRun automatically\b[^\n]*\bAutopilot\b/u,
+    ],
+    slugs: ["cold-email-agent/campaigns/managing-campaigns/ai-agent"],
+  },
+  {
+    note: 'The "Status" filter has "Now" (current status) or "At any time" (current or any earlier status) at the top: say it whenever you describe filtering by status.',
+    require: [/At any time/u],
+    slugs: ["cold-email-agent/campaigns/managing-campaigns/leads"],
+  },
+  {
+    note: 'Catch-all emails are kept aside for free, not added: a campaign adds and emails them only once "Send to catch-all emails" is on in its Settings tab, and each then costs 2 credits. Never say a kept catch-all costs credits before it is added.',
+    reject: [
+      /\bkept\b(?![^.;\n]*\b(?:free|once|added)\b)[^.;\n]*\b2 credits\b/iu,
+    ],
+    slugs: [
+      "cold-email-agent/faq/lead-search/why-did-my-local-search-find-fewer-businesses-than-the-preview",
+    ],
+  },
+  {
+    keepWords: 80,
+    note: 'On the "Calling" page, "Queues" and "Outcomes" both show only when the Power Dialer is on. Texts you send by hand still go out outside contact hours. Keep the per-team settings: the "Team" picker at the top of "Calling" chooses the whole workspace or one team; "Change for this team only" (on "Inbound", "Confirmation" and each calling list under "Queues") gives that team its own settings, and "Go back to workspace settings" undoes it. A team is also reached from "Settings" > "Phone & dialling" > "Team calls" > "Edit". Say "Queues" and "Outcomes" in one phrase. Keep: team ringing ("Ring available teammates") works for teams of up to 11 people; the four "Confirmation" settings ("Text people to confirm their booked call", "Send the text", "Call people who haven\'t replied by", "The text"); texts sent by a Sequence follow the text hours in Sequences settings (ENG-22370).',
+    require: [
+      /Change for this team only/iu,
+      /\bQueues"? and "?Outcomes\b[^\n]*\bPower Dialer\b/iu,
+      /\bup to 11\b/iu,
+      /Text people to confirm their booked call/u,
+      /Call people who haven['’]t replied by/u,
+      /Go back to workspace settings/u,
+      /\bSequences?\b[^\n]*\btext hours\b|\btext hours\b[^\n]*\bSequences?\b/iu,
+    ],
+    slugs: ["crm/contact-hours-and-calling-settings"],
+  },
+  {
+    note: 'Keep both banners whole: "Provisioning failed" means setup stopped and isn\'t being retried automatically, so click "Retry". "We\'ve refunded your order" says how the money came back where we can confirm it: to your card (banks usually take 5-10 business days to show it), as account credit, or as a new credit in place of a discount you used.',
+    require: [/\bretried automatically\b/iu, /\bbusiness days\b/iu],
+    slugs: ["cold-email-agent/email-accounts/buying-inboxes"],
+  },
+  {
+    keepWords: 60,
+    note: 'Put the skip reasons under the article\'s "Who gets skipped" heading, by name. Keep: "Save any changes first" to the saved view before "Power dialler"; on the start screen, check the Caller ID and the ring time before "Start calling". In another browser tab the next call waits until you come back, unless you turn on "Keep calling when I switch tabs", your own setting, off to begin with; typing, an open pop-up or an open text still hold it (ENG-22370).',
+    require: [
+      /Who gets skipped/iu,
+      /\bsave (?:any |your )?changes first\b/iu,
+      /\bCaller ID\b/iu,
+      /\bring time\b/iu,
+      /Keep calling when I switch tabs/u,
+      /\btab\b[^\n]*\bwaits?\b|\bwaits?\b[^\n]*\btab\b/iu,
+    ],
+    slugs: ["crm/calling-a-list"],
+  },
+];

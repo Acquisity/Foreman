@@ -35,8 +35,11 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["ai-consultant/acquisity-agent/answer-cards"],
   },
   {
-    note: "Memories need Acquisity Brain, which comes with the Cold Email Agent: without it the agent saves no memories. Say so.",
-    require: [/\bCold Email Agent\b/iu],
+    note: "Memories need Acquisity Brain, which comes with the Cold Email Agent: without it the agent saves no memories. Say so. Keep the recorded-calls lessons: a lesson is a pattern across many calls, never quotes a call and never names a person or company, and each rep can turn this off for their own calls.",
+    require: [
+      /\bCold Email Agent\b/iu,
+      /\bnever quotes\b|\bturn (?:this|it) off\b/iu,
+    ],
     slugs: ["ai-consultant/acquisity-agent/memories"],
   },
   {
@@ -67,9 +70,13 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["workspace-settings/acquisity-brain"],
   },
   {
-    note: '"Agent mode" is also on "Settings" > "Agent permissions", on its "Cold Email Agent" tab; its "All agents" tab sets one preset for the Cold Email Agent and the Acquisity Agent together. Keep these as "What Acquisity cannot do" lines: "Email sending" shows only for workspaces that send through, or can connect, their own sending account; only custom thresholds and "What goes in your emails" need "Save changes"; "Sending schedule" keeps at least one day and needs the end time after the start; with "Agent mode", "Kind of campaign" keeps one kind on. "Kind of campaign", and an agent-built campaign starting only once the AI SDR knows it, are only on the Agent mode version of the page: say "Agent mode" on every line about either.',
+    note: '"Agent mode" is also on "Settings" > "Agent permissions", on its "Cold Email Agent" tab; its "All agents" tab sets one preset for the Cold Email Agent and the Acquisity Agent together. Keep these as "What Acquisity cannot do" lines: "Email sending" shows only for workspaces that send through, or can connect, their own sending account; only custom thresholds and "What goes in your emails" need "Save changes"; "Sending schedule" keeps at least one day and needs the end time after the start; with "Agent mode", "Kind of campaign" keeps one kind on. A workspace on the newer agent sees "Agent mode" instead of "Agent automation" and "Approvals". "How your emails sign off" (job title, company and extra lines under the inbox\'s name) shows only when some inboxes are new rather than pre-warmed, and applies only to new campaigns: emails already written keep their sign-off. "Kind of campaign", and an agent-built campaign starting only once the AI SDR knows it, are only on the Agent mode version of the page: say "Agent mode" on every line about either.',
     rejectSummary: [AGENT_MODE_ONLY],
-    require: [/\bCold Email Agent[*"' ]{0,4}tab\b/iu, /\bAll agents\b/iu],
+    require: [
+      /\bCold Email Agent[*"' ]{0,4}tab\b/iu,
+      /\bAll agents\b/iu,
+      /How your emails sign off/u,
+    ],
     requireSummary: { cannot: [/\bEmail sending\b/iu] },
     slugs: ["cold-email-agent/settings"],
   },
@@ -106,10 +113,11 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    keepWords: 75,
-    note: 'Say on the first line that every workspace has the "Campaign brief" tab unless campaign briefs or the AI SDR have been turned off for it. Keep the standard answers part: the podcast brief asks for the show name, link and host; the interview brief asks who runs it, what it\'s for, what people get and whether it\'s free; direct campaigns have no card. Keep "Only you can answer these", that the fee answer is "Free" by default, and the "Don\'t use this line" and "Use it again" buttons.',
+    keepWords: 135,
+    note: 'Say on the first line that every workspace has the "Campaign brief" tab unless campaign briefs or the AI SDR have been turned off for it. Keep the standard answers part: the podcast brief asks for the show name, link and host; the interview brief asks who runs it, what it\'s for, what people get and whether it\'s free; direct campaigns have no card. Keep "Only you can answer these", that the fee answer is "Free" by default, and the "Don\'t use this line" and "Use it again" buttons. The brief is this campaign\'s: say "this campaign\'s replies". Its limits: prices, guarantees and "never promise" lines aren\'t used until checked; "On phone calls" is shown only if your workspace has AI phone calls. When a changed line is word for word in other campaigns\' briefs, "Update all" ("Update it" with one campaign) or "Only this campaign". The Google reviews check: in "When they say yes" pick "Make something for them", then "Set up the Google reviews check workflow", then "Publish"; when the report ends on a call, set "Booking on the page" in the "Publish Report" step to "Show open times".',
     require: [
       /\bturned off\b/iu,
+      /Publish Report/u,
       /Only you can answer these/u,
       /\bFree\b[^\n]*\bby default\b|\bby default\b[^\n]*\bFree\b/u,
     ],
@@ -181,39 +189,25 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["cold-email-agent/faq/lead-search/can-i-search-by-city-or-state"],
   },
   {
-    note: 'A deal import adds any pipeline or stage in the file\'s "Pipeline" and "Stage" columns that the CRM doesn\'t have yet, so a misspelling ("Proposall") adds a second stage next to "Proposal": say to check the spelling first. Capitals and spaces at either end don\'t matter.',
-    require: [/\b(?:spelling|misspel|typo)/iu],
+    note: 'For deals, pick one pipeline after uploading if every deal goes in the same one, or add "Pipeline" and "Stage" columns to the file. A deal import adds any pipeline or stage in the file\'s "Pipeline" and "Stage" columns that the CRM doesn\'t have yet, so a misspelling ("Proposall") adds a second stage next to "Proposal": say to check the spelling first. Capitals and spaces at either end don\'t matter.',
+    require: [
+      /\b(?:spelling|misspel|typo)/iu,
+      /\bPipeline"?\s+and\s+"?Stage\b/u,
+    ],
     slugs: ["crm/importing"],
   },
   {
-    note: "A number's daily limit on new people is the smaller of the workspace limit (50 a day unless changed, at most 75) and the number's warm-up limit (20, 35 and 50 in its first three weeks). Only buying a new number is US only: outside the US a spare number is reused when there is one. Never say automatic numbers are US only.",
-    rejectSummary: [AUTOMATIC_NUMBERS_US_ONLY],
+    note: "A number's daily limit on new people is the smaller of the workspace limit (50 a day unless changed, at most 75) and the number's warm-up limit (20, 35 and 50 in its first three weeks). Only buying a new number is US only: outside the US a spare number is reused when there is one. Never say automatic numbers are US only. An \"iMessage line\" is only in the full phone bundle: say so wherever you say owners and admins can request one, in the section and the role summary.",
+    rejectSummary: [
+      AUTOMATIC_NUMBERS_US_ONLY,
+      /^(?![^\n]*\bbundle\b)(?![^\n]*\b(?:can['’]?t|cannot|not|never)\b)[^\n]*\biMessage line\b/iu,
+    ],
+    require: [/\bfull (?:phone )?bundle\b/iu],
+    requireSummary: {
+      who: [
+        /\b(?:owners?|admins?)\b[^\n]*\bRequest number\b[^\n]*\bbundle\b|\b(?:owners?|admins?)\b[^\n]*\bbundle\b[^\n]*\bRequest number\b/iu,
+      ],
+    },
     slugs: ["crm/phone-numbers"],
-  },
-  {
-    keepWords: 60,
-    note: 'Keep: "Save any changes first" to the saved view before "Power dialler"; on the start screen, check the Caller ID and the ring time before "Start calling". In another browser tab the next call waits until you come back, unless you turn on "Keep calling when I switch tabs", your own setting, off to begin with; typing, an open pop-up or an open text still hold it.',
-    require: [
-      /\bsave (?:any |your )?changes first\b/iu,
-      /\bCaller ID\b/iu,
-      /\bring time\b/iu,
-      /Keep calling when I switch tabs/u,
-      /\btab\b[^\n]*\bwaits?\b|\bwaits?\b[^\n]*\btab\b/iu,
-    ],
-    slugs: ["crm/calling-a-list"],
-  },
-  {
-    keepWords: 80,
-    note: 'Say "Queues" and "Outcomes" in one phrase that both show only when the Power Dialer is on. Keep: team ringing ("Ring available teammates") works for teams of up to 11 people; the four "Confirmation" settings ("Text people to confirm their booked call", "Send the text", "Call people who haven\'t replied by", "The text"); the "Team" picker, with "Change for this team only" and "Go back to workspace settings"; texts sent by a Sequence follow the text hours in Sequences settings.',
-    require: [
-      /\bQueues"? and "?Outcomes\b[^\n]*\bPower Dialer\b/iu,
-      /\bup to 11\b/iu,
-      /Text people to confirm their booked call/u,
-      /Call people who haven['’]t replied by/u,
-      /Change for this team only/u,
-      /Go back to workspace settings/u,
-      /\bSequences?\b[^\n]*\btext hours\b|\btext hours\b[^\n]*\bSequences?\b/iu,
-    ],
-    slugs: ["crm/contact-hours-and-calling-settings"],
   },
 ];

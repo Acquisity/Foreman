@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
 import {
   refuseSummaryLines,
   sectionProblems,
@@ -24,18 +23,11 @@ const refusedLines = (cannot: string[]) =>
 // Wrong text is Foreman#518's at 705a85b4 (from Acquisity f06427295d01).
 // Right text is written to the Help Centre at Acquisity 44ccf3f0ed8.
 
-test("no article has two corrections, since the later one would hide the earlier", () => {
-  const slugs = GUIDE_CORRECTIONS.flatMap((c) => c.slugs);
-  assert.deepEqual(
-    slugs.filter((slug, i) => slugs.indexOf(slug) !== i),
-    []
-  );
-});
-
 test("the Campaign brief section says when the tab is missing", () => {
   const kept = [
     "- Only you can answer these: show name, link and host.",
     '- "Is it free to be a guest?" is "Free" by default.',
+    '- Report ending on a call: in "Publish Report", set "Booking on the page" to "Show open times".',
   ];
   const wrong = section(
     BRIEF,
@@ -61,9 +53,10 @@ test("the Start calling a list section keeps switching tabs, saving first and th
     LIST,
     '- Open a saved view in "People" or "Deals". Save any changes first.',
     '- Click "Power dialler". On the start screen, check the Caller ID and the ring time, then click "Start calling".',
-    '- In another browser tab the next call waits, unless you turn on "Keep calling when I switch tabs" (your own setting, off to begin with).'
+    '- In another browser tab the next call waits, unless you turn on "Keep calling when I switch tabs" (your own setting, off to begin with).',
+    '- Who gets skipped: "Already a customer", "Called recently".'
   );
-  assert.equal(sectionProblems(LIST, wrong).length, 5);
+  assert.equal(sectionProblems(LIST, wrong).length, 6);
   assert.deepEqual(sectionProblems(LIST, right), []);
 });
 

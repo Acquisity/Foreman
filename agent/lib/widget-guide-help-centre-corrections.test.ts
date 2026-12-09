@@ -177,6 +177,7 @@ const RIGHT_SECTIONS: [string, string[]][] = [
       "- If you are past the recommended maximum, trim repeated claims.",
       '- "Suggested rules" are rolling out to workspaces gradually.',
       "- Replies from a Gmail or Outlook mailbox you connected yourself aren't read for suggestions.",
+      '- "Teach it something new" saves one sentence to your Brain; the AI SDR follows it from its next reply.',
     ],
   ],
   [
