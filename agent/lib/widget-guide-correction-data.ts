@@ -1,4 +1,5 @@
 import type { GuideLimits } from "./widget-guide-cache.js";
+import { RECORD_SUMMARY_CORRECTIONS } from "./widget-guide-record-summary-corrections.js";
 import { REVIEW_CORRECTIONS } from "./widget-guide-review-corrections.js";
 import { HELP_CENTRE_SLIP_CORRECTIONS } from "./widget-guide-slip-corrections.js";
 
@@ -97,19 +98,6 @@ const LOW_SPACE = String.raw`(?:\b2,?000\b|\b2k\b|\bfree (?:lead )?(?:slots|spac
 const TOO_LITTLE_SPACE = String.raw`(?:\b(?:under|below|fewer than|less than)\s+(?:2,?000|2k)\b|\b(?:running out of|short (?:of|on)|low on) (?:lead )?(?:space|slots|room)\b|\b(?:space|room|storage) is (?:tight|short|low|full|running (?:out|low))\b|\bworkspace is (?:nearly |almost )?full\b)`;
 /** Limited to too little space, as Foreman#374 said of "Clear out old leads". */
 const ONLY_LOW_SPACE = String.raw`[^.;\n]*(?<!\bnot )\bonly (?:(?:when|if|once|while|with)\b[^.;\n]{0,40}?)?${TOO_LITTLE_SPACE}`;
-
-/** A Record Summary credit cost on a line that never says where it's billed (ENG-21503). */
-const RECORD_SUMMARY_CREDIT_UNSCOPED =
-  /^(?!#)(?![^\n]*\bbilled\b)[^\n]*\b(?:1|one|an) AI credits?\b/imu;
-const RECORD_SUMMARY_FACTS = [
-  /\bbilled\b[^\n]*\bAI credits?\b/iu,
-  /Out of date/u,
-  /Could not make a new summary/u,
-  /^(?=[^\n]*(?:Dialer|AI summary))(?=[^\n]*(?:\bbackground\b|\bsituation\b|\bfewer\b|\bdiffer))/imu,
-  /\bcompan(?:y|ies)\b[^\n]*\bdeals?\b/iu,
-  /\b2 seconds\b/u,
-  /\b(?:can['’]?t|cannot|not allowed to) read everything\b/iu,
-];
 
 const SEES = String.raw`\b(?:sees?|shows?)\b`;
 /** Who may chat with the Acquisity Agent and what it sees, from its "Who Has It" and "Good to Know". */
@@ -682,13 +670,6 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["crm/calling-and-texting"],
   },
   {
-    keepWords: 40,
-    note: 'A new summary uses 1 AI credit only where the workspace is billed for AI credits: say "where the workspace is billed for AI credits" with the credit. Keep the yellow "Out of date" line (how many new activities came in since, or "record details changed since", with "Regenerate"), and "Could not make a new summary": the older summary stays with its age, and "Try again" after a few minutes. The Power Dialer\'s "AI summary" line in the "Lead brief" shows only the points about the person\'s background and situation, so it can differ from the record card. Keep that company and deal records have the same card, that a summary starts by itself after about 2 seconds, and that a role that can\'t read everything it uses sees no card and no message.',
-    reject: [RECORD_SUMMARY_CREDIT_UNSCOPED],
-    require: RECORD_SUMMARY_FACTS,
-    slugs: ["crm/record-summary"],
-  },
-  {
     note: 'The support chat ("Feedback") is not on the sign-in page, so a customer who can\'t log in asks someone on their team to ask for them. Keep that.',
     require: [/\b(?:team|teammate)\b/iu],
     slugs: ["account-settings/faq/i-didnt-receive-the-forgot-password-email"],
@@ -992,4 +973,5 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   },
   ...HELP_CENTRE_SLIP_CORRECTIONS,
   ...REVIEW_CORRECTIONS,
+  ...RECORD_SUMMARY_CORRECTIONS,
 ];

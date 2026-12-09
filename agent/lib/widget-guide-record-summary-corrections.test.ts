@@ -39,10 +39,21 @@ const KEPT = section(
   "- Credits error: ask an owner/admin. Hourly limit or unavailable: retry later."
 );
 
-test("main's Record Summary section is refused for its credit line and the facts it drops", () => {
+// The Help Centre page's own lines at Acquisity 4cabe202's docs, the facts the
+// correction asks for (ENG-21503).
+const PAGE = section(
+  "Company and deal records have the same card on their **Activity** tab.",
+  "If the record has no summary yet, an out-of-date one, or one that failed, a new one starts by itself after you have stayed on the record for about 2 seconds.",
+  "When new activity arrives after a summary was made, a yellow **Out of date** line appears on the card.",
+  "In the Power Dialer, the **Lead brief** for the person you are calling has an **AI summary** line. It uses the same summary as the record, but shows only the points about the person's background and situation.",
+  "A person who is not allowed to read everything the summary is built from does not see a summary at all, and no message tells them why.",
+  "Where your workspace is billed for AI credits, each new summary uses 1 AI credit. A summary the Power Dialer makes for you uses one too. Reading a summary that already exists is free.",
+  "**It says Could not make a new summary.** The summary could not be updated this time."
+);
+
+test("main's Record Summary section lacks the billing condition and the facts it drops", () => {
   assert.deepEqual(sectionProblems(SLUG, MAIN), [
-    `${SLUG} matches /^(?!#)(?![^\\n]*\\bbilled\\b)[^\\n]*\\b(?:1|one|an) AI credits?\\b/imu`,
-    `${SLUG} lacks /\\bbilled\\b[^\\n]*\\bAI credits?\\b/iu`,
+    `${SLUG} lacks /^(?=[^\\n]*\\b(?:billed|pays? for)\\b)(?=[^\\n]*\\bAI credits?\\b)/imu`,
     `${SLUG} lacks /Out of date/u`,
     `${SLUG} lacks /Could not make a new summary/u`,
     `${SLUG} lacks /^(?=[^\\n]*(?:Dialer|AI summary))(?=[^\\n]*(?:\\bbackground\\b|\\bsituation\\b|\\bfewer\\b|\\bdiffer))/imu`,
@@ -51,32 +62,37 @@ test("main's Record Summary section is refused for its credit line and the facts
 
 test("a Record Summary section with the Help Centre's facts passes", () => {
   assert.deepEqual(sectionProblems(SLUG, KEPT), []);
+  assert.deepEqual(sectionProblems(SLUG, PAGE), []);
 });
 
-test("a credit line is refused only when it never says where it's billed", () => {
-  const wrong = [
-    "- Costs 1 AI credit each; reading is free.",
-    "- Each new summary uses one AI credit.",
-    "- Generating costs an AI credit.",
+test("true credit lines never refuse a section, so a regeneration can finish", () => {
+  const lines = [
+    "- Power Dialer summaries use an AI credit too.",
+    "- Reading a summary never uses an AI credit.",
+    "- Where billed for AI credits:\n  - each new summary uses 1 AI credit",
+    "- Each new summary uses 1 AI credit on workspaces billed for credits.",
+    "- 1 AI credit each, where your workspace pays for AI credits.",
   ];
-  const right = [
-    "- Each new summary uses 1 AI credit where the workspace is billed for AI credits.",
-    "- Where billed for AI credits: 1 AI credit per summary, Dialer ones too.",
-    "- Credits error: ask an owner/admin.",
-  ];
-  for (const line of wrong) {
-    assert.notDeepEqual(sectionProblems(SLUG, `${KEPT}\n${line}`), [], line);
-  }
-  for (const line of right) {
+  for (const line of lines) {
     assert.deepEqual(sectionProblems(SLUG, `${KEPT}\n${line}`), [], line);
   }
-  const summary = [
+});
+
+test("a summary line pricing a summary without where it's billed is dropped", () => {
+  const wrong = [
     `- Each Record Summary costs 1 AI credit. {${SLUG}}`,
+    `- Record Summary: costs 1 AI credit each; reading is free. {${SLUG}}`,
+    `- Generating a Record Summary uses one AI credit. {${SLUG}}`,
+  ];
+  const right = [
     `- A Record Summary uses 1 AI credit where the workspace is billed for AI credits. {${SLUG}}`,
+    `- Reading a Record Summary never uses an AI credit. {${SLUG}}`,
+    `- Power Dialer summaries use an AI credit too. {${SLUG}}`,
+    `- Client users never see the Record Summary. {${SLUG}}`,
   ];
   assert.deepEqual(
-    refuseSummaryLines({ cannot: summary, who: [] }).refused,
-    summary.slice(0, 1)
+    refuseSummaryLines({ cannot: [...wrong, ...right], who: [] }).refused,
+    wrong
   );
 });
 
