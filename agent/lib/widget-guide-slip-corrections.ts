@@ -9,7 +9,9 @@ const ADMINS_ONLY_ASSIGN =
 
 const OWNERS_ADMINS = String.raw`\b(?:owners?|admins?)(?:\s*(?:and|or|&|\/)\s*(?:owners?|admins?))?`;
 /** High-volume Calling itself, not a switch or button on its tab. */
-const HIGH_VOLUME = String.raw`(?:it|this|the add-on|"?High-volume calling"?)(?![\w-])`;
+const HIGH_VOLUME = String.raw`(?:it|this|the add-on|"?High-volume calling"?)(?![\w-])(?!"?\s*(?:switch|toggle|button|tab|card|section|settings?|page)\b)`;
+/** Only owners and admins using the feature: reps' calls use it too. */
+const ONLY_THEY_USE = String.raw`(?:\bonly\s+(?:workspace\s+)?${OWNERS_ADMINS}|${OWNERS_ADMINS}\s+only)\s+(?:can\s+)?use\s+${HIGH_VOLUME}`;
 
 /**
  * The Acquisity Brain parts that sit in the page's acquisity_agent gate, off
@@ -188,12 +190,7 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   {
     keepWords: 40,
     note: 'Only owners and admins see High-volume calling and can add it, but every rep\'s new calls use it: say "see" and "add", never that only owners and admins can use it. "Before you can add it" lists whatever is missing from the "What You Need First" table, and the table has six rows: name each one ("Not available to buy yet", "The CRM is off", "Billed through a partner", "Shared billing account", "Numbers not on your own phone account", "Signed calls not approved").',
-    reject: [
-      new RegExp(
-        String.raw`${OWNERS_ADMINS}(?:\s+only)?\s+(?:can\s+)?use\s+${HIGH_VOLUME}`,
-        "iu"
-      ),
-    ],
+    reject: [new RegExp(ONLY_THEY_USE, "iu")],
     require: [
       new RegExp(String.raw`${OWNERS_ADMINS}[^.;\n]*\bsees?\b`, "iu"),
       new RegExp(

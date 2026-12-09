@@ -148,6 +148,9 @@ test("the High-volume Calling section says who sees and adds it, and every block
   const buttons = [
     '- Owners and admins use "Add numbers" to buy up to 50 numbers.',
     "- Only owners and admins can use the switch to add High-volume calling; reps' new calls use it.",
+    "- Only owners and admins can use this switch to add High-volume calling; reps' new calls use it.",
+    '- Only owners and admins can use "High-volume calling" switch to add it.',
+    "- Owners and admins use High-volume calling; reps use it too.",
   ];
   assert.equal(sectionProblems(HIGH_VOLUME, main).length, 7);
   assert.equal(sectionProblems(HIGH_VOLUME, otherAdd).length, 2);
@@ -160,6 +163,7 @@ test("the High-volume Calling section says who sees and adds it, and every block
   const wrong = [
     `- Only owners and admins can use High-volume calling. {${HIGH_VOLUME}}`,
     `- Only Owners/Admins can use "High-volume calling". {${HIGH_VOLUME}}`,
+    `- Owners and admins only can use it. {${HIGH_VOLUME}}`,
   ];
   const right = [
     `- Only Owners and Admins see "High-volume calling" under "Settings" > "Phone & dialling" > "Numbers". {${HIGH_VOLUME}}`,
