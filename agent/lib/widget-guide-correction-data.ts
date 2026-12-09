@@ -1,13 +1,11 @@
 import type { GuideLimits } from "./widget-guide-cache.js";
+import { RECORD_SUMMARY_CORRECTIONS } from "./widget-guide-record-summary-corrections.js";
 import { REVIEW_CORRECTIONS } from "./widget-guide-review-corrections.js";
 import { HELP_CENTRE_SLIP_CORRECTIONS } from "./widget-guide-slip-corrections.js";
 import {
-  A2P_BLOCKS_TEXTS,
-  DIALER_ONLY_IN_CONTACT_HOURS,
-  DNC_BLOCKS_BOTH,
+  CALLING_SUMMARY_LIMITS,
   PHONE_BILLING_FIRST,
   REMINDER_EXCEPTION,
-  STOP_UNTIL_START,
   WINDOW_WITHOUT_MEETING_CONDITION,
 } from "./widget-guide-ticket-checks.js";
 
@@ -679,14 +677,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
       /"Record outgoing calls by default"/u,
       /\bowners?\b[^\n]*"Dialling speed"|"Dialling speed"[^\n]*\b(?:owners?|admins?)\b/iu,
     ],
-    requireSummary: {
-      cannot: [
-        DNC_BLOCKS_BOTH,
-        DIALER_ONLY_IN_CONTACT_HOURS,
-        A2P_BLOCKS_TEXTS,
-        STOP_UNTIL_START,
-      ],
-    },
+    requireSummary: { cannot: CALLING_SUMMARY_LIMITS },
     slugs: ["crm/calling-and-texting"],
   },
   {
@@ -994,4 +985,5 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   },
   ...HELP_CENTRE_SLIP_CORRECTIONS,
   ...REVIEW_CORRECTIONS,
+  ...RECORD_SUMMARY_CORRECTIONS,
 ];

@@ -6,15 +6,23 @@
 export const PHONE_BILLING_FIRST =
   /\b(?:off|blocked|wait)\b[^.\n]*\buntil\b[^.\n]*\bphone billing\b/iu;
 
-export const DNC_BLOCKS_BOTH =
+const DNC_BLOCKS_BOTH =
   /\bdo[- ]not[- ]contact\b[^\n]*\bcalls and texts\b|\bcalls and texts\b[^\n]*\bdo[- ]not[- ]contact\b/iu;
 
-export const DIALER_ONLY_IN_CONTACT_HOURS =
+const DIALER_ONLY_IN_CONTACT_HOURS =
   /^(?=[^\n]*\bContact hours\b)[^\n]*\bPower Dialer\b[^\n]*\bonly (?:calls|dials)\b[^\n]*\b(?:inside|within|during)\b/imu;
 
-export const A2P_BLOCKS_TEXTS = /\bA2P\b/u;
+const A2P_BLOCKS_TEXTS = /\bA2P\b/u;
 
-export const STOP_UNTIL_START = /\bSTOP\b[^\n]*\buntil\b[^\n]*\bSTART\b/u;
+const STOP_UNTIL_START = /\bSTOP\b[^\n]*\buntil\b[^\n]*\bSTART\b/u;
+
+/** The Calling and texting limits its "What Acquisity cannot do" lines keep. */
+export const CALLING_SUMMARY_LIMITS = [
+  DNC_BLOCKS_BOTH,
+  DIALER_ONLY_IN_CONTACT_HOURS,
+  A2P_BLOCKS_TEXTS,
+  STOP_UNTIL_START,
+];
 
 const MEETING_CONDITION = String.raw`(?:\bat or after\b|\bafter (?:the |its |a )?meeting\b)`;
 

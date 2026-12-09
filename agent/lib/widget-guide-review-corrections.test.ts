@@ -19,6 +19,7 @@ const AGENT = "cold-email-agent/campaigns/managing-campaigns/ai-agent";
 const MINE = "crm/conversations-mine";
 const LOCAL =
   "cold-email-agent/faq/lead-search/why-did-my-local-search-find-fewer-businesses-than-the-preview";
+const BUYING = "cold-email-agent/email-accounts/buying-inboxes";
 
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
@@ -34,17 +35,19 @@ test("each article has at most one correction, so none silently replaces another
   );
 });
 
-// Main's guide at 37e81f4e (Acquisity 99d1a7abf50a) still says two wrong
+// Main's guide at 37e81f4e (Acquisity 99d1a7abf50a) still says three wrong
 // things; every other section these corrections cover passes their rejects,
 // so a regeneration isn't stopped by a too-strict check (ENG-21344). A
-// regeneration that fixes those two leaves none failing.
-test("main's sections pass these corrections' rejects, except the two still wrong", () => {
+// regeneration that fixes those three leaves none failing.
+test("main's sections pass these corrections' rejects, except the three still wrong", () => {
   const sections = splitGuideSections(PRODUCT_GUIDE);
   const failing = REVIEW_CORRECTIONS.flatMap((c) => c.slugs).filter(
     (slug) => claims(slug, sections.get(slug) ?? "").length
   );
   assert.deepEqual(
-    failing.filter((slug) => slug !== FIRST && slug !== ONBOARDING),
+    failing.filter(
+      (slug) => slug !== FIRST && slug !== ONBOARDING && slug !== BUYING
+    ),
     []
   );
 });
@@ -70,6 +73,14 @@ test("the wrong section lines from Foreman#518's reviews are refused", () => {
     [AGENT, "- New rules are followed only by the Cold Email Agent."],
     [MINE, '- The "Unassigned" view is for admins.'],
     [LOCAL, "- Catch-all emails: kept, 2 credits each."],
+    [
+      BUYING,
+      "- Renews on the 15th monthly. Inbox purchases are not refundable; domains aren't once registered.",
+    ],
+    [
+      BUYING,
+      "- Inbox purchases are not refundable. Domains are not once registered.",
+    ],
   ];
   for (const [slug, line] of wrong) {
     assert.notDeepEqual(claims(slug, section(slug, line)), [], line);
@@ -129,6 +140,14 @@ test("the Help Centre's own lines for these articles pass", () => {
     [
       AGENT,
       '- If nobody answers within 24 hours, the agent proceeds only when that change is set to "Run automatically" and only in "Autopilot".',
+    ],
+    [
+      BUYING,
+      "- Renews on the 15th monthly. Inbox purchases are not refundable; domains aren't refundable once registered.",
+    ],
+    [
+      BUYING,
+      "- Inbox purchases are not refundable. Domains aren't either, once registered.",
     ],
   ];
   for (const [slug, line] of right) {

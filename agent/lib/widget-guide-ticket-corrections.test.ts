@@ -17,6 +17,10 @@ const SETTINGS = "cold-email-agent/settings";
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
 
+/** The Campaign brief tab check alone: ENG-21934's facts have tests of their own. */
+const briefTabProblems = (text: string) =>
+  sectionProblems(BRIEF, text).filter((p) => p.includes("campaign briefs"));
+
 const refusedLines = (cannot: string[]) =>
   refuseSummaryLines({ cannot, who: [] }).refused;
 
@@ -39,8 +43,8 @@ test("the Campaign brief section says when the tab is missing", () => {
     "- Tells the AI SDR how to answer this campaign's replies. Every workspace has it unless campaign briefs or the AI SDR are turned off. Client users don't see it.",
     ...kept
   );
-  assert.equal(sectionProblems(BRIEF, wrong).length, 1);
-  assert.deepEqual(sectionProblems(BRIEF, right), []);
+  assert.equal(briefTabProblems(wrong).length, 1);
+  assert.deepEqual(briefTabProblems(right), []);
 });
 
 test("the Start calling a list section keeps switching tabs, saving first and the start screen", () => {
@@ -264,13 +268,10 @@ test("the calling sections keep the can't-call-now skip, every Confirmation sett
 
 test("the Campaign brief check needs the tab's own condition", () => {
   assert.equal(
-    sectionProblems(
-      BRIEF,
+    briefTabProblems(
       section(
         BRIEF,
-        "- If the AI SDR is turned off for the campaign, nobody answers.",
-        '- Only you can answer these. "Free" by default.',
-        '- In "Publish Report", set "Booking on the page".'
+        "- If the AI SDR is turned off for the campaign, nobody answers."
       )
     ).length,
     1
