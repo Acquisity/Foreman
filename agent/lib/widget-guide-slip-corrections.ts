@@ -7,6 +7,12 @@ const AUTOMATIC_NUMBERS_US_ONLY =
 const ADMINS_ONLY_ASSIGN =
   /(?<!\bowners? (?:and|or|&) )(?<!\bowners?\/)\bAdmins:?\s+(?:assign|give|hand|"Numbers")/iu;
 
+const OWNERS_ADMINS = String.raw`\b(?:owners?|admins?)(?:\s*(?:and|or|&|\/)\s*(?:owners?|admins?))?`;
+/** High-volume Calling itself, not a switch or button on its tab. */
+const HIGH_VOLUME = String.raw`(?:it|this|the add-on|"?High-volume calling"?)(?![\w-])(?!"?\s*(?:switch|toggle|button|tab|card|section|settings?|page)\b)`;
+/** Only owners and admins using the feature: reps' calls use it too. */
+const ONLY_THEY_USE = String.raw`(?:\bonly\s+(?:workspace\s+)?${OWNERS_ADMINS}|${OWNERS_ADMINS}\s+only)\s+(?:can\s+)?use\s+${HIGH_VOLUME}`;
+
 /**
  * The Acquisity Brain parts that sit in the page's acquisity_agent gate, off
  * for most workspaces (ENG-23163). Elsewhere every role opens the Brain and
@@ -16,6 +22,25 @@ const ADMINS_ONLY_ASSIGN =
 const BRAIN_AGENT_LAYOUT = String.raw`\b(?:Your business|Just you|Just for you|Waiting for you|Let your own AI|Details|(?:three )?[Tt]abs?|connected AI|couldn['’]?t answer|older (?:cold email )?setup|(?:business )?mailbox|Teach Acquisity|Custom memories)\b`;
 const BRAIN_ROLE = String.raw`\b(?:[Oo]wners?|[Aa]dmins?|[Mm]embers?|[Aa]nyone|[Ee]veryone(?! else))\b`;
 const BRAIN_CONDITION = String.raw`[^\n]*(?:\b[Ww]here\b[^\n]{0,60}?\bturned on\b|\bAcquisity Agent layout\b|\b[Ww]ith(?:out)? the Acquisity Agent,)`;
+
+/**
+ * The Campaign brief facts a customer asks the widget about that the guide
+ * left out (ENG-21934). A fact counts only when its words share one line, so
+ * the "Edit" then "Save and use" step, a fee line naming workspace knowledge
+ * or the Google reviews step in "When they say yes" doesn't pass.
+ */
+const CAMPAIGN_BRIEF_FACTS = [
+  /\b(?:still|also) uses?\b[^\n]*\bworkspace knowledge\b|\bworkspace knowledge\b[^\n]*\b(?:still|too|as well)\b|\b(?:adds? to|on top of|(?:doesn['’]?t|does not|not) replace)\b[^\n]*\bworkspace knowledge\b/iu,
+  /^(?=[^\n]*(?:\bunsaved\b|\bhaven['’]?t saved\b|\bnot saved\b|\bsave\b(?! and use)))(?=[^\n]*\bcheck)(?=[^\n]*\b(?:wait|first|before|then|until)\b)/imu,
+  /^(?=[^\n]*"What we offer")(?=[^\n]*(?:\bcheck|Looks right))/imu,
+  /^(?=[^\n]*"Never say")(?=[^\n]*(?:\bcheck|Looks right|\bnever promise\b))/imu,
+  /^(?=[^\n]*\bpric)(?=[^\n]*\bknowledge base\b)(?=[^\n]*(?:\b(?:thread|conversation)\b|\b(?:pass|hand)\w*)[^\n]*\byou\b)/imu,
+  /"What it knows"[^\n]*(?:"What we offer"|\boffer\b|\bProof\b|\bWho they are\b)/iu,
+  /"Rules for this campaign"[^\n]*(?:\bPromises\b|"Never say"|\bQuestions we can['’]?t answer\b)/iu,
+  /^(?![^\n]*\bGoogle reviews\b)(?=[^\n]*"When they say yes")(?=[^\n]*\bnext step\b)/imu,
+  /"On phone calls"[^\n]*\b(?:only|if|when)\b[^\n]*\bAI phone calls\b/iu,
+  /"On phone calls"[^\n]*\b(?:ask|stress)\b/iu,
+];
 
 /**
  * Corrections for the Help Centre facts the guide reviews from 29 Nov to
@@ -105,12 +130,13 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    keepWords: 120,
-    note: 'Keep the standard answers part: the podcast brief asks for the show name, link and host; the interview brief asks who runs it, what it\'s for, what people get and whether it\'s free; direct campaigns have no card. Keep "Only you can answer these", that the fee answer is "Free" by default, and the "Don\'t use this line" and "Use it again" buttons. The brief is this campaign\'s: say "this campaign\'s replies". Its limits: prices, guarantees and "never promise" lines aren\'t used until checked; "On phone calls" is shown only if your workspace has AI phone calls. When a changed line is word for word in other campaigns\' briefs, "Update all" ("Update it" with one campaign) or "Only this campaign". The Google reviews check: in "When they say yes" pick "Make something for them", then "Set up the Google reviews check workflow", then "Publish"; when the report ends on a call, set "Booking on the page" in the "Publish Report" step to "Show open times".',
+    keepWords: 230,
+    note: 'Keep the standard answers part: the podcast brief asks for the show name, link and host; the interview brief asks who runs it, what it\'s for, what people get and whether it\'s free; direct campaigns have no card. Keep "Only you can answer these", that the fee answer is "Free" by default, and the "Don\'t use this line" and "Use it again" buttons. The brief is this campaign\'s: say "this campaign\'s replies". Its limits: prices, guarantees and "never promise" lines aren\'t used until checked; "On phone calls" is shown only if your workspace has AI phone calls. When a changed line is word for word in other campaigns\' briefs, "Update all" ("Update it" with one campaign) or "Only this campaign". The Google reviews check: in "When they say yes" pick "Make something for them", then "Set up the Google reviews check workflow", then "Publish"; when the report ends on a call, set "Booking on the page" in the "Publish Report" step to "Show open times". A past version also dropped these, so keep each on its own line: the AI SDR still uses your workspace knowledge, and the brief adds what\'s true for this campaign only; if you changed the brief and haven\'t saved it, the check buttons wait, so save first, then check the lines; a checked price or guarantee goes into "What we offer", and a checked "never promise" line into "Never say"; until you check a price, the AI SDR answers price questions from your Knowledge Base, or passes the thread to you if the answer isn\'t there. Keep what each card holds, one line per card: "What it knows" ("What we offer", "Who they are and how to talk to them", "Proof they can mention"), "Rules for this campaign" ("Promises the emails made", "Never say", "Questions we can\'t answer"), "When they say yes" (the next step, then a call or a link, with prices under "Pricing guidance"), and "On phone calls" (only if the workspace has AI phone calls: what to ask or stress on a call; email replies don\'t read it).',
     require: [
       /Publish Report/u,
       /Only you can answer these/u,
       /\bFree\b[^\n]*\bby default\b|\bby default\b[^\n]*\bFree\b/u,
+      ...CAMPAIGN_BRIEF_FACTS,
     ],
     slugs: ["cold-email-agent/campaigns/managing-campaigns/campaign-brief"],
   },
@@ -200,5 +226,24 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
       ],
     },
     slugs: ["crm/phone-numbers"],
+  },
+  {
+    keepWords: 40,
+    note: 'Only owners and admins see High-volume calling and can add it, but every rep\'s new calls use it: say "see" and "add", never that only owners and admins can use it. "Before you can add it" lists whatever is missing from the "What You Need First" table, and the table has six rows: name each one ("Not available to buy yet", "The CRM is off", "Billed through a partner", "Shared billing account", "Numbers not on your own phone account", "Signed calls not approved").',
+    reject: [new RegExp(ONLY_THEY_USE, "iu")],
+    require: [
+      new RegExp(String.raw`${OWNERS_ADMINS}[^.;\n]*\bsees?\b`, "iu"),
+      new RegExp(
+        String.raw`${OWNERS_ADMINS}[^.;\n]*\badd\s+${HIGH_VOLUME}`,
+        "iu"
+      ),
+      /\bnot available to buy\b/iu,
+      /\bCRM (?:is )?(?:turned )?off\b/iu,
+      /\bpartner\b/iu,
+      /\bshared billing\b/iu,
+      /\bown phone account\b/iu,
+      /\bSigned calls\b/iu,
+    ],
+    slugs: ["crm/high-volume-calling"],
   },
 ];
