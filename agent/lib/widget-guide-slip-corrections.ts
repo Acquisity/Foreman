@@ -181,4 +181,21 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     rejectSummary: [AUTOMATIC_NUMBERS_US_ONLY],
     slugs: ["crm/phone-numbers"],
   },
+  {
+    keepWords: 40,
+    note: 'Only owners and admins see High-volume calling and can add it, but every rep\'s new calls use it: say "see" and "add", never that only owners and admins can use it. "Before you can add it" lists whatever is missing from the "What You Need First" table, and the table has six rows: name each one ("Not available to buy yet", "The CRM is off", "Billed through a partner", "Shared billing account", "Numbers not on your own phone account", "Signed calls not approved").',
+    reject: [
+      /\b(?:owners?|admins?)(?:\s*(?:and|or|&|\/)\s*(?:owners?|admins?))?(?:\s+only)?\s+(?:can\s+)?use\b/iu,
+    ],
+    require: [
+      /\b(?:owners?|admins?)\b[^.;\n]*\badd\b/iu,
+      /\bnot available to buy\b/iu,
+      /\bCRM (?:is )?(?:turned )?off\b/iu,
+      /\bpartner\b/iu,
+      /\bshared billing\b/iu,
+      /\bown phone account\b/iu,
+      /\bSigned calls\b/iu,
+    ],
+    slugs: ["crm/high-volume-calling"],
+  },
 ];
