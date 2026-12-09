@@ -231,6 +231,44 @@ test("the facts the review found still dropped are asked for", () => {
   }
 });
 
+// The skip line on main's guide at 37e81f4e (Acquisity 99d1a7abf50a). Right
+// lines follow the Help Centre's Leads page at Acquisity 56eae6f2dd9.
+test("the Leads article keeps every skip reason, scoped to this workspace", () => {
+  const LEADS = "cold-email-agent/campaigns/managing-campaigns/leads";
+  const status = '- "Status" has "Now" or "At any time".';
+  const reasons = (another: string, uploaded: string) =>
+    `- Skip reasons: duplicates in the file, ${another}, already emailed in an earlier campaign, company email filter, DNC list, cold email blocklist, no email, broken email, failed verification, missing required info, already in this campaign or ${uploaded}.`;
+  const thin = [
+    '- Status cards: "Running", "Done" or "Failed", "N leads were skipped". Skipped leads are never emailed. Reasons include duplicates, already in another campaign, DNC or blocklist, missing or broken email, and failed "Verify lead emails on upload".',
+    [
+      reasons("already in another campaign", "weren't uploaded"),
+      "- Duplicates are checked across every campaign in your workspace.",
+    ].join("\n"),
+  ];
+  for (const line of thin) {
+    assert.notDeepEqual(
+      sectionProblems(LEADS, section(LEADS, status, line)),
+      [],
+      line
+    );
+  }
+  const full = [
+    reasons(
+      "already in another campaign in this workspace",
+      "weren't uploaded"
+    ),
+    reasons("already in another of your campaigns", "weren’t uploaded"),
+    reasons("in another campaign in your workspace", "were not uploaded"),
+  ];
+  for (const line of full) {
+    assert.deepEqual(
+      sectionProblems(LEADS, section(LEADS, status, line)),
+      [],
+      line
+    );
+  }
+});
+
 test("a can't line alone doesn't stand in for who can request a phone line", () => {
   const summary = (...who: string[]) =>
     [

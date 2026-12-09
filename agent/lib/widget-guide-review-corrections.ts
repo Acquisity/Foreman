@@ -90,8 +90,13 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: ["cold-email-agent/campaigns/managing-campaigns/ai-agent"],
   },
   {
-    note: 'The "Status" filter has "Now" (current status) or "At any time" (current or any earlier status) at the top: say it whenever you describe filtering by status.',
-    require: [/At any time/u],
+    keepWords: 30,
+    note: 'The "Status" filter has "Now" (current status) or "At any time" (current or any earlier status) at the top: say it whenever you describe filtering by status. Keep "Delete all" in the toolbar line. List all eleven skip reasons: duplicates in the file, already in another campaign in this workspace, already emailed in an earlier campaign, behind a company email filter, on the do-not-contact list, on the cold email blocklist, no email address, a broken email address, failed email verification, missing required info, and already in this campaign or weren\'t uploaded.',
+    require: [
+      /At any time/u,
+      /\banother (?:of your )?campaigns?\b[^.;\n]*\bin (?:this|your) workspace\b|\banother of your campaigns\b/iu,
+      /\b(?:weren['’]t|were not) uploaded\b/iu,
+    ],
     slugs: ["cold-email-agent/campaigns/managing-campaigns/leads"],
   },
   {
