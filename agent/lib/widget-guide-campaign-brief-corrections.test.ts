@@ -47,6 +47,7 @@ const FACTS = {
 };
 
 const STANDARD = [
+  "- Every workspace has the tab unless campaign briefs or the AI SDR are turned off.",
   '- Podcast, interview and direct campaigns have standard answers marked "Default, edit if different". "Only you can answer these": podcast show name, link (optional) and host; interview who runs it, what it\'s for, what people get, whether it\'s free. Direct has no card.',
   '- "Is it free to be a guest?" is "Free" by default.',
   '- "Don\'t use this line" turns off a standard answer. "Use it again" restores it.',

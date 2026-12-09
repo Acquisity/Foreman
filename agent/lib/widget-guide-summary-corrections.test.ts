@@ -99,7 +99,9 @@ test("Foreman#492's right sections and the Help Centre's own lines pass", () => 
       section(
         SEQUENCES,
         '- In the "Start a sequence" window, pick the sequence, check the times, then click "Start sequence". Nothing sends until you press it.',
-        '- Under "What starts this sequence", leave "When a rep starts it" or pick an event.'
+        '- Under "What starts this sequence", leave "When a rep starts it" or pick an event.',
+        '- "Opt-out line on the first text": only with phone calling.',
+        "- A reminder timed before a meeting keeps its exact time when waiting would make it arrive at or after the meeting."
       ),
     ],
     [

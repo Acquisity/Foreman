@@ -212,12 +212,12 @@ test("the facts the review found still dropped are asked for", () => {
     [
       "crm/contact-hours-and-calling-settings",
       '- "Outcomes" (Power Dialer only); hand-sent texts go out.',
-      '- "Team" picker: whole workspace or one team; "Change for this team only"; "Go back to workspace settings".',
+      '- "Team" picker: whole workspace or one team; "Change for this team only"; "Go back to workspace settings". "Queues" and "Outcomes" only with the Power Dialer. Team ringing: up to 11 people. "Confirmation": "Text people to confirm their booked call", "Send the text", "Call people who haven\'t replied by", "The text". Sequence texts follow Sequences\' text hours.',
     ],
     [
       "crm/calling-a-list",
       '- Skipped: "Already a customer", "Called recently".',
-      '- Who gets skipped: "Already a customer", "Called recently".',
+      '- Save any changes first. Check the Caller ID and ring time. In another tab the next call waits unless "Keep calling when I switch tabs" is on. Who gets skipped: "Already a customer", "Called recently", people you can\'t call right now.',
     ],
     [
       "ai-consultant/acquisity-agent/memories",
