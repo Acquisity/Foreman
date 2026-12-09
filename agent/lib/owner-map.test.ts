@@ -16,11 +16,10 @@ import {
   type AreaKey,
   areaForPath,
   areaForProject,
-  areaLabels,
-  developerLabelsAllowed,
   FALLBACK_OWNER,
   isDeveloperOwner,
   mappedOwner,
+  mayHoldTicket,
   ownerNames,
   SUPPORT_OWNER,
 } from "./owner-map.js";
@@ -105,8 +104,7 @@ describe("the owner map", () => {
     ]);
   });
 
-  it("has one distinct Area label per row and no leaver", () => {
-    assert.equal(new Set(areaLabels()).size, AREA_KEYS.length);
+  it("has no leaver", () => {
     for (const name of ["Pieter Venter", "Jil Patel", "Mahmut Jomaa"]) {
       assert.equal(mappedOwner(name), null, name);
     }
@@ -193,7 +191,7 @@ describe("routing a sample of each area", () => {
       assert.equal(decision.assignee, owner);
       assert.equal(decision.route.assignee, owner);
       assert.equal(decision.area?.key, key);
-      assert.ok(decision.route.addLabels.includes(AREAS[key].label));
+      assert.deepEqual(decision.route.addLabels, ["Bug"]);
     });
   }
 
@@ -255,38 +253,20 @@ describe("who may be assigned to a developer", () => {
       resolveTriage(input(), answers({ project: pick("CRM") }))
     );
     assert.equal(decision.assignee, "Ebubeker Rexha");
-    assert.equal(decision.approval, "not-applicable");
   });
 
-  it("gives an approved feature request an owner and a place on the board", () => {
-    const decision = route(
-      resolveTriage(
-        input({ ticketLabels: ["Approved", "Feature"] }),
-        featureRequest({ area: pick("ai_sdr") })
-      )
-    );
-    assert.equal(decision.approval, "approved");
-    assert.equal(decision.assignee, "James Keeble");
-    assert.equal(decision.route.state, "Todo");
-    assert.ok(decision.route.addLabels.includes("Feature"));
-    assert.equal(decision.route.addLabels.includes("Needs approval"), false);
-  });
-
-  it("parks an unapproved feature request in Backlog with James, who approves it", () => {
+  it("parks a feature request in Backlog with James while #feature-requests decides it", () => {
     const decision = route(
       resolveTriage(input(), featureRequest({ area: pick("ai_sdr") }))
     );
-    assert.equal(decision.approval, "needed");
     assert.equal(decision.assignee, "James Keeble");
     assert.equal(decision.area, null);
     assert.equal(decision.route.assignee, "James Keeble");
     assert.equal(decision.route.state, "Backlog");
-    assert.ok(decision.route.addLabels.includes("Needs approval"));
-    assert.equal(
-      decision.route.addLabels.some((label) => label.startsWith("Area:")),
-      false
+    assert.deepEqual(decision.route.addLabels, ["Feature"]);
+    assert.ok(
+      decision.notes.some((note) => note.includes("#feature-requests"))
     );
-    assert.ok(decision.notes.some((note) => note.includes("James")));
   });
 
   it("gives a user error no developer", () => {
@@ -302,7 +282,6 @@ describe("who may be assigned to a developer", () => {
     );
     assert.equal(decision.assignee, null);
     assert.equal(decision.route.assignee, undefined);
-    assert.equal(decision.approval, "not-applicable");
   });
 
   it("gives a platform limitation nobody wants lifted no developer", () => {
@@ -317,7 +296,6 @@ describe("who may be assigned to a developer", () => {
       )
     );
     assert.equal(decision.assignee, null);
-    assert.equal(decision.approval, "not-applicable");
   });
 
   it("gives a low-impact backlog Bug no developer", () => {
@@ -388,12 +366,19 @@ describe("who may be assigned to a developer", () => {
     assert.ok(questions.area.type === "choice");
   });
 
-  it("allows the label sets the route tool checks", () => {
-    assert.equal(developerLabelsAllowed(["Bug"]), true);
-    assert.equal(developerLabelsAllowed(["feature", "approved"]), true);
-    assert.equal(developerLabelsAllowed(["Feature"]), false);
-    assert.equal(developerLabelsAllowed(["Approved"]), false);
-    assert.equal(developerLabelsAllowed([]), false);
+  it("lets a developer hold a Bug or an engineer's Feature ticket, and only James a customer feature request (ENG-23988)", () => {
+    const anuj = { lane: "developer" as const, name: "Anuj Bhatt" };
+    const james = { lane: "developer" as const, name: "James Keeble" };
+    assert.equal(mayHoldTicket(anuj, ["Bug"], false), true);
+    assert.equal(mayHoldTicket(anuj, ["feature"], false), true);
+    assert.equal(mayHoldTicket(anuj, ["Improvement"], false), false);
+    assert.equal(mayHoldTicket(anuj, [], false), false);
+    assert.equal(mayHoldTicket(anuj, ["Feature"], true), false);
+    assert.equal(mayHoldTicket(james, ["Feature"], true), true);
+    assert.equal(
+      mayHoldTicket({ lane: "support", name: SUPPORT_OWNER }, [], true),
+      true
+    );
   });
 });
 

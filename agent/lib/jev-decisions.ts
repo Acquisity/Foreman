@@ -24,7 +24,6 @@ import {
 import { BARS } from "./triage-bars.js";
 import {
   classificationQuestion,
-  closingFeaturePath,
   matchRoute,
   PATH_GAP,
   settleClassification,
@@ -146,7 +145,7 @@ export const HANDLING_PATHS = {
     "a real but low-impact issue nobody needs to act on now; it closes with that reason",
   "Engineering Todo": "a root cause engineering must fix",
   "Feature Request":
-    "the customer asks for a new capability or a lifted limit; it waits in Backlog for approval",
+    "the customer asks for a new capability or a lifted limit; it waits in Backlog for #feature-requests to decide",
   "Platform Limitation":
     "expected behaviour, a provider limit, or a plan or entitlement limit",
   "Resolved by triage": "already fixed or resolved during this investigation",
@@ -156,17 +155,12 @@ export const HANDLING_PATHS = {
   "User Error":
     "settings, configuration, or something the customer or support can fix",
 } as const;
-/** Declined is a person's decision on a feature request, never Jev's choice. */
 export type { TriageClassification } from "./triage-classification.js";
-export type HandlingPath =
-  | keyof typeof HANDLING_PATHS
-  | "Declined"
-  | "Duplicate";
+export type HandlingPath = keyof typeof HANDLING_PATHS | "Duplicate";
 
 const PATH_STATE: Record<HandlingPath, string> = {
   // The key keeps its old name because triage documents record it (ENG-23889).
   "Backlog/low-impact": "Canceled",
-  Declined: "Canceled",
   Duplicate: "Duplicate",
   "Engineering Todo": "Todo",
   "Feature Request": "Backlog",
@@ -182,7 +176,6 @@ const SUPPORT_PROJECT = "Support";
 /** Paths whose band is Low unless data loss or money raises it. */
 const LOW_PATHS = new Set<HandlingPath>([
   "Backlog/low-impact",
-  "Declined",
   "Feature Request",
   "Platform Limitation",
   "Resolved by triage",
@@ -244,7 +237,6 @@ export type TriageDecision =
       verdict: { confidence: number; value: string };
     }
   | {
-      approval: "approved" | "needed" | "not-applicable";
       area: Ownership["area"];
       assignee: string | null;
       billingCheck?: BillingCheck;
@@ -488,14 +480,9 @@ interface BarContext {
 const barGap = (
   context: BarContext
 ): { missing: string[]; note: string } | null => {
+  // A feature request is forced open whatever path Jev picked, so its path needs no bar.
   if (context.classification === "Feature Request") {
-    return closingFeaturePath(
-      context.input.ticketLabels ?? [],
-      context.pathChoice,
-      context.pathConfidence
-    )
-      ? PATH_GAP
-      : null;
+    return null;
   }
   if (context.classificationConfidence < BARS.classification) {
     return {
@@ -563,11 +550,7 @@ export function resolveTriage(
     return unproven(["A deciding confirmation for the claim."]);
   }
 
-  const classification = settleClassification(
-    classificationPick,
-    input.ticketLabels ?? [],
-    notes
-  );
+  const classification = settleClassification(classificationPick, notes);
   const { duplicate, related } = splitMatch(
     classification,
     findDuplicate(input, answers)
@@ -657,7 +640,6 @@ export function resolveTriage(
         signal: BARS.signal,
       });
   return {
-    approval: ownership.approval,
     area: ownership.area,
     assignee: ownership.assignee,
     ...(gate ? { billingCheck: gate.billingCheck } : {}),

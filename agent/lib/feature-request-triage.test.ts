@@ -44,7 +44,7 @@ describe("Feature Request is its own classification (ENG-15932, ENG-17138)", () 
     assert.match(classification.instructions, FEATURE_PRECEDENCE);
   });
 
-  it("parks an unapproved Feature Request in Backlog with James and Needs approval, whatever path Jev picked", () => {
+  it("parks a Feature Request in Backlog with James, whatever path Jev picked", () => {
     for (const path of Object.keys({
       "Backlog/low-impact": 1,
       "Engineering Todo": 1,
@@ -63,9 +63,7 @@ describe("Feature Request is its own classification (ENG-15932, ENG-17138)", () 
       assert.equal(decision.path, "Feature Request", path);
       assert.equal(decision.route.state, "Backlog", path);
       assert.equal(decision.route.assignee, "James Keeble", path);
-      assert.equal(decision.approval, "needed", path);
-      assert.ok(decision.route.addLabels.includes("Feature"), path);
-      assert.ok(decision.route.addLabels.includes("Needs approval"), path);
+      assert.deepEqual(decision.route.addLabels, ["Feature"], path);
     }
   });
 
@@ -100,12 +98,7 @@ describe("Feature Request is its own classification (ENG-15932, ENG-17138)", () 
     assert.ok(decision.outcome === "route");
     assert.equal(decision.route.state, "Backlog");
     assert.equal(decision.route.assignee, "James Keeble");
-    assert.deepEqual(
-      ["Feature", "Needs approval"].filter((label) =>
-        decision.route.addLabels.includes(label)
-      ),
-      ["Feature", "Needs approval"]
-    );
+    assert.deepEqual(decision.route.addLabels, ["Feature"]);
   });
 
   it("classes a provider limit the customer wants lifted as a Feature Request, not a closed Platform Limitation", () => {
@@ -141,7 +134,7 @@ describe("fail open below 0.7 on an explanation", () => {
       assert.ok(decision.outcome === "route");
       assert.equal(decision.classification, "Feature Request");
       assert.equal(CLOSED.includes(decision.route.state), false);
-      assert.ok(decision.route.addLabels.includes("Needs approval"));
+      assert.deepEqual(decision.route.addLabels, ["Feature"]);
     });
 
     it(`closes a ${path} at 0.7 as Canceled`, () => {
@@ -174,7 +167,7 @@ describe("fail open below 0.7 on an explanation", () => {
     assert.ok(decision.outcome === "route");
     assert.equal(decision.classification, "Feature Request");
     assert.equal(decision.route.state, "Backlog");
-    assert.ok(decision.route.addLabels.includes("Needs approval"));
+    assert.deepEqual(decision.route.addLabels, ["Feature"]);
   });
 
   it("keeps an unproven verdict unproven, whatever the classification", () => {
@@ -203,59 +196,8 @@ describe("fail open below 0.7 on an explanation", () => {
   });
 });
 
-describe("person decisions survive retriage", () => {
-  it("keeps approved routing for a ticket labelled Approved even when retriage calls it a Platform Limitation", () => {
-    const decision = resolveTriage(
-      triageInput({ ticketLabels: ["Approved", "Feature"] }),
-      bugAnswers({
-        area: pick("ai_sdr"),
-        classification: pick("platform_limitation", 0.95),
-        path: pick("Platform Limitation"),
-      })
-    );
-    assert.ok(decision.outcome === "route");
-    assert.equal(decision.classification, "Feature Request");
-    assert.equal(decision.approval, "approved");
-    assert.equal(decision.path, "Engineering Todo");
-    assert.equal(decision.route.state, "Todo");
-    assert.equal(decision.route.assignee, "James Keeble");
-    assert.equal(
-      decision.route.removeLabels?.includes("Approved") ?? false,
-      false
-    );
-  });
-
-  it("keeps a Declined ticket Canceled on retriage, with no developer", () => {
-    for (const classification of ["feature_request", "platform_limitation"]) {
-      const decision = resolveTriage(
-        triageInput({ ticketLabels: ["Declined", "Feature"] }),
-        bugAnswers({
-          classification: pick(classification),
-          path: pick("Engineering Todo"),
-        })
-      );
-      assert.ok(decision.outcome === "route", classification);
-      assert.equal(decision.path, "Declined", classification);
-      assert.equal(decision.route.state, "Canceled", classification);
-      assert.equal(decision.route.assignee, undefined, classification);
-    }
-  });
-});
-
-describe("person decisions come before classification (C2, C4)", () => {
-  it("keeps a Declined ticket Canceled even when retriage meets the Bug bar (C2)", () => {
-    const decision = resolveTriage(
-      triageInput({ ticketLabels: ["Declined", "Feature"] }),
-      bugAnswers()
-    );
-    assert.ok(decision.outcome === "route");
-    assert.equal(decision.path, "Declined");
-    assert.equal(decision.route.state, "Canceled");
-    assert.equal(decision.route.assignee, undefined);
-    assert.equal(decision.route.addLabels.includes("Bug"), false);
-  });
-
-  it("parks a sandbox Feature Request in Backlog with Needs approval before handing it to Aaron (C4)", () => {
+describe("a sandbox feature request (C4)", () => {
+  it("parks a sandbox Feature Request in Backlog before handing it to Aaron (C4)", () => {
     const decision = resolveTriage(
       triageInput({ identifier: "SAN-7" }),
       request({ path: pick("Engineering Todo") })
@@ -263,37 +205,13 @@ describe("person decisions come before classification (C2, C4)", () => {
     assert.ok(decision.outcome === "route");
     assert.equal(decision.path, "Feature Request");
     assert.equal(decision.route.state, "Backlog");
-    assert.equal(decision.approval, "needed");
-    assert.ok(decision.route.addLabels.includes("Needs approval"));
+    assert.deepEqual(decision.route.addLabels, ["Feature"]);
     assert.equal(decision.route.assignee, "Aaron Fraga");
-  });
-
-  it("keeps a declined sandbox Feature Request Canceled (C4)", () => {
-    const decision = resolveTriage(
-      triageInput({
-        identifier: "SAN-7",
-        ticketLabels: ["Declined", "Feature"],
-      }),
-      request()
-    );
-    assert.ok(decision.outcome === "route");
-    assert.equal(decision.route.state, "Canceled");
   });
 });
 
-describe("an approved request that can close still needs a clear path (R4)", () => {
-  it("leaves an Approved request resolved at 0.4 path confidence unproven instead of Done", () => {
-    const decision = resolveTriage(
-      triageInput({
-        changeMade: RECORDED_CHANGE,
-        ticketLabels: ["Approved", "Feature"],
-      }),
-      request({ path: pick("Resolved by triage", 0.4) })
-    );
-    assert.equal(decision.outcome, "unproven");
-  });
-
-  it("still parks an unapproved request at 0.4 path confidence, because it stays open", () => {
+describe("a feature request's path needs no bar, because it stays open (R4)", () => {
+  it("still parks a request at 0.4 path confidence, because it stays open", () => {
     const decision = resolveTriage(
       triageInput(),
       request({ path: pick("Resolved by triage", 0.4) })
@@ -324,34 +242,17 @@ describe("notes match where a feature request goes (C5)", () => {
 });
 
 describe("Cubic review of #259, decisions", () => {
-  it("keeps a ticket already labelled Feature Request a Feature Request on retriage, even on a clear explanation (P1)", () => {
+  it("judges a Feature-labelled ticket on its evidence: Feature is ENG's ordinary type label (ENG-23988)", () => {
     const decision = resolveTriage(
-      triageInput({ ticketLabels: ["Feature", "Needs approval"] }),
+      triageInput({ ticketLabels: ["Feature"] }),
       bugAnswers({
         classification: pick("platform_limitation", 0.95),
         path: pick("Platform Limitation"),
       })
     );
     assert.ok(decision.outcome === "route");
-    assert.equal(decision.classification, "Feature Request");
-    assert.equal(decision.route.state, "Backlog");
-  });
-
-  it("takes Needs approval off a declined request and never notes it stays open", () => {
-    const decision = resolveTriage(
-      triageInput({
-        ticketLabels: ["Declined", "Feature", "Needs approval"],
-      }),
-      request({ path: pick("Resolved by triage") })
-    );
-    assert.ok(decision.outcome === "route");
+    assert.equal(decision.classification, "Platform Limitation");
     assert.equal(decision.route.state, "Canceled");
-    assert.ok(decision.route.removeLabels?.includes("Needs approval"));
-    assert.equal(decision.route.addLabels.includes("Needs approval"), false);
-    assert.equal(
-      decision.notes.some((note) => note.includes("stays open")),
-      false
-    );
   });
 
   it("never labels an explanation resolved Done Needs grouping: nothing reads it since ENG-23749", () => {
@@ -369,9 +270,9 @@ describe("Cubic review of #259, decisions", () => {
 });
 
 describe("CodeRabbit review of #259, decisions", () => {
-  it("takes Feature Request and Needs approval off a ticket the evidence shows is a Bug, so its route can land", () => {
+  it("takes Feature off a ticket the evidence shows is a Bug", () => {
     const decision = resolveTriage(
-      triageInput({ ticketLabels: ["Feature", "Needs approval"] }),
+      triageInput({ ticketLabels: ["Feature"] }),
       bugAnswers()
     );
     assert.ok(decision.outcome === "route");
@@ -379,20 +280,6 @@ describe("CodeRabbit review of #259, decisions", () => {
     assert.deepEqual([...(decision.route.removeLabels ?? [])].sort(), [
       "Feature",
       "Improvement",
-      "Needs approval",
     ]);
-  });
-
-  it("keeps an approved request's Feature Request label when the evidence shows a Bug", () => {
-    const decision = resolveTriage(
-      triageInput({ ticketLabels: ["Approved", "Feature"] }),
-      bugAnswers()
-    );
-    assert.ok(decision.outcome === "route");
-    assert.equal(decision.classification, "Bug");
-    assert.equal(
-      decision.route.removeLabels?.includes("Feature") ?? false,
-      false
-    );
   });
 });

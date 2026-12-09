@@ -15,7 +15,7 @@ Start skeptical. Rule out before any bug call: setup, configuration, permissions
 - `Feature Request`: any ask for a new capability or a lifted limit, however infeasible.
 - `Bug`: internal failure that settings, configuration, and platform limits do not explain, with direct evidence (logs, failed jobs, schema mismatch, provider or API error, repeatable wrong behavior).
 
-A customer ask is never closed where no person sees it. A Feature Request waits in Backlog with `Needs approval` and James until a person adds `Approved` or `Declined`; Foreman never adds either. A repeat joins its master or stays open, related to its match; there is no bare duplicate. An unapproved Feature Request never joins a master: Fixy's feature sweep closes it as a duplicate of its feature's one ticket.
+A customer ask is never closed where no person sees it. A Feature Request waits in Backlog with James and never closes in triage: Fixy's feature sweep and #feature-requests decide it, and no label records that decision. A repeat joins its master or stays open, related to its match; there is no bare duplicate. A Feature Request never joins a master: Fixy's feature sweep closes it as a duplicate of its feature's one ticket.
 
 A suspicion is never a confirmed `Bug`. Never ask the requester for a fact: take the most likely reading, write the assumption into the document, and name the missing fact as what would reopen it. Read-only walkthroughs cover all seven stages, describing writes instead of making them.
 
@@ -71,9 +71,9 @@ Write the document and comment from [references/reporting.md](references/reporti
 
 Pass `route` to the ticket's one `route_ticket` call unchanged; it carries the state, priority, labels, the evidence-backed project, and the owner from the code's owner map. A memory analogy, title, incoming `null` or `Support` project never chooses the project; when `route` has none, name the missing evidence in the document.
 
-- Not engineering actionable (`User Error`, `Platform Limitation`, an unapproved `Feature Request`, `Resolved by triage`, `Duplicate`, `Backlog/low-impact`, the `Support/` paths): one `route_ticket` call ends it. `grouping: "needs-grouping"` means the report joined no master: it stays open, for Fixy's feature sweep when it is a feature request and for a person otherwise.
+- Not engineering actionable (`User Error`, `Platform Limitation`, a `Feature Request`, `Resolved by triage`, `Duplicate`, `Backlog/low-impact`, the `Support/` paths): one `route_ticket` call ends it. `grouping: "needs-grouping"` means the report joined no master: it stays open, for Fixy's feature sweep when it is a feature request and for a person otherwise.
 - A how-to question that closes as `User Error` (the customer asked how to do something the Help Centre or the screen already covers) also passes `helpTopic` in that call: the area and the question in general lower-case words starting "how to", with no names, addresses, links or numbers. When Stage 3 found an open `Docs gap: <area>: how to …` ticket for the same question, reuse its area and words exactly, so repeats count on one ticket. A `User Error` that is a wrong setting rather than a how-to passes none.
-- A `Bug` on `Engineering Todo`, or a `Feature Request` labelled `Approved`: follow [references/engineering-handoff.md](references/engineering-handoff.md). The customer ticket never becomes the engineering ticket.
+- A `Bug` on `Engineering Todo`: follow [references/engineering-handoff.md](references/engineering-handoff.md). The customer ticket never becomes the engineering ticket.
 
 When Aaron explicitly asks for read-only validation in a manual test, do all the evidence work and recommend the project, but apply no Linear mutation and record no memory. It is his instruction for that test, never a session marker to require or invent.
 
@@ -96,7 +96,7 @@ A ticketless Intercom conversation follows [references/intercom-source.md](refer
 ### A feature ask that repeats a closed one
 <!-- source: constructed from PR #259's rules on the ENG-17138 shape, 3 Nov 2026 -->
 **Input:** a rep asks for a text when a lead replies. `find_related_issues` finds ENG-15932, the same ask, closed with no master.
-**Good output:** `decide_triage` returns `Feature Request`, Backlog, `Needs approval`, James, `relatedTo: ENG-15932`; `route_ticket` relates it to ENG-15932, and the ticket stays open for Fixy's feature sweep, which closes it as a duplicate of that feature's ticket. The reply says the team will decide on it.
+**Good output:** `decide_triage` returns `Feature Request`, Backlog, James, `relatedTo: ENG-15932`; `route_ticket` relates it to ENG-15932, and the ticket stays open for Fixy's feature sweep, which closes it as a duplicate of that feature's ticket. The reply says the team will decide on it.
 **Not:** `Duplicate` of ENG-15932 as a `Platform Limitation`, closed (what ENG-17138 got).
 **Why:** a person decides every feature ask.
 

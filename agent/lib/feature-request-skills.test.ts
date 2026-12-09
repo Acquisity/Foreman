@@ -26,20 +26,23 @@ const extractInstruction = (skill: string, start: string, end: string) => {
   return skill.slice(startIndex, endIndex);
 };
 
-test("the engineering hand-off admits an approved feature request", () => {
+test("the engineering hand-off admits only a Bug, never a feature request (ENG-23988)", () => {
   const preconditions = extractInstruction(
     handoffSkill,
     "## Preconditions",
     "## Match by cause, not symptom"
   );
-  assert.ok(preconditions.includes("`Feature Request` labelled `Approved`"));
   assert.ok(
     preconditions.includes(
-      "Never create a master for an unapproved feature request or a closed explanation"
+      "Stage 5 settled the classification as `Bug` and the handling path as `Engineering Todo`."
     )
   );
-  assert.ok(preconditions.includes("`Engineering Todo` path"));
-  assert.ok(preconditions.includes("`Feature` type label"));
+  assert.ok(
+    preconditions.includes(
+      "Never create a master for a feature request or a closed explanation"
+    )
+  );
+  assert.equal(preconditions.includes("`Approved`"), false);
 });
 
 test("the engineering hand-off stops when the master's owner is outside the roster", () => {
@@ -50,44 +53,31 @@ test("the engineering hand-off stops when the master's owner is outside the rost
   );
 });
 
-test("a new engineering master carries the Area label and the read-back checks it", () => {
+test("a master carries only labels ENG has, and the read-back checks them (ENG-23988)", () => {
   const create = extractInstruction(
     handoffSkill,
     "## Create one master",
     "## Read back before finishing"
   );
-  assert.ok(
-    create.includes("the `Area:` label that `route.addLabels` carries")
-  );
-  const readBack = extractInstruction(
-    handoffSkill,
-    "## Read back before finishing",
-    "Hand back the master id"
-  );
-  assert.ok(readBack.includes("including the `Area:` label"));
-});
-
-test("a master built for an approved feature request carries Feature and Approved", () => {
-  const create = extractInstruction(
-    handoffSkill,
-    "## Create one master",
-    "## Read back before finishing"
-  );
-  assert.ok(create.includes("`Feature` and `Approved` together"));
+  assert.ok(create.includes("labelled `Bug` and nothing else"));
   const reuse = extractInstruction(
     handoffSkill,
     "## Reuse an existing master",
     "## Create one master"
   );
-  assert.ok(
-    reuse.includes("`Feature` and `Approved` for an approved feature request")
+  assert.ok(reuse.includes("Add `Bug` to the master"));
+  const readBack = extractInstruction(
+    handoffSkill,
+    "## Read back before finishing",
+    "Hand back the master id"
   );
-  assert.ok(
-    reuse.includes("`fast-lane` only when the approved route is `HOTLANE`")
-  );
+  assert.ok(readBack.includes("the `Bug` label"));
+  for (const gone of ["`Area:`", "`Approved`", "`fast-lane`"]) {
+    assert.equal(handoffSkill.includes(gone), false, gone);
+  }
 });
 
-test("Stage 5 hands decide_triage the ticket's own labels so an approved request is seen", () => {
+test("Stage 5 hands decide_triage the ticket's own labels", () => {
   const stage = extractInstruction(
     triageSkill,
     "Call `decide_triage` with",
@@ -106,10 +96,10 @@ test("Stage 5 hands decide_triage the ticket's own labels so an approved request
   assert.equal(field.includes(".optional()"), false);
 });
 
-test("the not-engineering branch covers an unapproved feature request waiting in Backlog", () => {
+test("the not-engineering branch covers a feature request waiting in Backlog", () => {
   assert.ok(
     triageSkill.includes(
-      "waits in Backlog with `Needs approval` and James until a person adds `Approved` or `Declined`"
+      "A Feature Request waits in Backlog with James and never closes in triage"
     )
   );
   const branch = extractInstruction(
@@ -155,7 +145,7 @@ test("an Intercom feature request is filed and runs the shared decision", () => 
   assert.ok(intercom.includes("Then run Stages 5 to 7 on it"));
   assert.ok(
     triageSkill.includes(
-      "- A `Bug` on `Engineering Todo`, or a `Feature Request` labelled `Approved`: follow [references/engineering-handoff.md]"
+      "- A `Bug` on `Engineering Todo`: follow [references/engineering-handoff.md]"
     )
   );
   assert.ok(

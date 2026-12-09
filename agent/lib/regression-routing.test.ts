@@ -41,8 +41,7 @@ test("a Bug main fixes but production does not serve yet goes to the area owner 
     assert.equal(decision.route.state, "Todo", kind);
     assert.equal(decision.assignee, "James Keeble", kind);
     assert.equal(decision.route.assignee, "James Keeble", kind);
-    assert.ok(decision.route.addLabels.includes("Bug"), kind);
-    assert.ok(decision.route.addLabels.includes("Area: AI SDR"), kind);
+    assert.deepEqual(decision.route.addLabels, ["Bug"], kind);
     assert.equal(decision.route.priority, 3, kind);
     assert.ok(
       decision.notes.some((note) => note.includes(FIX)),

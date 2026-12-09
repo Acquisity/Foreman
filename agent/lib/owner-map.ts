@@ -6,10 +6,6 @@ export const BUG_LABEL = "Bug";
 export const IMPROVEMENT_LABEL = "Improvement";
 /** A customer feature ask; the `Feature Request` label was folded into `Feature` on 9 Dec 2026 (ENG-23985). */
 export const FEATURE_REQUEST_LABEL = "Feature";
-export const APPROVED_LABEL = "Approved";
-export const NEEDS_APPROVAL_LABEL = "Needs approval";
-/** A person turned the feature request down; only a person or the approval flow writes it. */
-export const DECLINED_LABEL = "Declined";
 
 export const AREA_KEYS = [
   "ai_sdr",
@@ -35,7 +31,6 @@ export type Lane = "developer" | "support";
 
 export interface Area {
   description: string;
-  label: string;
   lane: Lane;
   owner: string;
   paths: readonly string[];
@@ -45,7 +40,6 @@ export interface Area {
 export const AREAS: Readonly<Record<AreaKey, Area>> = {
   acquisity_agent: {
     description: "the Acquisity Agent and AI Consultant product",
-    label: "Area: Acquisity Agent",
     lane: "developer",
     owner: "James Keeble",
     paths: [],
@@ -54,7 +48,6 @@ export const AREAS: Readonly<Record<AreaKey, Area>> = {
   ai_sdr: {
     description:
       "the AI SDR: replies, escalation, classification, scheduling and its inbox",
-    label: "Area: AI SDR",
     lane: "developer",
     owner: "James Keeble",
     paths: [],
@@ -69,7 +62,6 @@ export const AREAS: Readonly<Record<AreaKey, Area>> = {
   billing: {
     description:
       "subscriptions, credits, checkout and billing providers (a bug in billing code, not a refund request)",
-    label: "Area: Billing",
     lane: "developer",
     owner: "Anthony Adewale",
     paths: [],
@@ -78,7 +70,6 @@ export const AREAS: Readonly<Record<AreaKey, Area>> = {
   cold_email: {
     description:
       "cold email campaigns, the cold email agent, leads, sending and sending infrastructure",
-    label: "Area: Cold Email",
     lane: "developer",
     owner: "Anthony Adewale",
     paths: [],
@@ -92,7 +83,6 @@ export const AREAS: Readonly<Record<AreaKey, Area>> = {
   core_platform: {
     description:
       "workspaces, accounts, authentication, permissions and shared platform code",
-    label: "Area: Core Platform",
     lane: "developer",
     owner: "Anuj Bhatt",
     paths: [],
@@ -101,7 +91,6 @@ export const AREAS: Readonly<Record<AreaKey, Area>> = {
   crm_conversations: {
     description:
       "CRM conversations and notifications: message threads, the inbox and notification cards",
-    label: "Area: CRM Conversations",
     lane: "developer",
     owner: "Elis Bushaj",
     paths: [
@@ -116,7 +105,6 @@ export const AREAS: Readonly<Record<AreaKey, Area>> = {
   },
   crm_phone: {
     description: "CRM phone calling, dialler, texting and caller identity",
-    label: "Area: CRM Phone",
     lane: "developer",
     owner: "Ebubeker Rexha",
     paths: [
@@ -144,7 +132,6 @@ export const AREAS: Readonly<Record<AreaKey, Area>> = {
   crm_records: {
     description:
       "CRM records, pipelines, deals, views, filters, lists and imports",
-    label: "Area: CRM Records",
     lane: "developer",
     owner: "Ebubeker Rexha",
     paths: [
@@ -159,7 +146,6 @@ export const AREAS: Readonly<Record<AreaKey, Area>> = {
   crm_work: {
     description:
       "CRM tasks, sequences, my day, calendar scheduling, meetings and payments",
-    label: "Area: CRM Work",
     lane: "developer",
     owner: "Ebubeker Rexha",
     paths: [
@@ -185,7 +171,6 @@ export const AREAS: Readonly<Record<AreaKey, Area>> = {
   },
   devops: {
     description: "deployment, CI, hosting, databases and infrastructure",
-    label: "Area: Dev Ops",
     lane: "developer",
     owner: "James Keeble",
     paths: [],
@@ -194,7 +179,6 @@ export const AREAS: Readonly<Record<AreaKey, Area>> = {
   inboxes_domains: {
     description:
       "buying, provisioning and managing sending domains and inboxes",
-    label: "Area: Inboxes and Domains",
     lane: "developer",
     owner: "Anthony Adewale",
     paths: [],
@@ -203,7 +187,6 @@ export const AREAS: Readonly<Record<AreaKey, Area>> = {
   other: {
     description:
       "anything that fits no other area, including the website builder, onboarding and the public API",
-    label: "Area: Other",
     lane: "developer",
     owner: "James Keeble",
     paths: [],
@@ -212,7 +195,6 @@ export const AREAS: Readonly<Record<AreaKey, Area>> = {
   refunds: {
     description:
       "refunds, credits and concessions that the support team grants to a customer",
-    label: "Area: Refunds",
     lane: "support",
     owner: "Aaron Fraga",
     paths: [],
@@ -220,7 +202,6 @@ export const AREAS: Readonly<Record<AreaKey, Area>> = {
   },
   widget: {
     description: "the in-app support chat widget",
-    label: "Area: Support Widget",
     lane: "support",
     owner: "Aaron Fraga",
     paths: [],
@@ -228,7 +209,6 @@ export const AREAS: Readonly<Record<AreaKey, Area>> = {
   },
   workflows: {
     description: "the workflow builder and workflow runs",
-    label: "Area: Workflows",
     lane: "developer",
     owner: "James Keeble",
     paths: [],
@@ -313,18 +293,6 @@ export const isAreaKey = (value: string): value is AreaKey =>
 
 export const ownerForArea = (key: AreaKey): string => AREAS[key].owner;
 
-export const areaLabels = (): string[] =>
-  areaEntries.map(([, area]) => area.label);
-
-export const developerLabelsAllowed = (labels: readonly string[]): boolean => {
-  const names = new Set(labels.map(normalize));
-  return (
-    names.has(normalize(BUG_LABEL)) ||
-    (names.has(normalize(FEATURE_REQUEST_LABEL)) &&
-      names.has(normalize(APPROVED_LABEL)))
-  );
-};
-
 export const hasLabel = (labels: readonly string[], wanted: string): boolean =>
   labels.some((label) => normalize(label) === normalize(wanted));
 
@@ -335,12 +303,23 @@ export const specificAreaForFiles = (
     files.some((file) => pathMatches([key], file) === key)
   ) ?? null;
 
+/**
+ * A developer holds a Bug, or a Feature ticket an engineer filed (ENG-16051).
+ * A customer feature request goes to no developer but James, who holds it
+ * while #feature-requests decides it. What marks one is this session's triage
+ * decision, never a label: `Feature` is ENG's ordinary type label, so an
+ * engineer's own Feature ticket is never held as a customer ask (ENG-23988).
+ */
 export const mayHoldTicket = (
   owner: { lane: Lane; name: string },
-  labels: readonly string[]
-): boolean =>
-  owner.lane !== "developer" ||
-  developerLabelsAllowed(labels) ||
-  (normalize(owner.name) === normalize(FALLBACK_OWNER) &&
-    hasLabel(labels, NEEDS_APPROVAL_LABEL) &&
-    hasLabel(labels, FEATURE_REQUEST_LABEL));
+  labels: readonly string[],
+  featureRequest: boolean
+): boolean => {
+  if (owner.lane !== "developer") {
+    return true;
+  }
+  if (featureRequest) {
+    return normalize(owner.name) === normalize(FALLBACK_OWNER);
+  }
+  return hasLabel(labels, BUG_LABEL) || hasLabel(labels, FEATURE_REQUEST_LABEL);
+};

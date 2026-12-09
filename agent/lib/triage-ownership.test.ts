@@ -3,7 +3,6 @@ import { test } from "node:test";
 import { type Ownership, ownershipRoute } from "./triage-ownership.js";
 
 const ownership: Ownership = {
-  approval: "not-applicable",
   area: null,
   assignee: null,
   path: "Engineering Todo",
@@ -15,13 +14,13 @@ test("a widget case triaged as a Bug or Feature Request drops its provisional Im
     "Improvement",
   ]);
   assert.deepEqual(
-    ownershipRoute({ ...ownership, approval: "needed" }, ["Feature"])
+    ownershipRoute({ ...ownership, path: "Feature Request" }, ["Feature"])
       .removeLabels,
     ["Improvement"]
   );
   assert.deepEqual(
     ownershipRoute({ ...ownership, dropsFeature: true }, ["Bug"]).removeLabels,
-    ["Feature", "Needs approval", "Improvement"]
+    ["Feature", "Improvement"]
   );
   assert.equal(
     "removeLabels" in ownershipRoute(ownership, ["Customer reported"]),

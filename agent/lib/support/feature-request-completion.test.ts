@@ -26,16 +26,14 @@ const comments = [
   },
 ];
 
-test("completion accepts a Feature Request waiting in Backlog and refuses one closed without a person declining it (ENG-15932)", () => {
+const CLOSED_UNSEEN =
+  /A Feature Request never closes in triage\. Route it to Backlog for James/u;
+
+test("completion accepts a Feature Request waiting in Backlog and refuses one closed in any state, whatever its labels (ENG-15932, ENG-23988)", () => {
   const waiting = {
     ...report,
     assignee: "James Keeble",
-    labels: [
-      "intercom-sourced",
-      "Customer reported",
-      "Feature",
-      "Needs approval",
-    ],
+    labels: ["intercom-sourced", "Customer reported", "Feature"],
     parentId: null,
     project: null,
     status: "Backlog",
@@ -48,23 +46,22 @@ test("completion accepts a Feature Request waiting in Backlog and refuses one cl
   assert.doesNotThrow(() => assertTriageOutputs(waiting, content, comments));
   for (const status of ["Canceled", "Done", "Duplicate"]) {
     assert.throws(
-      () => assertTriageOutputs({ ...waiting, status }, content, comments),
-      SupportRefusal,
+      () =>
+        assertTriageOutputs(
+          {
+            ...waiting,
+            assignee: null,
+            relations: status === "Duplicate" ? { duplicateOf: "ENG-9" } : null,
+            status,
+          },
+          content,
+          comments
+        ),
+      (error: unknown) =>
+        error instanceof SupportRefusal && CLOSED_UNSEEN.test(error.message),
       status
     );
   }
-  assert.doesNotThrow(() =>
-    assertTriageOutputs(
-      {
-        ...waiting,
-        assignee: null,
-        labels: [...waiting.labels, "Declined"],
-        status: "Canceled",
-      },
-      content,
-      comments
-    )
-  );
   assert.throws(
     () =>
       assertTriageOutputs(
@@ -77,23 +74,6 @@ test("completion accepts a Feature Request waiting in Backlog and refuses one cl
       ),
     SupportRefusal
   );
-});
-
-test("completion accepts an Approved Feature Request a person resolved Done, as the router allows (C3)", () => {
-  const resolved = {
-    ...report,
-    assignee: null,
-    labels: ["intercom-sourced", "Customer reported", "Feature", "Approved"],
-    parentId: null,
-    project: null,
-    status: "Done",
-  };
-  const content = {
-    ...document,
-    content:
-      "# Triage investigation\n**Classification**: Feature Request\n**Handling path**: Resolved by triage\n**Review**: Not required",
-  };
-  assert.doesNotThrow(() => assertTriageOutputs(resolved, content, comments));
 });
 
 test("completion accepts a repeat report left open in Backlog (C6)", () => {
@@ -117,91 +97,6 @@ test("completion accepts a repeat report left open in Backlog (C6)", () => {
     assert.doesNotThrow(
       () => assertTriageOutputs(grouped, content, comments),
       classification
-    );
-  }
-});
-
-test("completion accepts a declined Feature Request Canceled without Needs approval (R5)", () => {
-  const declined = {
-    ...report,
-    assignee: null,
-    labels: ["intercom-sourced", "Customer reported", "Feature", "Declined"],
-    parentId: null,
-    project: null,
-    status: "Canceled",
-  };
-  const content = {
-    ...document,
-    content:
-      "# Triage investigation\n**Classification**: Feature Request\n**Handling path**: Declined\n**Review**: Not required",
-  };
-  assert.doesNotThrow(() => assertTriageOutputs(declined, content, comments));
-});
-
-const CLOSED_UNSEEN =
-  /A Feature Request closes only on a person's matching decision/u;
-const TO_CANCELED = /route it to Canceled/u;
-const TO_BACKLOG = /Route it to Backlog with Needs approval/u;
-const KEEP_APPROVED = /A person approved it, so keep its approved path/u;
-
-test("completion matches a closed Feature Request's state to the person's decision", () => {
-  // Every fixture is valid apart from the closed-unseen rule: an Area label
-  // for the engineering path and a duplicate relation for Duplicate, so the
-  // refusal can only come from that rule.
-  const closed = (status: string, decisions: string[], path: string) => ({
-    report: {
-      ...report,
-      assignee: null,
-      labels: [
-        "intercom-sourced",
-        "Customer reported",
-        "Feature",
-        "Area: AI SDR",
-        ...decisions,
-      ],
-      parentId: null,
-      project: null,
-      relations: status === "Duplicate" ? { duplicateOf: "ENG-9" } : null,
-      status,
-    },
-    written: {
-      ...document,
-      content: `# Triage investigation\n**Classification**: Feature Request\n**Handling path**: ${path}\n**Review**: Not required`,
-    },
-  });
-  const refused: [string, string[], string][] = [
-    ["Canceled", ["Approved"], "Resolved by triage"],
-    ["Done", ["Declined"], "Declined"],
-    ["Duplicate", ["Approved"], "Duplicate"],
-    ["Done", ["Approved"], "Engineering Todo"],
-    ["Done", ["Approved", "Declined"], "Resolved by triage"],
-  ];
-  for (const [status, decisions, path] of refused) {
-    const { report: issue, written } = closed(status, decisions, path);
-    let next = TO_BACKLOG;
-    if (decisions.includes("Declined")) {
-      next = TO_CANCELED;
-    } else if (decisions.includes("Approved")) {
-      next = KEEP_APPROVED;
-    }
-    assert.throws(
-      () => assertTriageOutputs(issue, written, comments),
-      (error: unknown) =>
-        error instanceof SupportRefusal &&
-        CLOSED_UNSEEN.test(error.message) &&
-        next.test(error.message),
-      `${status} with ${decisions.join("+")} on ${path}`
-    );
-  }
-  const accepted: [string, string[], string][] = [
-    ["Canceled", ["Declined"], "Declined"],
-    ["Done", ["Approved"], "Resolved by triage"],
-  ];
-  for (const [status, decisions, path] of accepted) {
-    const { report: issue, written } = closed(status, decisions, path);
-    assert.doesNotThrow(
-      () => assertTriageOutputs(issue, written, comments),
-      `${status} with ${decisions.join("+")} on ${path}`
     );
   }
 });

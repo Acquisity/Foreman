@@ -1,10 +1,4 @@
 import type { JevQuestion } from "./jev.js";
-import {
-  APPROVED_LABEL,
-  DECLINED_LABEL,
-  FEATURE_REQUEST_LABEL,
-  hasLabel,
-} from "./owner-map.js";
 import { BARS } from "./triage-bars.js";
 
 const CLASSIFICATIONS = {
@@ -35,44 +29,22 @@ export const classificationQuestion = (): JevQuestion => ({
 });
 
 /**
- * The classification code acts on. A person's decision comes first: a
- * Declined ticket stays a declined feature request whatever retriage finds,
- * and an Approved one keeps its feature routing over an explanation. Then
- * Feature Request fails open: an explanation Jev is not sure of (below
- * `BARS.closeExplanation`, however low) would close a ticket nobody saw, so
- * it stays a feature request (ENG-15932).
+ * The classification code acts on. Feature Request fails open: an
+ * explanation Jev is not sure of (below `BARS.closeExplanation`, however low)
+ * would close a ticket nobody saw, so it stays a feature request (ENG-15932).
+ * No label pins a classification: `Feature` is ENG's ordinary type label, and
+ * the approval labels are gone (ENG-23988).
  */
 export const settleClassification = (
   pick: { choice: string; confidence: number },
-  ticketLabels: readonly string[],
   notes: string[]
 ): TriageClassification => {
   const named =
     CLASSIFICATION_NAMES[pick.choice as keyof typeof CLASSIFICATION_NAMES];
-  if (hasLabel(ticketLabels, DECLINED_LABEL)) {
-    if (named !== "Feature Request") {
-      notes.push(
-        `A person declined this feature request (${DECLINED_LABEL}), so it keeps that decision instead of routing as ${named}.`
-      );
-    }
-    return "Feature Request";
-  }
-  if (!EXPLANATIONS.has(pick.choice)) {
-    return named;
-  }
-  if (hasLabel(ticketLabels, FEATURE_REQUEST_LABEL)) {
-    notes.push(
-      `This ticket is already a ${FEATURE_REQUEST_LABEL}, so retriage keeps it one for James to decide instead of closing it as ${named}.`
-    );
-    return "Feature Request";
-  }
-  if (hasLabel(ticketLabels, APPROVED_LABEL)) {
-    notes.push(
-      `A person approved this feature request (${APPROVED_LABEL}), so it keeps that decision instead of closing as ${named}.`
-    );
-    return "Feature Request";
-  }
-  if (pick.confidence < BARS.closeExplanation) {
+  if (
+    EXPLANATIONS.has(pick.choice) &&
+    pick.confidence < BARS.closeExplanation
+  ) {
     notes.push(
       `${named} was below ${BARS.closeExplanation}, too unsure to close the ticket, so it stays open as a Feature Request for James to see.`
     );
@@ -86,21 +58,6 @@ export const PATH_GAP = {
   missing: ["A deciding confirmation for the handling path."],
   note: "The handling path was not clear enough to act on.",
 };
-
-/**
- * Whether a feature request's handling path can close it and is too unsure to
- * act on: only an Approved, undeclined request keeps Jev's Resolved by triage
- * (Done); every other feature request is forced open, so its path needs no bar.
- */
-export const closingFeaturePath = (
-  ticketLabels: readonly string[],
-  pathChoice: string,
-  pathConfidence: number
-): boolean =>
-  hasLabel(ticketLabels, APPROVED_LABEL) &&
-  !hasLabel(ticketLabels, DECLINED_LABEL) &&
-  pathChoice === "Resolved by triage" &&
-  pathConfidence < BARS.path;
 
 /** A feature request never closes on a match: it stays open, related to it. */
 export const splitMatch = <T extends { candidate: { identifier: string } }>(

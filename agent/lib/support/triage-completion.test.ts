@@ -613,11 +613,11 @@ test("an open non-Bug outcome needs an owner, a closed one does not", () => {
   );
 });
 
-test("a Bug that routing left unassigned on purpose finishes with its Area label as the owner record", () => {
+test("a Bug that routing left unassigned on purpose finishes in Backlog or closed, not in Todo", () => {
   const parked = {
     ...report,
     assignee: null,
-    labels: ["intercom-sourced", "Customer reported", "Bug", "Area: AI SDR"],
+    labels: ["intercom-sourced", "Customer reported", "Bug"],
     parentId: null,
     project: null,
   };
@@ -630,19 +630,6 @@ test("a Bug that routing left unassigned on purpose finishes with its Area label
   assert.throws(
     () =>
       assertTriageOutputs({ ...parked, status: "Todo" }, document, comments),
-    SupportRefusal
-  );
-  assert.throws(
-    () =>
-      assertTriageOutputs(
-        {
-          ...parked,
-          labels: ["intercom-sourced", "Customer reported", "Bug"],
-          status: "Backlog",
-        },
-        document,
-        comments
-      ),
     SupportRefusal
   );
 });
@@ -727,55 +714,54 @@ test("only a Bug on a Support path is exempt from needing a master, even when Aa
   );
 });
 
-test("a report whose recorded path is Engineering Todo needs its master whatever its type", () => {
-  const approvedRequest = {
+test("only a Bug finishes on the engineering path: no label approves anything else (ENG-23988)", () => {
+  const request = {
     ...report,
     assignee: "Koppany Kondricz",
-    labels: [
-      "intercom-sourced",
-      "Customer reported",
-      "Feature",
-      "Approved",
-      "Area: AI SDR",
-    ],
-    parentId: null,
+    labels: ["intercom-sourced", "Customer reported", "Feature"],
+    parentId: "ENG-13136",
     status: "Todo",
   };
-  const requestDocument = {
-    ...document,
-    content:
-      "# Triage investigation\n**Classification**: Platform Limitation\n**Handling path**: Engineering Todo\n**Review**: Not required",
-  };
-  assert.throws(
-    () => assertTriageOutputs(approvedRequest, requestDocument, comments),
-    SupportRefusal
-  );
-  assert.doesNotThrow(() =>
-    assertTriageOutputs(
-      { ...approvedRequest, parentId: "ENG-13136" },
-      requestDocument,
-      comments
-    )
-  );
-  for (const labels of [
-    ["intercom-sourced", "Customer reported", "Area: AI SDR"],
-    ["intercom-sourced", "Customer reported", "Feature"],
-  ]) {
+  for (const classification of ["Platform Limitation", "Feature Request"]) {
     assert.throws(
       () =>
         assertTriageOutputs(
-          { ...approvedRequest, labels, parentId: "ENG-13136" },
-          requestDocument,
+          request,
+          {
+            ...document,
+            content: `# Triage investigation\n**Classification**: ${classification}\n**Handling path**: Engineering Todo\n**Review**: Not required`,
+          },
           comments
         ),
-      SupportRefusal
+      SupportRefusal,
+      classification
     );
   }
+});
+
+const waiting = {
+  ...report,
+  labels: ["intercom-sourced", "Customer reported", "Feature"],
+  parentId: null,
+  project: null,
+  status: "Backlog",
+};
+const waitingDocument = {
+  ...document,
+  content:
+    "# Triage investigation\n**Classification**: Feature Request\n**Handling path**: Feature Request\n**Review**: Not required",
+};
+
+test("completion accepts James as the owner of a feature request waiting in Backlog", () => {
+  const parked = { ...waiting, assignee: "James Keeble" };
+  assert.doesNotThrow(() =>
+    assertTriageOutputs(parked, waitingDocument, comments)
+  );
   assert.throws(
     () =>
       assertTriageOutputs(
-        { ...approvedRequest, assignee: null, parentId: "ENG-13136" },
-        requestDocument,
+        { ...parked, labels: ["intercom-sourced", "Customer reported"] },
+        waitingDocument,
         comments
       ),
     SupportRefusal
@@ -783,92 +769,25 @@ test("a report whose recorded path is Engineering Todo needs its master whatever
   assert.throws(
     () =>
       assertTriageOutputs(
-        {
-          ...approvedRequest,
-          labels: approvedRequest.labels.filter(
-            (label) => label !== "Area: AI SDR"
-          ),
-          parentId: "ENG-13136",
-        },
-        requestDocument,
+        { ...parked, assignee: null },
+        waitingDocument,
         comments
       ),
     SupportRefusal
   );
 });
 
-test("completion accepts James as the owner of a request waiting in Backlog for approval", () => {
-  const parked = {
-    ...report,
-    assignee: "James Keeble",
-    labels: [
-      "intercom-sourced",
-      "Customer reported",
-      "Feature",
-      "Needs approval",
-    ],
-    parentId: null,
-    project: null,
-    status: "Backlog",
-  };
-  const content = {
-    ...document,
-    content:
-      "# Triage investigation\n**Classification**: Platform Limitation\n**Handling path**: Backlog/low-impact\n**Review**: Not required",
-  };
-  assert.doesNotThrow(() => assertTriageOutputs(parked, content, comments));
-  assert.throws(
-    () =>
-      assertTriageOutputs(
-        {
-          ...parked,
-          labels: parked.labels.filter((label) => label !== "Needs approval"),
-        },
-        content,
-        comments
-      ),
-    SupportRefusal
-  );
-  assert.throws(
-    () => assertTriageOutputs({ ...parked, assignee: null }, content, comments),
-    SupportRefusal
-  );
-});
-
-test("completion refuses anyone but James as the owner of a request waiting in Backlog for approval", () => {
-  const parked = {
-    ...report,
-    labels: [
-      "intercom-sourced",
-      "Customer reported",
-      "Feature",
-      "Needs approval",
-    ],
-    parentId: null,
-    project: null,
-    status: "Backlog",
-  };
-  const content = {
-    ...document,
-    content:
-      "# Triage investigation\n**Classification**: Platform Limitation\n**Handling path**: Backlog/low-impact\n**Review**: Not required",
-  };
+test("completion refuses anyone but James as the owner of a feature request waiting in Backlog", () => {
   for (const assignee of ["Ebubeker Rexha", "Aaron Fraga"]) {
     assert.throws(
-      () => assertTriageOutputs({ ...parked, assignee }, content, comments),
+      () =>
+        assertTriageOutputs(
+          { ...waiting, assignee },
+          waitingDocument,
+          comments
+        ),
       SupportRefusal,
       assignee
     );
   }
-  assert.doesNotThrow(() =>
-    assertTriageOutputs(
-      {
-        ...parked,
-        assignee: "Ebubeker Rexha",
-        labels: [...parked.labels, "Approved"],
-      },
-      content,
-      comments
-    )
-  );
 });

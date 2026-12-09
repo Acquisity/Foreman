@@ -38,13 +38,9 @@ test("a supported Bug with the full bar routes to the project and asks for revie
   assert.equal(decision.classification, "Bug");
   assert.equal(decision.needsCriticReview, true);
   assert.equal(decision.assignee, "James Keeble");
-  assert.deepEqual(decision.area, {
-    key: "ai_sdr",
-    label: "Area: AI SDR",
-    matched: true,
-  });
+  assert.deepEqual(decision.area, { key: "ai_sdr", matched: true });
   assert.deepEqual(decision.route, {
-    addLabels: ["Bug", "Area: AI SDR"],
+    addLabels: ["Bug"],
     assignee: "James Keeble",
     priority: 3,
     project: "AI SDR Core",
@@ -144,7 +140,7 @@ test("an unsettled project and area leave the project unset and route to James",
   assert.equal(decision.area?.matched, false);
   assert.equal(decision.route.project, undefined);
   assert.equal(decision.route.assignee, "James Keeble");
-  assert.ok(decision.route.addLabels.includes("Area: Other"));
+  assert.deepEqual(decision.route.addLabels, ["Bug"]);
 });
 
 test("a sandbox ticket always routes to Aaron", () => {
@@ -156,10 +152,7 @@ test("a sandbox ticket always routes to Aaron", () => {
   assert.equal(decision.route.assignee, "Aaron Fraga");
   assert.equal(decision.area, null);
   assert.equal(decision.route.project, "AI SDR Core");
-  assert.equal(
-    decision.route.addLabels.some((label) => label.startsWith("Area:")),
-    false
-  );
+  assert.deepEqual(decision.route.addLabels, ["Bug"]);
 });
 
 test("a platform limitation the customer wants lifted is a Low feature request", () => {
@@ -172,13 +165,8 @@ test("a platform limitation the customer wants lifted is a Low feature request",
     })
   );
   assert.ok(decision.outcome === "route");
-  assert.deepEqual(decision.route.addLabels, [
-    "Feature",
-    "Provider limit",
-    "Needs approval",
-  ]);
+  assert.deepEqual(decision.route.addLabels, ["Feature", "Provider limit"]);
   assert.equal(decision.assignee, "James Keeble");
-  assert.equal(decision.approval, "needed");
   assert.equal(decision.route.assignee, "James Keeble");
   assert.equal(decision.route.priority, 4);
   assert.equal(decision.route.state, "Backlog");
@@ -855,7 +843,7 @@ test("a reply at the claim limit is still checked in full", async () => {
   );
 });
 
-test("a confirmed Bug that needs no developer still carries its Area label", () => {
+test("a confirmed Bug that needs no developer keeps its area and no owner", () => {
   for (const path of ["Backlog/low-impact", "Resolved by triage"]) {
     const decision = resolveTriage(
       triageInput({ changeMade: RECORDED_CHANGE }),
@@ -864,7 +852,7 @@ test("a confirmed Bug that needs no developer still carries its Area label", () 
     assert.ok(decision.outcome === "route");
     assert.equal(decision.classification, "Bug", path);
     assert.equal(decision.area?.key, "ai_sdr", path);
-    assert.ok(decision.route.addLabels.includes("Area: AI SDR"), path);
+    assert.deepEqual(decision.route.addLabels, ["Bug"], path);
     assert.equal(decision.assignee, null, path);
     assert.equal(decision.route.assignee, undefined, path);
   }
@@ -892,95 +880,6 @@ test("a shared CRM file does not override a CRM sub-area the model settled", () 
   assert.ok(specific.outcome === "route");
   assert.equal(specific.area?.key, "crm_phone");
   assert.equal(specific.assignee, "Ebubeker Rexha");
-});
-
-test("an approved feature request that matches another stays open on the engineering path, related to the match instead of closing", () => {
-  const decision = resolveTriage(
-    triageInput({
-      duplicateCandidates: [
-        { identifier: "ENG-9", priority: 3, summary: "same", title: "t" },
-      ],
-      ticketLabels: ["Approved", "Feature"],
-    }),
-    bugAnswers({
-      area: pick("ai_sdr"),
-      classification: pick("feature_request"),
-      duplicate_0: pick("same_outcome", 0.9),
-      path: pick("Platform Limitation"),
-    })
-  );
-  assert.ok(decision.outcome === "route");
-  assert.equal(decision.path, "Engineering Todo");
-  assert.equal(decision.route.state, "Todo");
-  assert.equal(decision.route.duplicateOf, undefined);
-  assert.equal(decision.route.relatedTo, "ENG-9");
-  assert.equal(decision.route.assignee, "James Keeble");
-});
-
-test("an approved feature request takes the engineering path so the hand-off can build it", () => {
-  const decision = resolveTriage(
-    triageInput({ ticketLabels: ["Approved", "Feature"] }),
-    bugAnswers({
-      area: pick("ai_sdr"),
-      classification: pick("feature_request"),
-      path: pick("Platform Limitation"),
-    })
-  );
-  assert.ok(decision.outcome === "route");
-  assert.equal(decision.classification, "Feature Request");
-  assert.equal(decision.path, "Engineering Todo");
-  assert.equal(decision.route.state, "Todo");
-  assert.equal(decision.route.assignee, "James Keeble");
-  assert.ok(decision.route.addLabels.includes("Area: AI SDR"));
-});
-
-test("an approved feature request on a path that closes or delegates it keeps that path", () => {
-  for (const path of ["Resolved by triage", "Support/Product follow-up"]) {
-    const decision = resolveTriage(
-      triageInput({
-        changeMade: RECORDED_CHANGE,
-        ticketLabels: ["Approved", "Feature"],
-      }),
-      bugAnswers({
-        area: pick("ai_sdr"),
-        classification: pick("feature_request"),
-        path: pick(path),
-      })
-    );
-    assert.ok(decision.outcome === "route");
-    assert.equal(decision.path, path);
-    assert.equal(
-      decision.route.state,
-      path === "Resolved by triage" ? "Done" : "Todo"
-    );
-    assert.equal(
-      decision.route.assignee,
-      path === "Resolved by triage" ? undefined : "Aaron Fraga",
-      path
-    );
-  }
-});
-
-test("an approved feature request drops the label that held it for approval", () => {
-  const approved = resolveTriage(
-    triageInput({
-      ticketLabels: ["Approved", "Feature", "Needs approval"],
-    }),
-    bugAnswers({
-      area: pick("ai_sdr"),
-      classification: pick("feature_request"),
-      path: pick("Platform Limitation"),
-    })
-  );
-  assert.ok(approved.outcome === "route");
-  assert.deepEqual(approved.route.removeLabels, [
-    "Needs approval",
-    "Improvement",
-  ]);
-  assert.equal(approved.route.addLabels.includes("Needs approval"), false);
-  const bug = resolveTriage(triageInput(), bugAnswers());
-  assert.ok(bug.outcome === "route");
-  assert.equal(bug.route.removeLabels?.includes("Needs approval"), false);
 });
 
 test("an outcome that is not for a developer releases the one holding the ticket", () => {
@@ -1012,23 +911,6 @@ test("an outcome that is not for a developer releases the one holding the ticket
     assert.ok(bug.outcome === "route");
     assert.equal(bug.route.releaseDeveloper, undefined);
   }
-});
-
-test("an approved feature request that Jev already put on the engineering path gets its owner and Area label", () => {
-  const decision = resolveTriage(
-    triageInput({ ticketLabels: ["Approved", "Feature"] }),
-    bugAnswers({
-      area: pick("ai_sdr"),
-      classification: pick("feature_request"),
-      path: pick("Engineering Todo"),
-    })
-  );
-  assert.ok(decision.outcome === "route");
-  assert.equal(decision.path, "Engineering Todo");
-  assert.equal(decision.route.state, "Todo");
-  assert.equal(decision.assignee, "James Keeble");
-  assert.equal(decision.route.assignee, "James Keeble");
-  assert.ok(decision.route.addLabels.includes("Area: AI SDR"));
 });
 
 test("an open follow-up a person owes goes to Aaron instead of being left with no owner", () => {
@@ -1074,7 +956,7 @@ test("an open follow-up a person owes goes to Aaron instead of being left with n
   assert.equal(closed.route.releaseDeveloper, true);
 });
 
-test("a Bug on a Support path is an open follow-up and goes to Aaron, keeping its Area label", () => {
+test("a Bug on a Support path is an open follow-up and goes to Aaron", () => {
   for (const path of ["Support/Product follow-up", "Support/Financial"]) {
     const decision = resolveTriage(
       triageInput(),
@@ -1085,11 +967,11 @@ test("a Bug on a Support path is an open follow-up and goes to Aaron, keeping it
     assert.equal(decision.route.state, "Todo", path);
     assert.equal(decision.route.assignee, "Aaron Fraga", path);
     assert.equal(decision.route.releaseDeveloper, undefined, path);
-    assert.ok(decision.route.addLabels.includes("Area: AI SDR"), path);
+    assert.deepEqual(decision.route.addLabels, ["Bug"], path);
   }
 });
 
-test("an unapproved feature request never keeps an engineering path", () => {
+test("a feature request never keeps an engineering path", () => {
   for (const path of [
     "Engineering Todo",
     "Platform Limitation",
@@ -1104,16 +986,10 @@ test("an unapproved feature request never keeps an engineering path", () => {
       })
     );
     assert.ok(decision.outcome === "route", path);
-    assert.equal(decision.approval, "needed", path);
     assert.equal(decision.path, "Feature Request", path);
     assert.equal(decision.route.state, "Backlog", path);
     assert.equal(decision.route.assignee, "James Keeble", path);
-    assert.ok(decision.route.addLabels.includes("Needs approval"), path);
-    assert.equal(
-      decision.route.addLabels.some((label) => label.startsWith("Area:")),
-      false,
-      path
-    );
+    assert.deepEqual(decision.route.addLabels, ["Feature"], path);
   }
 });
 
@@ -1149,7 +1025,7 @@ test("a request parked in Backlog gets the Backlog priority, not the engineering
   assert.equal(engineering.route.priority, 2);
 });
 
-test("James owns an unapproved feature request waiting in Backlog, even on a support path", () => {
+test("James owns a feature request waiting in Backlog, even on a support path", () => {
   const request = resolveTriage(
     triageInput(),
     bugAnswers({
@@ -1161,7 +1037,7 @@ test("James owns an unapproved feature request waiting in Backlog, even on a sup
   assert.equal(request.assignee, "James Keeble");
   assert.equal(request.route.assignee, "James Keeble");
   assert.equal(request.route.state, "Backlog");
-  assert.ok(request.route.addLabels.includes("Needs approval"));
+  assert.deepEqual(request.route.addLabels, ["Feature"]);
   for (const path of ["Support/Product follow-up", "Support/Financial"]) {
     const followUp = resolveTriage(
       triageInput(),

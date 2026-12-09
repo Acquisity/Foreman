@@ -37,10 +37,7 @@ const NEVER_JOINS = /never joins a master/u;
 /** ENG-1 as each classification leaves it: the labels the decision put on it. */
 const CLASSIFIED: Record<string, { id: string; name: string }[]> = {
   Bug: [{ id: "l-bug", name: "Bug" }],
-  "Feature Request": [
-    { id: "l-fr", name: "Feature" },
-    { id: "l-na", name: "Needs approval" },
-  ],
+  "Feature Request": [{ id: "l-fr", name: "Feature" }],
   "Platform Limitation": [{ id: "l-cr", name: "Customer reported" }],
   "User Error": [{ id: "l-cr", name: "Customer reported" }],
 };
@@ -54,22 +51,19 @@ const updateOf = (fake: ReturnType<typeof fakeLinear>) =>
 const labelIdsOf = (fake: ReturnType<typeof fakeLinear>) =>
   (updateOf(fake)?.labelIds ?? []) as string[];
 
-const SELF_DECLINE = /Only a person adds Declined/u;
-/** Any of the Feature Request close guard's refusals: Done, Canceled or Duplicate. */
-const UNAPPROVED_CLOSE =
-  /an unapproved Feature Request never closes unless a person declined it|which never moves to Duplicate|moves to Canceled only once a person declined it/u;
+/** The feature request close guard's refusal (ENG-23988: keyed on the recorded decision). */
+const FEATURE_CLOSE = /is a Feature Request, which never closes in triage/u;
+/** A ticket this session's triage decided is a customer feature request. */
+const FEATURE = { featureDecided: true } as const;
 const RELATED_LANDED =
   /related link to ENG-40 was recorded.*Call route_ticket again with the same input, duplicateOf ENG-40 included/su;
 const WITHOUT_DUPLICATE = /without duplicateOf/u;
 const RELATED_RETRY =
   /Call route_ticket again with the same input, relatedTo ENG-40 included/u;
 const DUPLICATE_FIELD = /duplicateOf/u;
-const SELF_APPROVE = /already carry Approved/u;
 const RELATED_CLOSE = /relatedTo keeps the report open/u;
 const STALE_PARENT = /was created before 2026-10-25T00:00:00.000Z/u;
 const BECAME_BACKLOG = /closing state became Backlog/u;
-const CANCELED_NEEDS_DECLINED = /Canceled only once a person declined it/u;
-const NO_FEATURE_DUPLICATE = /never moves to Duplicate/u;
 const RESTORED = /moved back to Triage/u;
 const NOT_CONFIRMED = /could not be confirmed under ENG-30/u;
 const DUPLICATE_NEEDS_MASTER = /Duplicate only under an open master/u;
@@ -175,11 +169,11 @@ describe("route_ticket never closes a bare duplicate (ENG-17138)", () => {
 });
 
 describe("route_ticket keeps a related report open", () => {
-  it("never parents an undecided feature request, even under its match's open master: Fixy's feature sweep places it (ENG-23749)", async () => {
+  it("never parents a feature request, even under its match's open master: Fixy's feature sweep places it (ENG-23749)", async () => {
     const fake = linear({ ticketLabels: CLASSIFIED["Feature Request"] });
     const result = await routeTicket(
       { issue: "ENG-1", relatedTo: "ENG-20", state: "Backlog" },
-      { client: fake.fetchStub }
+      { ...FEATURE, client: fake.fetchStub }
     );
     assert.deepEqual(fake.relationTypes, ["related"]);
     assert.equal(updateOf(fake)?.parentId, undefined);
@@ -192,38 +186,33 @@ describe("route_ticket keeps a related report open", () => {
     );
   });
 
-  it("still parents an Approved feature request under its match's open master, the engineering master being built", async () => {
-    const fake = linear({
-      ticketLabels: [
-        { id: "l-fr", name: "Feature" },
-        { id: "l-ok", name: "Approved" },
-      ],
-    });
-    const result = await routeTicket(
-      { issue: "ENG-1", relatedTo: "ENG-20", state: "Backlog" },
-      { client: fake.fetchStub }
-    );
-    assert.equal(updateOf(fake)?.parentId, "i-ENG-30");
-    assert.equal(result.grouping, "joined");
-  });
-
-  it("refuses an explicit master parent on an unapproved feature request, before any write (ENG-23749)", async () => {
+  it("refuses an explicit master parent on a feature request, before any write (ENG-23749)", async () => {
     const fake = linear({ ticketLabels: CLASSIFIED["Feature Request"] });
     await assert.rejects(
       routeTicket(
         { issue: "ENG-1", parent: "ENG-30", state: "Backlog" },
-        { client: fake.fetchStub }
+        { ...FEATURE, client: fake.fetchStub }
       ),
       NEVER_JOINS
     );
     assert.deepEqual(fake.writes(), []);
   });
 
+  it("parents an engineer's own Feature ticket under its master: the label alone marks no customer ask (ENG-23988)", async () => {
+    const fake = linear({ ticketLabels: CLASSIFIED["Feature Request"] });
+    const result = await routeTicket(
+      { issue: "ENG-1", relatedTo: "ENG-20", state: "Todo" },
+      { client: fake.fetchStub }
+    );
+    assert.equal(updateOf(fake)?.parentId, "i-ENG-30");
+    assert.equal(result.grouping, "joined");
+  });
+
   it("leaves a feature request related to a lone report in Backlog with no Needs grouping label", async () => {
     const fake = linear({ ticketLabels: CLASSIFIED["Feature Request"] });
     const result = await routeTicket(
       { issue: "ENG-1", relatedTo: "ENG-40", state: "Backlog" },
-      { client: fake.fetchStub }
+      { ...FEATURE, client: fake.fetchStub }
     );
     assert.deepEqual(fake.relationTypes, ["related"]);
     assert.equal(updateOf(fake)?.stateId, "s-backlog");
@@ -232,8 +221,8 @@ describe("route_ticket keeps a related report open", () => {
   });
 });
 
-describe("route_ticket never closes an unapproved feature request (ENG-15932)", () => {
-  it("refuses Canceled, Done or Duplicate for a Feature Request with no Approved or Declined, before any write", async () => {
+describe("route_ticket never closes a feature request (ENG-15932)", () => {
+  it("refuses Canceled, Done or Duplicate for a ticket decided a Feature Request, before any write", async () => {
     for (const state of ["Canceled", "Done", "Duplicate"]) {
       const fake = linear({ ticketLabels: CLASSIFIED["Feature Request"] });
       // biome-ignore lint/performance/noAwaitInLoops: each case reads its own fake in turn.
@@ -244,61 +233,21 @@ describe("route_ticket never closes an unapproved feature request (ENG-15932)", 
             state,
             ...(state === "Duplicate" ? { duplicateOf: "ENG-20" } : {}),
           },
-          { client: fake.fetchStub }
+          { ...FEATURE, client: fake.fetchStub }
         ),
-        UNAPPROVED_CLOSE,
+        FEATURE_CLOSE,
         state
       );
       assert.deepEqual(fake.writes(), [], state);
     }
   });
 
-  it("refuses the closure when this call adds the Feature Request label", async () => {
-    const fake = linear({ ticketLabels: CLASSIFIED["User Error"] });
-    await assert.rejects(
-      routeTicket(
-        {
-          addLabels: ["Feature"],
-          issue: "ENG-1",
-          state: "Canceled",
-        },
-        { client: fake.fetchStub }
-      ),
-      UNAPPROVED_CLOSE
-    );
-    assert.deepEqual(fake.writes(), []);
-  });
-
-  it("lets a feature request a person already declined close", async () => {
-    const fake = linear({
-      ticketLabels: [
-        { id: "l-fr", name: "Feature" },
-        { id: "l-declined", name: "Declined" },
-      ],
-    });
-    await routeTicket(
-      { issue: "ENG-1", state: "Canceled" },
-      { client: fake.fetchStub }
-    );
-    assert.equal(updateOf(fake)?.stateId, "s-canceled");
-  });
-
-  it("refuses a route that adds Declined itself, before any write, so Foreman never declines for a person", async () => {
-    for (const state of ["Canceled", "Backlog"]) {
-      const fake = linear({
-        teamLabels: [GROUPING, { id: "l-declined", name: "Declined" }],
-        ticketLabels: CLASSIFIED["Feature Request"],
-      });
+  it("closes an engineer's own Feature ticket: only the recorded decision holds one open (ENG-23988)", async () => {
+    for (const state of ["Canceled", "Done"]) {
+      const fake = linear({ ticketLabels: CLASSIFIED["Feature Request"] });
       // biome-ignore lint/performance/noAwaitInLoops: each case reads its own fake in turn.
-      await assert.rejects(
-        routeTicket(
-          { addLabels: ["Declined"], issue: "ENG-1", state },
-          { client: fake.fetchStub }
-        ),
-        SELF_DECLINE,
-        state
-      );
-      assert.deepEqual(fake.writes(), [], state);
+      await routeTicket({ issue: "ENG-1", state }, { client: fake.fetchStub });
+      assert.equal(updateOf(fake)?.stateId, `s-${state.toLowerCase()}`, state);
     }
   });
 });
@@ -320,21 +269,6 @@ describe("a report left open leaves Triage (C6)", () => {
       assert.equal(updateOf(fake)?.stateId, "s-backlog");
       assert.equal(updateOf(fake)?.assigneeId, "u-aaron");
     }
-  });
-
-  it("moves an approved feature request closing Done beside a match with no open master to Backlog with James", async () => {
-    const fake = linear({
-      ticketLabels: [
-        { id: "l-fr", name: "Feature" },
-        { id: "l-ok", name: "Approved" },
-      ],
-    });
-    await routeTicket(
-      { issue: "ENG-1", relatedTo: "ENG-40", state: "Done" },
-      { client: fake.fetchStub }
-    );
-    assert.equal(updateOf(fake)?.stateId, "s-backlog");
-    assert.equal(updateOf(fake)?.assigneeId, "u-james");
   });
 });
 
@@ -361,26 +295,6 @@ describe("a failed update after the relation keeps the retry able to close (C5)"
   });
 });
 
-describe("a declined request stays closed when it cannot join a master (R1)", () => {
-  it("keeps a Declined feature request Canceled, related to its lone match", async () => {
-    const fake = linear({
-      ticketLabels: [
-        { id: "l-fr", name: "Feature" },
-        { id: "l-declined", name: "Declined" },
-      ],
-    });
-    const result = await routeTicket(
-      { issue: "ENG-1", relatedTo: "ENG-40", state: "Canceled" },
-      { client: fake.fetchStub }
-    );
-    assert.deepEqual(fake.relationTypes, ["related"]);
-    assert.equal(updateOf(fake)?.stateId, "s-canceled");
-    assert.equal(updateOf(fake)?.assigneeId, undefined);
-    assert.equal(labelIdsOf(fake).includes("l-grouping"), false);
-    assert.equal(result.grouping, "needs-grouping");
-  });
-});
-
 describe("a feature request's partial write keeps its match field (C1)", () => {
   it("tells a feature request whose update failed after the related link to retry with relatedTo, not duplicateOf", async () => {
     const fake = linear({
@@ -394,7 +308,7 @@ describe("a feature request's partial write keeps its match field (C1)", () => {
         relatedTo: "ENG-40",
         state: "Backlog",
       },
-      { client: fake.fetchStub }
+      { ...FEATURE, client: fake.fetchStub }
     ).then(
       () => "",
       (error: Error) => error.message
@@ -428,22 +342,7 @@ describe("a closed master hands its reports to its open parent master (C2)", () 
 });
 
 describe("Cubic review of #259", () => {
-  it("refuses to close a Feature Request whose Approved label is only being added in this call, before any write (P1)", async () => {
-    const fake = linear({
-      teamLabels: [GROUPING, { id: "l-ok", name: "Approved" }],
-      ticketLabels: CLASSIFIED["Feature Request"],
-    });
-    await assert.rejects(
-      routeTicket(
-        { addLabels: ["Approved"], issue: "ENG-1", state: "Done" },
-        { client: fake.fetchStub }
-      ),
-      SELF_APPROVE
-    );
-    assert.deepEqual(fake.writes(), []);
-  });
-
-  it("refuses relatedTo with a closing state unless a person already decided the request, before any write (P1)", async () => {
+  it("refuses relatedTo with a closing state, before any write (P1)", async () => {
     for (const state of ["Done", "Canceled"]) {
       const fake = linear({ ticketLabels: CLASSIFIED["User Error"] });
       // biome-ignore lint/performance/noAwaitInLoops: each case reads its own fake in turn.
@@ -509,45 +408,19 @@ describe("CodeRabbit review of #259, routes", () => {
 });
 
 describe("CodeRabbit outside-diff review of #259", () => {
-  const APPROVED_FR = [
-    { id: "l-fr", name: "Feature" },
-    { id: "l-ok", name: "Approved" },
-  ];
-
-  it("refuses Canceled for an Approved Feature Request that no person declined, before any write", async () => {
-    const fake = linear({ ticketLabels: APPROVED_FR });
-    await assert.rejects(
-      routeTicket(
-        { issue: "ENG-1", state: "Canceled" },
-        { client: fake.fetchStub }
-      ),
-      CANCELED_NEEDS_DECLINED
-    );
-    assert.deepEqual(fake.writes(), []);
-  });
-
   it("never moves a Feature Request to Duplicate, even under an open master, before any write", async () => {
-    const fake = linear({ ticketLabels: APPROVED_FR });
+    const fake = linear({ ticketLabels: CLASSIFIED["Feature Request"] });
     await assert.rejects(
       routeTicket(
         { issue: "ENG-1", parent: "ENG-30", state: "Duplicate" },
-        { client: fake.fetchStub }
+        { ...FEATURE, client: fake.fetchStub }
       ),
-      NO_FEATURE_DUPLICATE
+      NEVER_JOINS
     );
     assert.deepEqual(fake.writes(), []);
   });
 
-  it("still lets an Approved Feature Request finish Done", async () => {
-    const fake = linear({ ticketLabels: APPROVED_FR });
-    await routeTicket(
-      { issue: "ENG-1", state: "Done" },
-      { client: fake.fetchStub }
-    );
-    assert.equal(updateOf(fake)?.stateId, "s-done");
-  });
-
-  it("does not let removing Feature Request in the same call bypass the guard, unless the recorded decision is a Bug", async () => {
+  it("does not let removing Feature in the same call bypass the guard, and lets a Bug decision close a Feature-labelled ticket", async () => {
     const refused = linear({ ticketLabels: CLASSIFIED["Feature Request"] });
     await assert.rejects(
       routeTicket(
@@ -556,9 +429,9 @@ describe("CodeRabbit outside-diff review of #259", () => {
           removeLabels: ["Feature"],
           state: "Canceled",
         },
-        { client: refused.fetchStub }
+        { ...FEATURE, client: refused.fetchStub }
       ),
-      UNAPPROVED_CLOSE
+      FEATURE_CLOSE
     );
     assert.deepEqual(refused.writes(), []);
     const bug = linear({
@@ -571,35 +444,12 @@ describe("CodeRabbit outside-diff review of #259", () => {
       {
         duplicateOf: "ENG-20",
         issue: "ENG-1",
-        removeLabels: ["Feature", "Needs approval"],
+        removeLabels: ["Feature"],
         state: "Duplicate",
       },
-      { bugDecided: true, client: bug.fetchStub }
+      { client: bug.fetchStub }
     );
     assert.equal(updateOf(bug)?.stateId, "s-duplicate");
-  });
-
-  it("keeps the guard for a Bug reclassification when a person already declined the request", async () => {
-    const declined = linear({
-      ticketLabels: [
-        ...CLASSIFIED["Feature Request"],
-        { id: "l-declined", name: "Declined" },
-        { id: "l-bug", name: "Bug" },
-      ],
-    });
-    await assert.rejects(
-      routeTicket(
-        {
-          duplicateOf: "ENG-20",
-          issue: "ENG-1",
-          removeLabels: ["Feature", "Needs approval"],
-          state: "Duplicate",
-        },
-        { bugDecided: true, client: declined.fetchStub }
-      ),
-      NO_FEATURE_DUPLICATE
-    );
-    assert.deepEqual(declined.writes(), []);
   });
 
   it("moves a report back to its prior state when the read-back does not confirm the master", async () => {

@@ -391,16 +391,16 @@ test("the billing gate returns a disposition and the owner map builds the billin
   assert.ok(!REVIEW_SOURCE.includes(SUPPORT_OWNER));
 });
 
-test("a billed inbox error stays a support follow-up and never waits for feature approval", () => {
+test("a billed inbox error stays a support follow-up and is never held as a feature request", () => {
   const decision = resolveTriage(
     inboxInput({ billingFacts: billingFacts({ domainsLive: false }) }),
     inboxAnswers(),
     NOW
   );
   assert.ok(decision.outcome === "route");
-  assert.equal(decision.approval, "not-applicable");
+  assert.notEqual(decision.path, "Feature Request");
   assert.equal(decision.route.assignee, SUPPORT_OWNER);
-  assert.ok(!decision.route.addLabels.includes("Needs approval"));
+  assert.deepEqual(decision.route.addLabels, []);
 });
 
 test("a close where nothing changed is Canceled, so Done always means a change was made", () => {

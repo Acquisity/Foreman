@@ -34,7 +34,7 @@ test("a feature request routes with only labels ENG has and waits in Backlog wit
     )
   );
   assert.deepEqual(route.addLabels, ["Feature"]);
-  assert.equal(route.removeLabels, undefined);
+  assert.deepEqual(route.removeLabels, ["Improvement"]);
   assert.equal(route.state, "Backlog");
   assert.equal(route.assignee, "James Keeble");
 });
@@ -44,8 +44,10 @@ test("an engineer's own Feature ticket is triaged on its evidence, not held as a
     { ...triageInput(), ticketLabels: ["Feature"] },
     bugAnswers({ classification: pick("user_error") })
   );
+  const route = routeOf(decision);
+  assert.ok(decision.outcome === "route");
   assert.equal(decision.classification, "User Error");
-  for (const name of routeOf(decision).addLabels) {
+  for (const name of route.addLabels) {
     assert.ok(ENG_LABELS.has(name), name);
   }
 });
