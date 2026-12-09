@@ -16,7 +16,7 @@ export const A2P_BLOCKS_TEXTS = /\bA2P\b/u;
 
 export const STOP_UNTIL_START = /\bSTOP\b[^\n]*\buntil\b[^\n]*\bSTART\b/u;
 
-const MEETING_CONDITION = String.raw`\b(?:at or )?after (?:the |its |a )?meeting\b`;
+const MEETING_CONDITION = String.raw`(?:\bat or after\b|\bafter (?:the |its |a )?meeting\b)`;
 
 /** The reminder exception stated with the condition that makes it apply. */
 export const REMINDER_EXCEPTION = new RegExp(

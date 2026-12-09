@@ -190,6 +190,7 @@ test("the reminder exception must keep its meeting condition", () => {
   ];
   const right = [
     `- A step outside the sending windows waits for the next window, except a reminder that would then arrive at or after its meeting, which keeps its exact time. {${SEQUENCES}}`,
+    `- A step outside the sending windows waits for the next window, except a reminder before a meeting that would then arrive at or after it. {${SEQUENCES}}`,
   ];
   assert.deepEqual(refusedLines([...wrong, ...right]), wrong);
 });
