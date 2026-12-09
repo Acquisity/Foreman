@@ -15,7 +15,7 @@ Start skeptical. Rule out before any bug call: setup, configuration, permissions
 - `Feature Request`: any ask for a new capability or a lifted limit, however infeasible.
 - `Bug`: internal failure that settings, configuration, and platform limits do not explain, with direct evidence (logs, failed jobs, schema mismatch, provider or API error, repeatable wrong behavior).
 
-A customer ask is never closed where no person sees it. A Feature Request waits in Backlog with `Needs approval` and James until a person adds `Approved` or `Declined`; Foreman never adds either. A repeat joins its master or stays open, related to its match and labelled `Needs grouping`; there is no bare duplicate.
+A customer ask is never closed where no person sees it. A Feature Request waits in Backlog with `Needs approval` and James until a person adds `Approved` or `Declined`; Foreman never adds either. A repeat joins its master or stays open, related to its match; there is no bare duplicate. An unapproved Feature Request never joins a master: Fixy's feature sweep closes it as a duplicate of its feature's one ticket.
 
 A suspicion is never a confirmed `Bug`. Never ask the requester for a fact: take the most likely reading, write the assumption into the document, and name the missing fact as what would reopen it. Read-only walkthroughs cover all seven stages, describing writes instead of making them.
 
@@ -39,7 +39,7 @@ Completion: identity has one explicit status; unresolved identity blocks only cu
 
 ## Stage 3: Check existing work
 
-A Duplicate still gets the later stages. `find_related_issues` with `scope: "duplicates"` and 2 to 4 phrasings (user outcome, error text, feature names); it searches every team, closed and archived included. Read every hit. Call `decide_prior_work` with the claim, prior findings, and hits in batches of at most 8: `continuation` reuses those findings, `known_issue` names the ticket, `fresh` starts over. A `same_outcome` hit is a duplicate candidate that `decide_triage` settles in Stage 5; `partial_or_adjacent` never closes. On `decided: false`, judge by outcome, not keywords.
+A Duplicate still gets the later stages. `find_related_issues` with `scope: "duplicates"` and 2 to 4 phrasings (user outcome, error text, feature names); it searches every team, closed and archived included. Read every hit. Call `decide_prior_work` with the claim, prior findings, and hits in batches of at most 8: `continuation` reuses those findings, `known_issue` names the ticket, `fresh` starts over. A `same_outcome` hit is a duplicate candidate that `decide_triage` settles in Stage 5; `partial_or_adjacent` never closes. On `decided: false`, judge by outcome, not keywords. An open `Docs gap: <area>: how to …` hit is never a duplicate candidate: it counts how-to questions, and only gives the words for `helpTopic` (Stage 6).
 
 Completion: this is known to be a continuation, a duplicate candidate, or a fresh investigation.
 
@@ -71,7 +71,8 @@ Write the document and comment from [references/reporting.md](references/reporti
 
 Pass `route` to the ticket's one `route_ticket` call unchanged; it carries the state, priority, labels, the evidence-backed project, and the owner from the code's owner map. A memory analogy, title, incoming `null` or `Support` project never chooses the project; when `route` has none, name the missing evidence in the document.
 
-- Not engineering actionable (`User Error`, `Platform Limitation`, an unapproved `Feature Request`, `Resolved by triage`, `Duplicate`, `Backlog/low-impact`, the `Support/` paths): one `route_ticket` call ends it. `grouping: "needs-grouping"` means the match had no open master: the report stays open for the grouping sweep.
+- Not engineering actionable (`User Error`, `Platform Limitation`, an unapproved `Feature Request`, `Resolved by triage`, `Duplicate`, `Backlog/low-impact`, the `Support/` paths): one `route_ticket` call ends it. `grouping: "needs-grouping"` means the report joined no master: it stays open, for Fixy's feature sweep when it is a feature request and for a person otherwise.
+- A how-to question that closes as `User Error` (the customer asked how to do something the Help Centre or the screen already covers) also passes `helpTopic` in that call: the area and the question in general lower-case words starting "how to", with no names, addresses, links or numbers. When Stage 3 found an open `Docs gap: <area>: how to …` ticket for the same question, reuse its area and words exactly, so repeats count on one ticket. A `User Error` that is a wrong setting rather than a how-to passes none.
 - A `Bug` on `Engineering Todo`, or a `Feature Request` labelled `Approved`: follow [references/engineering-handoff.md](references/engineering-handoff.md). The customer ticket never becomes the engineering ticket.
 
 When Aaron explicitly asks for read-only validation in a manual test, do all the evidence work and recommend the project, but apply no Linear mutation and record no memory. It is his instruction for that test, never a session marker to require or invent.
@@ -95,7 +96,7 @@ A ticketless Intercom conversation follows [references/intercom-source.md](refer
 ### A feature ask that repeats a closed one
 <!-- source: constructed from PR #259's rules on the ENG-17138 shape, 3 Nov 2026 -->
 **Input:** a rep asks for a text when a lead replies. `find_related_issues` finds ENG-15932, the same ask, closed with no master.
-**Good output:** `decide_triage` returns `Feature Request`, Backlog, `Needs approval`, James, `relatedTo: ENG-15932`; `route_ticket` adds `Needs grouping`, and the ticket stays open. The reply says the team will decide on it.
+**Good output:** `decide_triage` returns `Feature Request`, Backlog, `Needs approval`, James, `relatedTo: ENG-15932`; `route_ticket` relates it to ENG-15932, and the ticket stays open for Fixy's feature sweep, which closes it as a duplicate of that feature's ticket. The reply says the team will decide on it.
 **Not:** `Duplicate` of ENG-15932 as a `Platform Limitation`, closed (what ENG-17138 got).
 **Why:** a person decides every feature ask.
 
@@ -109,6 +110,6 @@ A ticketless Intercom conversation follows [references/intercom-source.md](refer
 ### A how-to that closes
 <!-- source: constructed from decide_triage's closing rules -->
 **Input:** "How do I add a teammate?" The help center article covers it, and the workspace shows no invite sent.
-**Good output:** `User Error` at 0.7 or more; `route_ticket` closes it Canceled with `Needs grouping`; the reply gives the click steps and the article link.
-**Not:** a `Feature Request` in Backlog, or a `Bug`.
-**Why:** a how-to with nothing asked for closes; `Needs grouping` counts repeat confusion.
+**Good output:** `User Error` at 0.7 or more; `route_ticket` closes it Canceled with `helpTopic: { area: "account", question: "how to add a teammate" }`, which counts it on that topic's Docs gap; the reply gives the click steps and the article link.
+**Not:** a `Feature Request` in Backlog, a `Bug`, or a close with no `helpTopic`.
+**Why:** a how-to with nothing asked for closes, and the Docs gap count tells the team when many customers miss the same page (ENG-23845).

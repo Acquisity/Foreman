@@ -48,6 +48,8 @@ test("a supported Bug with the full bar routes to the project and asks for revie
     assignee: "James Keeble",
     priority: 3,
     project: "AI SDR Core",
+    // A widget case's provisional type comes off once triage proves Bug.
+    removeLabels: ["Improvement"],
     state: "Todo",
   });
 });
@@ -979,11 +981,14 @@ test("an approved feature request drops the label that held it for approval", ()
     })
   );
   assert.ok(approved.outcome === "route");
-  assert.deepEqual(approved.route.removeLabels, ["Needs approval"]);
+  assert.deepEqual(approved.route.removeLabels, [
+    "Needs approval",
+    "Improvement",
+  ]);
   assert.equal(approved.route.addLabels.includes("Needs approval"), false);
   const bug = resolveTriage(triageInput(), bugAnswers());
   assert.ok(bug.outcome === "route");
-  assert.equal(bug.route.removeLabels, undefined);
+  assert.equal(bug.route.removeLabels?.includes("Needs approval"), false);
 });
 
 test("an outcome that is not for a developer releases the one holding the ticket", () => {
@@ -1046,13 +1051,6 @@ test("an open follow-up a person owes goes to Aaron instead of being left with n
     [
       "Support/Financial",
       { classification: pick("user_error"), path: pick("Support/Financial") },
-    ],
-    [
-      "Backlog/low-impact",
-      {
-        classification: pick("platform_limitation"),
-        path: pick("Backlog/low-impact"),
-      },
     ],
     [
       "unapproved request on the engineering path",

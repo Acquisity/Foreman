@@ -72,7 +72,10 @@ test("the widget ticket is Aaron's, delegated to Foreman, linked to the session'
     assignee: "Aaron Fraga",
     delegate: WIDGET_TICKET_OWNER.delegate,
     description: `Report\n\n${POINTER}`,
+    labels: ["Improvement"],
     links: link(),
+    priority: 3,
+    project: "P-ENG-20",
     state: "Triage",
     team: "Engineering Team",
     title: "Inbox fails",
@@ -92,8 +95,9 @@ test("a refund ticket goes to the billing queue, and only in that exact shape", 
     assignee: "Aaron Fraga",
     delegate: WIDGET_TICKET_OWNER.delegate,
     description: `Report\n\n${POINTER}`,
-    labels: [...REFUND_TICKET.labels],
+    labels: [...REFUND_TICKET.labels, "Chore"],
     links: link(),
+    priority: 3,
     project: REFUND_TICKET.project,
     state: "Triage",
     team: "Engineering Team",
@@ -107,8 +111,9 @@ test("a refund ticket goes to the billing queue, and only in that exact shape", 
       invokeProvider(ctx(), WIDGET_TICKET_PATH, {
         ...WIDGET_TICKET_OWNER,
         description: "x",
-        labels: [...REFUND_TICKET.labels],
+        labels: [...REFUND_TICKET.labels, "Chore"],
         links: link(),
+        priority: 3,
         state: "Triage",
         team: "Engineering Team",
         title: "Unsafe",
@@ -117,11 +122,12 @@ test("a refund ticket goes to the billing queue, and only in that exact shape", 
     );
     await assert.rejects(
       invokeProvider(ctx(), WIDGET_TICKET_PATH, {
-        ...REFUND_TICKET,
         ...WIDGET_TICKET_OWNER,
         description: "x",
-        labels: ["Bug"],
+        labels: [...REFUND_TICKET.labels, "Bug"],
         links: link(),
+        priority: 3,
+        project: REFUND_TICKET.project,
         state: "Triage",
         team: "Engineering Team",
         title: "Unsafe",
@@ -144,15 +150,17 @@ test("a report on a Foreman reply goes to the chat widget project", async () => 
     assignee: "Aaron Fraga",
     delegate: WIDGET_TICKET_OWNER.delegate,
     description: `Report\n\n${POINTER}`,
+    labels: ["Improvement"],
     links: link(),
+    priority: 3,
     project: WIDGET_FEEDBACK_PROJECT_ID,
-    state: "Triage",
+    state: "Todo",
     team: "Engineering Team",
     title: "Foreman named the wrong plan",
   });
 });
 
-test("a feature request waits in Backlog for the feature grouping, undelegated, in only that shape", async () => {
+test("a feature request waits in Backlog for Fixy's feature sweep, undelegated, in only that shape", async () => {
   const [call] = await withTransport(() =>
     createWidgetTicket(ctx(), {
       body: "Report",
@@ -164,8 +172,10 @@ test("a feature request waits in Backlog for the feature grouping, undelegated, 
   assert.deepEqual(call?.[2], {
     assignee: "James Keeble",
     description: `Report\n\n${POINTER}`,
-    labels: ["Feature Request", "Needs grouping"],
+    labels: ["Feature Request"],
     links: link(),
+    priority: 3,
+    project: "P-ENG-20",
     state: "Backlog",
     team: "Engineering Team",
     title: "Text alerts on lead replies",
@@ -175,17 +185,19 @@ test("a feature request waits in Backlog for the feature grouping, undelegated, 
   const feature = {
     assignee: "James Keeble",
     description: "x",
-    labels: ["Feature Request", "Needs grouping"],
+    labels: ["Feature Request"],
     links: link(),
+    priority: 3,
+    project: "P-ENG-20",
     state: "Backlog",
     team: "Engineering Team",
     title: "Unsafe",
   };
   const calls = await withTransport(async () => {
-    // Delegated, so triage would route it; one label short; or in Triage.
+    // Delegated, so triage would route it; labelled otherwise; or in Triage.
     for (const unsafe of [
       { ...feature, delegate: WIDGET_TICKET_OWNER.delegate },
-      { ...feature, labels: ["Feature Request"] },
+      { ...feature, labels: ["Feature Request", "Needs grouping"] },
       { ...feature, state: "Triage" },
     ]) {
       // biome-ignore lint/performance/noAwaitInLoops: each refusal is checked in turn.

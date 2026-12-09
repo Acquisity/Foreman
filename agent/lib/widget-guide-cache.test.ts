@@ -442,3 +442,22 @@ test("a stale article's summary call carries its lines from main, with their exc
   assert.ok(!note.includes("No undo"));
   assert.equal(previousSummaryNote(main, ["d"], ["a", "b", "c", "d"]), "");
 });
+
+test("each try is told whether it is the last, so the last can think less", async () => {
+  // Widget-guide run 48161826652: a batch spent all 32,000 tokens thinking on
+  // every try and wrote one word, which stopped the regeneration (ENG-23810).
+  const lasts: boolean[] = [];
+  const out = await checkedGuideCall(
+    "batch 4",
+    3,
+    (last) => {
+      lasts.push(last);
+      return last
+        ? Promise.resolve({ fresh: true, text: "answer" })
+        : Promise.reject(new Error("distill call ended with length"));
+    },
+    (text) => text
+  );
+  assert.deepEqual(lasts, [false, false, true]);
+  assert.equal(out.text, "answer");
+});

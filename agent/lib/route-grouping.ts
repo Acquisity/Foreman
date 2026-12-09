@@ -7,11 +7,10 @@ import {
   FALLBACK_OWNER,
   FEATURE_REQUEST_LABEL,
   NEEDS_APPROVAL_LABEL,
-  NEEDS_GROUPING_LABEL,
   SUPPORT_OWNER,
 } from "./owner-map.js";
 
-/** Where a repeat with no open master waits for the grouping sweep. */
+/** Where a repeat with no open master waits, open, for a person or Fixy's feature sweep. */
 const DEFERRED_STATE = "Backlog";
 
 import {
@@ -277,19 +276,36 @@ async function checkedParent(
 type Grouping = { parent: string } | { reason: string };
 
 /**
+ * An undecided feature request never joins a master (ENG-23749): Fixy's
+ * feature sweep makes it its feature's one ticket or closes it as a
+ * duplicate of that ticket. An Approved one may join the engineering master
+ * engineering-handoff made for building it.
+ */
+const featureAsk = (issue: RouteIssue, input: RouteTicketInput): boolean =>
+  finalLabels(issue, input).has(FEATURE_REQUEST_LABEL.toLowerCase()) &&
+  !carries(issue, APPROVED_LABEL);
+
+/**
  * Where a matched report goes (ENG-16608, ENG-17138): under the match when it
  * is an open master, else under the match's parent when that is one. A master
  * created before the session's master-search cutoff, or one already closed,
  * is not eligible. With no eligible master, the report is not closed: it is
- * related to the match and labelled for the grouping sweep, whatever its
- * classification, so a repeat is never closed on a lone or closed ticket.
+ * related to the match, whatever its classification, so a repeat is never
+ * closed on a lone or closed ticket.
  */
 async function groupingOf(
   gql: Gql,
+  issue: RouteIssue,
   match: RouteIssue,
   input: RouteTicketInput,
   cutoff: string | null
 ): Promise<Grouping> {
+  if (featureAsk(issue, input)) {
+    return {
+      reason:
+        "a feature request joins its feature through Fixy's feature sweep, never a master",
+    };
+  }
   const master = await masterOf(gql, match);
   const stale = master ? beforeCutoff(master.createdAt, cutoff) : false;
   if (master && !stale && master.open) {
@@ -337,11 +353,11 @@ async function requireOpenMasterParent(
   }
 }
 
-/** What the matched report does: close under its master, stay open beside it, or wait for grouping. */
+/** What the matched report does: close under its master, or stay open beside it. */
 export interface MatchPlan {
   /** The master the report joins, when there is an eligible one. */
   parent?: string;
-  /** Why no master took it; the report stays open with the grouping label. */
+  /** Why no master took it; the report stays open, related to the match. */
   unjoined?: string;
 }
 
@@ -351,9 +367,9 @@ const groupingWarning = (
   issue: RouteIssue,
   match: string,
   why: string,
-  flags: { bug: boolean; deferred: boolean }
+  flags: { bug: boolean; deferred: boolean; feature: boolean }
 ) =>
-  `${issue.identifier} is not closed on ${match} because ${why.replace(TRAILING_STOP, "")}. It is related to ${match} and labelled ${NEEDS_GROUPING_LABEL}${flags.deferred ? ", and its closing state became Backlog" : ""}, so the grouping sweep puts it under a master.${
+  `${issue.identifier} is not closed on ${match} because ${why.replace(TRAILING_STOP, "")}. It is related to ${match}${flags.deferred ? ", and its closing state became Backlog" : ""}, so it stays open${flags.feature ? " until Fixy's feature sweep closes it as a duplicate of its feature's ticket" : " for a person"}.${
     flags.bug
       ? ` To close it now as a Bug duplicate, create the master through the triage skill's engineering-handoff reference (aggregate evidence only), call route_ticket with issue ${match} and parent set to the new master, then call this again.`
       : ""
@@ -396,6 +412,7 @@ function refuseMatchMisuse(issue: RouteIssue, input: RouteTicketInput): void {
 
 async function matchPlanOf(
   gql: Gql,
+  issue: RouteIssue,
   match: RouteIssue | null,
   input: RouteTicketInput,
   opts: DuplicateRouting
@@ -412,6 +429,7 @@ async function matchPlanOf(
   }
   const grouping = await groupingOf(
     gql,
+    issue,
     match,
     input,
     opts.mastersCreatedAfter ?? null
@@ -430,16 +448,21 @@ export async function planRoute(
 ): Promise<RoutePlan> {
   refuseMatchMisuse(issue, input);
   refuseSelfDecline(input);
+  if (input.parent !== undefined && featureAsk(issue, input)) {
+    throw new Error(
+      `${issue.identifier} is an unapproved Feature Request, which never joins a master: Fixy's feature sweep closes it as a duplicate of its feature's ticket. Drop parent. Nothing was written.`
+    );
+  }
   refuseUnapprovedClose(issue, input, opts.bugDecided === true);
   // Resolve the match before the first write, so a bad identifier fails the
   // whole call rather than leaving a routed ticket with no relation.
   const matchId = input.duplicateOf ?? input.relatedTo;
   const match = matchId === undefined ? null : await requireIssue(gql, matchId);
-  const plan = await matchPlanOf(gql, match, input, opts);
-  // A closing route with no open master is deferred to the grouping sweep: it
-  // leaves Triage for Backlog with a person who sees it, not the match's owner.
-  // A person's Declined decision keeps its Canceled state: it is only related
-  // and labelled for grouping, never reopened.
+  const plan = await matchPlanOf(gql, issue, match, input, opts);
+  // A closing route with no open master is deferred: it leaves Triage for
+  // Backlog with a person who sees it, not the match's owner. A person's
+  // Declined decision keeps its Canceled state: it is only related, never
+  // reopened.
   const deferred =
     plan.unjoined !== undefined &&
     named(input.state, "canceled", "done", "duplicate") &&
@@ -450,6 +473,7 @@ export async function planRoute(
       groupingWarning(issue, match.identifier, plan.unjoined, {
         bug: carriesBug(issue, input),
         deferred,
+        feature: featureAsk(issue, input),
       })
     );
   }
@@ -468,9 +492,6 @@ export async function planRoute(
     match,
     owned: {
       ...input,
-      ...(plan.unjoined === undefined
-        ? {}
-        : { addLabels: [...(input.addLabels ?? []), NEEDS_GROUPING_LABEL] }),
       ...(inherit ? { inheritAssigneeFrom: parent } : {}),
       state: keepsState ? input.state : undefined,
       ...(deferred

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { linearAuth } from "#lib/constants.js";
 import { executorClient } from "#lib/executor/client.js";
 import { questionsOnlyPolicy } from "#lib/github/approval.js";
+import { fileHelpTopic } from "#lib/help-topic-gap.js";
 import { LINEAR_ISSUE_ID_PATTERN } from "#lib/investigation-memory/scope.js";
 import { recordJoin } from "#lib/known-issue-gate.js";
 import { masterCreatedAfter } from "#lib/linear-api.js";
@@ -25,6 +26,7 @@ import {
 } from "#lib/triage-log.js";
 import { isTriageReplay } from "#lib/triage-replay/mode.js";
 import { isStatusFollowUp } from "#lib/trust.js";
+import { GAP_AREAS } from "#lib/widget-capability-gaps.js";
 
 const identifier = z.string().trim().regex(LINEAR_ISSUE_ID_PATTERN);
 const LINEAR_TIMEOUT_MS = 15_000;
@@ -80,10 +82,11 @@ export default defineTool({
     "Labels are added to the ones already on the ticket, never replaced, and removeLabels takes named ones off; an unknown label name to add fails before any write and lists the valid names. " +
     "Names are resolved for you: state by name within the ticket's team and project by name. The assignee must be a person in the owner map, given by name; any other name fails before any write. A developer takes a ticket only when it is labelled Bug, or Feature Request and Approved, counting the labels being added; the one exception is James holding a Feature Request with Needs approval while he decides it; support owners are not gated. A label change that would leave the current developer holder outside that rule fails before any write unless it also names a new assignee or passes releaseDeveloper. " +
     "For a duplicate pass duplicateOf and inheritAssigneeFrom with the same match; when it has an assignee it is inherited, otherwise assignee (the area owner) is used as the fallback. For a report that stays open beside a match (a feature request) pass relatedTo instead. " +
-    "A match's report is parented under its open master for you: the match when it is a master (its description has the master template's Regression seam section, or it already parents an issue), else the match's parent when that is one. A parent that differs fails before any write; a parent passed must be an open master the match is already under. A master past the master search's recency cutoff, or one already closed, is not eligible. Duplicate is set only when the report joins that master in the same call and the read-back shows it there. With no eligible master, for every classification, the report is not closed: it is related to the match and labelled Needs grouping, a closing state becomes Backlog held by Aaron Fraga (James Keeble for a feature request) instead of the match's owner, and grouping says needs-grouping; a Bug can still join a master made through engineering-handoff on a later call. Duplicate without duplicateOf needs parent set to an open master. A parent held outside the owner map fails before any write. A Feature Request closes only when the ticket already carries Declined (a person's decision) or Approved; a route that adds Declined itself fails before any write. " +
+    "A match's report is parented under its open master for you: the match when it is a master (its description has the master template's Regression seam section, or it already parents an issue), else the match's parent when that is one. A parent that differs fails before any write; a parent passed must be an open master the match is already under. A master past the master search's recency cutoff, or one already closed, is not eligible. Duplicate is set only when the report joins that master in the same call and the read-back shows it there. An unapproved Feature Request never joins a master: Fixy's feature sweep closes it as a duplicate of its feature's ticket. With no eligible master, for every classification, the report is not closed: it is related to the match, a closing state becomes Backlog held by Aaron Fraga (James Keeble for a feature request) instead of the match's owner, and grouping says needs-grouping; a Bug can still join a master made through engineering-handoff on a later call. Duplicate without duplicateOf needs parent set to an open master. A parent held outside the owner map fails before any write. A Feature Request closes only when the ticket already carries Declined (a person's decision) or Approved; a route that adds Declined itself fails before any write. " +
     "The match's relation is written before the update, because Linear will not move a ticket to Duplicate without it; when the relation fails nothing is written. " +
     "links attach urls as resources on the ticket. Use the returned projectId for memory recording. " +
     "The fixy label is reserved: only hand_to_fixy adds it and only a person removes it. On a ticket carrying the fixy label, Fixy owns state and assignee: a call that sets either fails before any write. A Done or Canceled ticket from an Asks channel is never moved back to an open state; a move to another closed state still works. " +
+    "For a how-to question decided User Error that this call closes Canceled or Done, pass helpTopic: it is counted on that topic's one open Docs gap ticket, which Fixy's daily gap triage reads once three tickets have asked; any other route ignores it with a warning, and a counting failure is only a warning. " +
     "routed true with warnings means the ticket was updated but a link or the read-back after it failed; read the warning before retrying only that part.",
   async execute(input, ctx) {
     // hand_to_fixy reads whether a join to a known issue was tried.
@@ -168,6 +171,13 @@ export default defineTool({
       if (lost) {
         ticket.warnings.push(lost);
       }
+      const help = await fileHelpTopic(
+        input.helpTopic,
+        triageDecisions.get()[input.issue]?.classification,
+        ticket,
+        ctx.session.id,
+        ctx.abortSignal
+      );
       logOpsEvent("triage.decision", {
         ...routeDecisionEvent(triageDecisions.get(), {
           ...input,
@@ -175,7 +185,7 @@ export default defineTool({
         }),
         sessionId: ctx.session.id,
       });
-      return joined({ routed: true as const, ...ticket });
+      return joined({ routed: true as const, ...ticket, ...help });
     } catch (error) {
       if (ctx.abortSignal.aborted) {
         throw error;
@@ -210,6 +220,22 @@ export default defineTool({
     duplicateOf: identifier
       .optional()
       .describe("Mark this ticket a duplicate of that issue."),
+    helpTopic: z
+      .object({
+        area: z.enum(GAP_AREAS),
+        question: z
+          .string()
+          .trim()
+          .min(3)
+          .max(160)
+          .describe(
+            "What the customer wanted to do, in general lower-case words starting 'how to', with no names, addresses, links or numbers, such as 'how to change the booking link in emails'. Reuse an open how-to Docs gap's words exactly when it is the same question."
+          ),
+      })
+      .optional()
+      .describe(
+        "The topic of a how-to question decided User Error, counted on its Docs gap ticket."
+      ),
     inheritAssigneeFrom: identifier
       .optional()
       .describe(
@@ -236,7 +262,7 @@ export default defineTool({
     relatedTo: identifier
       .optional()
       .describe(
-        "Keep this ticket open and relate it to that match: it joins the match's open master, or waits labelled Needs grouping."
+        "Keep this ticket open and relate it to that match: it joins the match's open master, or stays open for Fixy's feature sweep or a person."
       ),
     releaseDeveloper: z
       .boolean()
@@ -257,6 +283,10 @@ export default defineTool({
     assignee: z.string().nullable().optional(),
     error: z.string().optional(),
     grouping: z.enum(["joined", "needs-grouping"]).nullable().optional(),
+    helpGap: z
+      .string()
+      .optional()
+      .describe("The Docs gap ticket this how-to was counted on."),
     identifier: z.string().optional(),
     labels: z.array(z.string()).optional(),
     parentIdentifier: z.string().nullable().optional(),

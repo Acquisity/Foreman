@@ -197,7 +197,7 @@ const ticketFilingTask = (workspace: QuestionsOnlyWorkspace): string =>
 
 const GENERIC_NEW_ISSUE_TASK = [
   "Use the generic new-issue workflow. This intake-only channel is not mapped to a dedicated procedure.",
-  "Investigate the request using the available evidence. Create exactly one unassigned Linear issue containing the request and your findings. Answer in the Slack thread, then stop before implementation.",
+  "Investigate the request using the available evidence. Create exactly one Linear issue, written and filed by the linear-issue skill (agent/skills/linear-issue): the request in its title and body, your findings in its collapsible part, and every create-call field it names, assigned to the person who asked in this thread (their Linear user by their Slack email), or to Aaron Fraga when they have none. Answer in the Slack thread, then stop before implementation.",
 ].join("\n\n");
 
 const intercomIssueTask = (skills: readonly string[]): string =>

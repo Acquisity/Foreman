@@ -21,6 +21,7 @@
     "fix": "ultracite fix",
     "report:capabilities": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/capability-budget.ts",
     "start": "eve start",
+    "sync:linear-issue-skill": "tsx scripts/sync-linear-issue-skill.ts",
     "test": "tsx --test \"agent/**/*.test.ts\"",
     "triage:score": "tsx scripts/triage-score.ts",
     "typecheck": "tsc",

@@ -285,17 +285,40 @@ describe("widget-feedback skill", () => {
     skill.indexOf("## 1.")
   );
 
-  it("allows reads and exactly one comment", () => {
+  it("allows reads, exactly one comment and only a Done close", () => {
     assert.ok(allowed.includes("- Read:"));
     assert.ok(allowed.includes("- Write: exactly one comment on this ticket"));
+    assert.ok(
+      allowed.includes(
+        "one `save_issue` on this ticket that sets its state to Done and changes nothing else"
+      )
+    );
     assert.equal(allowed.match(/^- Write:/gmu)?.length, 1);
+  });
+
+  it("closes a report only when the reply was right or its fix is live (ENG-23889)", () => {
+    const close = skill.slice(skill.indexOf("## 7."));
+    assert.ok(
+      close.startsWith(
+        "## 7. Close it when the reply was right or the fix is live"
+      )
+    );
+    assert.ok(close.includes('- The cause is "Not a real problem"'));
+    assert.ok(close.includes("read Foreman's current production deployment"));
+    assert.ok(close.includes("a fix only on a main branch"));
+    assert.ok(close.includes("Every other case leaves the state as it is"));
+    assert.ok(
+      widgetFeedbackRoute(null).includes(
+        "Then set the ticket Done only when the diagnosis shows the reply was right, or the cause is already fixed in Foreman's production deployment"
+      )
+    );
   });
 
   it("forbids every other write", () => {
     for (const forbidden of [
       "Do not change code, push a branch, or open a pull request",
       "Do not reply to the customer",
-      "Do not change the assignee, delegate, state, priority, labels, project, or team",
+      "Do not change the assignee, delegate, state (other than step 7's Done), priority, labels, project, or team",
       "`route_ticket`",
       "`reply_to_requester`",
       "save an investigation document",

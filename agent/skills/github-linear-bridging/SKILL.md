@@ -14,10 +14,13 @@ Before creating a Linear issue for a GitHub issue, search Linear for it. Search 
 
 ## What a well-formed bridged issue looks like
 
-- Title: carry the GitHub issue's title over, cleaned up if it's vague or noisy. A reader should recognize it as the same issue from either tracker.
-- Description: a short summary of the substance, in your own words. State the problem or request, the key facts from the discussion, and any decision or reproduction detail that matters. Never paste the whole GitHub thread.
-- Backlink: include the full URL of the GitHub issue in the description, near the top, so the Linear side always leads back to the source.
-- Assignee: set the assignee the user asked for. If they named someone you can't resolve in Linear, say so and ask instead of picking someone else or leaving it silently unassigned.
+Write it by the `linear-issue` skill (`agent/skills/linear-issue`), which every Linear issue Foreman files follows:
+
+- Title: what goes wrong for a person, or what they want, in their words, as the skill's title section says. When the GitHub title already reads that way, keep it, so a reader recognizes the same issue from either tracker.
+- Description: the skill's shape (opening lines, Now, After, Done when, Example) in your own words, with the reproduction detail and the discussion's key facts in its collapsible part. Never paste the whole GitHub thread.
+- Backlink: attach the GitHub issue as a link (`links: [{ url, title: "GitHub issue" }]`), so the Linear side always leads back to the source.
+- Fields in the create call: a type label, `Todo`, a priority (3 unless the work says otherwise) and a project, as the skill says.
+- Assignee: set the assignee the user asked for, or the user when they named nobody. If they named someone you can't resolve in Linear, say so and ask instead of picking someone else or leaving it silently unassigned.
 
 ## Choosing the Linear team
 

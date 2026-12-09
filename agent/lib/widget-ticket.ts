@@ -163,20 +163,30 @@ async function legacyTickets(
 const CLOSED_UNDONE = new Set(["canceled", "duplicate"]);
 
 /**
- * A feature request counts while the grouping sweep reads it, as Fixy's
- * feature-report.ts counts it: open, or Canceled and still Needs grouping. A
- * shipped one is finished, so a new ask files a new report rather than
- * reopening it.
+ * A feature request counts as Fixy's feature-report.ts counts it: open, or
+ * closed by Fixy's feature sweep as a duplicate of its feature's ticket, which
+ * still counts the ask (ENG-23749). A shipped or canceled one is finished, so
+ * a new ask files a new report rather than reopening it.
  */
-const featureOpen = ({ grouping, stateType }: ConversationTicket) =>
-  stateType === "canceled"
-    ? grouping === true
-    : !["completed", "duplicate"].includes(stateType);
+const featureOpen = ({ stateType }: ConversationTicket) =>
+  !["completed", "canceled"].includes(stateType);
 
-/** One feature request per ask: a repeat of the same title joins it, a different ask files its own. */
-const sameAsk = (a: string, b: string) =>
-  a.replace(/\s+/gu, " ").trim().toLowerCase() ===
-  b.replace(/\s+/gu, " ").trim().toLowerCase();
+const normalized = (text: string) =>
+  text.replace(/\s+/gu, " ").trim().toLowerCase();
+
+/**
+ * One feature request per ask: a repeat joins it, a different ask files its
+ * own. A drafted title can word the same ask differently (ENG-23747), so the
+ * customer's own words in the ticket's Support report match too; a ticket
+ * filed before that matches by title, as it always did.
+ */
+const sameAsk = (
+  ticket: ConversationTicket,
+  input: Pick<WidgetTicketInput, "summary" | "title">
+) =>
+  normalized(ticket.title ?? "") === normalized(withoutIds(input.title)) ||
+  (ticket.ask !== undefined &&
+    normalized(ticket.ask) === normalized(input.summary));
 
 /** The case first, then the refund: a follow-up with no named kind is most often about the product. */
 const KIND_ORDER: TicketKind[] = ["case", "refund"];
@@ -276,7 +286,7 @@ export interface WidgetTicketInput {
   /** The plain body, with no ids and no code block. */
   body: string;
   entry: WidgetEntry;
-  /** A request for something the product does not do (ENG-22153): filed for the feature grouping, never classified. */
+  /** A request for something the product does not do (ENG-22153): filed for Fixy's feature sweep, never classified. */
   feature?: true;
   /**
    * For a customer's Report a problem: the reply it is about ("none" for the
@@ -389,10 +399,8 @@ async function existingFor(
       : undefined;
   }
   if (kind === "feature") {
-    const title = withoutIds(input.title);
     return (await conversationTickets(ctx, "feature", deps)).find(
-      (ticket) =>
-        ticket.kind === "feature" && sameAsk(ticket.title ?? "", title)
+      (ticket) => ticket.kind === "feature" && sameAsk(ticket, input)
     );
   }
   return await conversationTicket(ctx, kind === "bug" ? "case" : kind, deps);

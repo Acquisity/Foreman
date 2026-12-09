@@ -7,7 +7,20 @@
 // run ids, and the reason.
 import { z } from "zod";
 import { INTERNAL_ORGS } from "./internal-orgs.js";
+import {
+  FIX_FIELDS,
+  type FieldFix,
+  type FixResult,
+  fieldNames,
+  fieldsToFix,
+  type IssueFields,
+  SAVED_FIELDS,
+  type SavedFields,
+  stillWrong,
+} from "./linear-issue-fields.js";
 import { logOpsEvent } from "./ops-log.js";
+import { SUPPORT_OWNER } from "./owner-map.js";
+import { WIDGET_FEEDBACK_PROJECT_ID } from "./widget-support-report.js";
 import {
   commentIdFor,
   commentOnce,
@@ -42,8 +55,11 @@ export interface CapabilityGap {
   kind: "docs" | "tool";
   /** Why the read failed (error, timeout), for an endpoint or tool result. */
   reason?: string;
-  /** `reply`: the extraction pass read it from what the reply said it could not check. */
-  source: "code" | "investigator" | "reply";
+  /**
+   * `reply`: the extraction pass read it from what the reply said it could not check.
+   * `triage`: a how-to question Foreman's triage closed as user error (ENG-23845).
+   */
+  source: "code" | "investigator" | "reply" | "triage";
 }
 
 export const gapKey = (gap: Pick<CapabilityGap, "area" | "fact">) =>
@@ -309,10 +325,76 @@ export interface GapOccurrence {
   runId: string;
 }
 
+/** Where one filing saw the gap: a widget conversation, or a ticket triage closed (ENG-23845). */
+export type GapSeen =
+  | Pick<GapOccurrence, "conversationId" | "runId">
+  | { runId: string; ticket: string };
+
 const LABELS = { docs: "Docs Gap", tool: "Capability Gap" } as const;
+/**
+ * The fields the guide asks for (ENG-23747), set in the create call: the gap
+ * waits in Todo on Aaron at Low priority until Fixy's daily triage judges it,
+ * in the Acquisity Chat Widget project (Aaron, 2026-12-08). The kind label
+ * still goes on last.
+ */
+const TYPE_LABEL = "Improvement";
+const GAP_PRIORITY = 4;
 const COUNT_LINE = /^([-*] Conversations: )(\d{1,9})$/mu;
 
-export const gapTitle = (gap: CapabilityGap) =>
+/** How a customer would name each area. */
+const AREA_WORDS: Record<string, string> = {
+  account: "account",
+  "ai-generation": "AI generations",
+  "ai-sdr": "AI SDR",
+  billing: "billing",
+  campaigns: "campaigns",
+  "crm-contact": "CRM contacts",
+  "help-centre": "Acquisity",
+  inboxes: "inboxes and domains",
+  jobs: "background jobs",
+  "lead-pipeline": "lead lists",
+  orders: "orders",
+  other: "workspace",
+  website: "website",
+};
+const areaWords = (area: string) =>
+  AREA_WORDS[area] ?? area.replaceAll("-", " ");
+const UNREAD = /^the (.+) could not be read$/u;
+
+/**
+ * The ticket's title in plain words (ENG-23747). It is fixed by the gap key
+ * and kind, and every branch names both the area and the fact, because the
+ * open ticket for a key is found by its title.
+ */
+export const gapTitle = (
+  gap: Pick<CapabilityGap, "area" | "fact" | "kind">
+) => {
+  const area = areaWords(gap.area);
+  if (gap.fact === REPLY_FACTS[gap.kind]) {
+    return gap.kind === "docs"
+      ? `The Help Centre doesn't answer customers' questions about ${area}`
+      : `The support chat tells customers it can't check their ${area}`;
+  }
+  if (gap.kind === "docs") {
+    return `The Help Centre doesn't explain ${gap.fact}, for ${area}`.slice(
+      0,
+      255
+    );
+  }
+  const part = UNREAD.exec(gap.fact)?.[1];
+  if (part) {
+    return part === "whole check"
+      ? `The support chat couldn't read a customer's ${area}`
+      : `The support chat couldn't read the ${part} of a customer's ${area}`;
+  }
+  return `The support chat can't tell customers ${gap.fact}, for their ${area}`.slice(
+    0,
+    255
+  );
+};
+
+/** The title every gap ticket had before ENG-23747; open ones still count conversations. */
+export const legacyGapTitle = (gap: CapabilityGap) =>
   `${gap.kind === "docs" ? "Docs gap" : "Capability gap"}: ${gapKey(gap)}`.slice(
     0,
     255
@@ -323,19 +405,65 @@ const FOUND_BY = {
   investigator: "the investigator",
   reply:
     "the extraction pass, from what a reply told the customer it couldn't check",
+  // Fixy's gap triage (bot/linear/src/gap-triage.ts) holds a ticket with this wording until three tickets have asked.
+  triage: "Foreman's triage, from a how-to question it closed as user error",
 } as const;
 
 const INTRO = {
-  docs: "The support widget could not answer a customer from the Help Centre: the docs do not cover this.",
+  docs: "Customers ask the support chat product questions the Help Centre doesn't answer, so they wait for the team instead of getting an answer.",
   reply:
-    "A support reply told a customer it couldn't check something in this area. Each comment below lists what, in general terms; test each against the conversation before building.",
-  tool: "The support widget could not check this for a customer: no Foreman tool or support endpoint returns it, or the read failed.",
+    "The support chat tells customers it can't check something in this area, so they wait for the team instead of getting an answer.",
+  tool: "The support chat can't check this for customers: no Foreman tool or support endpoint returns it, or the read failed.",
+  triage:
+    "Customers keep asking how to do this, and triage closes each question as user error: the Help Centre or the screen covers it, but they don't find it.",
 } as const;
 
-export const gapDescription = (gap: CapabilityGap) =>
-  [
-    INTRO[gap.source === "reply" ? "reply" : gap.kind],
-    "Each comment below names one support conversation that hit this gap. Fixy's daily triage judges whether this would have changed the reply and can be known from our data, and adds the `fixy` label only when there is something to build; otherwise it cancels the ticket with the reason, with no plan card, question card or draft (Aaron, 2026-11-25). A fix that would add an action, write customer data or move money becomes its own ENG ticket without the `fixy` label, linked from this one. After a read or Help Centre fix is live, Fixy reruns the check for each conversation and answers the ones whose question it now answers and that are still waiting.",
+const introOf = (gap: CapabilityGap) =>
+  gap.source === "reply" || gap.source === "triage"
+    ? INTRO[gap.source]
+    : INTRO[gap.kind];
+
+const AFTER = {
+  docs: "the support chat answers these questions from the Help Centre, or this ticket is canceled with the reason it doesn't need a page.",
+  tool: "the support chat can check this itself, or this ticket is canceled with the reason it doesn't need to.",
+  triage:
+    "customers find the answer in the Help Centre or on the screen, or this ticket is canceled with the reason nothing should change.",
+} as const;
+
+const EXAMPLE = {
+  docs: "I asked the support chat how this works and it said the Help Centre doesn't cover it.",
+  tool: "I asked the support chat about this and it said it couldn't check, so I'm still waiting.",
+  triage: "I couldn't work out how to do this, so I had to ask support.",
+} as const;
+
+const CONVERSATIONS_NOTE =
+  "Fixy's daily triage judges whether this would have changed the reply and can be known from our data, and adds the `fixy` label only when there is something to build; otherwise it cancels the ticket with the reason, with no plan card, question card or draft (Aaron, 2026-11-25). A fix that would add an action, write customer data or move money becomes its own ENG ticket without the `fixy` label, linked from this one. After a read or Help Centre fix is live, Fixy reruns the check for each conversation and answers the ones whose question it now answers and that are still waiting.";
+const TRIAGE_NOTE =
+  "Fixy's daily triage reads this ticket only once three tickets have asked, and judges whether a Help Centre page or the screen should change so customers stop asking.";
+
+/**
+ * The guide's shape (ENG-23747). The `## Capability gap` block stays as
+ * written inside the collapsible part, because Fixy's daily triage finds gap
+ * tickets by it and the Conversations line is rewritten in place.
+ */
+export const gapDescription = (gap: CapabilityGap) => {
+  const triage = gap.source === "triage";
+  const kind = triage ? "triage" : gap.kind;
+  return [
+    introOf(gap),
+    `**Now:** each comment below names one ${triage ? "closed ticket that asked" : "support conversation that hit this, with what it couldn't check in general terms"}.`,
+    `**After:** ${AFTER[kind]}`,
+    [
+      "**Done when**",
+      triage
+        ? "- [ ] Fixy's daily triage has judged it once three tickets have asked"
+        : "- [ ] Fixy's daily triage has judged each conversation's item",
+      triage
+        ? "- [ ] What's real is built: a Help Centre page or a clearer screen"
+        : "- [ ] What's real is built, and each still-waiting conversation is answered",
+    ].join("\n"),
+    "+++ For whoever builds it",
+    triage ? TRIAGE_NOTE : CONVERSATIONS_NOTE,
     "## Capability gap",
     [
       `- Gap key: ${gapKey(gap)}`,
@@ -344,7 +472,10 @@ export const gapDescription = (gap: CapabilityGap) =>
       `- Found by: ${FOUND_BY[gap.source]}`,
       "- Conversations: 1",
     ].join("\n"),
+    "+++",
+    `**Example** (paraphrased): "${EXAMPLE[kind]}"`,
   ].join("\n\n");
+};
 
 export const countedDescription = (description: string, count: number) =>
   description.replace(
@@ -353,11 +484,16 @@ export const countedDescription = (description: string, count: number) =>
   );
 
 const OCCURRENCE = "Seen in support conversation ";
+const TICKET_OCCURRENCE = "Seen in closed ticket ";
+const seenId = (seen: GapSeen) =>
+  "ticket" in seen ? seen.ticket : seen.conversationId;
+const seenAs = (seen: GapSeen) =>
+  `${"ticket" in seen ? TICKET_OCCURRENCE : OCCURRENCE}${seenId(seen)}`;
 const COULD_NOT_CHECK = " Couldn't check: ";
 const TRAILING_STOP = /\.$/u;
-const occurrenceBody = (gap: CapabilityGap, seen: GapOccurrence) =>
+const occurrenceBody = (gap: CapabilityGap, seen: GapSeen) =>
   [
-    `${OCCURRENCE}${seen.conversationId} (Foreman run ${seen.runId}).`,
+    `${seenAs(seen)} (Foreman run ${seen.runId}).`,
     ...(gap.reason ? [`Reason: ${gap.reason}.`] : []),
   ].join(" ") +
   (gap.details?.length
@@ -385,27 +521,33 @@ export const withDetails = (
   return `${head}${COULD_NOT_CHECK}${[...listed, ...added].join(DETAIL_SEPARATOR)}.`;
 };
 
-// Linear's Duplicate state has its own type, `duplicate`.
-const FIND = `query CapabilityGapFind($team: String!, $title: String!, $since: DateTimeOrDuration!, $seen: String!) {
-  issues(first: 5, filter: { team: { key: { eq: $team } }, title: { eqIgnoreCase: $title }, state: { type: { nin: ["completed", "canceled", "duplicate"] } } }) {
-    nodes { id identifier description labels { nodes { id } } comments(first: 250) { nodes { id body } } }
+// Linear's Duplicate state has its own type, `duplicate`. A ticket filed
+// before ENG-23747 has the old title, so both titles find the key's ticket.
+const FIND = `query CapabilityGapFind($team: String!, $title: String!, $legacy: String!, $since: DateTimeOrDuration!, $seen: String!, $owner: String!) {
+  issues(first: 5, filter: { team: { key: { eq: $team } }, or: [{ title: { eqIgnoreCase: $title } }, { title: { eqIgnoreCase: $legacy } }], state: { type: { nin: ["completed", "canceled", "duplicate"] } } }) {
+    nodes { id identifier description project { id } labels { nodes { id } } comments(first: 250) { nodes { id body } } }
   }
-  judged: issues(first: 1, filter: { team: { key: { eq: $team } }, title: { eqIgnoreCase: $title }, state: { type: { in: ["completed", "canceled", "duplicate"] } }, or: [{ completedAt: { gt: $since } }, { canceledAt: { gt: $since } }], comments: { some: { body: { startsWith: $seen } } } }) {
+  judged: issues(first: 1, filter: { team: { key: { eq: $team } }, state: { type: { in: ["completed", "canceled", "duplicate"] } }, and: [{ or: [{ title: { eqIgnoreCase: $title } }, { title: { eqIgnoreCase: $legacy } }] }, { or: [{ completedAt: { gt: $since } }, { canceledAt: { gt: $since } }] }], comments: { some: { body: { startsWith: $seen } } } }) {
     nodes { identifier }
   }
   teams(filter: { key: { eq: $team } }) { nodes { id } }
-  issueLabels(first: 20, filter: { name: { in: ["Capability Gap", "Docs Gap"] }, or: [{ team: { key: { eq: $team } } }, { team: { null: true } }] }) { nodes { id name } }
+  issueLabels(first: 20, filter: { name: { in: ["Capability Gap", "Docs Gap", "${TYPE_LABEL}"] }, or: [{ team: { key: { eq: $team } } }, { team: { null: true } }] }) { nodes { id name } }
+  users(filter: { name: { eq: $owner } }) { nodes { id } }
+  workflowStates(filter: { team: { key: { eq: $team } }, name: { eq: "Todo" } }) { nodes { id } }
 }`;
 /** How long after closing a ticket still counts as having judged its conversations; Duplicate sets canceledAt. */
 const JUDGED_WINDOW = "-P30D";
 const CREATE = `mutation CapabilityGapCreate($input: IssueCreateInput!) {
-  issueCreate(input: $input) { issue { id identifier } }
+  issueCreate(input: $input) { issue { id identifier ${SAVED_FIELDS} } }
 }`;
 const COUNT = `mutation CapabilityGapCount($id: String!, $description: String!) {
   issueUpdate(id: $id, input: { description: $description }) { success }
 }`;
 const UPDATE_COMMENT = `mutation CapabilityGapDetails($id: String!, $body: String!) {
   commentUpdate(id: $id, input: { body: $body }) { success }
+}`;
+const FILL = `mutation CapabilityGapFill($id: String!, $input: IssueUpdateInput!) {
+  issueUpdate(id: $id, input: $input) { success }
 }`;
 const ADD_LABEL = `mutation CapabilityGapLabel($id: String!, $label: String!) {
   issueAddLabel(id: $id, labelId: $label) { success }
@@ -420,18 +562,124 @@ interface Found {
       id: string;
       identifier: string;
       labels: { nodes: { id: string }[] };
+      project?: { id: string } | null;
     }[];
   };
   judged: { nodes: { identifier: string }[] };
   teams: { nodes: { id: string }[] };
+  users: { nodes: { id: string }[] };
+  workflowStates: { nodes: { id: string }[] };
 }
 
 const occurrences = (comments: readonly { body: string }[]) =>
-  comments.filter((comment) => comment.body.startsWith(OCCURRENCE)).length;
+  comments.filter(
+    ({ body }) =>
+      body.startsWith(OCCURRENCE) || body.startsWith(TICKET_OCCURRENCE)
+  ).length;
 
 export type GapFiling =
   | { identifier: string; outcome: "counted" | "filed" | "judged" | "seen" }
   | { outcome: "failed"; reason: string };
+
+/**
+ * A new gap ticket with every field the guide asks for, or a failure naming
+ * what Linear could not find. What Linear saved is read back and a dropped
+ * field logged, since the ticket still takes its conversation and kind label.
+ */
+async function createGapTicket(
+  gap: CapabilityGap,
+  seen: GapSeen,
+  title: string,
+  found: Found,
+  teamKey: string,
+  { request, signal }: { request: typeof linearAppRequest; signal: AbortSignal }
+): Promise<
+  | { issue: { id: string; identifier: string }; missing: FieldFix | null }
+  | GapFiling
+> {
+  const teamId = found.teams.nodes[0]?.id;
+  const assigneeId = found.users.nodes[0]?.id;
+  const stateId = found.workflowStates.nodes[0]?.id;
+  const typeLabel = found.issueLabels.nodes.find(
+    ({ name }) => name === TYPE_LABEL
+  )?.id;
+  if (!(teamId && assigneeId && stateId && typeLabel)) {
+    return {
+      outcome: "failed" as const,
+      reason: `Linear has no ${teamKey} team, ${TYPE_LABEL} label, Todo state or ${SUPPORT_OWNER}.`,
+    };
+  }
+  const fields: IssueFields = {
+    assigneeId,
+    labelIds: [typeLabel],
+    priority: GAP_PRIORITY,
+    projectId: WIDGET_FEEDBACK_PROJECT_ID,
+    stateId,
+  };
+  const created = await request<{
+    issueCreate: {
+      issue: ({ id: string; identifier: string } & SavedFields) | null;
+    };
+  }>(
+    "CapabilityGapCreate",
+    CREATE,
+    {
+      input: { ...fields, description: gapDescription(gap), teamId, title },
+    },
+    signal
+  );
+  const { issue } = created.issueCreate;
+  if (!issue) {
+    return {
+      outcome: "failed" as const,
+      reason: "Linear did not confirm the ticket.",
+    };
+  }
+  // Read back as the guide asks: a field Linear dropped is written again. A
+  // failed repair is reported; the ticket still takes its conversation and
+  // kind label, so the next conversation finds it by its title.
+  const fix = fieldsToFix(fields, issue);
+  const missing =
+    fix &&
+    stillWrong(
+      fields,
+      fix,
+      await request<FixResult>(
+        "CapabilityGapFields",
+        FIX_FIELDS,
+        { id: issue.id, input: fix },
+        signal
+      )
+    );
+  if (missing) {
+    logOpsEvent("widget.capability_gap", {
+      ...("ticket" in seen
+        ? { ticket: seen.ticket }
+        : { conversationId: seen.conversationId }),
+      issue: issue.identifier,
+      outcome: "fields_missing",
+      runId: seen.runId,
+      tool: gap.area,
+    });
+  }
+  return { issue, missing };
+}
+
+/**
+ * A new ticket's outcome. One Linear saved without a required field keeps
+ * its conversation and kind label, so the next conversation finds it, and
+ * the run reports the filing failed, naming the fields still wrong.
+ */
+const filedOutcome = (
+  identifier: string,
+  missing: FieldFix | null
+): GapFiling =>
+  missing
+    ? {
+        outcome: "failed",
+        reason: `${identifier} was saved without its ${fieldNames(missing)}.`,
+      }
+    : { identifier, outcome: "filed" };
 
 /**
  * Files the gap's ticket or counts this conversation on the open one. Each
@@ -447,7 +695,7 @@ export type GapFiling =
  */
 export async function fileCapabilityGap(
   gap: CapabilityGap,
-  seen: GapOccurrence,
+  seen: GapSeen,
   signal: AbortSignal,
   request: typeof linearAppRequest = linearAppRequest,
   teamKey = "ENG"
@@ -457,7 +705,9 @@ export async function fileCapabilityGap(
     "CapabilityGapFind",
     FIND,
     {
-      seen: `${OCCURRENCE}${seen.conversationId} `,
+      legacy: legacyGapTitle(gap),
+      owner: SUPPORT_OWNER,
+      seen: `${seenAs(seen)} `,
       since: JUDGED_WINDOW,
       team: teamKey,
       title,
@@ -483,7 +733,7 @@ export async function fileCapabilityGap(
     (node) => node.name === LABELS[gap.kind]
   )?.id;
   const commentId = (issueId: string) =>
-    commentIdFor(`capability-gap:${issueId}:${seen.conversationId}`);
+    commentIdFor(`capability-gap:${issueId}:${seenId(seen)}`);
   const record = (issueId: string) =>
     commentOnce(
       issueId,
@@ -516,6 +766,14 @@ export async function fileCapabilityGap(
         id: open.id,
       });
     }
+    // A ticket filed before ENG-23747 has no project: the next conversation
+    // that reaches it puts it in the gap project.
+    if (!open.project) {
+      await write("CapabilityGapFill", FILL, {
+        id: open.id,
+        input: { projectId: WIDGET_FEEDBACK_PROJECT_ID },
+      });
+    }
     if (kindLabel && !open.labels.nodes.some(({ id }) => id === kindLabel)) {
       await write("CapabilityGapLabel", ADD_LABEL, {
         id: open.id,
@@ -524,37 +782,26 @@ export async function fileCapabilityGap(
     }
     return { identifier: open.identifier, outcome: added ? "counted" : "seen" };
   }
-  const teamId = found.teams.nodes[0]?.id;
-  if (!(teamId && kindLabel)) {
+  if (!kindLabel) {
     return {
       outcome: "failed",
-      reason: `Linear has no ${teamKey} team or ${LABELS[gap.kind]} label.`,
+      reason: `Linear has no ${LABELS[gap.kind]} label.`,
     };
   }
-  const created = await request<{
-    issueCreate: { issue: { id: string; identifier: string } | null };
-  }>(
-    "CapabilityGapCreate",
-    CREATE,
-    {
-      input: {
-        description: gapDescription(gap),
-        teamId,
-        title,
-      },
-    },
-    signal
-  );
-  const { issue } = created.issueCreate;
-  if (!issue) {
-    return { outcome: "failed", reason: "Linear did not confirm the ticket." };
+  const created = await createGapTicket(gap, seen, title, found, teamKey, {
+    request,
+    signal,
+  });
+  if (!("issue" in created)) {
+    return created;
   }
+  const { issue, missing } = created;
   await record(issue.id);
   await write("CapabilityGapLabel", ADD_LABEL, {
     id: issue.id,
     label: kindLabel,
   });
-  return { identifier: issue.identifier, outcome: "filed" };
+  return filedOutcome(issue.identifier, missing);
 }
 
 const GAPS_MS = 60_000;

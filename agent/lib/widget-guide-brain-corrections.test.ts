@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  correctionNotes,
+  refuseSummaryLines,
+  summaryOutcome,
+} from "./widget-guide-corrections.js";
+
+const BRAIN = "workspace-settings/acquisity-brain";
+
+const NOTE_FACTS = [
+  /Where turned on/u,
+  /finished the older cold email setup/u,
+  /Teach Acquisity about your business/u,
+  /connected AI saves/iu,
+  /knowledge base/iu,
+  /tells an agent what to do/u,
+];
+
+const line = (text: string) => `- ${text} {${BRAIN}}`;
+
+// Wrong lines are Foreman#518's at 654ae7c3 (ENG-23163) and the ones its
+// earlier heads drew Cubic and CodeRabbit findings on. On the Help Centre page
+// (Acquisity bc0388d28c28) the tabs, "Waiting for you", "Let your own AI fill
+// this in", the connected AI, the AI SDR's questions, mailbox drafts and the
+// older-setup draft sit in the acquisity_agent gate, which is off for most
+// workspaces; there Members open the Brain and save changes.
+const WRONG = [
+  'Owners and Admins change the shared "Your business" memories; everyone on the team sees them, and Members can read them.',
+  'Owners and Admins add and edit "Your business" memories; Members can read them.',
+  'Owners and Admins see everything under "Waiting for you"; Members see only suggestions that are just for them.',
+  'Owners and Admins see "Let your own AI fill this in" at the top of the page until 3 answers are accepted.',
+  "A connected AI, or the Acquisity Agent in a chat, can list, edit, replace, delete and restore memories and accept or dismiss suggestions, under the same rules as the page: only Owners and Admins can change them.",
+  "Owners and Admins also see the questions the AI SDR couldn't answer when they ask the Acquisity Agent what Acquisity Brain is missing, and can answer one in the chat.",
+  'Anyone can add "Just for you" memories on "Just you"; only the Acquisity Agent uses them when it works for you.',
+  "When the Acquisity Agent drafts from a connected Google or Outlook mailbox, Members get drafts for their own writing style; Owners and Admins also get drafts for the workspace.",
+  "When the Brain is empty after the older cold email setup, the Acquisity Agent drafts it from that setup the first time an Owner or Admin opens the Brain page.",
+  "Everyone in the workspace sees and edits the same Acquisity Brain, except the booking link and how it books calls, which are each person's own.",
+  'Memories in the Brain are knowledge, not rules, even when one says "never".',
+  "What your own AI writes never goes straight into use; it waits as suggestions.",
+  'Members can save their name and links on the "Details" tab.',
+].map(line);
+
+// Main's lines at 37e81f4e that keep "Where turned on", #518's lines that are
+// true on every workspace, and the wrong lines rewritten to the page.
+const RIGHT = [
+  "Owners, Admins and Members can open Acquisity Brain and save changes; Client users don't see it.",
+  'Where turned on, Owners and Admins add and edit "Your business" memories; Members can read them.',
+  'Where turned on, in "Your business" everyone on the team sees the answers, but Owners and Admins change them.',
+  'Where turned on, in "Waiting for you", Owners and Admins see everything; Members see only suggestions that are just for them.',
+  'Where turned on, Owners and Admins see "Let your own AI fill this in" at the top of the page until 3 answers are accepted.',
+  'Where turned on, "Just for you" memories on "Just you" can be added by anyone, and only the Acquisity Agent uses them when it works for you.',
+  "Where turned on, Owners and Admins also see the questions the AI SDR couldn't answer and can answer one in the chat.",
+  "Where turned on, the Acquisity Agent drafts the Brain from the older cold email setup the first time an Owner or Admin opens the Brain page, if the workspace finished that setup but its Brain is still empty.",
+  "Where turned on, after you connect a Google or Outlook business mailbox, Members get drafts for their own writing style; Owners and Admins also get drafts for the workspace.",
+  "Without the Acquisity Agent layout, everyone in the workspace sees and edits the same Acquisity Brain, except the booking link and how it books calls.",
+  'Your booking link and "How it books calls" are your own: each person who opens Acquisity Brain sees and saves their own.',
+  '"Job title" is your own title and is the same as "Job title" in "Settings" > "Profile"; each teammate sets their own.',
+  'Your "Just for you" memories are never compared with the workspace\'s when checking for duplicates or disagreements.',
+  'The AI SDR\'s knowledge-base parts in Brain are knowledge, not rules, even when one says "never".',
+  "What you paste from your own AI never goes straight into use; it waits as suggestions.",
+  'Nothing waiting under "Waiting for you" is used until you accept it.',
+  "Output pasted from your own AI never goes straight into use; it waits as suggestions.",
+  "Owners, Admins and Members can describe your business in the Brain and save it.",
+  "Members can tell the Acquisity Agent about your business in a chat.",
+  'On workspaces with the Acquisity Agent layout, Owners and Admins edit "Your business"; Members can read them.',
+  'With the Acquisity Agent, Members can read "Your business" but only Owners and Admins change it.',
+  'Where turned on, Members save their name and links on the "Details" tab.',
+  "When you connect a Google or Outlook business mailbox, the Acquisity Agent skips a conversation when everyone else in it uses a personal address such as Gmail or Outlook.",
+].map(line);
+
+test("Brain role lines about the Acquisity Agent layout without its condition are dropped", () => {
+  const { refused } = refuseSummaryLines({ cannot: [], who: WRONG });
+  assert.deepEqual(refused, WRONG);
+});
+
+test("Brain lines that keep the condition, or are true everywhere, are kept", () => {
+  const { refused } = refuseSummaryLines({ cannot: RIGHT, who: RIGHT });
+  assert.deepEqual(refused, []);
+});
+
+test("the role summary is asked again until Members' Your business limit keeps its condition", () => {
+  const whoMissing = (lines: string[]) =>
+    summaryOutcome(["## Who can do what", ...lines].join("\n"), [
+      BRAIN,
+    ]).missing.filter((gap) => gap.includes('("who")'));
+  assert.equal(whoMissing(WRONG).length, 1);
+  assert.deepEqual(whoMissing(RIGHT), []);
+});
+
+test("the Brain note names the Acquisity Agent layout's condition and the page's other conditions", () => {
+  const [note] = correctionNotes(BRAIN);
+  for (const fact of NOTE_FACTS) {
+    assert.match(note, fact);
+  }
+});

@@ -48,22 +48,27 @@ const AIA = QUESTIONS_ONLY_WORKSPACES[MIGRATION]?.id ?? "";
 const OTHER_ORG = "00000000-0000-4000-8000-000000000001";
 const RECORD = "11111111-1111-4111-8111-111111111111";
 
-const REPORTER_AS_CUSTOMER = /#### Customer Email\n\nrep@example\.com/u;
-const TEAMMATE_AS_CUSTOMER = /#### Customer Email\n\nteammate@example\.com/u;
+const REPORTER_AS_CUSTOMER = /^- Customer email: rep@example\.com$/mu;
+const TEAMMATE_AS_CUSTOMER = /^- Customer email: teammate@example\.com$/mu;
 const REPORTER_EMAIL = /rep@example\.com/u;
-const RESOLVED_RECORD = /#### Which lead\?\n\nPat Lead \(contact 11111111/u;
-const PINNED_WORKSPACE_ID = /#### Workspace ID\n\n1cfacf97-/u;
-const IMPACT_LINE = /Who it hurts: The rep cannot text any lead/u;
+const RESOLVED_RECORD = /^- Which lead\? Pat Lead \(contact 11111111/mu;
+const PINNED_WORKSPACE_ID = /^- Workspace ID: 1cfacf97-/mu;
+const IMPACT_LINE = /^The rep cannot text any lead/u;
 const WORKAROUND_LINE =
   /Workaround given: Send the text from the person's record page\./u;
-const FORM_HEADINGS = [
-  "Customer Email",
-  "Workspace name",
-  "Workspace ID",
-  "Which lead?",
-  "What's wrong?",
-  "Screenshot",
-  "Video link",
+/** The linear-issue guide's sections, then the form's fields in the collapsible part (ENG-23747). */
+const TICKET_PARTS = [
+  "\n\n**Now:** ",
+  "\n\n**After:** ",
+  "\n\n**Done when**\n- [ ] ",
+  "\n\n+++ For whoever builds it\n\n- Outcome: ",
+  "\n- Customer email: ",
+  "\n- Workspace ID: ",
+  "\n- Which lead? ",
+  "\n- What Foreman checked: ",
+  "\n- Screenshot: ",
+  "\n- Video link: ",
+  "\n\n+++\n\n**Example** (from the rep's report): ",
 ];
 
 const slackAuth = (
@@ -124,6 +129,7 @@ interface Recorder {
   cancelled: string[];
   created: {
     description: string;
+    label: string;
     link: { title: string; url: string };
     title: string;
   }[];
@@ -431,9 +437,13 @@ describe("file_migration_ticket filing", () => {
     // The same check the Linear channel runs before a triage session starts.
     assert.equal(isTriageIntakeAsk(input ? [input.link] : []), true);
     const description = String(input?.description);
-    for (const heading of FORM_HEADINGS) {
-      assert.ok(description.includes(`#### ${heading}\n`), heading);
+    let at = 0;
+    for (const part of TICKET_PARTS) {
+      const found = description.indexOf(part, at);
+      assert.ok(found > at, part);
+      at = found;
     }
+    assert.equal(input?.label, "Bug");
     assert.match(description, PINNED_WORKSPACE_ID);
     assert.match(description, IMPACT_LINE);
     assert.match(description, WORKAROUND_LINE);
@@ -919,6 +929,7 @@ describe("file_migration_ticket channel gating", () => {
     await assert.rejects(
       createMigrationTicket(child, {
         description: `x\n\n${migrationScopeBlock(migrationTicketScope(auth) ?? assert.fail(), "rep@example.com")}`,
+        label: "Bug",
         link: {
           title: "Ask from rep@example.com",
           url: slackThreadPermalink(MIGRATION, THREAD),
@@ -993,14 +1004,21 @@ describe("the real ticket write passes the questions-only gate", () => {
       assert.equal(sent.state, "Triage");
       assert.equal(sent.assignee, MIGRATION_TICKET_OWNER.assignee);
       assert.equal(sent.delegate, FOREMAN_LINEAR_AGENT);
-      assert.equal("labels" in sent, false);
+      assert.deepEqual(sent.labels, ["Bug"]);
+      assert.equal(sent.priority, 3);
+      assert.equal(sent.project, "9c27321a-6027-499c-9235-7c3fcc3e0cd8");
       const [link] = sent.links as { title: string; url: string }[];
       assert.ok(link);
       // The same ticket sent from another thread of the same channel is refused.
       await assert.rejects(
         createMigrationTicket(
           ctxFor(slackAuth(MIGRATION, "U0REP", "1789231999.000001")),
-          { description: String(sent.description), link, title: "Forged" }
+          {
+            description: String(sent.description),
+            label: "Bug",
+            link,
+            title: "Forged",
+          }
         ),
         (error: unknown) =>
           error instanceof ExecutorError && error.code === "questions_only"

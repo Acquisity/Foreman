@@ -6,7 +6,7 @@ Follow this from triage Stage 6 for an engineering-actionable decision, and from
 
 All of these hold before anything is written:
 
-- Stage 5 settled the classification as `Bug` and the handling path as `Engineering Todo`, or settled a `Feature Request` labelled `Approved` on the `Engineering Todo` path; its master takes the `Feature Request` type label instead of `Bug`. The one other entry is a `Bug` on the `Duplicate` path that `route_ticket` left open with `grouping: "needs-grouping"` because its match had no open master: create one master for the shared cause (below), parent the match under it with `route_ticket` (`issue` the match, `parent` the master), then return to triage Stage 6 to route this ticket with the decision's `route` unchanged; `route_ticket` parents it under the same master. Never create a master for an unapproved feature request or a closed explanation: the grouping sweep groups the ones labelled `Needs grouping`, and an unmatched unapproved request just waits in Backlog for James.
+- Stage 5 settled the classification as `Bug` and the handling path as `Engineering Todo`, or settled a `Feature Request` labelled `Approved` on the `Engineering Todo` path; its master takes the `Feature Request` type label instead of `Bug`. The one other entry is a `Bug` on the `Duplicate` path that `route_ticket` left open with `grouping: "needs-grouping"` because its match had no open master: create one master for the shared cause (below), parent the match under it with `route_ticket` (`issue` the match, `parent` the master), then return to triage Stage 6 to route this ticket with the decision's `route` unchanged; `route_ticket` parents it under the same master. Never create a master for an unapproved feature request or a closed explanation: Fixy's feature sweep keeps one ticket per feature and closes repeat asks as its duplicates, and an unmatched unapproved request just waits in Backlog for James.
 - The `Triage investigation` document is attached to the customer ticket and current.
 - When the workflow ran the critic, the review settled this exact document version: on an approval the document id and `updatedAt` the critic echoed in `reviewed`, and on an adjudication the `updatedAt` Stage 5 read back after its settling save, still match what Linear returns now. A ticket the critic blocked (two objections in a row) never reaches this step. The critic reviews a ticket at most twice and Foreman adjudicates once. A later change records its reason on the `**Review**` line and proceeds on the settled version; it never triggers a second review or a second adjudication.
 - The hotlane route is `HOTLANE` or `STANDARD_ENGINEERING`; `NEEDS_HUMAN_URGENT` never gets here. Without a hotlane assessment, treat the route as `STANDARD_ENGINEERING` and apply no `fast-lane` label.
@@ -51,7 +51,7 @@ If an eligible master already owns the cause:
 
 ## Create one master
 
-If no eligible master owns the cause, create one with the template below, on the ENG team, in the product project `route.project` carries (never the report's incoming intake project; when it has none, leave the master unprojected and say so in the document), labelled with the type (for an approved feature request, `Feature Request` and `Approved` together, so its developer passes the assignment gate), the `Area:` label that `route.addLabels` carries, priority per Stage 5, `fast-lane` when the approved route is `HOTLANE`, and assigned to `route.assignee`, the area owner. Then call `route_ticket` on this ticket once with the `decide_triage` `route` unchanged, plus `parent` set to the new master and `assignee` set to `route.assignee`.
+If no eligible master owns the cause, create one with the template below, on the ENG team in `Todo`, in the product project `route.project` carries (never the report's incoming intake project; when it has none, the active ENG project whose area owns the cause, named with the reason in the document, since a master is never left without a project), labelled with the type (for an approved feature request, `Feature Request` and `Approved` together, so its developer passes the assignment gate), the `Area:` label that `route.addLabels` carries, priority per Stage 5, `fast-lane` when the approved route is `HOTLANE`, and assigned to `route.assignee`, the area owner. Then call `route_ticket` on this ticket once with the `decide_triage` `route` unchanged, plus `parent` set to the new master and `assignee` set to `route.assignee`.
 
 Do not create a master because a ticket has several acceptance criteria or several steps. One master per root cause.
 
@@ -65,7 +65,7 @@ The master carries only sanitized, aggregate engineering context: the cause, the
 
 ## Read back before finishing
 
-After the writes, read the master and the report again and confirm: the parent relation, the assignee on both, the master's project, priority, label union including the `Area:` label and `fast-lane` when approved, and the report link from the master. If any of it disagrees with what was intended, stop and report the mismatch in the investigation document. Never create a second master as a recovery step; a duplicate master is worse than a missing link.
+After the writes, read the master and the report again and confirm: the parent relation, the assignee on both, the master's project, priority, label union including the `Area:` label and `fast-lane` when approved, and the report as the master's child. If any of it disagrees with what was intended, stop and report the mismatch in the investigation document. Never create a second master as a recovery step; a duplicate master is worse than a missing link.
 
 Changing a diagnosis or moving a report between masters needs a new investigation document version whose changed findings are recorded on that version's `**Review**` line (no second critic review), a fresh `decide_triage` call whose `route` is applied, plus an audit comment on both affected tickets. Never silently remove or re-parent a report.
 
@@ -75,14 +75,22 @@ Hand back the master id, whether it was reused or created, the parent and assign
 
 ## Master ticket template
 
+Write the master by the `linear-issue` skill (`agent/skills/linear-issue`): a title in the words of the customers who hit it (the symptom they see, never the mechanism), then this body. What a reader needs comes first; the engineering detail sits in the collapsible part.
+
 ```markdown
-## Overview
+One or two plain sentences: what is broken, for whom, and why it matters. Never the mechanism.
 
-One to three plain-language sentences: what is broken and why it matters.
+**Now:** what customers see today, with the counted blast radius in one line.
+**After:** what they see once it is fixed.
 
-## Problem
+**Done when**
+- [ ] Checkable outcome in the app.
+- [ ] Checkable outcome in the app.
+- [ ] A regression test proves the causal mechanism at the named seam.
 
-The problem from the user's or operator's perspective.
+**Not doing:** important exclusions, naming the issue that owns each. (optional)
+
++++ For whoever builds it
 
 ## Root cause
 
@@ -94,11 +102,7 @@ How many orgs and users are affected, as an exact figure where one is reachable,
 
 ## Proposed fix
 
-The end-to-end behavior that should change, without a layer-by-layer plan.
-
-## What's included
-
-Decided scope, important exclusions, dependencies, and any separately filed containment, recovery, prevention, or observability work.
+The end-to-end behavior that should change, without a layer-by-layer plan. Decided scope, dependencies, and any separately filed containment, recovery, prevention, or observability work.
 
 ## Regression seam
 
@@ -108,15 +112,11 @@ The public boundary, trigger, and observable red-before, green-after behavior a 
 
 How the fixer sees the bug happen before changing code, following Acquisity's `docs/agents/reproducing-customer-bugs.md`: `Replica:` with the reason when the bug depends on the customer's data, naming the report ticket that holds the workspace and the path to walk to the symptom; or `Fixture:` with the reason it reproduces on any workspace. Name any part of the path a replica can't run yet, such as an uploaded file or a calendar write.
 
-## Done when
++++
 
-- Checkable observable outcome.
-- Checkable observable outcome.
-- A regression test proves the causal mechanism at the named seam.
-
-## Reports
-
-The customer tickets this master owns, as Linear links.
+**Example** (paraphrased): "The problem as a customer would tell support, with no names or ids."
 ```
 
-The `## Reproduce` section names a report ticket, never its workspace id or customer, because the master carries only sanitized context (Content boundary). Keep the `## Regression seam` heading on every master: `route_ticket` recognises a master by it, or by its already parenting an issue. Where evidence proves a section cannot apply, write `Not applicable: <short reason>`. Where it is unknown, write `Not settled: <what is missing and who can supply it>`. Never pad a thin root cause into a full-looking ticket.
+The customer reports are the master's children, so the body does not list them.
+
+The `## Reproduce` section names a report ticket, never its workspace id or customer, because the master carries only sanitized context (Content boundary). Keep the `## Regression seam` heading on every master, inside the collapsible part: `route_ticket` recognises a master by it, or by its already parenting an issue. Where evidence proves a section cannot apply, write `Not applicable: <short reason>`. Where it is unknown, write `Not settled: <what is missing and who can supply it>`. Never pad a thin root cause into a full-looking ticket.

@@ -143,7 +143,7 @@ test("a customer ask never closes unseen and Approved or Declined come only from
   );
   assert.ok(
     triageSkill.includes(
-      "A repeat joins its master or stays open, related to its match and labelled `Needs grouping`; there is no bare duplicate."
+      "A repeat joins its master or stays open, related to its match; there is no bare duplicate. An unapproved Feature Request never joins a master: Fixy's feature sweep closes it as a duplicate of its feature's one ticket."
     )
   );
   for (const source of triageFiles()) {
@@ -779,7 +779,7 @@ test("the Intercom source files its report before the shared decision", () => {
     "there is no Linear issue at the start",
     "Never create a placeholder issue and never ask for a Linear identifier",
     "A money ask goes to billing-triage's Intercom source",
-    "titled with the claim minus customer identifiers",
+    "written by the `linear-issue` skill (a title in the customer's words with no customer identifiers",
     '`labels: ["intercom-sourced", "Customer reported"]`',
     '`links: [{ url: <canonical conversation URL>, title: "Intercom conversation" }]`',
     "Then run Stages 5 to 7 on it",
@@ -1068,10 +1068,13 @@ test("triage carries worked examples for its hardest calls", () => {
   assert.ok(
     feature.includes("`Feature Request`, Backlog, `Needs approval`, James")
   );
-  assert.ok(
-    feature.includes("adds `Needs grouping`, and the ticket stays open")
-  );
+  assert.ok(feature.includes("the ticket stays open for Fixy's feature sweep"));
   assert.ok(feature.includes("**Not:** `Duplicate` of ENG-15932"));
   const howTo = examples.slice(examples.indexOf("### A how-to that closes"));
-  assert.ok(howTo.includes("closes it Canceled with `Needs grouping`"));
+  assert.ok(
+    howTo.includes(
+      '`route_ticket` closes it Canceled with `helpTopic: { area: "account", question: "how to add a teammate" }`'
+    )
+  );
+  assert.equal(howTo.includes("Needs grouping"), false);
 });

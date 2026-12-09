@@ -1,23 +1,52 @@
 // Files the Fixy ticket for a PR a generator workflow opened (ENG-20297). Fixy reviews and merges those PRs; the
 // `fixy` label is what starts its run, so it is added last, after the PR is attached for the run to find.
+// The ticket follows the linear-issue skill (ENG-23747): Todo, Aaron, Medium, Chore and a project in the create call.
+import {
+  FIX_FIELDS,
+  type FixResult,
+  fieldNames,
+  fieldsToFix,
+  type IssueFields,
+  SAVED_FIELDS,
+  type SavedFields,
+  stillWrong,
+} from "./linear-issue-fields.js";
+import { SUPPORT_OWNER } from "./owner-map.js";
+import { WIDGET_FEEDBACK_PROJECT_ID } from "./widget-support-report.js";
 
 const LINEAR_URL = "https://api.linear.app/graphql";
 const LINEAR_TIMEOUT_MS = 20_000;
 const TEAM_KEY = "ENG";
 const FIXY_LABEL = "fixy";
+/** The guide's type label for this upkeep work (ENG-23747). */
+const TYPE_LABEL = "Chore";
+/** The Fixy McFixerson project, where the skill sync's review ticket goes. */
+const FIXY_PROJECT_ID = "741cd7c6-4152-4d57-afb3-76a07fc023cc";
+const MEDIUM_PRIORITY = 3;
 const PR_URL =
   /^https:\/\/github\.com\/Acquisity\/Foreman\/pull\/(?<number>\d{1,7})$/u;
 
 export const GENERATED_PR_KINDS = {
   guide: {
     name: "widget guide",
+    project: WIDGET_FEEDBACK_PROJECT_ID,
     review:
       "check its whole guide change against the Help Centre docs at the Acquisity commit its guide header names",
+    source: "the Help Centre docs",
+  },
+  skill: {
+    name: "linear-issue skill",
+    project: FIXY_PROJECT_ID,
+    review:
+      "the diff changes only agent/skills/linear-issue, and each file matches Acquisity's skill at the commit its header names",
+    source: "Acquisity's linear-issue skill",
   },
   tools: {
     name: "widget tools",
+    project: WIDGET_FEEDBACK_PROJECT_ID,
     review:
       "CI passes, and nothing is removed or renamed unless the manifest adds it as a new endpoint version",
+    source: "Acquisity's support endpoint manifest",
   },
 } as const;
 
@@ -46,12 +75,25 @@ const prNumber = (url: string): string => {
 export const ticketTitle = (kind: GeneratedPrKind, url: string): string =>
   `Review and merge the generated ${GENERATED_PR_KINDS[kind].name} PR (Foreman#${prNumber(url)})`;
 
-export const ticketDescription = (kind: GeneratedPrKind, url: string): string =>
-  [
-    `The ${GENERATED_PR_KINDS[kind].name} workflow opened ${url}. Its body names the Acquisity commit it was generated from.`,
-    `Review it and merge it once the review-bot loop clears, as Fixy's instructions say (Aaron, 2026-11-23): ${GENERATED_PR_KINDS[kind].review}.`,
-    "Later updates to the same PR reuse this ticket while it is open.",
+export const ticketDescription = (
+  kind: GeneratedPrKind,
+  url: string
+): string => {
+  const { name, review, source } = GENERATED_PR_KINDS[kind];
+  return [
+    `${source} changed, so its generator opened a ${name} PR that needs a review before it reaches Foreman.`,
+    `**Now:** [Foreman#${prNumber(url)}](<${url}>) is open and unmerged. Its body names the Acquisity commit it came from.`,
+    "**After:** the PR is reviewed and merged, or closed with the reason. Later updates to the same PR land on this ticket while it is open.",
+    [
+      "**Done when**",
+      `- [ ] Review passes: ${review}`,
+      "- [ ] The review-bot loop has cleared on the PR's latest commit",
+      "- [ ] The PR is merged, or closed with a comment saying why",
+    ].join("\n"),
+    "**Not doing:** editing the generated files by hand. A wrong line is fixed at its source, and the next run regenerates the PR.",
+    `**Example** (paraphrased): "The ${name} PR from last night is still open. Is it safe to merge?"`,
   ].join("\n\n");
+};
 
 const CLOSED_STATES = new Set(["completed", "canceled"]);
 
@@ -89,37 +131,73 @@ export const fileOrReuseTicket = async (
   const found = await linear<{
     attachmentsForURL: { nodes: { issue: OpenTicket | null }[] };
     teams: { nodes: { id: string }[] };
-    issueLabels: { nodes: { id: string; team: { id: string } | null }[] };
+    issueLabels: {
+      nodes: { id: string; name: string; team: { id: string } | null }[];
+    };
+    users: { nodes: { id: string }[] };
+    workflowStates: { nodes: { id: string }[] };
   }>(
-    "query($url:String!,$team:String!,$label:String!){attachmentsForURL(url:$url){nodes{issue{id identifier state{type} labels{nodes{id}}}}} teams(filter:{key:{eq:$team}}){nodes{id}} issueLabels(filter:{name:{eq:$label}}){nodes{id team{id}}}}",
-    { label: FIXY_LABEL, team: TEAM_KEY, url }
+    'query($url:String!,$team:String!,$labels:[String!]!,$owner:String!){attachmentsForURL(url:$url){nodes{issue{id identifier state{type} labels{nodes{id}}}}} teams(filter:{key:{eq:$team}}){nodes{id}} issueLabels(filter:{name:{in:$labels}}){nodes{id name team{id}}} users(filter:{name:{eq:$owner}}){nodes{id}} workflowStates(filter:{team:{key:{eq:$team}},name:{eq:"Todo"}}){nodes{id}}}',
+    {
+      labels: [FIXY_LABEL, TYPE_LABEL],
+      owner: SUPPORT_OWNER,
+      team: TEAM_KEY,
+      url,
+    }
   );
   const teamId = found.teams.nodes[0]?.id;
-  const labelId = found.issueLabels.nodes.find(
-    (label) => !label.team || label.team.id === teamId
-  )?.id;
+  const label = (name: string) =>
+    found.issueLabels.nodes.find(
+      (node) => node.name === name && (!node.team || node.team.id === teamId)
+    )?.id;
+  const labelId = label(FIXY_LABEL);
   if (!(teamId && labelId)) {
     throw new Error(
       `Linear has no ${TEAM_KEY} team or no ${FIXY_LABEL} label for it`
     );
   }
+  const assigneeId = found.users.nodes[0]?.id;
+  const stateId = found.workflowStates.nodes[0]?.id;
+  const typeLabelId = label(TYPE_LABEL);
 
   const open = found.attachmentsForURL.nodes
     .map((node) => node.issue)
     .find((ticket) => ticket && !CLOSED_STATES.has(ticket.state.type));
   if (open) {
-    const addedLabel = !open.labels.nodes.some((label) => label.id === labelId);
+    const addedLabel = !open.labels.nodes.some((node) => node.id === labelId);
     if (addedLabel) {
       await addFixyLabel(linear, open.id, labelId);
     }
     return { addedLabel, identifier: open.identifier, reused: true };
   }
 
+  if (!(assigneeId && stateId && typeLabelId)) {
+    throw new Error(
+      `Linear has no ${SUPPORT_OWNER}, Todo state or ${TYPE_LABEL} label for ${TEAM_KEY}`
+    );
+  }
+
+  const fields: IssueFields = {
+    assigneeId,
+    labelIds: [typeLabelId],
+    priority: MEDIUM_PRIORITY,
+    projectId: GENERATED_PR_KINDS[kind].project,
+    stateId,
+  };
   const created = await linear<{
-    issueCreate: { issue: { id: string; identifier: string } | null };
+    issueCreate: {
+      issue: ({ id: string; identifier: string } & SavedFields) | null;
+    };
   }>(
-    "mutation($input:IssueCreateInput!){issueCreate(input:$input){issue{id identifier}}}",
-    { input: { description: ticketDescription(kind, url), teamId, title } }
+    `mutation($input:IssueCreateInput!){issueCreate(input:$input){issue{id identifier ${SAVED_FIELDS}}}}`,
+    {
+      input: {
+        ...fields,
+        description: ticketDescription(kind, url),
+        teamId,
+        title,
+      },
+    }
   );
   const { issue } = created.issueCreate;
   if (!issue) {
@@ -138,6 +216,21 @@ export const fileOrReuseTicket = async (
     }
   );
   await addFixyLabel(linear, issue.id, labelId);
+  // Read back as the guide asks: a field Linear dropped is written again, after
+  // the PR is attached so a failure here can't lead a retry to a second ticket.
+  const fix = fieldsToFix(fields, issue);
+  const missing =
+    fix &&
+    stillWrong(
+      fields,
+      fix,
+      await linear<FixResult>(FIX_FIELDS, { id: issue.id, input: fix })
+    );
+  if (missing) {
+    throw new Error(
+      `${issue.identifier} was saved without its ${fieldNames(missing)}; set them in Linear`
+    );
+  }
   return { addedLabel: true, identifier: issue.identifier, reused: false };
 };
 
