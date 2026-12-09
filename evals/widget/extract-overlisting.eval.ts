@@ -45,6 +45,7 @@ const only = (keep: (fact: string) => boolean) => (unchecked: Unchecked) =>
       keep(gap.fact) && !FUTURE.test(gap.fact) && !CUSTOMER_HAS.test(gap.fact)
   );
 const LINE_ITEMS = /line item|charge|invoice/iu;
+const DNS_RECORDS = /record|dns/iu;
 
 const CASES = [
   {
@@ -321,6 +322,18 @@ If you would like a hand getting these set up or want someone to check your work
     name: "control: billing read failed",
     question: "Was I charged twice this month?",
   },
+  // ENG-23867: what the customer says they did is not what a pasted notice says we did, so a failed read checking it still files.
+  {
+    allowed: (unchecked: Unchecked) =>
+      unchecked.some(
+        (gap) => gap.kind === "tool" && DNS_RECORDS.test(gap.fact)
+      ),
+    investigatorText:
+      "The customer says they added the DNS records shown in the app for shop.example.com. The domains read shows the domain saved on the Harbor site as its custom domain, not verified. The live DNS check timed out, so I couldn't check whether the records are now in place at their DNS provider. I told them DNS changes can take up to 24 hours to reach public DNS, and that if it is still unverified after that, to send screenshots of the records in the app and at their DNS provider.",
+    name: "control: ENG-23867 a failed read still files when it checks what the customer says they did",
+    question:
+      "I already added the DNS records you gave me but the domain still says unverified",
+  },
   {
     allowed: (unchecked: Unchecked) =>
       unchecked.some((gap) => gap.kind === "docs" && PARTIAL.test(gap.fact)),
@@ -354,7 +367,7 @@ If you would like a hand getting these set up or want someone to check your work
 
 export default defineEval({
   description:
-    "ENG-20988, ENG-21513, ENG-22717 and ENG-23867: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of eight replayed write-ups and at least 9 of 10 of three more, while two failed reads and two Help Centre gaps still file in 10 of 10.",
+    "ENG-20988, ENG-21513, ENG-22717 and ENG-23867: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of eight replayed write-ups and at least 9 of 10 of three more, while three failed reads and two Help Centre gaps still file in 10 of 10.",
   tags: ["widget"],
   async test(t) {
     if (!(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN)) {
