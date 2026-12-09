@@ -117,7 +117,9 @@ test("rewordings of the facts pass", () => {
     price: [
       "- Before a price is checked, price questions are answered from the Knowledge Base, or the AI SDR hands the thread to you.",
     ],
-    save: ["- Save unsaved brief changes first; the check buttons wait until you do."],
+    save: [
+      "- Save unsaved brief changes first; the check buttons wait until you do.",
+    ],
     workspace: [
       "- It doesn't replace workspace knowledge: the brief adds this campaign's facts on top of it.",
     ],
