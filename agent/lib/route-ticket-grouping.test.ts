@@ -38,7 +38,7 @@ const NEVER_JOINS = /never joins a master/u;
 const CLASSIFIED: Record<string, { id: string; name: string }[]> = {
   Bug: [{ id: "l-bug", name: "Bug" }],
   "Feature Request": [
-    { id: "l-fr", name: "Feature Request" },
+    { id: "l-fr", name: "Feature" },
     { id: "l-na", name: "Needs approval" },
   ],
   "Platform Limitation": [{ id: "l-cr", name: "Customer reported" }],
@@ -195,7 +195,7 @@ describe("route_ticket keeps a related report open", () => {
   it("still parents an Approved feature request under its match's open master, the engineering master being built", async () => {
     const fake = linear({
       ticketLabels: [
-        { id: "l-fr", name: "Feature Request" },
+        { id: "l-fr", name: "Feature" },
         { id: "l-ok", name: "Approved" },
       ],
     });
@@ -258,7 +258,7 @@ describe("route_ticket never closes an unapproved feature request (ENG-15932)", 
     await assert.rejects(
       routeTicket(
         {
-          addLabels: ["Feature Request"],
+          addLabels: ["Feature"],
           issue: "ENG-1",
           state: "Canceled",
         },
@@ -272,7 +272,7 @@ describe("route_ticket never closes an unapproved feature request (ENG-15932)", 
   it("lets a feature request a person already declined close", async () => {
     const fake = linear({
       ticketLabels: [
-        { id: "l-fr", name: "Feature Request" },
+        { id: "l-fr", name: "Feature" },
         { id: "l-declined", name: "Declined" },
       ],
     });
@@ -325,7 +325,7 @@ describe("a report left open leaves Triage (C6)", () => {
   it("moves an approved feature request closing Done beside a match with no open master to Backlog with James", async () => {
     const fake = linear({
       ticketLabels: [
-        { id: "l-fr", name: "Feature Request" },
+        { id: "l-fr", name: "Feature" },
         { id: "l-ok", name: "Approved" },
       ],
     });
@@ -365,7 +365,7 @@ describe("a declined request stays closed when it cannot join a master (R1)", ()
   it("keeps a Declined feature request Canceled, related to its lone match", async () => {
     const fake = linear({
       ticketLabels: [
-        { id: "l-fr", name: "Feature Request" },
+        { id: "l-fr", name: "Feature" },
         { id: "l-declined", name: "Declined" },
       ],
     });
@@ -510,7 +510,7 @@ describe("CodeRabbit review of #259, routes", () => {
 
 describe("CodeRabbit outside-diff review of #259", () => {
   const APPROVED_FR = [
-    { id: "l-fr", name: "Feature Request" },
+    { id: "l-fr", name: "Feature" },
     { id: "l-ok", name: "Approved" },
   ];
 
@@ -553,7 +553,7 @@ describe("CodeRabbit outside-diff review of #259", () => {
       routeTicket(
         {
           issue: "ENG-1",
-          removeLabels: ["Feature Request"],
+          removeLabels: ["Feature"],
           state: "Canceled",
         },
         { client: refused.fetchStub }
@@ -571,7 +571,7 @@ describe("CodeRabbit outside-diff review of #259", () => {
       {
         duplicateOf: "ENG-20",
         issue: "ENG-1",
-        removeLabels: ["Feature Request", "Needs approval"],
+        removeLabels: ["Feature", "Needs approval"],
         state: "Duplicate",
       },
       { bugDecided: true, client: bug.fetchStub }
@@ -592,7 +592,7 @@ describe("CodeRabbit outside-diff review of #259", () => {
         {
           duplicateOf: "ENG-20",
           issue: "ENG-1",
-          removeLabels: ["Feature Request", "Needs approval"],
+          removeLabels: ["Feature", "Needs approval"],
           state: "Duplicate",
         },
         { bugDecided: true, client: declined.fetchStub }

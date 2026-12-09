@@ -9,7 +9,6 @@ import {
   fixyHandoffCommentId,
   isFixyTriageIssue,
   isFixyTriageTeam,
-  laneLabel,
   mergeHandoffWork,
   parseFixyHandoff,
   renderFixyHandoff,
@@ -219,7 +218,7 @@ export interface HandToFixyResult {
   fixyNotified: boolean;
   issue: string;
   labelAdded: boolean;
-  /** Replay only: the labels a real handoff would add, in order. */
+  /** Replay only: the labels a real handoff would add. */
   labels?: string[];
   reason?: string;
   /** True when triage replay recorded the handoff instead of writing it. */
@@ -259,24 +258,19 @@ const sessionRefusal = (session: HandoffSession): string | null => {
 };
 
 /** Replay answers as a fresh handoff would, with no Linear call, so live Fixy never sees a label. */
-const replayedHandoff = (input: HandToFixyInput): HandToFixyResult => {
-  const { lanes } = mergeHandoffWork(null, input.lanes, input.stepsToReproduce);
-  return {
-    alreadyHandedOff: false,
-    commentId: null,
-    fixyNotified: true,
-    issue: input.issue,
-    labelAdded: true,
-    labels: [FIXY_LABEL, ...lanes.map(laneLabel)],
-    replayed: true,
-    reportedAt: input.reportedAt ?? null,
-    reportedAtSource: input.reportedAt
-      ? (input.reportedAtSource ?? null)
-      : null,
-    success: true,
-    warnings: [],
-  };
-};
+const replayedHandoff = (input: HandToFixyInput): HandToFixyResult => ({
+  alreadyHandedOff: false,
+  commentId: null,
+  fixyNotified: true,
+  issue: input.issue,
+  labelAdded: true,
+  labels: [FIXY_LABEL],
+  replayed: true,
+  reportedAt: input.reportedAt ?? null,
+  reportedAtSource: input.reportedAt ? (input.reportedAtSource ?? null) : null,
+  success: true,
+  warnings: [],
+});
 
 /** A refusal for this session, the replayed result in triage replay, or null to proceed. */
 const sessionOutcome = (
@@ -332,9 +326,11 @@ const writeHandoff = async (
 };
 
 /**
- * Writes the handoff comment, then the fixy label, which starts Fixy's run,
- * with a `lane:<name>` label for each lane. The comment goes first so Fixy finds it when the run starts, and
- * it is top-level: everything under the requester's thread comment reaches
+ * Writes the handoff comment, then the fixy label, which starts Fixy's run.
+ * `fixy` is the only label added: the lanes are Foreman's first guess, kept on
+ * the comment's Lanes line, and Fixy works out what the ticket needs from the
+ * ticket itself (ENG-23985). The comment goes first so Fixy finds it when the
+ * run starts, and it is top-level: everything under the requester's thread comment reaches
  * the requester.
  */
 export const handToFixy = async (
@@ -442,11 +438,8 @@ export const handToFixy = async (
   }
   await writeHandoff(linear, ticket.id, commentId, body, existing);
   const done = { ...times, commentId, fixyNotified: false, warnings };
-  const wanted = [FIXY_LABEL, ...work.lanes.map(laneLabel)].filter(
-    (name) => !present.has(name)
-  );
   const settled = { ...done, alreadyHandedOff, issue: ticket.identifier };
-  if (wanted.length === 0) {
+  if (alreadyHandedOff) {
     return { ...settled, labelAdded: false, success: true };
   }
   try {
@@ -454,44 +447,39 @@ export const handToFixy = async (
       issueLabels: {
         nodes: { id: string; name: string; team: { id: string } | null }[];
       };
-    }>(LABEL_QUERY, "FixyLabels", { names: wanted, teamId: ticket.team.id });
-    // The team's own label first; a workspace label serves every team.
-    const found = wanted.map((name) => {
-      const exact = labels.issueLabels.nodes.filter(
-        (label) => label.name === name
-      );
-      return (
-        exact.find((label) => label.team?.id === ticket.team.id) ??
-        exact.find((label) => !label.team)
-      );
+    }>(LABEL_QUERY, "FixyLabels", {
+      names: [FIXY_LABEL],
+      teamId: ticket.team.id,
     });
-    const missing = wanted.filter((_, index) => !found[index]);
-    if (missing.length > 0) {
-      // Nothing is added, so a lane label never lands without the trigger.
+    // The team's own label first; a workspace label serves every team.
+    const exact = labels.issueLabels.nodes.filter(
+      (label) => label.name === FIXY_LABEL
+    );
+    const found =
+      exact.find((label) => label.team?.id === ticket.team.id) ??
+      exact.find((label) => !label.team);
+    if (!found) {
       return refusal(
         ticket.identifier,
-        `Team ${ticket.team.key} has no label named ${missing.join(", ")}, so no label was added${alreadyHandedOff ? "" : " and Fixy was not started"}. The handoff comment is written; ask a person to create the label, then call this again.`,
+        `Team ${ticket.team.key} has no label named ${FIXY_LABEL}, so Fixy was not started. The handoff comment is written; ask a person to create the label, then call this again.`,
         settled
       );
     }
     const added = await linear<{ issueUpdate: { success: boolean } }>(
       LABELS_ADD,
       "FixyHandoffLabels",
-      {
-        id: ticket.id,
-        input: { addedLabelIds: found.map((label) => label?.id ?? "") },
-      }
+      { id: ticket.id, input: { addedLabelIds: [found.id] } }
     );
     if (!added.issueUpdate.success) {
       return refusal(
         ticket.identifier,
-        "Linear did not add the labels, so Fixy may not have started. The handoff comment is written; call this again.",
+        `Linear did not add the ${FIXY_LABEL} label, so Fixy may not have started. The handoff comment is written; call this again.`,
         settled
       );
     }
     return {
       ...settled,
-      fixyNotified: !alreadyHandedOff,
+      fixyNotified: true,
       labelAdded: true,
       success: true,
     };
@@ -499,7 +487,7 @@ export const handToFixy = async (
     signal?.throwIfAborted();
     return refusal(
       ticket.identifier,
-      "The handoff comment is written, but the labels could not be confirmed. Check the ticket before retrying. " +
+      `The handoff comment is written, but the ${FIXY_LABEL} label could not be confirmed. Check the ticket before retrying. ` +
         errorReason(error),
       settled
     );
@@ -560,10 +548,10 @@ export const handoffOutcome = (result: HandToFixyResult): string => {
 export default defineTool({
   approval: questionsOnlyPolicy,
   description:
-    "Hand this session's report ticket on a Fixy triage team to Fixy, which owns its status from then on. Writes one top-level '## Fixy handoff' comment with the workspace id, the original report time, what happened, what was expected, the lanes, the card (always none for now) and any steps to reproduce, then adds the fixy label, which starts Fixy's run, and a lane:<name> label for each lane. " +
+    "Hand this session's report ticket on a Fixy triage team to Fixy, which owns its status from then on. Writes one top-level '## Fixy handoff' comment with the workspace id, the original report time, what happened, what was expected, the lanes, the card (always none for now) and any steps to reproduce, then adds the fixy label, which starts Fixy's run. fixy is the only label it adds: the lanes are your first guess, recorded on the comment's Lanes line for Fixy to read, and Fixy works out what the ticket needs from the ticket itself. " +
     "Only for teams in FIXY_TRIAGE_TEAMS; anywhere else it refuses and the triage skill applies. " +
     "An eng handoff of a ticket the support widget filed is refused, writing nothing, until find_related_issues (both scopes) and, when they found anything, decide_prior_work ran for this issue, and while decide_prior_work names an open known issue that route_ticket has not tried to join; it is refused once the report joined one. An uncertain match passes with the candidate added to the notes. The report time comes from the ticket's 'Ask from' Slack link when there is one, else from reportedAt, else from the existing handoff, else from ticket creation. " +
-    "Calling it again updates the same comment and never adds a second one; it adds only lane labels the ticket lacks. alreadyHandedOff true means the fixy label was already on and fixyNotified false means no run was notified. success false with a reason names what to fix, including any label missing from Linear. It posts nothing to the requester.",
+    "Calling it again updates the same comment and never adds a second one; it adds the fixy label only when the ticket lacks it. alreadyHandedOff true means the fixy label was already on and fixyNotified false means no run was notified. success false with a reason names what to fix, including a fixy label missing from Linear. It posts nothing to the requester.",
   async execute(input, ctx) {
     const linear: LinearCall = async (query, queryName, variables) => {
       const { token } = await ctx.getToken(linearAuth);

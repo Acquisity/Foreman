@@ -74,11 +74,6 @@ const LABELS: LabelRow[] = [
   { id: "bug-workspace", name: "Bug", team: null },
   { id: "fixy-other", name: "fixy", team: { id: "team-eng" } },
   { id: "fixy-workspace", name: "fixy", team: null },
-  ...["billing", "unblock", "eng", "question"].map((lane) => ({
-    id: `lane-${lane}`,
-    name: `lane:${lane}`,
-    team: { id: TEAM_ID },
-  })),
 ];
 
 interface Ticket {
@@ -219,7 +214,7 @@ const fakeLinear = (
 };
 
 describe("hand_to_fixy", () => {
-  it("writes the handoff comment, then the fixy and lane labels, never Bug", async () => {
+  it("writes the handoff comment, then only the fixy label, never Bug or a lane", async () => {
     const linear = fakeLinear({
       attachments: [{ title: "Ask from Jo Rep", url: ASK_URL }],
     });
@@ -236,12 +231,12 @@ describe("hand_to_fixy", () => {
     assert.equal(create.id, COMMENT_ID);
     assert.equal(create.issueId, ISSUE_ID);
     assert.deepEqual(linear.calls[2]?.variables, {
-      names: ["fixy", "lane:eng"],
+      names: ["fixy"],
       teamId: TEAM_ID,
     });
     assert.deepEqual(linear.calls[3]?.variables, {
       id: ISSUE_ID,
-      input: { addedLabelIds: ["fixy-workspace", "lane-eng"] },
+      input: { addedLabelIds: ["fixy-workspace"] },
     });
     assert.deepEqual(result, {
       alreadyHandedOff: false,
@@ -261,7 +256,7 @@ describe("hand_to_fixy", () => {
     assert.ok(create.body.includes("\nLanes: eng\nCard: none\n"));
   });
 
-  it("hands a billing and question ask over with no steps and both lane labels", async () => {
+  it("hands a billing and question ask over with no steps, the lanes only on the comment", async () => {
     const linear = fakeLinear();
     const result = await handToFixy(
       { ...input, lanes: ["billing", "question"], stepsToReproduce: [] },
@@ -273,7 +268,7 @@ describe("hand_to_fixy", () => {
     assert.equal(result.fixyNotified, true);
     assert.deepEqual(
       linear.state.labels.map((label) => label.name),
-      ["fixy", "lane:billing", "lane:question"]
+      ["fixy"]
     );
     const stored = parseFixyHandoff(linear.state.comments[0]?.body ?? "");
     assert.deepEqual(stored?.lanes, ["billing", "question"]);
@@ -312,12 +307,9 @@ describe("hand_to_fixy", () => {
     );
   });
 
-  it("adds only missing lane labels on a ticket that already carries fixy", async () => {
+  it("adds no label on a ticket that already carries fixy, whatever its lanes", async () => {
     const linear = fakeLinear({
-      labels: [
-        { id: "fixy-workspace", name: "fixy" },
-        { id: "lane-billing", name: "lane:billing" },
-      ],
+      labels: [{ id: "fixy-workspace", name: "fixy" }],
     });
     const result = await handToFixy(
       { ...input, lanes: ["billing", "eng"] },
@@ -325,35 +317,35 @@ describe("hand_to_fixy", () => {
       linear.linear,
       ENV
     );
-    assert.deepEqual(linear.calls[2]?.variables.names, ["lane:eng"]);
+    assert.deepEqual(linear.names(), ["FixyHandoffIssue", "FixyHandoffCreate"]);
+    assert.deepEqual(
+      parseFixyHandoff(linear.state.comments[0]?.body ?? "")?.lanes,
+      ["billing", "eng"]
+    );
     assert.equal(result.success, true);
     assert.equal(result.alreadyHandedOff, true);
     assert.equal(result.fixyNotified, false);
     assert.equal(handoffOutcome(result), "updated");
   });
 
-  it("adds nothing when fixy or a lane label is missing, naming each one", async () => {
-    for (const [missing, names] of [
-      ["fixy", ["fixy"]],
-      ["lane:billing", ["lane:billing"]],
-    ] as const) {
-      const linear = fakeLinear(
-        {},
-        { teamLabels: LABELS.filter((label) => label.name !== missing) }
-      );
-      // biome-ignore lint/performance/noAwaitInLoops: one fake Linear per case, in order so a failure names its case.
-      const result = await handToFixy(
-        { ...input, lanes: ["eng", "billing"] },
-        root,
-        linear.linear,
-        ENV
-      );
-      assert.equal(result.success, false);
-      assert.equal(result.commentId, COMMENT_ID);
-      assert.ok(result.reason?.includes(`no label named ${names.join(", ")}`));
-      assert.ok(!linear.names().includes("FixyHandoffLabels"));
-      assert.deepEqual(linear.state.labels, []);
-    }
+  it("adds nothing and says Fixy was not started when the fixy label is missing", async () => {
+    const linear = fakeLinear(
+      {},
+      { teamLabels: LABELS.filter((label) => label.name !== "fixy") }
+    );
+    const result = await handToFixy(
+      { ...input, lanes: ["eng", "billing"] },
+      root,
+      linear.linear,
+      ENV
+    );
+    assert.equal(result.success, false);
+    assert.equal(result.commentId, COMMENT_ID);
+    assert.ok(
+      result.reason?.includes("no label named fixy, so Fixy was not started")
+    );
+    assert.ok(!linear.names().includes("FixyHandoffLabels"));
+    assert.deepEqual(linear.state.labels, []);
   });
 
   it("writes a first handoff on a ticket whose comments run past one page", async () => {
@@ -434,10 +426,7 @@ describe("hand_to_fixy", () => {
 
   it("writes a missing handoff with fixy already present without notifying Fixy", async () => {
     const linear = fakeLinear({
-      labels: [
-        { id: "fixy-workspace", name: "fixy" },
-        { id: "lane-eng", name: "lane:eng" },
-      ],
+      labels: [{ id: "fixy-workspace", name: "fixy" }],
     });
     const result = await handToFixy(input, root, linear.linear, ENV);
     assert.equal(result.success, true);
@@ -528,7 +517,7 @@ describe("hand_to_fixy", () => {
     assert.equal(result.replayed, true);
     assert.equal(result.labelAdded, true);
     assert.equal(result.fixyNotified, true);
-    assert.deepEqual(result.labels, ["fixy", "lane:billing", "lane:eng"]);
+    assert.deepEqual(result.labels, ["fixy"]);
     assert.equal(handoffOutcome(result), "replayed");
     const offTeam = await handToFixy(
       { ...input, issue: "ENG-1" },
@@ -561,7 +550,7 @@ describe("hand_to_fixy", () => {
     );
     await handToFixy(input, root, linear.linear, ENV);
     assert.deepEqual(linear.calls.at(-1)?.variables.input, {
-      addedLabelIds: ["fixy-san", "lane-eng"],
+      addedLabelIds: ["fixy-san"],
     });
   });
 
@@ -580,11 +569,11 @@ describe("hand_to_fixy", () => {
     assert.deepEqual(stored?.steps, input.stepsToReproduce);
     assert.deepEqual(
       linear.state.labels.map((label) => label.name),
-      ["fixy", "lane:eng", "lane:billing"]
+      ["fixy"]
     );
   });
 
-  it("adds the lane labels of every recorded lane when an earlier label write did not land", async () => {
+  it("adds fixy again when an earlier label write did not land", async () => {
     const linear = fakeLinear();
     await handToFixy(input, root, linear.linear, ENV);
     linear.state.labels.length = 0;
@@ -595,9 +584,10 @@ describe("hand_to_fixy", () => {
       ENV
     );
     assert.equal(result.success, true);
+    assert.equal(result.fixyNotified, true);
     assert.deepEqual(
       linear.state.labels.map((label) => label.name),
-      ["fixy", "lane:billing", "lane:eng"]
+      ["fixy"]
     );
   });
 
@@ -651,7 +641,7 @@ describe("hand_to_fixy", () => {
       "FixyHandoffUpdate",
     ]);
     assert.equal(linear.state.comments.length, 1);
-    assert.equal(linear.state.labels.length, 2);
+    assert.equal(linear.state.labels.length, 1);
     assert.equal(result.alreadyHandedOff, true);
     assert.equal(result.labelAdded, false);
     assert.equal(result.success, true);
@@ -824,12 +814,12 @@ describe("hand_to_fixy", () => {
     assert.deepEqual(empty.names(), ["FixyHandoffIssue"]);
   });
 
-  it("reports a team with none of the labels after writing the comment", async () => {
+  it("reports a team with no labels after writing the comment", async () => {
     const linear = fakeLinear({}, { teamLabels: [] });
     const result = await handToFixy(input, root, linear.linear, ENV);
     assert.equal(result.success, false);
     assert.equal(result.commentId, COMMENT_ID);
-    assert.ok(result.reason?.includes("no label named fixy, lane:eng"));
+    assert.ok(result.reason?.includes("no label named fixy,"));
     assert.deepEqual(linear.names(), [
       "FixyHandoffIssue",
       "FixyHandoffCreate",

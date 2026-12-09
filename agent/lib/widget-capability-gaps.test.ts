@@ -24,6 +24,8 @@ const KEY_LINE = /^- Gap key: orders: why a domain order/mu;
 const COUNT_THREE = /^\* Conversations: 3$/mu;
 const COUNT_TWO = /^- Conversations: 2$/mu;
 const COUNT_ONE = /^- Conversations: 1$/mu;
+const KIND_TOOL = /^- Kind: tool$/mu;
+const KIND_DOCS = /^- Kind: docs$/mu;
 
 const result = (toolName: string, output: unknown, isError = false) => ({
   isError,
@@ -277,7 +279,7 @@ const fileWith =
       linear.request as never
     );
 
-test("a new gap files one ticket, comments for the conversation, then adds its kind label last and never fixy", async () => {
+test("a new gap files one ticket with only its type label, then comments for the conversation, and never adds fixy", async () => {
   const linear = fakeLinear();
   assert.deepEqual(await fileWith(linear)("conv-1", "run-1"), {
     identifier: "ENG-1",
@@ -285,12 +287,7 @@ test("a new gap files one ticket, comments for the conversation, then adds its k
   });
   assert.deepEqual(
     linear.calls.map((call) => call.name),
-    [
-      "CapabilityGapFind",
-      "CapabilityGapCreate",
-      "WidgetTicketComment",
-      "CapabilityGapLabel",
-    ]
+    ["CapabilityGapFind", "CapabilityGapCreate", "WidgetTicketComment"]
   );
   const created = linear.calls[1] ?? assert.fail("no create call");
   const { description, ...create } = created.variables.input as Record<
@@ -316,10 +313,8 @@ test("a new gap files one ticket, comments for the conversation, then adds its k
   ]) {
     assert.ok(String(description).includes(section), section);
   }
-  assert.deepEqual(linear.issues[0]?.labels, [
-    "label-Improvement",
-    "label-Capability Gap",
-  ]);
+  assert.deepEqual(linear.issues[0]?.labels, ["label-Improvement"]);
+  assert.match(String(description), KIND_TOOL);
   assert.equal(
     linear.issues[0]?.comments[0]?.body,
     "Seen in support conversation conv-1 (Foreman run run-1). Reason: timeout."
@@ -336,6 +331,7 @@ test("a gap ticket filed before ENG-23747 gets the gap project when the next con
     labels: ["label-Capability Gap"],
   });
   await fileWith(linear)("conv-1", "run-1");
+  assert.deepEqual(linear.issues[0]?.labels, ["label-Capability Gap"]);
   assert.equal(
     linear.issues[0]?.project,
     "84ab288a-6a7b-4316-ab6f-f67809a40211"
@@ -380,7 +376,7 @@ test("a field Linear drops on a new gap ticket is written again", async () => {
   });
 });
 
-test("a repair Linear refuses reports the filing failed, and the ticket keeps its conversation and kind label", async () => {
+test("a repair Linear refuses reports the filing failed, and the ticket keeps its conversation", async () => {
   const linear = fakeLinear();
   linear.failing.add("CapabilityGapFields:refused");
   const create = linear.request;
@@ -413,11 +409,10 @@ test("a repair Linear refuses reports the filing failed, and the ticket keeps it
     reason: "ENG-1 was saved without its assignee.",
   });
   assert.equal(linear.issues[0]?.comments.length, 1);
-  assert.ok(linear.issues[0]?.labels.includes("label-Capability Gap"));
 });
 
 test("a gap whose owner, Todo state or type label Linear can't find files nothing", async () => {
-  const linear = fakeLinear(["Capability Gap", "Docs Gap"]);
+  const linear = fakeLinear([]);
   const filed = await fileWith(linear)("conv-1", "run-1");
   assert.equal(filed.outcome, "failed");
   assert.equal(linear.issues.length, 0);
@@ -443,7 +438,7 @@ test("a second conversation counts once on the open ticket; the same conversatio
   assert.match(linear.issues[0]?.description ?? "", COUNT_TWO);
 });
 
-test("a first comment that failed leaves the ticket without its kind label until a retry saves it", async () => {
+test("a first comment that failed is saved by a retry, counted once", async () => {
   const linear = fakeLinear();
   const file = fileWith(linear);
   linear.failing.add("WidgetTicketComment");
@@ -455,10 +450,7 @@ test("a first comment that failed leaves the ticket without its kind label until
   });
   assert.equal(linear.issues.length, 1);
   assert.equal(linear.issues[0]?.comments.length, 1);
-  assert.deepEqual(linear.issues[0]?.labels, [
-    "label-Improvement",
-    "label-Capability Gap",
-  ]);
+  assert.deepEqual(linear.issues[0]?.labels, ["label-Improvement"]);
 });
 
 test("the find reads closed tickets by closure time and never treats Duplicate as open", async () => {
@@ -479,7 +471,7 @@ test("the find reads closed tickets by closure time and never treats Duplicate a
   assert.doesNotMatch(find ?? "", UPDATED_AT);
 });
 
-test("an open ticket still takes the conversation when Linear returns no kind label", async () => {
+test("an open ticket still takes the conversation when Linear returns no labels", async () => {
   const linear = fakeLinear();
   await fileWith(linear)("conv-1", "run-1");
   const without = fakeLinear([]);
@@ -562,17 +554,15 @@ test("a conversation a closed ticket already judged writes nothing; a new conver
   assert.equal(linear.issues[1]?.comments.length, 1);
 });
 
-test("a docs gap needs the Docs Gap label, and a missing label files nothing", async () => {
-  const linear = fakeLinear(["Capability Gap"]);
+test("a docs gap files with no kind label, its Kind line marking it docs", async () => {
+  const linear = fakeLinear();
   const filed = await fileWith(linear, { ...gap, kind: "docs" })(
     "conv-1",
     "run-1"
   );
-  assert.equal(filed.outcome, "failed");
-  assert.deepEqual(
-    linear.calls.map((call) => call.name),
-    ["CapabilityGapFind"]
-  );
+  assert.equal(filed.outcome, "filed");
+  assert.deepEqual(linear.issues[0]?.labels, ["label-Improvement"]);
+  assert.match(linear.issues[0]?.description ?? "", KIND_DOCS);
 });
 
 test("a run files each gap key once, and a failure never throws", async () => {

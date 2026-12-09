@@ -7,7 +7,11 @@ import {
   type JevQuestion,
   probabilityOf,
 } from "./jev.js";
-import { SUPPORT_OWNER } from "./owner-map.js";
+import {
+  BUG_LABEL,
+  FEATURE_REQUEST_LABEL,
+  SUPPORT_OWNER,
+} from "./owner-map.js";
 import type { RegressionOutcome } from "./regression-record.js";
 import {
   type ChangeEvidence,
@@ -70,31 +74,6 @@ const PRIORITY = { high: 2, low: 4, medium: 3, urgent: 1 } as const;
 type Band = keyof typeof PRIORITY;
 const BANDS_HIGH_TO_LOW: Band[] = ["urgent", "high", "medium", "low"];
 
-const sourceQuestions: Record<string, JevQuestion> = {
-  source_customer: {
-    instructions: "Did a customer raise this report?",
-    type: "boolean",
-  },
-  source_intercom: {
-    instructions: "Did this report come from an Intercom conversation?",
-    type: "boolean",
-  },
-  source_internal: {
-    instructions:
-      "Did an internal person (AIA CS or another Acquisity employee) report this?",
-    type: "boolean",
-  },
-};
-
-const sourceLabels = (answers: Record<string, JevAnswer>): string[] =>
-  [
-    ["source_intercom", "intercom-sourced"],
-    ["source_customer", "Customer reported"],
-    ["source_internal", "Internal reported"],
-  ]
-    .filter(([key]) => probabilityOf(answers[key]) >= BARS.signal)
-    .map(([, label]) => label);
-
 // ---------------------------------------------------------------- ask kind
 
 export const BILLING_BUCKETS = {
@@ -108,25 +87,16 @@ export const BILLING_BUCKETS = {
 } as const;
 export type BillingBucket = keyof typeof BILLING_BUCKETS;
 
-const BUCKET_LABELS: Record<BillingBucket, string> = {
-  coupon_code: "Discount",
-  credits: "Credits",
-  overcharged: "Refund",
-  refund: "Refund",
-  stripe_credit: "Credits",
-};
-
 export interface AskKindDecision {
   bucket: BillingBucket | null;
   confidence: number;
   kind: "money" | "product" | "unclear";
   /** Jev's choice regardless of the bar. */
   leaning: "money" | "product";
-  sourceLabels: string[];
 }
 
 /**
- * Money or product, and the billing bucket and source labels in the same
+ * Money or product, and the billing bucket in the same
  * call, since both are needed on the branch that follows and cost nothing
  * extra to ask.
  */
@@ -152,7 +122,6 @@ export async function decideAskKind(
         instructions: "What is the predominant ask of this report?",
         type: "choice",
       },
-      ...sourceQuestions,
     },
     { report },
     opts
@@ -167,7 +136,6 @@ export async function decideAskKind(
     confidence: kind.confidence,
     kind: kind.confidence >= BARS.askKind ? leaning : "unclear",
     leaning,
-    sourceLabels: sourceLabels(answers),
   };
 }
 
@@ -248,7 +216,6 @@ export interface TriageInput extends ChangeEvidence {
   /** What check_regression concluded about the blamed code (ENG-16056). */
   regression?: RegressionOutcome;
   rootCauseLabels: string[];
-  sourceLabels: string[];
   ticketLabels?: string[];
   unavailableLanes?: string[];
 }
@@ -485,13 +452,15 @@ const resolvePriority = (
 export type DuplicateMatch = ReturnType<typeof findDuplicate>;
 
 const resolveLabels = (
-  input: TriageInput,
   classification: TriageClassification,
   answers: Answers
 ): string[] => {
-  const labels = [...input.sourceLabels];
-  if (classification === "Bug" || classification === "Feature Request") {
-    labels.push(classification);
+  const labels: string[] = [];
+  if (classification === "Bug") {
+    labels.push(BUG_LABEL);
+  }
+  if (classification === "Feature Request") {
+    labels.push(FEATURE_REQUEST_LABEL);
   }
   if (answers.root_cause_label) {
     const { choice, confidence } = choiceOf(answers.root_cause_label);
@@ -671,9 +640,7 @@ export function resolveTriage(
     project: projectSettled ? project.choice : null,
   });
   const state = PATH_STATE[ownership.path];
-  const labels = billed
-    ? [...new Set(input.sourceLabels)]
-    : resolveLabels(input, classification, answers);
+  const labels = billed ? [] : resolveLabels(classification, answers);
   const priority = resolvePriority(
     ownership.path,
     match?.candidate.priority,
@@ -890,13 +857,11 @@ export interface BillingInput {
   bucket: BillingBucket;
   evidence: string;
   fixy?: boolean;
-  sourceLabels: string[];
 }
 export interface BillingDecision extends Partial<typeof FIXY_BILLING_HANDOFF> {
   discretion: "justified" | "needs-human" | "not justified";
   notes: string[];
   route: {
-    addLabels: string[];
     assignee?: typeof SUPPORT_OWNER;
     priority: number;
     project: typeof SUPPORT_PROJECT;
@@ -967,9 +932,6 @@ export function resolveBilling(
     discretion,
     notes,
     route: {
-      addLabels: [
-        ...new Set([BUCKET_LABELS[input.bucket], ...input.sourceLabels]),
-      ],
       ...(!input.fixy && { assignee: SUPPORT_OWNER, state: "Todo" as const }),
       priority:
         probabilityOf(answers.active_blocker) >= BARS.signal

@@ -15,13 +15,13 @@ test("a widget case triaged as a Bug or Feature Request drops its provisional Im
     "Improvement",
   ]);
   assert.deepEqual(
-    ownershipRoute({ ...ownership, approval: "needed" }, ["Feature Request"])
+    ownershipRoute({ ...ownership, approval: "needed" }, ["Feature"])
       .removeLabels,
     ["Improvement"]
   );
   assert.deepEqual(
     ownershipRoute({ ...ownership, dropsFeature: true }, ["Bug"]).removeLabels,
-    ["Feature Request", "Needs approval", "Improvement"]
+    ["Feature", "Needs approval", "Improvement"]
   );
   assert.equal(
     "removeLabels" in ownershipRoute(ownership, ["Customer reported"]),

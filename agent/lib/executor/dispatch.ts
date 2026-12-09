@@ -53,7 +53,6 @@ export const FOREMAN_LINEAR_AGENT = "d5325c6f-fbc8-451e-9fed-358667e58ad3";
  * `route_ticket` then sets Todo, the area's project and owner; a feature
  * request waits in Backlog for Fixy's feature sweep (FEATURE_TICKET).
  */
-const CHORE_LABEL = "Chore";
 const MEDIUM = 3;
 const HIGH = 2;
 /** The Support project, where a widget case waits until triage routes it to its area's project. */
@@ -170,10 +169,7 @@ const widgetLinearTicketInput = z.union([
   }),
   z.strictObject({
     ...widgetTicketShape,
-    labels: z.tuple([
-      z.literal(REFUND_TICKET.labels[0]),
-      z.literal(CHORE_LABEL),
-    ]),
+    labels: z.tuple([z.literal(REFUND_TICKET.labels[0])]),
     project: z.literal(REFUND_TICKET.project),
   }),
   z.strictObject({
@@ -355,7 +351,7 @@ const KIND_FIELDS: Record<TicketKind | "bug", Record<string, unknown>> = {
   },
   refund: {
     ...TRIAGED,
-    labels: [...REFUND_TICKET.labels, CHORE_LABEL],
+    labels: [...REFUND_TICKET.labels],
     project: REFUND_TICKET.project,
   },
 };

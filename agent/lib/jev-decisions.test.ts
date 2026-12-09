@@ -44,7 +44,7 @@ test("a supported Bug with the full bar routes to the project and asks for revie
     matched: true,
   });
   assert.deepEqual(decision.route, {
-    addLabels: ["Customer reported", "Bug", "Area: AI SDR"],
+    addLabels: ["Bug", "Area: AI SDR"],
     assignee: "James Keeble",
     priority: 3,
     project: "AI SDR Core",
@@ -173,8 +173,7 @@ test("a platform limitation the customer wants lifted is a Low feature request",
   );
   assert.ok(decision.outcome === "route");
   assert.deepEqual(decision.route.addLabels, [
-    "Customer reported",
-    "Feature Request",
+    "Feature",
     "Provider limit",
     "Needs approval",
   ]);
@@ -207,7 +206,6 @@ const billingInput = (over: Partial<BillingInput> = {}): BillingInput => ({
   approvalQuote: "Aaron approved a refund of the May charge.",
   bucket: "refund",
   evidence: "Stripe ch_1 $49 on 2026-05-01 after cancel on 2026-04-28.",
-  sourceLabels: ["Internal reported"],
   ...over,
 });
 
@@ -230,7 +228,6 @@ test("a fully confirmed, approved refund is justified and routes to Support", ()
   const decision = resolveBilling(billingInput(), billingAnswers());
   assert.equal(decision.discretion, "justified");
   assert.deepEqual(decision.route, {
-    addLabels: ["Refund", "Internal reported"],
     assignee: "Aaron Fraga",
     priority: 2,
     project: "Support",
@@ -248,7 +245,6 @@ test("a Fixy ticket's billing route hands to Fixy with no state or assignee", ()
   assert.equal(decision.lane, "billing");
   assert.equal(decision.card, null);
   assert.deepEqual(decision.route, {
-    addLabels: ["Refund", "Internal reported"],
     priority: 2,
     project: "Support",
   });
@@ -288,7 +284,7 @@ test("a confident not-justified verdict stands and a non-blocker is Medium", () 
   );
   assert.equal(decision.discretion, "not justified");
   assert.equal(decision.route.priority, 3);
-  assert.deepEqual(decision.route.addLabels, ["Credits", "Internal reported"]);
+  assert.ok(!("addLabels" in decision.route));
 });
 
 const reply = (body: unknown, status = 200): Promise<Response> =>
@@ -346,9 +342,6 @@ const askKind = (kind: string, confidence: number) =>
             probabilities: { [kind]: confidence },
             type: "choice",
           },
-          source_customer: { probability: 0.1, type: "boolean" },
-          source_intercom: { probability: 0.1, type: "boolean" },
-          source_internal: { probability: 0.1, type: "boolean" },
         },
         model: "typesafe-ai/jev",
       }),
@@ -370,7 +363,6 @@ test("decideAskKind keeps Jev's leaning below the bar, with the bucket for a mon
     confidence: 0.9,
     kind: "money",
     leaning: "money",
-    sourceLabels: [],
   });
 });
 
@@ -908,7 +900,7 @@ test("an approved feature request that matches another stays open on the enginee
       duplicateCandidates: [
         { identifier: "ENG-9", priority: 3, summary: "same", title: "t" },
       ],
-      ticketLabels: ["Approved", "Feature Request"],
+      ticketLabels: ["Approved", "Feature"],
     }),
     bugAnswers({
       area: pick("ai_sdr"),
@@ -927,7 +919,7 @@ test("an approved feature request that matches another stays open on the enginee
 
 test("an approved feature request takes the engineering path so the hand-off can build it", () => {
   const decision = resolveTriage(
-    triageInput({ ticketLabels: ["Approved", "Feature Request"] }),
+    triageInput({ ticketLabels: ["Approved", "Feature"] }),
     bugAnswers({
       area: pick("ai_sdr"),
       classification: pick("feature_request"),
@@ -947,7 +939,7 @@ test("an approved feature request on a path that closes or delegates it keeps th
     const decision = resolveTriage(
       triageInput({
         changeMade: RECORDED_CHANGE,
-        ticketLabels: ["Approved", "Feature Request"],
+        ticketLabels: ["Approved", "Feature"],
       }),
       bugAnswers({
         area: pick("ai_sdr"),
@@ -972,7 +964,7 @@ test("an approved feature request on a path that closes or delegates it keeps th
 test("an approved feature request drops the label that held it for approval", () => {
   const approved = resolveTriage(
     triageInput({
-      ticketLabels: ["Approved", "Feature Request", "Needs approval"],
+      ticketLabels: ["Approved", "Feature", "Needs approval"],
     }),
     bugAnswers({
       area: pick("ai_sdr"),
@@ -1024,7 +1016,7 @@ test("an outcome that is not for a developer releases the one holding the ticket
 
 test("an approved feature request that Jev already put on the engineering path gets its owner and Area label", () => {
   const decision = resolveTriage(
-    triageInput({ ticketLabels: ["Approved", "Feature Request"] }),
+    triageInput({ ticketLabels: ["Approved", "Feature"] }),
     bugAnswers({
       area: pick("ai_sdr"),
       classification: pick("feature_request"),

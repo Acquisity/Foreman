@@ -33,7 +33,7 @@ test("completion accepts a Feature Request waiting in Backlog and refuses one cl
     labels: [
       "intercom-sourced",
       "Customer reported",
-      "Feature Request",
+      "Feature",
       "Needs approval",
     ],
     parentId: null,
@@ -70,7 +70,7 @@ test("completion accepts a Feature Request waiting in Backlog and refuses one cl
       assertTriageOutputs(
         {
           ...waiting,
-          labels: waiting.labels.filter((label) => label !== "Feature Request"),
+          labels: waiting.labels.filter((label) => label !== "Feature"),
         },
         content,
         comments
@@ -83,12 +83,7 @@ test("completion accepts an Approved Feature Request a person resolved Done, as 
   const resolved = {
     ...report,
     assignee: null,
-    labels: [
-      "intercom-sourced",
-      "Customer reported",
-      "Feature Request",
-      "Approved",
-    ],
+    labels: ["intercom-sourced", "Customer reported", "Feature", "Approved"],
     parentId: null,
     project: null,
     status: "Done",
@@ -130,12 +125,7 @@ test("completion accepts a declined Feature Request Canceled without Needs appro
   const declined = {
     ...report,
     assignee: null,
-    labels: [
-      "intercom-sourced",
-      "Customer reported",
-      "Feature Request",
-      "Declined",
-    ],
+    labels: ["intercom-sourced", "Customer reported", "Feature", "Declined"],
     parentId: null,
     project: null,
     status: "Canceled",
@@ -165,7 +155,7 @@ test("completion matches a closed Feature Request's state to the person's decisi
       labels: [
         "intercom-sourced",
         "Customer reported",
-        "Feature Request",
+        "Feature",
         "Area: AI SDR",
         ...decisions,
       ],

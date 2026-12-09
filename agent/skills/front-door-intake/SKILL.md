@@ -22,7 +22,7 @@ Fixy does the investigation. If you find yourself wanting one of these, hand the
 
 Read the full issue through the Linear connection: title, description, attachments, links, comments and labels. A ticket from the in-app support chat (its `Support chat` link) keeps the conversation, the recordings and the evidence in its `Support report` document, not the description: read that document too, and pass its conversation to `classify_ask` with the issue text and comments. Call `read_image` with each screenshot's `uploads.linear.app` url exactly as it appears.
 
-Call `classify_ask` once with the issue text and comments, and keep its `sourceLabels`. A money ask: load the billing-triage skill, which replaces this one. Otherwise continue here.
+Call `classify_ask` once with the issue text and comments. A money ask: load the billing-triage skill, which replaces this one. Otherwise continue here.
 
 When the ticket already has the `## Fixy handoff` comment, go to step 8. The `fixy` label alone does not mean a handoff was written. When `fixy` is present without that comment, continue here and write the handoff in step 6; note that Fixy may already have started. On a ticket carrying `fixy` or `fixy-sandbox`, with or without that comment, a reply in the requester's Slack thread goes to Fixy's run directly while Fixy is still working it: send no `reply_to_requester` for it. Fixy's part is over once the ticket is Done, Canceled other than Duplicate, or its state is To Code Review, In Code Review, To QA, In QA or Ready to Merge: then answer it as step 8 says.
 
@@ -55,7 +55,7 @@ It adds any uncertain candidate to the handoff notes itself.
 
 When it returns `known_issue` and that issue, or a parent above it, is open (not completed or canceled). An open report Fixy is already working counts, even with no master: the report joins it.
 
-1. Route the report as a duplicate with one `route_ticket` call: state `Duplicate`, `duplicateOf` and `inheritAssigneeFrom` set to the known issue, `assignee: "Aaron Fraga"` as the support fallback, and the `sourceLabels`. The tool inherits the known issue's assignee when eligible and otherwise uses that fallback. Do not add Bug to permit developer assignment.
+1. Route the report as a duplicate with one `route_ticket` call: state `Duplicate`, `duplicateOf` and `inheritAssigneeFrom` set to the known issue, `assignee: "Aaron Fraga"` as the support fallback. The tool inherits the known issue's assignee when eligible and otherwise uses that fallback. Do not add Bug to permit developer assignment.
 2. Only when it returns `grouping: "joined"`, tell the requester in one `reply_to_requester` message that their report joined a known issue the team is already working on. Fixy tells the customer when that issue is fixed.
 
 When `route_ticket` refuses only because optional labels are missing, retry once without precisely those missing labels, keeping the valid labels, assignee arguments and duplicate target. When `route_ticket` refuses for another reason, the retry fails, it returns `grouping: "needs-grouping"`, or the known issue and every parent above it are closed, hand the report to Fixy in step 6; `hand_to_fixy` names the candidate in the notes.
@@ -75,14 +75,14 @@ Call `hand_to_fixy` once with:
 
 - `issue`: this ticket.
 - `workspaceId`, or `workspaceUnknown` with a short reason.
-- `lanes`: every lane the ask carries, each once: `billing` for money, `unblock` for a stuck account, record or send a person must free by hand, `eng` for something the product does wrong (every real report from step 3 on), `question` for an answered how-to.
+- `lanes`: your first guess at every lane the ask carries, each once, written on the handoff comment for Fixy to read (Fixy works out what the ticket needs itself): `billing` for money, `unblock` for a stuck account, record or send a person must free by hand, `eng` for something the product does wrong (every real report from step 3 on), `question` for an answered how-to.
 - `whatHappened` and `expected`: one line each, in plain words.
 - `stepsToReproduce`: 1 to 10 short steps a person could follow, from the report and its screenshots. Needed when `lanes` includes `eng`.
 - No `card`: Fixy matches the playbook card from its own playbook.
 - `reportedAt` and `reportedAtSource` only when the ticket has no 'Ask from' Slack link and the report says when it was first raised. The tool takes the time from the Slack link itself.
 - `notes`: one line, only when there is something else Fixy needs. A candidate known issue from step 4 is added for you.
 
-The tool writes the handoff comment first and then adds the `fixy` label, which starts Fixy's run, and a `lane:` label for each lane. From then on Fixy owns the ticket's state and assignee. `success` false with a reason names what to fix; fix it and call again. When it names a label missing from Linear, a person must create it: end the session saying so in one line, without retrying. Calling again updates the same comment.
+The tool writes the handoff comment first and then adds the `fixy` label, which starts Fixy's run. `fixy` is the only label it adds; the lanes stay on the comment. From then on Fixy owns the ticket's state and assignee. `success` false with a reason names what to fix; fix it and call again. When it says the `fixy` label is missing from Linear, a person must create it: end the session saying so in one line, without retrying. Calling again updates the same comment.
 
 Post nothing to the requester on a plain hand-off: the received message they get is the acknowledgement.
 

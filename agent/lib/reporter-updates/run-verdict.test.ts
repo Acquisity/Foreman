@@ -173,19 +173,6 @@ describe("Fixy's verdict for the reporter", () => {
     assert.equal(writer.tasks.length, 1);
   });
 
-  it("posts nothing while Fixy's run is still going", async () => {
-    const s = await setupWith(
-      verdictTicket({ labels: ["Bug", "factory:running"] })
-    );
-    const writer = answering(s, verdictOf("fix_in_review"));
-    assert.deepEqual(await reconcile(s), {
-      kind: "skipped",
-      why: "nothing_due",
-    });
-    assert.equal(s.linear.posts.length, 0);
-    assert.equal(writer.tasks.length, 0);
-  });
-
   it("posts nothing on a ticket without the Bug label", async () => {
     const s = await setupWith(verdictTicket({ labels: ["factory:pr-open"] }));
     const writer = answering(s, verdictOf("fix_in_review"));

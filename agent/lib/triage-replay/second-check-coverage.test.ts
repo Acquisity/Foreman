@@ -42,7 +42,6 @@ const input = (duplicate: boolean): TriageInput => ({
   projects: [{ name: "CRM" }],
   regression: { kind: "none", line: "none" },
   rootCauseLabels: [],
-  sourceLabels: [],
 });
 
 const answers = (

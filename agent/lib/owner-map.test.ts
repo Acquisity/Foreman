@@ -48,7 +48,6 @@ const input = (over: Partial<TriageInput> = {}): TriageInput => ({
   projects: [{ name: "CRM" }],
   regression: { kind: "none", line: "none" },
   rootCauseLabels: [],
-  sourceLabels: ["Customer reported"],
   ...over,
 });
 
@@ -262,14 +261,14 @@ describe("who may be assigned to a developer", () => {
   it("gives an approved feature request an owner and a place on the board", () => {
     const decision = route(
       resolveTriage(
-        input({ ticketLabels: ["Approved", "Feature Request"] }),
+        input({ ticketLabels: ["Approved", "Feature"] }),
         featureRequest({ area: pick("ai_sdr") })
       )
     );
     assert.equal(decision.approval, "approved");
     assert.equal(decision.assignee, "James Keeble");
     assert.equal(decision.route.state, "Todo");
-    assert.ok(decision.route.addLabels.includes("Feature Request"));
+    assert.ok(decision.route.addLabels.includes("Feature"));
     assert.equal(decision.route.addLabels.includes("Needs approval"), false);
   });
 
@@ -352,7 +351,6 @@ describe("who may be assigned to a developer", () => {
         approvalQuote: "quote",
         bucket: "refund",
         evidence: "e",
-        sourceLabels: [],
       },
       Object.fromEntries(
         Object.entries(billingQuestions()).map(([key, question]) => [
@@ -392,8 +390,8 @@ describe("who may be assigned to a developer", () => {
 
   it("allows the label sets the route tool checks", () => {
     assert.equal(developerLabelsAllowed(["Bug"]), true);
-    assert.equal(developerLabelsAllowed(["feature request", "approved"]), true);
-    assert.equal(developerLabelsAllowed(["Feature Request"]), false);
+    assert.equal(developerLabelsAllowed(["feature", "approved"]), true);
+    assert.equal(developerLabelsAllowed(["Feature"]), false);
     assert.equal(developerLabelsAllowed(["Approved"]), false);
     assert.equal(developerLabelsAllowed([]), false);
   });
