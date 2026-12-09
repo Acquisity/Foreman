@@ -71,16 +71,17 @@ function refuseFeatureClose(
 
 /**
  * Whether this route is for a customer feature request: the session's
- * recorded decision says so, or, when no decision was recorded (Jev could
- * not answer, or the route is hand-written), the route itself adds the
- * Feature label. A Feature label already on the ticket never counts, so an
- * engineer's own Feature ticket routes freely (ENG-23988).
+ * recorded decision says so, or this session triaged the ticket but Jev could
+ * not decide (classification `null`) and the route itself adds the Feature
+ * label. A ticket this session never triaged (`undefined`), such as an
+ * engineer's own Feature ticket, is never held as a customer ask, whatever
+ * labels the route carries (ENG-23988).
  */
 export const routesFeatureRequest = (
   classification: string | null | undefined,
   input: Pick<RouteTicketInput, "addLabels">
 ): boolean =>
-  classification === null || classification === undefined
+  classification === null
     ? (input.addLabels ?? []).some(
         (name) =>
           name.trim().toLowerCase() === FEATURE_REQUEST_LABEL.toLowerCase()

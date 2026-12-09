@@ -68,14 +68,14 @@ test("retriage keeps a ticket an earlier triage recorded as a Feature Request op
   assert.equal(route.assignee, "James Keeble");
 });
 
-test("a route with no recorded decision is a feature request only when it adds Feature itself", () => {
-  assert.equal(
-    routesFeatureRequest(undefined, { addLabels: ["feature"] }),
-    true
-  );
-  assert.equal(routesFeatureRequest(null, { addLabels: ["Feature"] }), true);
+test("an undecided triage route is a feature request only when it adds Feature itself; an untriaged ticket never is", () => {
+  assert.equal(routesFeatureRequest(null, { addLabels: ["feature"] }), true);
   assert.equal(routesFeatureRequest(null, {}), false);
-  assert.equal(routesFeatureRequest(undefined, { addLabels: ["Bug"] }), false);
+  assert.equal(routesFeatureRequest(null, { addLabels: ["Bug"] }), false);
+  assert.equal(
+    routesFeatureRequest(undefined, { addLabels: ["Feature"] }),
+    false
+  );
   assert.equal(routesFeatureRequest("Bug", { addLabels: ["Feature"] }), false);
   assert.equal(routesFeatureRequest("Feature Request", {}), true);
 });
