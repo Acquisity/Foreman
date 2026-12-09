@@ -54,7 +54,7 @@ test("three how-to tickets triage closed on one topic leave one Docs gap counted
     "The Help Centre doesn't explain how to change the booking link in emails, for campaigns"
   );
   assert.equal(create.parentId, undefined);
-  assert.deepEqual(issue?.labels, ["label-Improvement", "label-Docs Gap"]);
+  assert.deepEqual(issue?.labels, ["label-Improvement"]);
   assert.match(issue?.description ?? "", COUNT_THREE);
   assert.match(issue?.description ?? "", FOUND_BY_TRIAGE);
   assert.doesNotMatch(issue?.description ?? "", RERUNS_CONVERSATIONS);

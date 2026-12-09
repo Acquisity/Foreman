@@ -780,7 +780,7 @@ test("the Intercom source files its report before the shared decision", () => {
     "Never create a placeholder issue and never ask for a Linear identifier",
     "A money ask goes to billing-triage's Intercom source",
     "written by the `linear-issue` skill (a title in the customer's words with no customer identifiers",
-    '`labels: ["intercom-sourced", "Customer reported"]`',
+    '`labels: ["Bug"]`, or for a `Feature Request` `labels: ["Feature"]` and the line `Fixy kind: feature-request`',
     '`links: [{ url: <canonical conversation URL>, title: "Intercom conversation" }]`',
     "Then run Stages 5 to 7 on it",
     "Otherwise do not manufacture engineering work",
@@ -1041,16 +1041,12 @@ test("ENG-13397-shaped wrong-channel money ask is handled in place", () => {
       'Only on tickets Fixy does not own, route financial tickets to Support/Financial in one `route_ticket` call: `project: "Support"`'
     )
   );
-  assert.ok(financialRouting.includes("money-kind labels as `addLabels`"));
-  for (const label of [
-    "`Refund`",
-    "`Credits`",
-    "`Discount`",
-    "`intercom-sourced`",
-    "`Customer reported`",
-    "`Internal reported`",
-  ]) {
-    assert.ok(financialRouting.includes(label), label);
+  // The money-kind and source labels were deleted on 9 Dec 2026 (ENG-23985).
+  assert.ok(
+    financialRouting.includes("A money ask takes no bucket or source label")
+  );
+  for (const label of ["`Refund`", "`Customer reported`", "`addLabels`"]) {
+    assert.ok(!financialRouting.includes(label), label);
   }
   assert.ok(!financialRouting.includes("channel"));
 });

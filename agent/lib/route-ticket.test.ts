@@ -290,7 +290,7 @@ describe("routeTicket on a Fixy ticket", () => {
 });
 
 const FEATURE_LABELS = [
-  { id: "l-fr", name: "Feature Request" },
+  { id: "l-fr", name: "Feature" },
   { id: "l-ok", name: "Approved" },
   { id: "l-area", name: "Area: CRM Records" },
 ];
@@ -303,9 +303,9 @@ const A_DEVELOPER = /Ebubeker Rexha is a developer/u;
 const NOT_INHERITED =
   /not in the owner map, so the assignee was not inherited/u;
 const EBU_KEEPS_UNAPPROVED =
-  /ENG-1 is held by Ebubeker Rexha, a developer, and this label change would leave it labelled Feature Request, so nothing was written/u;
+  /ENG-1 is held by Ebubeker Rexha, a developer, and this label change would leave it labelled Feature, so nothing was written/u;
 const JAMES_KEEPS_UNAPPROVED =
-  /ENG-1 is held by James Keeble, a developer, and this label change would leave it labelled Feature Request, so nothing was written/u;
+  /ENG-1 is held by James Keeble, a developer, and this label change would leave it labelled Feature, so nothing was written/u;
 const EBU_KEEPS_UNLABELLED =
   /ENG-1 is held by Ebubeker Rexha, a developer, and this label change would leave it labelled Customer reported, so nothing was written/u;
 
@@ -346,7 +346,7 @@ describe("routeTicket owner map", () => {
   it("refuses a developer for a ticket that is neither a Bug nor an approved feature request", async () => {
     const kinds = [
       { labels: [], name: "unlabelled" },
-      { labels: [{ id: "l-fr", name: "Feature Request" }], name: "unapproved" },
+      { labels: [{ id: "l-fr", name: "Feature" }], name: "unapproved" },
       { labels: [{ id: "l-ok", name: "Approved" }], name: "approved only" },
     ];
     await Promise.all(
@@ -371,7 +371,7 @@ describe("routeTicket owner map", () => {
   it("counts the labels being added when it checks the gate", async () => {
     const linear = fakeLinear({
       teamLabels: FEATURE_LABELS,
-      ticketLabels: [{ id: "l-fr", name: "Feature Request" }],
+      ticketLabels: [{ id: "l-fr", name: "Feature" }],
     });
     await routeTicket(
       {
@@ -473,12 +473,12 @@ describe("routeTicket owner map", () => {
   it("applies the developer gate to an inherited owner, warning instead of failing", async () => {
     const cases = [
       { allowed: false, labels: [] as { id: string; name: string }[] },
-      { allowed: false, labels: [{ id: "l-fr", name: "Feature Request" }] },
+      { allowed: false, labels: [{ id: "l-fr", name: "Feature" }] },
       { allowed: true, labels: [{ id: "l-bug", name: "Bug" }] },
       {
         allowed: true,
         labels: [
-          { id: "l-fr", name: "Feature Request" },
+          { id: "l-fr", name: "Feature" },
           { id: "l-ok", name: "Approved" },
         ],
       },
@@ -545,14 +545,14 @@ describe("routeTicket owner map", () => {
   it("builds eligibility from the labels the ticket will have, not the ones it is losing", async () => {
     const cases: { name: string; removeLabels: string[] }[] = [
       { name: "Approved", removeLabels: ["Approved"] },
-      { name: "Feature Request", removeLabels: ["feature request"] },
+      { name: "Feature", removeLabels: ["feature"] },
     ];
     await Promise.all(
       cases.map(async (item) => {
         const linear = fakeLinear({
           teamLabels: FEATURE_LABELS,
           ticketLabels: [
-            { id: "l-fr", name: "Feature Request" },
+            { id: "l-fr", name: "Feature" },
             { id: "l-ok", name: "Approved" },
           ],
         });
@@ -573,7 +573,7 @@ describe("routeTicket owner map", () => {
     );
     const added = fakeLinear({
       teamLabels: FEATURE_LABELS,
-      ticketLabels: [{ id: "l-fr", name: "Feature Request" }],
+      ticketLabels: [{ id: "l-fr", name: "Feature" }],
     });
     await routeTicket(
       {
@@ -591,7 +591,7 @@ describe("routeTicket owner map", () => {
     const linear = fakeLinear({
       teamLabels: FEATURE_LABELS,
       ticketLabels: [
-        { id: "l-fr", name: "Feature Request" },
+        { id: "l-fr", name: "Feature" },
         { id: "l-ok", name: "Approved" },
       ],
     });
@@ -612,7 +612,7 @@ describe("routeTicket owner map", () => {
 
   it("lets James, and only James, hold a feature request that is waiting for approval", async () => {
     const waiting = [
-      { id: "l-fr", name: "Feature Request" },
+      { id: "l-fr", name: "Feature" },
       { id: "l-need", name: "Needs approval" },
     ];
     const james = fakeLinear({ ticketLabels: waiting });
@@ -630,7 +630,7 @@ describe("routeTicket owner map", () => {
       A_DEVELOPER
     );
     const bare = fakeLinear({
-      ticketLabels: [{ id: "l-fr", name: "Feature Request" }],
+      ticketLabels: [{ id: "l-fr", name: "Feature" }],
     });
     await assert.rejects(
       routeTicket(
@@ -647,7 +647,7 @@ describe("routeTicket owner map", () => {
       teamLabels: FEATURE_LABELS,
       ticketAssignee: ebu,
       ticketLabels: [
-        { id: "l-fr", name: "Feature Request" },
+        { id: "l-fr", name: "Feature" },
         { id: "l-ok", name: "Approved" },
       ],
     });
@@ -678,7 +678,7 @@ describe("routeTicket owner map", () => {
       teamLabels: FEATURE_LABELS,
       ticketAssignee: ebu,
       ticketLabels: [
-        { id: "l-fr", name: "Feature Request" },
+        { id: "l-fr", name: "Feature" },
         { id: "l-ok", name: "Approved" },
       ],
     });
@@ -697,7 +697,7 @@ describe("routeTicket owner map", () => {
       teamLabels: [...FEATURE_LABELS, { id: "l-need", name: "Needs approval" }],
       ticketAssignee: { id: "u-james", name: "James Keeble" },
       ticketLabels: [
-        { id: "l-fr", name: "Feature Request" },
+        { id: "l-fr", name: "Feature" },
         { id: "l-ok", name: "Approved" },
       ],
     });
@@ -716,7 +716,7 @@ describe("routeTicket owner map", () => {
     const dropped = fakeLinear({
       ticketAssignee: { id: "u-james", name: "James Keeble" },
       ticketLabels: [
-        { id: "l-fr", name: "Feature Request" },
+        { id: "l-fr", name: "Feature" },
         { id: "l-need", name: "Needs approval" },
       ],
     });

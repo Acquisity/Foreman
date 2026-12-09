@@ -47,7 +47,7 @@ import {
 
 interface RoutedIssue {
   issue: {
-    labels: { nodes: { id: string }[] };
+    labels: { nodes: { id: string; name: string }[] };
     project: { id: string } | null;
   } | null;
 }

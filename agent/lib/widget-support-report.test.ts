@@ -247,8 +247,8 @@ test("a linked Feature Request reads as a feature request with its title", async
     SupportChatTickets: {
       attachmentsForURL: {
         nodes: [
-          node("ENG-7", ["Feature Request"], "backlog"),
-          node("ENG-8", ["Feature Request", "Declined"], "canceled"),
+          node("ENG-7", ["Feature"], "backlog"),
+          node("ENG-8", ["Feature", "Declined"], "canceled"),
         ],
       },
     },
@@ -418,7 +418,7 @@ test("a feature report's quoted ask reads back as the customer wrote it, after L
       attachmentsForURL: {
         nodes: [
           linkNode("ENG-7", stored, "Support chat", {
-            labels: { nodes: [{ id: "fr", name: "Feature Request" }] },
+            labels: { nodes: [{ id: "fr", name: "Feature" }] },
             project: null,
           }),
         ],

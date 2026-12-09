@@ -30,9 +30,7 @@ const taken = () =>
  * A fake Linear holding one team, its labels, and the tickets and comments
  * written. A call named in `failing` throws once, after nothing was written.
  */
-export const fakeLinear = (
-  labels = ["Capability Gap", "Docs Gap", "Improvement"]
-) => {
+export const fakeLinear = (labels = ["Improvement"]) => {
   const calls: Call[] = [];
   const issues: FakeIssue[] = [];
   const failing = new Set<string>();
@@ -146,10 +144,6 @@ export const fakeLinear = (
         users: { nodes: [{ id: "user-aaron" }] },
         workflowStates: { nodes: [{ id: "state-todo" }] },
       }),
-      CapabilityGapLabel: () => {
-        issueOf(variables.id)?.labels.push(String(variables.label));
-        return { issueAddLabel: { success: true } };
-      },
       WidgetTicketComment: () => {
         const issue = issueOf(input?.issueId);
         const id = String(input?.id);

@@ -39,7 +39,7 @@ test("the engineering hand-off admits an approved feature request", () => {
     )
   );
   assert.ok(preconditions.includes("`Engineering Todo` path"));
-  assert.ok(preconditions.includes("`Feature Request` type label"));
+  assert.ok(preconditions.includes("`Feature` type label"));
 });
 
 test("the engineering hand-off stops when the master's owner is outside the roster", () => {
@@ -67,22 +67,20 @@ test("a new engineering master carries the Area label and the read-back checks i
   assert.ok(readBack.includes("including the `Area:` label"));
 });
 
-test("a master built for an approved feature request carries Feature Request and Approved", () => {
+test("a master built for an approved feature request carries Feature and Approved", () => {
   const create = extractInstruction(
     handoffSkill,
     "## Create one master",
     "## Read back before finishing"
   );
-  assert.ok(create.includes("`Feature Request` and `Approved` together"));
+  assert.ok(create.includes("`Feature` and `Approved` together"));
   const reuse = extractInstruction(
     handoffSkill,
     "## Reuse an existing master",
     "## Create one master"
   );
   assert.ok(
-    reuse.includes(
-      "`Feature Request` and `Approved` for an approved feature request"
-    )
+    reuse.includes("`Feature` and `Approved` for an approved feature request")
   );
   assert.ok(
     reuse.includes("`fast-lane` only when the approved route is `HOTLANE`")

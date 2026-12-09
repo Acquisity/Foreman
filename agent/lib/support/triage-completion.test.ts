@@ -734,7 +734,7 @@ test("a report whose recorded path is Engineering Todo needs its master whatever
     labels: [
       "intercom-sourced",
       "Customer reported",
-      "Feature Request",
+      "Feature",
       "Approved",
       "Area: AI SDR",
     ],
@@ -759,7 +759,7 @@ test("a report whose recorded path is Engineering Todo needs its master whatever
   );
   for (const labels of [
     ["intercom-sourced", "Customer reported", "Area: AI SDR"],
-    ["intercom-sourced", "Customer reported", "Feature Request"],
+    ["intercom-sourced", "Customer reported", "Feature"],
   ]) {
     assert.throws(
       () =>
@@ -804,7 +804,7 @@ test("completion accepts James as the owner of a request waiting in Backlog for 
     labels: [
       "intercom-sourced",
       "Customer reported",
-      "Feature Request",
+      "Feature",
       "Needs approval",
     ],
     parentId: null,
@@ -841,7 +841,7 @@ test("completion refuses anyone but James as the owner of a request waiting in B
     labels: [
       "intercom-sourced",
       "Customer reported",
-      "Feature Request",
+      "Feature",
       "Needs approval",
     ],
     parentId: null,

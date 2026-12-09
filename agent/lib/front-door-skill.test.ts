@@ -97,12 +97,14 @@ test("money asks go to billing, and errors are real reports for Fixy", () => {
   assert.ok(!howTo.includes("Canceled"));
 });
 
-test("the handoff carries lanes and the fixy label, never Bug or a card", () => {
+test("the handoff carries lanes on the comment and only the fixy label, never Bug or a card", () => {
   const handoff = section("6. Hand the report to Fixy");
   for (const lane of ["`billing`", "`unblock`", "`eng`", "`question`"]) {
     assert.ok(handoff.includes(lane), lane);
   }
   assert.ok(handoff.includes("adds the `fixy` label"));
+  assert.ok(handoff.includes("`fixy` is the only label it adds"));
+  assert.ok(!handoff.includes("`lane:`"));
   assert.ok(handoff.includes("No `card`"));
   assert.ok(!handoff.includes("Bug"));
   assert.ok(!skill.includes("Bug` label"));

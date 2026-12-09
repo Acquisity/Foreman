@@ -53,7 +53,6 @@ export const FOREMAN_LINEAR_AGENT = "d5325c6f-fbc8-451e-9fed-358667e58ad3";
  * `route_ticket` then sets Todo, the area's project and owner; a feature
  * request waits in Backlog for Fixy's feature sweep (FEATURE_TICKET).
  */
-const CHORE_LABEL = "Chore";
 const MEDIUM = 3;
 const HIGH = 2;
 /** The Support project, where a widget case waits until triage routes it to its area's project. */
@@ -73,6 +72,8 @@ export const WIDGET_TICKET_OWNER = {
  * that ticket (ENG-23749). It is not delegated, so Foreman's triage never
  * routes it, and it is James's, as the feature requests triage routes are.
  */
+/** The line Fixy's feature sweep finds a customer feature ask by, since no label marks one (ENG-23985). */
+export const FIXY_FEATURE_REQUEST_LINE = "Fixy kind: feature-request";
 const FEATURE_TICKET = {
   assignee: FALLBACK_OWNER,
   labels: [FEATURE_REQUEST_LABEL],
@@ -170,10 +171,7 @@ const widgetLinearTicketInput = z.union([
   }),
   z.strictObject({
     ...widgetTicketShape,
-    labels: z.tuple([
-      z.literal(REFUND_TICKET.labels[0]),
-      z.literal(CHORE_LABEL),
-    ]),
+    labels: z.tuple([z.literal(REFUND_TICKET.labels[0])]),
     project: z.literal(REFUND_TICKET.project),
   }),
   z.strictObject({
@@ -355,7 +353,7 @@ const KIND_FIELDS: Record<TicketKind | "bug", Record<string, unknown>> = {
   },
   refund: {
     ...TRIAGED,
-    labels: [...REFUND_TICKET.labels, CHORE_LABEL],
+    labels: [...REFUND_TICKET.labels],
     project: REFUND_TICKET.project,
   },
 };
@@ -374,7 +372,11 @@ export async function createWidgetTicket(
     LINEAR_TICKET_PATH,
     {
       ...KIND_FIELDS[input.kind],
-      description: `${input.body}\n\n${SUPPORT_REPORT_POINTER}`,
+      description: [
+        input.body,
+        ...(input.kind === "feature" ? [FIXY_FEATURE_REQUEST_LINE] : []),
+        SUPPORT_REPORT_POINTER,
+      ].join("\n\n"),
       links: [
         {
           title: SUPPORT_CHAT_TITLE,

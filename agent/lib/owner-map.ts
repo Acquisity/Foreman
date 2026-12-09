@@ -4,7 +4,8 @@ export const FALLBACK_OWNER = "James Keeble";
 export const BUG_LABEL = "Bug";
 /** The guide's type label for a widget case until triage proves Bug or Feature Request (ENG-23747). */
 export const IMPROVEMENT_LABEL = "Improvement";
-export const FEATURE_REQUEST_LABEL = "Feature Request";
+/** A customer feature ask; the `Feature Request` label was folded into `Feature` on 9 Dec 2026 (ENG-23985). */
+export const FEATURE_REQUEST_LABEL = "Feature";
 export const APPROVED_LABEL = "Approved";
 export const NEEDS_APPROVAL_LABEL = "Needs approval";
 /** A person turned the feature request down; only a person or the approval flow writes it. */

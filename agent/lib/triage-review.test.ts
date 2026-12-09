@@ -383,7 +383,7 @@ test("the billing gate returns a disposition and the owner map builds the billin
   });
   assert.equal(decision.assignee, SUPPORT_OWNER);
   assert.deepEqual(decision.route, {
-    ...ownershipRoute(ownership, input.sourceLabels),
+    ...ownershipRoute(ownership, []),
     priority: decision.route.priority,
     project: "Support",
     state: "Todo",

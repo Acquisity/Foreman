@@ -63,7 +63,7 @@ const isSupportFollowUp = (
   Boolean(handlingPath?.startsWith("Support/"));
 
 const isWaitingForApproval = (issue: z.infer<typeof issueSchema>): boolean =>
-  issue.labels.includes("Feature Request") &&
+  issue.labels.includes(FEATURE_REQUEST_LABEL) &&
   issue.labels.includes(NEEDS_APPROVAL_LABEL) &&
   !issue.labels.includes("Approved");
 
@@ -126,7 +126,7 @@ const closedUnseen = (
   handlingPath: string | undefined
 ): boolean => {
   if (
-    classification !== FEATURE_REQUEST_LABEL ||
+    classification !== "Feature Request" ||
     !CLOSED_STATES.includes(issue.status)
   ) {
     return false;
@@ -167,7 +167,7 @@ const missesTypeLabels = (
     return !issue.labels.includes("Bug");
   }
   if (
-    classification === FEATURE_REQUEST_LABEL &&
+    classification === "Feature Request" &&
     !issue.labels.includes(FEATURE_REQUEST_LABEL)
   ) {
     return true;
@@ -176,7 +176,7 @@ const missesTypeLabels = (
     return false;
   }
   if (
-    issue.labels.includes("Feature Request") &&
+    issue.labels.includes(FEATURE_REQUEST_LABEL) &&
     !issue.labels.includes("Approved") &&
     !issue.labels.includes(NEEDS_APPROVAL_LABEL)
   ) {
@@ -184,7 +184,7 @@ const missesTypeLabels = (
   }
   return (
     handlingPath === ENGINEERING_PATH &&
-    !["Feature Request", "Approved"].every((label) =>
+    ![FEATURE_REQUEST_LABEL, "Approved"].every((label) =>
       issue.labels.includes(label)
     )
   );
@@ -229,12 +229,9 @@ export function assertTriageOutputs(
     return;
   }
   if (
-    ![
-      "Bug",
-      FEATURE_REQUEST_LABEL,
-      "User Error",
-      "Platform Limitation",
-    ].includes(classification ?? "")
+    !["Bug", "Feature Request", "User Error", "Platform Limitation"].includes(
+      classification ?? ""
+    )
   ) {
     throw new SupportRefusal(
       "Record the settled classification or the documented unproven/urgent-human branch."
@@ -261,9 +258,6 @@ export function assertTriageOutputs(
     issue.priority.value > 4 ||
     !issue.status.trim() ||
     issue.status === "Triage" ||
-    !["intercom-sourced", "Customer reported"].every((label) =>
-      issue.labels.includes(label)
-    ) ||
     missesTypeLabels(issue, classification, handlingPath) ||
     needsMaster(
       issue,
@@ -309,9 +303,7 @@ export async function requireCompletedSupportTriage(
     issue.assignee === SUPPORT_OWNER &&
     issue.status === "Todo" &&
     Array.isArray(issue.labels) &&
-    !issue.labels.includes("Bug") &&
-    issue.labels.includes("intercom-sourced") &&
-    issue.labels.includes("Customer reported")
+    !issue.labels.includes("Bug")
   ) {
     return;
   }

@@ -258,15 +258,11 @@ export default defineTool({
       .array(text(120))
       .max(40)
       .describe("The team's Root Cause label names, read from Linear now."),
-    sourceLabels: z
-      .array(text(120))
-      .max(3)
-      .describe("The sourceLabels classify_ask returned."),
     ticketLabels: z
       .array(text(120))
       .max(60)
       .describe(
-        "Every label already on the ticket, read from Linear now (an empty list when it has none), not the sourceLabels; the Approved label releases a feature request to a developer."
+        "Every label already on the ticket, read from Linear now (an empty list when it has none); the Approved label releases a feature request to a developer."
       ),
     unavailableLanes: z
       .array(text(200))

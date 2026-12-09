@@ -769,7 +769,7 @@ describe("readOriginal", () => {
       comments: { nodes: comments },
       description: null,
       identifier: "ENG-9",
-      labels: { nodes: [{ name: "Feature Request" }] },
+      labels: { nodes: [{ name: "Feature" }] },
       parent: null,
       state: { name: "Done", type: "completed" },
       title: "Email from the dialler",
@@ -798,7 +798,7 @@ describe("readOriginal", () => {
       },
       {
         closingComments: [],
-        labels: ["Feature Request"],
+        labels: ["Feature"],
         pullUrls: [PR],
         stateType: "completed",
         title: "Email from the dialler",
