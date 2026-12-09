@@ -1,4 +1,5 @@
 import type { GuideLimits } from "./widget-guide-cache.js";
+import { RECORD_SUMMARY_CORRECTIONS } from "./widget-guide-record-summary-corrections.js";
 import { REVIEW_CORRECTIONS } from "./widget-guide-review-corrections.js";
 import { HELP_CENTRE_SLIP_CORRECTIONS } from "./widget-guide-slip-corrections.js";
 
@@ -972,4 +973,5 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   },
   ...HELP_CENTRE_SLIP_CORRECTIONS,
   ...REVIEW_CORRECTIONS,
+  ...RECORD_SUMMARY_CORRECTIONS,
 ];
