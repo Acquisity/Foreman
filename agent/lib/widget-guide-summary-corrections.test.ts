@@ -127,3 +127,23 @@ test("each corrected article tells the model the rule it misread", () => {
   assert.match(correctionNotes(SEQUENCES)[0], ON_ITS_OWN);
   assert.match(correctionNotes(SEVERAL)[0], OWNERS_AND_ADMINS);
 });
+
+// Wrong lines are Foreman#384's (ENG-21427) and main's at 37e81f4e: the
+// model's own question, and an FAQ title glued to its answer.
+test("a summary line that asks a question is dropped", () => {
+  const BLOCKLIST = "cold-email-agent/settings/cold-email-blocklist";
+  const GHL = "crm/faq/does-acquisity-integrate-with-gohighlevel-ghl-crm";
+  const wrong = [
+    `- Only owners and admins can add and use the Cold Email Blocklist? Removal and entries carry no role limit, so none is claimed here. {${BLOCKLIST}}`,
+    `- Does Acquisity integrate with GoHighLevel (GHL) CRM?: there is no live two-way sync with GHL. {${GHL}}`,
+  ];
+  const right = [
+    `- There is no live two-way sync with GHL, Salesforce, HubSpot or Pipedrive. {${GHL}}`,
+    `- Onboarding asks "What do you sell?" and accepts "I don't know yet". {onboarding}`,
+    `- The FAQ "Can I pause billing without deleting my workspace?" says no. {${GHL}}`,
+  ];
+  assert.deepEqual(refuseSummaryLines({ cannot: wrong, who: right }), {
+    kept: { cannot: [], who: right },
+    refused: wrong,
+  });
+});

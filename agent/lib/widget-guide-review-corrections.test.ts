@@ -230,3 +230,29 @@ test("a can't line alone doesn't stand in for who can request a phone line", () 
   );
   assert.deepEqual(summaryOutcome(full, [PHONE]).missing, []);
 });
+
+// ENG-21427: Foreman#384 dropped the activation fallback from the whole guide.
+// The wrong section is #384's; the right one is main's at 37e81f4e.
+test("the onboarding section keeps the activation fallback", () => {
+  const missing = (text: string) =>
+    failedChecks(ONBOARDING, section(ONBOARDING, text)).filter(
+      (c) => c.kind === "missing"
+    );
+  assert.notDeepEqual(
+    missing('- "Exit onboarding" deletes answers. Payment is safe.'),
+    []
+  );
+  assert.deepEqual(
+    missing(
+      '- "Exit onboarding" deletes answers. If activation fails, press its button again, else support chat.'
+    ),
+    []
+  );
+  assert.deepEqual(
+    failedChecks(
+      ONBOARDING,
+      splitGuideSections(PRODUCT_GUIDE).get(ONBOARDING) ?? ""
+    ).filter((c) => c.kind === "missing"),
+    []
+  );
+});
