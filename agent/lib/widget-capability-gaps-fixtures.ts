@@ -151,15 +151,20 @@ export const fakeLinear = (labels = ["Improvement"]) => {
         workflowStates: { nodes: [{ id: "state-todo" }] },
       }),
       CapabilityGapLink: () => {
-        const issue = issueOf(variables.issueId);
-        const url = String(variables.url);
+        const link = variables.input as {
+          issueId: string;
+          title: string;
+          url: string;
+        };
+        const issue = issueOf(link.issueId);
+        const url = String(link.url);
         if (issue) {
           issue.links = [
             ...(issue.links ?? []).filter((link) => link.url !== url),
-            { title: String(variables.title), url },
+            { title: String(link.title), url },
           ];
         }
-        return { attachmentLinkURL: { success: true } };
+        return { attachmentCreate: { success: true } };
       },
       WidgetTicketComment: () => {
         const issue = issueOf(input?.issueId);

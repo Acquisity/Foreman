@@ -614,8 +614,10 @@ const COUNT = `mutation CapabilityGapCount($id: String!, $description: String!) 
 const UPDATE_COMMENT = `mutation CapabilityGapDetails($id: String!, $body: String!) {
   commentUpdate(id: $id, input: { body: $body }) { success }
 }`;
-const LINK = `mutation CapabilityGapLink($issueId: String!, $url: String!, $title: String!) {
-  attachmentLinkURL(issueId: $issueId, url: $url, title: $title) { success }
+// attachmentCreate, because Linear refuses attachmentLinkURL for a URL the
+// issue already has, and updates the existing attachment on attachmentCreate.
+const LINK = `mutation CapabilityGapLink($input: AttachmentCreateInput!) {
+  attachmentCreate(input: $input) { success }
 }`;
 const FILL = `mutation CapabilityGapFill($id: String!, $input: IssueUpdateInput!) {
   issueUpdate(id: $id, input: $input) { success }
@@ -807,14 +809,16 @@ export async function fileCapabilityGap(
       signal,
       request
     );
-  // Last, so a refused link leaves the count and project written; Linear
-  // keeps one link per URL, so every call repeats it and a retry repairs it.
+  // Last, so a refused link leaves the count and project written; every call
+  // repeats it, so a retry repairs it.
   const link = async (issueId: string) => {
     if (!("ticket" in seen)) {
       await write("CapabilityGapLink", LINK, {
-        issueId,
-        title: GAP_CHAT_TITLE,
-        url: gapChatUrl(seen.conversationId),
+        input: {
+          issueId,
+          title: GAP_CHAT_TITLE,
+          url: gapChatUrl(seen.conversationId),
+        },
       });
     }
   };
