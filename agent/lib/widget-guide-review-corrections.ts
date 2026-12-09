@@ -65,8 +65,9 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    note: 'Name the screens "Get started" and "Ready". Onboarding does not create a cold email campaign, CRM contacts or client workspace data; but connecting email with email access shows your last 90 days of emails with people already in your CRM on their records. Never say it creates no CRM data.',
+    note: 'Name the screens "Get started" and "Ready". Keep: if activation fails, use the same activation button again, then ask in the support chat. Onboarding does not create a cold email campaign, CRM contacts or client workspace data; but connecting email with email access shows your last 90 days of emails with people already in your CRM on their records. Never say it creates no CRM data.',
     reject: [/\b(?:no|not?|doesn['’]t|does not|never)\b[^.;\n]*\bCRM data\b/iu],
+    require: [/\b(?:activation|button)\b[^\n]*\bagain\b[^\n]*\bsupport\b/iu],
     slugs: ["onboarding"],
   },
   {

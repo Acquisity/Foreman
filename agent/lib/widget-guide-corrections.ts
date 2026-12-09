@@ -131,8 +131,16 @@ export const refusedSections = (
 const CITES_THE_GUIDE =
   /\bthe guide(?:['’]s\b|\s+(?:says|states|advises|recommends|suggests|notes|does(?:n['’]t| not) (?:say|state|name|list|mention|specify)|gives no|mentions no)\b)/iu;
 
+/**
+ * A summary line that asks a question: the model's own deliberation ("...the
+ * Blocklist? The guide states...", Foreman#384) or an FAQ title glued to its
+ * answer (ENG-21427). A "?" closing a quoted label or title is kept.
+ */
+const ASKS_A_QUESTION = /\?(?!["'”’)])/u;
+
 const lineRefused = (line: string) =>
   CITES_THE_GUIDE.test(line) ||
+  ASKS_A_QUESTION.test(line) ||
   [...line.matchAll(GUIDE_CITATION)].some((m) => {
     const c = bySlug.get(m[1].trim());
     return [...(c?.reject ?? []), ...(c?.rejectSummary ?? [])].some((pattern) =>
