@@ -17,6 +17,7 @@ import {
   reopenRefusal,
   supportChatsOf,
 } from "#lib/route-gates.js";
+import { routesFeatureRequest } from "#lib/route-grouping.js";
 import { routeTicket } from "#lib/route-ticket.js";
 import {
   criticRounds,
@@ -80,9 +81,9 @@ export default defineTool({
   description:
     "Apply final routing decisions to a Linear ticket in one write: state, priority, labels to add, project, assignee, parent, and duplicate relation, then read it back. " +
     "Labels are added to the ones already on the ticket, never replaced, and removeLabels takes named ones off; an unknown label name to add fails before any write and lists the valid names. " +
-    "Names are resolved for you: state by name within the ticket's team and project by name. The assignee must be a person in the owner map, given by name; any other name fails before any write. A developer takes a ticket only when it is labelled Bug, or Feature and Approved, counting the labels being added; the one exception is James holding a Feature-labelled request with Needs approval while he decides it; support owners are not gated. A label change that would leave the current developer holder outside that rule fails before any write unless it also names a new assignee or passes releaseDeveloper. " +
+    "Names are resolved for you: state by name within the ticket's team and project by name. The assignee must be a person in the owner map, given by name; any other name fails before any write. A developer takes a ticket only when it is labelled Bug or Feature, counting the labels being added, and never one this session's decide_triage classified as a Feature Request: that goes to James Keeble alone; support owners are not gated. A label change that would leave the current developer holder outside that rule fails before any write unless it also names a new assignee or passes releaseDeveloper. " +
     "For a duplicate pass duplicateOf and inheritAssigneeFrom with the same match; when it has an assignee it is inherited, otherwise assignee (the area owner) is used as the fallback. For a report that stays open beside a match (a feature request) pass relatedTo instead. " +
-    "A match's report is parented under its open master for you: the match when it is a master (its description has the master template's Regression seam section, or it already parents an issue), else the match's parent when that is one. A parent that differs fails before any write; a parent passed must be an open master the match is already under. A master past the master search's recency cutoff, or one already closed, is not eligible. Duplicate is set only when the report joins that master in the same call and the read-back shows it there. An unapproved Feature Request never joins a master: Fixy's feature sweep closes it as a duplicate of its feature's ticket. With no eligible master, for every classification, the report is not closed: it is related to the match, a closing state becomes Backlog held by Aaron Fraga (James Keeble for a feature request) instead of the match's owner, and grouping says needs-grouping; a Bug can still join a master made through engineering-handoff on a later call. Duplicate without duplicateOf needs parent set to an open master. A parent held outside the owner map fails before any write. A Feature Request closes only when the ticket already carries Declined (a person's decision) or Approved; a route that adds Declined itself fails before any write. " +
+    "A match's report is parented under its open master for you: the match when it is a master (its description has the master template's Regression seam section, or it already parents an issue), else the match's parent when that is one. A parent that differs fails before any write; a parent passed must be an open master the match is already under. A master past the master search's recency cutoff, or one already closed, is not eligible. Duplicate is set only when the report joins that master in the same call and the read-back shows it there. A ticket decide_triage classified as a Feature Request never joins a master: Fixy's feature sweep closes it as a duplicate of its feature's ticket. With no eligible master, for every classification, the report is not closed: it is related to the match, a closing state becomes Backlog held by Aaron Fraga instead of the match's owner, and grouping says needs-grouping; a Bug can still join a master made through engineering-handoff on a later call. Duplicate without duplicateOf needs parent set to an open master. A parent held outside the owner map fails before any write. A ticket decide_triage classified as a Feature Request never closes (Canceled, Done or Duplicate fails before any write): Fixy's feature sweep and #feature-requests decide it. What marks one is this session's recorded decision, or, when this session triaged the ticket but decide_triage could not decide, this call adding the Feature label; a ticket this session never triaged, such as an engineer's own Feature ticket, routes like any other whatever its labels. " +
     "The match's relation is written before the update, because Linear will not move a ticket to Duplicate without it; when the relation fails nothing is written. " +
     "links attach urls as resources on the ticket. Use the returned projectId for memory recording. " +
     "The fixy label is reserved: only hand_to_fixy adds it and only a person removes it. On a ticket carrying the fixy label, Fixy owns state and assignee: a call that sets either fails before any write. A Done or Canceled ticket from an Asks channel is never moved back to an open state; a move to another closed state still works. " +
@@ -157,10 +158,11 @@ export default defineTool({
         ? await masterWindow(ctx.session.auth)
         : { windowed: false };
       const ticket = await routeTicket(input, {
-        // A recorded Bug decision may clear a stale Feature label.
-        bugDecided:
-          triageDecisions.get()[input.issue]?.classification === "Bug",
         client: executorClient(ctx),
+        featureDecided: routesFeatureRequest(
+          triageDecisions.get()[input.issue]?.classification,
+          input
+        ),
         mastersCreatedAfter: masterCreatedAfter(
           mastersWindow.windowed,
           mastersWindow.now

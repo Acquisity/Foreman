@@ -289,25 +289,22 @@ describe("routeTicket on a Fixy ticket", () => {
   });
 });
 
+/** Labels ENG still has after the 9 Dec 2026 clean-up (ENG-23988). */
 const FEATURE_LABELS = [
   { id: "l-fr", name: "Feature" },
-  { id: "l-ok", name: "Approved" },
-  { id: "l-area", name: "Area: CRM Records" },
+  { id: "l-imp", name: "Improvement" },
 ];
 const NOT_IN_MAP = /"Pieter Venter" is not in the owner map/u;
 const OTHER_NOT_IN_MAP = /"Jil Patel" is not in the owner map/u;
 const MASTER_OUTSIDE_MAP =
   /ENG-9 is held by Pieter Venter, who is not in the owner map, so nothing was written/u;
-const JAMES_IS_A_DEVELOPER = /James Keeble is a developer/u;
 const A_DEVELOPER = /Ebubeker Rexha is a developer/u;
 const NOT_INHERITED =
   /not in the owner map, so the assignee was not inherited/u;
-const EBU_KEEPS_UNAPPROVED =
-  /ENG-1 is held by Ebubeker Rexha, a developer, and this label change would leave it labelled Feature, so nothing was written/u;
-const JAMES_KEEPS_UNAPPROVED =
-  /ENG-1 is held by James Keeble, a developer, and this label change would leave it labelled Feature, so nothing was written/u;
 const EBU_KEEPS_UNLABELLED =
-  /ENG-1 is held by Ebubeker Rexha, a developer, and this label change would leave it labelled Customer reported, so nothing was written/u;
+  /ENG-1 is held by Ebubeker Rexha, a developer, and this change would leave it labelled Customer reported, so nothing was written/u;
+const EBU_KEEPS_REQUEST =
+  /ENG-1 is held by Ebubeker Rexha, a developer, and this change would leave it labelled Feature, Improvement, so nothing was written\. This session decided it is a customer Feature Request/u;
 
 describe("routeTicket owner map", () => {
   it("refuses an assignee who is not in the owner map before any write", async () => {
@@ -343,11 +340,10 @@ describe("routeTicket owner map", () => {
     });
   });
 
-  it("refuses a developer for a ticket that is neither a Bug nor an approved feature request", async () => {
+  it("refuses a developer for a ticket that is neither a Bug nor a Feature", async () => {
     const kinds = [
       { labels: [], name: "unlabelled" },
-      { labels: [{ id: "l-fr", name: "Feature" }], name: "unapproved" },
-      { labels: [{ id: "l-ok", name: "Approved" }], name: "approved only" },
+      { labels: [{ id: "l-imp", name: "Improvement" }], name: "improvement" },
     ];
     await Promise.all(
       kinds.map(async (kind) => {
@@ -368,23 +364,46 @@ describe("routeTicket owner map", () => {
     );
   });
 
-  it("counts the labels being added when it checks the gate", async () => {
-    const linear = fakeLinear({
+  it("gives a developer an engineer's own Feature ticket, counting the labels being added (ENG-23988)", async () => {
+    const held = fakeLinear({
       teamLabels: FEATURE_LABELS,
       ticketLabels: [{ id: "l-fr", name: "Feature" }],
     });
     await routeTicket(
-      {
-        addLabels: ["Approved", "Area: CRM Records"],
-        assignee: "Ebubeker Rexha",
-        issue: "ENG-1",
-      },
-      { client: linear.fetchStub }
+      { assignee: "Ebubeker Rexha", issue: "ENG-1" },
+      { client: held.fetchStub }
     );
-    assert.deepEqual(linear.updates()[0]?.variables.input, {
+    assert.deepEqual(held.updates()[0]?.variables.input, {
       assigneeId: "u-ebu",
-      labelIds: ["l-fr", "l-ok", "l-area"],
     });
+    const added = fakeLinear({ teamLabels: FEATURE_LABELS, ticketLabels: [] });
+    await routeTicket(
+      { addLabels: ["Feature"], assignee: "Ebubeker Rexha", issue: "ENG-1" },
+      { client: added.fetchStub }
+    );
+    assert.deepEqual(added.updates()[0]?.variables.input, {
+      assigneeId: "u-ebu",
+      labelIds: ["l-fr"],
+    });
+  });
+
+  it("lets James, and only James, hold a ticket this session decided is a customer feature request", async () => {
+    const labels = [{ id: "l-fr", name: "Feature" }];
+    const james = fakeLinear({ ticketLabels: labels });
+    await routeTicket(
+      { assignee: "James Keeble", issue: "ENG-1" },
+      { client: james.fetchStub, featureDecided: true }
+    );
+    assert.equal(james.updates().length, 1);
+    const other = fakeLinear({ ticketLabels: labels });
+    await assert.rejects(
+      routeTicket(
+        { assignee: "Ebubeker Rexha", issue: "ENG-1" },
+        { client: other.fetchStub, featureDecided: true }
+      ),
+      A_DEVELOPER
+    );
+    assert.equal(other.updates().length, 0);
   });
 
   it("takes the named labels off while keeping the rest", async () => {
@@ -392,28 +411,28 @@ describe("routeTicket owner map", () => {
       teamLabels: FEATURE_LABELS,
       ticketLabels: [
         { id: "l-bug", name: "Bug" },
-        { id: "l-need", name: "Needs approval" },
+        { id: "l-imp", name: "Improvement" },
       ],
     });
     await routeTicket(
       {
-        addLabels: ["Approved"],
+        addLabels: ["Feature"],
         issue: "ENG-1",
-        removeLabels: ["needs approval"],
+        removeLabels: ["improvement"],
       },
       { client: linear.fetchStub }
     );
     assert.deepEqual(linear.updates()[0]?.variables.input, {
-      labelIds: ["l-bug", "l-ok"],
+      labelIds: ["l-bug", "l-fr"],
     });
     const removeOnly = fakeLinear({
       ticketLabels: [
         { id: "l-bug", name: "Bug" },
-        { id: "l-need", name: "Needs approval" },
+        { id: "l-imp", name: "Improvement" },
       ],
     });
     await routeTicket(
-      { issue: "ENG-1", removeLabels: ["Needs approval"] },
+      { issue: "ENG-1", removeLabels: ["Improvement"] },
       { client: removeOnly.fetchStub }
     );
     assert.deepEqual(removeOnly.updates()[0]?.variables.input, {
@@ -428,7 +447,7 @@ describe("routeTicket owner map", () => {
   it("ignores a label to remove that the ticket does not carry", async () => {
     const linear = fakeLinear();
     const result = await routeTicket(
-      { issue: "ENG-1", removeLabels: ["Needs approval"] },
+      { issue: "ENG-1", removeLabels: ["Improvement"] },
       { client: linear.fetchStub }
     );
     assert.equal(linear.updates().length, 0);
@@ -471,17 +490,12 @@ describe("routeTicket owner map", () => {
   });
 
   it("applies the developer gate to an inherited owner, warning instead of failing", async () => {
+    const feature = [{ id: "l-fr", name: "Feature" }];
     const cases = [
       { allowed: false, labels: [] as { id: string; name: string }[] },
-      { allowed: false, labels: [{ id: "l-fr", name: "Feature" }] },
       { allowed: true, labels: [{ id: "l-bug", name: "Bug" }] },
-      {
-        allowed: true,
-        labels: [
-          { id: "l-fr", name: "Feature" },
-          { id: "l-ok", name: "Approved" },
-        ],
-      },
+      { allowed: true, labels: feature },
+      { allowed: false, featureDecided: true, labels: feature },
     ];
     await Promise.all(
       cases.map(async (item) => {
@@ -491,13 +505,13 @@ describe("routeTicket owner map", () => {
         });
         const result = await routeTicket(
           {
-            duplicateOf: "ENG-9",
             inheritAssigneeFrom: "ENG-9",
             issue: "ENG-1",
-            // Open, because an unapproved Feature Request may not close.
-            state: "Todo",
+            relatedTo: "ENG-9",
+            // Open, because a feature request may not close.
+            state: "Backlog",
           },
-          { client: linear.fetchStub }
+          { client: linear.fetchStub, featureDecided: item.featureDecided }
         );
         const input = linear.updates()[0]?.variables.input as Record<
           string,
@@ -543,122 +557,46 @@ describe("routeTicket owner map", () => {
   });
 
   it("builds eligibility from the labels the ticket will have, not the ones it is losing", async () => {
-    const cases: { name: string; removeLabels: string[] }[] = [
-      { name: "Approved", removeLabels: ["Approved"] },
-      { name: "Feature", removeLabels: ["feature"] },
-    ];
-    await Promise.all(
-      cases.map(async (item) => {
-        const linear = fakeLinear({
-          teamLabels: FEATURE_LABELS,
-          ticketLabels: [
-            { id: "l-fr", name: "Feature" },
-            { id: "l-ok", name: "Approved" },
-          ],
-        });
-        await assert.rejects(
-          routeTicket(
-            {
-              assignee: "Ebubeker Rexha",
-              issue: "ENG-1",
-              removeLabels: item.removeLabels,
-            },
-            { client: linear.fetchStub }
-          ),
-          A_DEVELOPER,
-          item.name
-        );
-        assert.equal(linear.updates().length, 0, item.name);
-      })
-    );
-    const added = fakeLinear({
+    const linear = fakeLinear({
       teamLabels: FEATURE_LABELS,
       ticketLabels: [{ id: "l-fr", name: "Feature" }],
     });
-    await routeTicket(
-      {
-        addLabels: ["Approved"],
-        assignee: "Ebubeker Rexha",
-        issue: "ENG-1",
-        removeLabels: ["Needs approval"],
-      },
-      { client: added.fetchStub }
+    await assert.rejects(
+      routeTicket(
+        {
+          assignee: "Ebubeker Rexha",
+          issue: "ENG-1",
+          removeLabels: ["feature"],
+        },
+        { client: linear.fetchStub }
+      ),
+      A_DEVELOPER
     );
-    assert.equal(added.updates().length, 1);
+    assert.equal(linear.updates().length, 0);
   });
 
   it("applies removals before additions, so a label removed and added again still counts", async () => {
     const linear = fakeLinear({
       teamLabels: FEATURE_LABELS,
-      ticketLabels: [
-        { id: "l-fr", name: "Feature" },
-        { id: "l-ok", name: "Approved" },
-      ],
+      ticketLabels: [{ id: "l-fr", name: "Feature" }],
     });
     await routeTicket(
       {
-        addLabels: ["Approved"],
+        addLabels: ["Feature"],
         assignee: "Ebubeker Rexha",
         issue: "ENG-1",
-        removeLabels: ["Approved"],
+        removeLabels: ["Feature"],
       },
       { client: linear.fetchStub }
     );
     assert.deepEqual(linear.updates()[0]?.variables.input, {
       assigneeId: "u-ebu",
-      labelIds: ["l-fr", "l-ok"],
+      labelIds: ["l-fr"],
     });
   });
 
-  it("lets James, and only James, hold a feature request that is waiting for approval", async () => {
-    const waiting = [
-      { id: "l-fr", name: "Feature" },
-      { id: "l-need", name: "Needs approval" },
-    ];
-    const james = fakeLinear({ ticketLabels: waiting });
-    await routeTicket(
-      { assignee: "James Keeble", issue: "ENG-1" },
-      { client: james.fetchStub }
-    );
-    assert.equal(james.updates().length, 1);
-    const other = fakeLinear({ ticketLabels: waiting });
-    await assert.rejects(
-      routeTicket(
-        { assignee: "Ebubeker Rexha", issue: "ENG-1" },
-        { client: other.fetchStub }
-      ),
-      A_DEVELOPER
-    );
-    const bare = fakeLinear({
-      ticketLabels: [{ id: "l-fr", name: "Feature" }],
-    });
-    await assert.rejects(
-      routeTicket(
-        { assignee: "James Keeble", issue: "ENG-1" },
-        { client: bare.fetchStub }
-      ),
-      JAMES_IS_A_DEVELOPER
-    );
-  });
-
-  it("refuses a label change that leaves the developer already holding the ticket ineligible", async () => {
+  it("refuses a change that leaves the developer already holding the ticket ineligible", async () => {
     const ebu = { id: "u-ebu", name: "Ebubeker Rexha" };
-    const approved = fakeLinear({
-      teamLabels: FEATURE_LABELS,
-      ticketAssignee: ebu,
-      ticketLabels: [
-        { id: "l-fr", name: "Feature" },
-        { id: "l-ok", name: "Approved" },
-      ],
-    });
-    await assert.rejects(
-      routeTicket(
-        { issue: "ENG-1", removeLabels: ["Approved"] },
-        { client: approved.fetchStub }
-      ),
-      EBU_KEEPS_UNAPPROVED
-    );
-    assert.equal(approved.updates().length, 0);
     const bug = fakeLinear({
       ticketAssignee: ebu,
       ticketLabels: [
@@ -674,64 +612,32 @@ describe("routeTicket owner map", () => {
       EBU_KEEPS_UNLABELLED
     );
     assert.equal(bug.updates().length, 0);
+    const request = fakeLinear({
+      teamLabels: FEATURE_LABELS,
+      ticketAssignee: ebu,
+      ticketLabels: [{ id: "l-fr", name: "Feature" }],
+    });
+    await assert.rejects(
+      routeTicket(
+        { addLabels: ["Improvement"], issue: "ENG-1" },
+        { client: request.fetchStub, featureDecided: true }
+      ),
+      EBU_KEEPS_REQUEST
+    );
+    assert.equal(request.updates().length, 0);
     const released = fakeLinear({
       teamLabels: FEATURE_LABELS,
       ticketAssignee: ebu,
-      ticketLabels: [
-        { id: "l-fr", name: "Feature" },
-        { id: "l-ok", name: "Approved" },
-      ],
+      ticketLabels: [{ id: "l-fr", name: "Feature" }],
     });
     await routeTicket(
-      { issue: "ENG-1", releaseDeveloper: true, removeLabels: ["Approved"] },
+      { issue: "ENG-1", releaseDeveloper: true, removeLabels: ["Feature"] },
       { client: released.fetchStub }
     );
     assert.deepEqual(released.updates()[0]?.variables.input, {
       assigneeId: null,
-      labelIds: ["l-fr"],
+      labelIds: [],
     });
-  });
-
-  it("keeps James on a feature request moved back to waiting for approval", async () => {
-    const linear = fakeLinear({
-      teamLabels: [...FEATURE_LABELS, { id: "l-need", name: "Needs approval" }],
-      ticketAssignee: { id: "u-james", name: "James Keeble" },
-      ticketLabels: [
-        { id: "l-fr", name: "Feature" },
-        { id: "l-ok", name: "Approved" },
-      ],
-    });
-    await routeTicket(
-      {
-        addLabels: ["Needs approval"],
-        issue: "ENG-1",
-        releaseDeveloper: true,
-        removeLabels: ["Approved"],
-      },
-      { client: linear.fetchStub }
-    );
-    assert.deepEqual(linear.updates()[0]?.variables.input, {
-      labelIds: ["l-fr", "l-need"],
-    });
-    const dropped = fakeLinear({
-      ticketAssignee: { id: "u-james", name: "James Keeble" },
-      ticketLabels: [
-        { id: "l-fr", name: "Feature" },
-        { id: "l-need", name: "Needs approval" },
-      ],
-    });
-    await assert.rejects(
-      routeTicket(
-        {
-          issue: "ENG-1",
-          releaseDeveloper: true,
-          removeLabels: ["Needs approval"],
-        },
-        { client: dropped.fetchStub }
-      ),
-      JAMES_KEEPS_UNAPPROVED
-    );
-    assert.equal(dropped.updates().length, 0);
   });
 
   it("lets a support owner take any ticket", async () => {

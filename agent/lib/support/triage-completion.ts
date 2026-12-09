@@ -1,11 +1,9 @@
 import { z } from "zod";
 import type { ProviderContext } from "../executor/dispatch.js";
 import {
-  areaLabels,
-  DECLINED_LABEL,
   FALLBACK_OWNER,
   FEATURE_REQUEST_LABEL,
-  NEEDS_APPROVAL_LABEL,
+  mappedOwner,
   SUPPORT_OWNER,
 } from "../owner-map.js";
 import { SupportRefusal } from "./errors.js";
@@ -62,19 +60,15 @@ const isSupportFollowUp = (
   issue.assignee === SUPPORT_OWNER &&
   Boolean(handlingPath?.startsWith("Support/"));
 
-const isWaitingForApproval = (issue: z.infer<typeof issueSchema>): boolean =>
-  issue.labels.includes(FEATURE_REQUEST_LABEL) &&
-  issue.labels.includes(NEEDS_APPROVAL_LABEL) &&
-  !issue.labels.includes("Approved");
-
 const ownerRecordMissing = (
   issue: z.infer<typeof issueSchema>,
   classification: string | undefined,
   handlingPath: string | undefined
 ): boolean => {
   if (!isEngineering(classification, handlingPath)) {
+    // A feature request waits with James (ENG-23988: no label marks it).
     if (
-      isWaitingForApproval(issue) &&
+      classification === "Feature Request" &&
       !isSupportFollowUp(issue, handlingPath) &&
       !CLOSED_STATES.includes(issue.status)
     ) {
@@ -82,19 +76,15 @@ const ownerRecordMissing = (
     }
     return !(issue.assignee || CLOSED_STATES.includes(issue.status));
   }
-  const hasArea = issue.labels.some((label) => areaLabels().includes(label));
-  if (classification !== "Bug" && !hasArea) {
+  // Only a Bug takes the engineering path.
+  if (classification !== "Bug") {
     return true;
   }
   if (!issue.assignee) {
-    return !(hasArea && UNASSIGNED_BUG_STATES.includes(issue.status));
+    return !UNASSIGNED_BUG_STATES.includes(issue.status);
   }
-  return !(
-    issue.project ||
-    hasArea ||
-    issue.assignee === SUPPORT_OWNER ||
-    issue.assignee === FALLBACK_OWNER
-  );
+  // The area owner the route chose is the owner record when the project did not settle.
+  return !(issue.project || mappedOwner(issue.assignee));
 };
 
 const needsMaster = (
@@ -115,78 +105,26 @@ const needsMaster = (
   return classification === "Bug" && !isSupportFollowUp(issue, handlingPath);
 };
 
-/**
- * A feature request closes only on a person's matching decision (ENG-15932):
- * Canceled when they declined it, Done when they approved it and triage
- * resolved it, and never Duplicate.
- */
+/** A feature request never closes in triage (ENG-15932): #feature-requests decides it, never a label (ENG-23988). */
 const closedUnseen = (
   issue: z.infer<typeof issueSchema>,
-  classification: string | undefined,
-  handlingPath: string | undefined
-): boolean => {
-  if (
-    classification !== "Feature Request" ||
-    !CLOSED_STATES.includes(issue.status)
-  ) {
-    return false;
-  }
-  if (issue.status === "Canceled") {
-    return !issue.labels.includes(DECLINED_LABEL);
-  }
-  if (issue.status === "Done") {
-    // Declined wins: a request a person declined never finishes Done.
-    return !(
-      issue.labels.includes("Approved") &&
-      !issue.labels.includes(DECLINED_LABEL) &&
-      handlingPath === "Resolved by triage"
-    );
-  }
-  return true;
-};
+  classification: string | undefined
+): boolean =>
+  classification === "Feature Request" && CLOSED_STATES.includes(issue.status);
 
-const CLOSED_UNSEEN_RULE =
-  "A Feature Request closes only on a person's matching decision: Canceled with Declined, or Done with Approved (and not Declined) on Resolved by triage, never Duplicate.";
-
-const closedUnseenRefusal = (labels: string[]): string => {
-  if (labels.includes(DECLINED_LABEL)) {
-    return `${CLOSED_UNSEEN_RULE} A person declined it, so route it to Canceled.`;
-  }
-  if (labels.includes("Approved")) {
-    return `${CLOSED_UNSEEN_RULE} A person approved it, so keep its approved path; do not route it to Backlog with Needs approval.`;
-  }
-  return `${CLOSED_UNSEEN_RULE} Route it to Backlog with Needs approval for James.`;
-};
+const CLOSED_UNSEEN_REFUSAL =
+  "A Feature Request never closes in triage. Route it to Backlog for James; Fixy's feature sweep and #feature-requests decide it.";
 
 const missesTypeLabels = (
   issue: z.infer<typeof issueSchema>,
-  classification: string | undefined,
-  handlingPath: string | undefined
+  classification: string | undefined
 ): boolean => {
   if (classification === "Bug") {
     return !issue.labels.includes("Bug");
   }
-  if (
+  return (
     classification === "Feature Request" &&
     !issue.labels.includes(FEATURE_REQUEST_LABEL)
-  ) {
-    return true;
-  }
-  if (issue.labels.includes(DECLINED_LABEL)) {
-    return false;
-  }
-  if (
-    issue.labels.includes(FEATURE_REQUEST_LABEL) &&
-    !issue.labels.includes("Approved") &&
-    !issue.labels.includes(NEEDS_APPROVAL_LABEL)
-  ) {
-    return true;
-  }
-  return (
-    handlingPath === ENGINEERING_PATH &&
-    ![FEATURE_REQUEST_LABEL, "Approved"].every((label) =>
-      issue.labels.includes(label)
-    )
   );
 };
 
@@ -248,8 +186,8 @@ export function assertTriageOutputs(
       "Save the settled review before finishing triage, including after reclassification."
     );
   }
-  if (closedUnseen(issue, classification, handlingPath)) {
-    throw new SupportRefusal(closedUnseenRefusal(issue.labels));
+  if (closedUnseen(issue, classification)) {
+    throw new SupportRefusal(CLOSED_UNSEEN_REFUSAL);
   }
   if (
     !issue.priority ||
@@ -258,7 +196,7 @@ export function assertTriageOutputs(
     issue.priority.value > 4 ||
     !issue.status.trim() ||
     issue.status === "Triage" ||
-    missesTypeLabels(issue, classification, handlingPath) ||
+    missesTypeLabels(issue, classification) ||
     needsMaster(
       issue,
       classification,

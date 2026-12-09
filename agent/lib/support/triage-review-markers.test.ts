@@ -121,12 +121,7 @@ test("a Bug whose fix is on main but not live completes with the area owner and 
   const fix = "f".repeat(40);
   const pending = {
     assignee: "Anthony Adewale",
-    labels: [
-      "intercom-sourced",
-      "Customer reported",
-      "Bug",
-      "Area: Cold Email",
-    ],
+    labels: ["intercom-sourced", "Customer reported", "Bug"],
     parentId: null,
     priority: { value: 3 },
     project: "Cold Email Core",

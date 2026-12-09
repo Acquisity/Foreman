@@ -1,12 +1,9 @@
 import { FIXY_LABEL } from "./fixy-handoff.js";
 import type { IssueNode, IssuesData } from "./linear-api.js";
 import {
-  APPROVED_LABEL,
   BUG_LABEL,
-  DECLINED_LABEL,
   FALLBACK_OWNER,
   FEATURE_REQUEST_LABEL,
-  NEEDS_APPROVAL_LABEL,
   SUPPORT_OWNER,
 } from "./owner-map.js";
 
@@ -47,37 +44,6 @@ export const finalLabels = (
     ].map((name) => name.toLowerCase())
   );
 
-/**
- * Whether a person declined this request: the Declined label is already on
- * the ticket as read from Linear before this call. A label this call would
- * add never counts, and `refuseSelfDecline` refuses one.
- */
-const declinedByPerson = (issue: RouteIssue): boolean =>
-  carries(issue, DECLINED_LABEL);
-
-/** A label already on the ticket as read before this call, never one it adds. */
-const carries = (issue: RouteIssue, wanted: string): boolean =>
-  issue.labels.nodes.some(
-    (label) => label.name.toLowerCase() === wanted.toLowerCase()
-  );
-
-/** A person's decision on a feature request, read from the ticket before this call. */
-const decidedByPerson = (issue: RouteIssue): boolean =>
-  carries(issue, APPROVED_LABEL) || declinedByPerson(issue);
-
-/** Only a person, or the approval flow's decision, writes Declined; Foreman never declines a request itself. */
-function refuseSelfDecline(input: RouteTicketInput): void {
-  if (
-    (input.addLabels ?? []).some(
-      (name) => name.trim().toLowerCase() === DECLINED_LABEL.toLowerCase()
-    )
-  ) {
-    throw new Error(
-      `Only a person adds ${DECLINED_LABEL}, so nothing was written. Leave the request in Backlog with ${NEEDS_APPROVAL_LABEL} for ${FALLBACK_OWNER} to decide.`
-    );
-  }
-}
-
 /** Whether the ticket carries the Bug label once this call's label changes land. */
 export const carriesBug = (
   issue: RouteIssue,
@@ -85,45 +51,46 @@ export const carriesBug = (
 ): boolean => finalLabels(issue, input).has(BUG_LABEL.toLowerCase());
 
 /**
- * An unapproved feature request never closes unless a person declined it
- * (ENG-15932): the decision code parks it in Backlog, and this refuses a
- * fallback or hand-written route that would close it anyway.
+ * A feature request never closes in triage (ENG-15932): the decision code
+ * parks it in Backlog, and this refuses a fallback or hand-written route that
+ * would close it anyway. What marks one is this session's recorded triage
+ * decision, never a label, so an engineer's own Feature ticket routes freely
+ * (ENG-23988).
  */
-export function refuseUnapprovedClose(
+function refuseFeatureClose(
   issue: RouteIssue,
   input: RouteTicketInput,
-  bugDecided = false
+  featureDecided: boolean
 ): void {
-  // A Feature Request label this call removes still counts, unless the
-  // recorded decision is a Bug clearing a stale label that no person decided on.
-  const featureRequest =
-    finalLabels(issue, input).has(FEATURE_REQUEST_LABEL.toLowerCase()) ||
-    (carries(issue, FEATURE_REQUEST_LABEL) &&
-      !(bugDecided && !decidedByPerson(issue)));
-  if (!featureRequest) {
-    return;
-  }
-  // The same rules support completion's closedUnseen checks afterwards.
-  if (named(input.state, "duplicate")) {
+  if (featureDecided && named(input.state, "duplicate", "canceled", "done")) {
     throw new Error(
-      `${issue.identifier} is a Feature Request, which never moves to Duplicate, so nothing was written. Keep it open with relatedTo for its match.`
-    );
-  }
-  if (named(input.state, "canceled") && !declinedByPerson(issue)) {
-    throw new Error(
-      `${issue.identifier} is a Feature Request, which moves to Canceled only once a person declined it (Declined already on the ticket), so nothing was written. Route it to Backlog with ${NEEDS_APPROVAL_LABEL} and ${FALLBACK_OWNER}, using relatedTo for its match.`
-    );
-  }
-  if (named(input.state, "done") && !decidedByPerson(issue)) {
-    throw new Error(
-      `${issue.identifier} would be ${input.state}, but an unapproved Feature Request never closes unless a person declined it: the ticket must already carry Approved or Declined before this call, so nothing was written. Route it to Backlog with ${NEEDS_APPROVAL_LABEL} and ${FALLBACK_OWNER}, using relatedTo for its match.`
+      `${issue.identifier} is a Feature Request, which never closes in triage, so nothing was written. Route it to Backlog with ${FALLBACK_OWNER}, using relatedTo for its match: Fixy's feature sweep and #feature-requests decide it.`
     );
   }
 }
 
+/**
+ * Whether this route is for a customer feature request: the session's
+ * recorded decision says so, or this session triaged the ticket but Jev could
+ * not decide (classification `null`) and the route itself adds the Feature
+ * label. A ticket this session never triaged (`undefined`), such as an
+ * engineer's own Feature ticket, is never held as a customer ask, whatever
+ * labels the route carries (ENG-23988).
+ */
+export const routesFeatureRequest = (
+  classification: string | null | undefined,
+  input: Pick<RouteTicketInput, "addLabels">
+): boolean =>
+  classification === null
+    ? (input.addLabels ?? []).some(
+        (name) =>
+          name.trim().toLowerCase() === FEATURE_REQUEST_LABEL.toLowerCase()
+      )
+    : classification === "Feature Request";
+
 export interface DuplicateRouting {
-  /** The latest recorded triage decision for this issue is a Bug, so removing a stale Feature Request label is allowed. */
-  bugDecided?: boolean;
+  /** The latest recorded triage decision for this issue is a Feature Request. */
+  featureDecided?: boolean;
   /** The master search cutoff for this session (`masterCreatedAfter`). */
   mastersCreatedAfter?: string | null;
 }
@@ -276,16 +243,6 @@ async function checkedParent(
 type Grouping = { parent: string } | { reason: string };
 
 /**
- * An undecided feature request never joins a master (ENG-23749): Fixy's
- * feature sweep makes it its feature's one ticket or closes it as a
- * duplicate of that ticket. An Approved one may join the engineering master
- * engineering-handoff made for building it.
- */
-const featureAsk = (issue: RouteIssue, input: RouteTicketInput): boolean =>
-  finalLabels(issue, input).has(FEATURE_REQUEST_LABEL.toLowerCase()) &&
-  !carries(issue, APPROVED_LABEL);
-
-/**
  * Where a matched report goes (ENG-16608, ENG-17138): under the match when it
  * is an open master, else under the match's parent when that is one. A master
  * created before the session's master-search cutoff, or one already closed,
@@ -295,12 +252,12 @@ const featureAsk = (issue: RouteIssue, input: RouteTicketInput): boolean =>
  */
 async function groupingOf(
   gql: Gql,
-  issue: RouteIssue,
+  feature: boolean,
   match: RouteIssue,
   input: RouteTicketInput,
   cutoff: string | null
 ): Promise<Grouping> {
-  if (featureAsk(issue, input)) {
+  if (feature) {
     return {
       reason:
         "a feature request joins its feature through Fixy's feature sweep, never a master",
@@ -386,7 +343,7 @@ export interface RoutePlan {
   warnings: string[];
 }
 
-function refuseMatchMisuse(issue: RouteIssue, input: RouteTicketInput): void {
+function refuseMatchMisuse(input: RouteTicketInput): void {
   if (input.duplicateOf !== undefined && input.relatedTo !== undefined) {
     throw new Error(
       "Pass duplicateOf to close on a match or relatedTo to stay open beside it, not both. Nothing was written."
@@ -397,22 +354,15 @@ function refuseMatchMisuse(issue: RouteIssue, input: RouteTicketInput): void {
       "relatedTo keeps the report open, so it cannot move to Duplicate. Nothing was written."
     );
   }
-  // Only a request a person already approved (and resolved) or declined may
-  // close beside its match; anything else stays open.
-  if (
-    input.relatedTo !== undefined &&
-    named(input.state, "canceled", "done") &&
-    !decidedByPerson(issue)
-  ) {
+  if (input.relatedTo !== undefined && named(input.state, "canceled", "done")) {
     throw new Error(
-      `relatedTo keeps the report open, so it cannot move to ${input.state} unless the ticket already carries Approved or Declined. Nothing was written.`
+      `relatedTo keeps the report open, so it cannot move to ${input.state}. Nothing was written.`
     );
   }
 }
 
 async function matchPlanOf(
   gql: Gql,
-  issue: RouteIssue,
   match: RouteIssue | null,
   input: RouteTicketInput,
   opts: DuplicateRouting
@@ -429,7 +379,7 @@ async function matchPlanOf(
   }
   const grouping = await groupingOf(
     gql,
-    issue,
+    opts.featureDecided === true,
     match,
     input,
     opts.mastersCreatedAfter ?? null
@@ -446,34 +396,31 @@ export async function planRoute(
   input: RouteTicketInput,
   opts: DuplicateRouting
 ): Promise<RoutePlan> {
-  refuseMatchMisuse(issue, input);
-  refuseSelfDecline(input);
-  if (input.parent !== undefined && featureAsk(issue, input)) {
+  refuseMatchMisuse(input);
+  const feature = opts.featureDecided === true;
+  if (input.parent !== undefined && feature) {
     throw new Error(
-      `${issue.identifier} is an unapproved Feature Request, which never joins a master: Fixy's feature sweep closes it as a duplicate of its feature's ticket. Drop parent. Nothing was written.`
+      `${issue.identifier} is a Feature Request, which never joins a master: Fixy's feature sweep closes it as a duplicate of its feature's ticket. Drop parent. Nothing was written.`
     );
   }
-  refuseUnapprovedClose(issue, input, opts.bugDecided === true);
+  refuseFeatureClose(issue, input, feature);
   // Resolve the match before the first write, so a bad identifier fails the
   // whole call rather than leaving a routed ticket with no relation.
   const matchId = input.duplicateOf ?? input.relatedTo;
   const match = matchId === undefined ? null : await requireIssue(gql, matchId);
-  const plan = await matchPlanOf(gql, issue, match, input, opts);
+  const plan = await matchPlanOf(gql, match, input, opts);
   // A closing route with no open master is deferred: it leaves Triage for
-  // Backlog with a person who sees it, not the match's owner. A person's
-  // Declined decision keeps its Canceled state: it is only related, never
-  // reopened.
+  // Backlog with a person who sees it, not the match's owner.
   const deferred =
     plan.unjoined !== undefined &&
-    named(input.state, "canceled", "done", "duplicate") &&
-    !declinedByPerson(issue);
+    named(input.state, "canceled", "done", "duplicate");
   const warnings: string[] = [];
   if (match && plan.unjoined !== undefined) {
     warnings.push(
       groupingWarning(issue, match.identifier, plan.unjoined, {
         bug: carriesBug(issue, input),
         deferred,
-        feature: featureAsk(issue, input),
+        feature,
       })
     );
   }
@@ -496,11 +443,8 @@ export async function planRoute(
       state: keepsState ? input.state : undefined,
       ...(deferred
         ? {
-            assignee: finalLabels(issue, input).has(
-              FEATURE_REQUEST_LABEL.toLowerCase()
-            )
-              ? FALLBACK_OWNER
-              : SUPPORT_OWNER,
+            // refuseFeatureClose already refused a closing feature route.
+            assignee: SUPPORT_OWNER,
             inheritAssigneeFrom: undefined,
             state: DEFERRED_STATE,
           }

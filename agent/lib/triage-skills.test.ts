@@ -135,15 +135,15 @@ test("nobody is asked for the workspace, and every unknown becomes the reopen co
   assert.ok(intercomReference.includes("ask for it once and stop"));
 });
 
-test("a customer ask never closes unseen and Approved or Declined come only from a person", () => {
+test("a customer ask never closes unseen, and no label records the decision on it (ENG-23988)", () => {
   assert.ok(
     triageSkill.includes(
-      "A Feature Request waits in Backlog with `Needs approval` and James until a person adds `Approved` or `Declined`; Foreman never adds either."
+      "A Feature Request waits in Backlog with James and never closes in triage: Fixy's feature sweep and #feature-requests decide it, and no label records that decision."
     )
   );
   assert.ok(
     triageSkill.includes(
-      "A repeat joins its master or stays open, related to its match; there is no bare duplicate. An unapproved Feature Request never joins a master: Fixy's feature sweep closes it as a duplicate of its feature's one ticket."
+      "A repeat joins its master or stays open, related to its match; there is no bare duplicate. A Feature Request never joins a master: Fixy's feature sweep closes it as a duplicate of its feature's one ticket."
     )
   );
   for (const source of triageFiles()) {
@@ -845,7 +845,6 @@ test("Stage 6 hands the actionable branch to the engineering hand-off", () => {
     "## Create one master",
     "## Read back before finishing",
     "One master per root cause",
-    "`fast-lane`",
     "in the product project `route.project` carries (never the report's incoming intake project",
   ]) {
     assert.ok(handoff.includes(moved), moved);
@@ -866,7 +865,6 @@ test("the hotlane assessment adds the work decide_triage does not return, and ne
     "`HOTLANE`",
     "`STANDARD_ENGINEERING`",
     "`NEEDS_HUMAN_URGENT`",
-    "`fast-lane`",
     "`confirmed_affected`",
     "`potentially_exposed`",
     "Containment",
@@ -1061,9 +1059,7 @@ test("triage carries worked examples for its hardest calls", () => {
     "### A feature ask that repeats a closed one",
     "### A bug that repeats a closed ticket"
   );
-  assert.ok(
-    feature.includes("`Feature Request`, Backlog, `Needs approval`, James")
-  );
+  assert.ok(feature.includes("`Feature Request`, Backlog, James"));
   assert.ok(feature.includes("the ticket stays open for Fixy's feature sweep"));
   assert.ok(feature.includes("**Not:** `Duplicate` of ENG-15932"));
   const howTo = examples.slice(examples.indexOf("### A how-to that closes"));

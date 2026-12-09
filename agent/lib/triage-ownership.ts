@@ -5,13 +5,11 @@ import type {
   TriageInput,
 } from "./jev-decisions.js";
 import {
-  APPROVED_LABEL,
   AREA_KEYS,
   AREAS,
   type AreaKey,
   areaForProject,
   BUG_LABEL,
-  DECLINED_LABEL,
   FALLBACK_AREA,
   FALLBACK_OWNER,
   FEATURE_REQUEST_LABEL,
@@ -19,7 +17,6 @@ import {
   IMPROVEMENT_LABEL,
   isAreaKey,
   isCrmArea,
-  NEEDS_APPROVAL_LABEL,
   ownerForArea,
   SUPPORT_OWNER,
   specificAreaForPath,
@@ -30,10 +27,9 @@ type Answers = Record<string, JevAnswer>;
 const UNDETERMINED = "undetermined";
 
 export interface Ownership {
-  approval: "approved" | "needed" | "not-applicable";
-  area: { key: AreaKey; label: string; matched: boolean } | null;
+  area: { key: AreaKey; matched: boolean } | null;
   assignee: string | null;
-  /** Evidence showed a Bug, so an unapproved Feature Request label and its approval wait come off. */
+  /** Evidence showed a Bug, so a Feature type label comes off. */
   dropsFeature?: boolean;
   path: HandlingPath;
   releaseDeveloper: boolean;
@@ -82,16 +78,17 @@ const settledArea = (
 };
 
 /**
- * An unapproved feature request never closes, whatever path Jev picked: it
- * waits in Backlog with James, who approves or declines it (ENG-15932).
+ * A feature request never closes in triage, whatever path Jev picked: it
+ * waits in Backlog with James while Fixy's feature sweep groups it and
+ * #feature-requests decides it (ENG-15932, ENG-23988). No label records that
+ * decision, so triage never reads one.
  */
-const awaitingApproval = (none: Ownership, notes: string[]): Ownership => {
+const awaitingDecision = (none: Ownership, notes: string[]): Ownership => {
   notes.push(
-    `A feature request that nobody has approved gets no developer and never closes. It waits in Backlog, labelled "${NEEDS_APPROVAL_LABEL}", for James to approve; the "${APPROVED_LABEL}" label releases it and the "${DECLINED_LABEL}" label closes it.`
+    "A feature request gets no developer and never closes in triage. It waits in Backlog with James while Fixy's feature sweep and #feature-requests decide it."
   );
   return {
     ...none,
-    approval: "needed",
     assignee: FALLBACK_OWNER,
     path: "Feature Request",
     releaseDeveloper: false,
@@ -129,7 +126,6 @@ export function resolveOwnership(context: {
   const followUp =
     classification !== "Bug" && !context.closed ? SUPPORT_OWNER : null;
   const none: Ownership = {
-    approval: "not-applicable",
     area: null,
     assignee: followUp,
     path,
@@ -139,17 +135,13 @@ export function resolveOwnership(context: {
   if (context.billing || (sandbox && classification !== "Feature Request")) {
     return { ...none, assignee: SUPPORT_OWNER, releaseDeveloper: false };
   }
-  const place = () => {
+  if (classification === "Bug") {
     const area = settledArea(
       answers,
       context.project,
       input.codePath,
       context.bar
     );
-    return { ...area, label: AREAS[area.key].label };
-  };
-  if (classification === "Bug") {
-    const area = place();
     const assignee = bugAssignee(
       area.key,
       path,
@@ -162,59 +154,20 @@ export function resolveOwnership(context: {
         `The evidence does not place this in a mapped area, so it goes to ${FALLBACK_OWNER}; say which evidence is missing in the document.`
       );
     }
-    const labels = input.ticketLabels ?? [];
     return {
       ...none,
       area,
       assignee,
-      dropsFeature:
-        hasLabel(labels, FEATURE_REQUEST_LABEL) &&
-        !hasLabel(labels, APPROVED_LABEL),
+      dropsFeature: hasLabel(input.ticketLabels ?? [], FEATURE_REQUEST_LABEL),
     };
   }
   if (classification !== "Feature Request") {
     return none;
   }
-  const request = featureOwnership(context, none, place);
-  // A SAN sandbox ticket settles approval, state and Declined like any other,
-  // then goes to Aaron, who runs the sandbox tests.
-  return sandbox
-    ? { ...request, assignee: SUPPORT_OWNER, releaseDeveloper: false }
-    : request;
-}
-
-function featureOwnership(
-  context: { input: TriageInput; notes: string[]; path: HandlingPath },
-  none: Ownership,
-  place: () => NonNullable<Ownership["area"]>
-): Ownership {
-  const { input, notes, path } = context;
-  const labels = input.ticketLabels ?? [];
-  if (hasLabel(labels, DECLINED_LABEL)) {
-    notes.push(
-      `A person declined this feature request ("${DECLINED_LABEL}"), so it stays Canceled.`
-    );
-    return {
-      ...none,
-      assignee: null,
-      path: "Declined",
-      releaseDeveloper: true,
-    };
-  }
-  if (!hasLabel(labels, APPROVED_LABEL)) {
-    return awaitingApproval(none, notes);
-  }
-  if (path === "Resolved by triage" || path.startsWith("Support/")) {
-    return { ...none, approval: "approved" };
-  }
-  const area = place();
-  return {
-    approval: "approved",
-    area,
-    assignee: ownerForArea(area.key),
-    path: "Engineering Todo",
-    releaseDeveloper: false,
-  };
+  const request = awaitingDecision(none, context.notes);
+  // A SAN sandbox ticket settles its path and state like any other, then goes
+  // to Aaron, who runs the sandbox tests.
+  return sandbox ? { ...request, assignee: SUPPORT_OWNER } : request;
 }
 
 /** A widget case is filed as an Improvement until triage proves its type (ENG-23747), so one type label stays. */
@@ -233,24 +186,12 @@ export const ownershipRoute = (
   removeLabels?: string[];
 } => {
   const removeLabels = [
-    // A person's decision, Approved or Declined, ends the wait for approval,
-    // and a proven Bug is no longer a feature request waiting for one.
-    ...(ownership.approval === "approved" || ownership.path === "Declined"
-      ? [NEEDS_APPROVAL_LABEL]
-      : []),
-    ...(ownership.dropsFeature
-      ? [FEATURE_REQUEST_LABEL, NEEDS_APPROVAL_LABEL]
-      : []),
+    // A proven Bug is no longer a feature request.
+    ...(ownership.dropsFeature ? [FEATURE_REQUEST_LABEL] : []),
     ...provisionalType(labels),
   ];
   return {
-    addLabels: [
-      ...new Set([
-        ...labels,
-        ...(ownership.area ? [ownership.area.label] : []),
-        ...(ownership.approval === "needed" ? [NEEDS_APPROVAL_LABEL] : []),
-      ]),
-    ],
+    addLabels: [...new Set(labels)],
     ...(removeLabels.length
       ? { removeLabels: [...new Set(removeLabels)] }
       : {}),
