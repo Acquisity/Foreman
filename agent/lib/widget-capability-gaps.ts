@@ -20,7 +20,10 @@ import {
 } from "./linear-issue-fields.js";
 import { logOpsEvent } from "./ops-log.js";
 import { SUPPORT_OWNER } from "./owner-map.js";
-import { WIDGET_FEEDBACK_PROJECT_ID } from "./widget-support-report.js";
+import {
+  supportChatUrl,
+  WIDGET_FEEDBACK_PROJECT_ID,
+} from "./widget-support-report.js";
 import {
   commentIdFor,
   commentOnce,
@@ -254,14 +257,23 @@ const REPLY_FACTS = {
 const DETAIL_SEPARATOR = "; ";
 const NAMED_DATA = "one item that named workspace data, left out";
 
+type ReplyGap = CapabilityGap & { details: string[] };
+
+const addDetail = (gap: ReplyGap, detail: string) => {
+  if (!gap.details.includes(detail)) {
+    gap.details.push(detail);
+  }
+};
+
 /**
- * What a reply said it couldn't check (ENG-20478), as one gap per area and
- * kind, so rewording never opens a second ticket; each fact goes in the
- * conversation's comment. In an area whose read failed in the same run, the
- * tool facts ride on that failure's gap instead of opening another. In an
- * area whose latest read refused the whole check by design, tool facts file
- * nothing; docs facts still do. An area a feature that is off closes for the
- * workspace files nothing at all.
+ * What a reply said it couldn't check (ENG-20478), one gap per fact, so each
+ * ticket says what customers asked; Fixy's daily triage merges two wordings
+ * of one fact. A fact that named workspace data has nothing safe to name a
+ * ticket by, so it goes on its area and kind's general ticket. In an area
+ * whose read failed in the same run, the tool facts ride on that failure's
+ * gap instead of opening another. In an area whose latest read refused the
+ * whole check by design, tool facts file nothing; docs facts still do. An
+ * area a feature that is off closes for the workspace files nothing at all.
  */
 export function replyGaps(
   unchecked: readonly UncheckedFact[] | undefined,
@@ -271,34 +283,42 @@ export function replyGaps(
 ): CapabilityGap[] {
   const refusedHere = new Set(refused);
   const closedHere = new Set(closed);
-  const failed = new Map<string, CapabilityGap & { details: string[] }>();
+  const failed = new Map<string, ReplyGap>();
   for (const gap of fromTools) {
     if (gap.source === "code" && !failed.has(gap.area)) {
       failed.set(gap.area, { ...gap, details: [...(gap.details ?? [])] });
     }
   }
-  const byKey = new Map<string, CapabilityGap & { details: string[] }>();
+  const byKey = new Map<string, ReplyGap>();
+  const keep = (key: string, gap: ReplyGap) => {
+    const kept = byKey.get(key) ?? gap;
+    byKey.set(key, kept);
+    return kept;
+  };
   for (const item of unchecked ?? []) {
     const tool = item.kind === "tool";
     if ((tool && refusedHere.has(item.area)) || closedHere.has(item.area)) {
       continue;
     }
-    const key = `${item.area}:${item.kind}`;
-    const gap = (tool ? failed.get(item.area) : undefined) ??
-      byKey.get(key) ?? {
-        area: item.area,
+    const fact = generalFact(item.fact.replaceAll(DETAIL_SEPARATOR, ", "));
+    const onFailed = tool ? failed.get(item.area) : undefined;
+    if (onFailed) {
+      addDetail(onFailed, fact ?? NAMED_DATA);
+    } else if (fact) {
+      keep(`${item.area}:${item.kind}:${fact.toLowerCase()}`, {
+        ...item,
+        details: [],
+        fact,
+        source: "reply",
+      });
+    } else {
+      const bucket = keep(`${item.area}:${item.kind}`, {
+        ...item,
         details: [],
         fact: REPLY_FACTS[item.kind],
-        kind: item.kind,
-        source: "reply" as const,
-      };
-    const detail =
-      generalFact(item.fact.replaceAll(DETAIL_SEPARATOR, ", ")) ?? NAMED_DATA;
-    if (!gap.details.includes(detail)) {
-      gap.details.push(detail);
-    }
-    if (!(tool && failed.has(item.area))) {
-      byKey.set(key, gap);
+        source: "reply",
+      });
+      addDetail(bucket, NAMED_DATA);
     }
   }
   return [
@@ -311,7 +331,7 @@ export function replyGaps(
 export const distinctGaps = (gaps: readonly CapabilityGap[]) => {
   const byKey = new Map<string, CapabilityGap>();
   for (const gap of gaps) {
-    const key = gapKey(gap).toLowerCase();
+    const key = `${gap.kind}:${gapKey(gap)}`.toLowerCase();
     if (!byKey.has(key)) {
       byKey.set(key, gap);
     }
@@ -409,19 +429,41 @@ const FOUND_BY = {
   triage: "Foreman's triage, from a how-to question it closed as user error",
 } as const;
 
+const TRIAGE_FOUND_BY = `Found by: ${FOUND_BY.triage}`;
+
 const INTRO = {
   docs: "Customers ask the support chat product questions the Help Centre doesn't answer, so they wait for the team instead of getting an answer.",
   reply:
     "The support chat tells customers it can't check something in this area, so they wait for the team instead of getting an answer.",
-  tool: "The support chat can't check this for customers: no Foreman tool or support endpoint returns it, or the read failed.",
   triage:
     "Customers keep asking how to do this, and triage closes each question as user error: the Help Centre or the screen covers it, but they don't find it.",
 } as const;
 
-const introOf = (gap: CapabilityGap) =>
-  gap.source === "reply" || gap.source === "triage"
-    ? INTRO[gap.source]
-    : INTRO[gap.kind];
+/** Whether the gap names no one fact: a reply's facts that named workspace data, or a read that failed. */
+const general = (gap: Pick<CapabilityGap, "fact" | "kind">) =>
+  gap.fact === REPLY_FACTS[gap.kind] || UNREAD.test(gap.fact);
+
+const introOf = (gap: CapabilityGap) => {
+  if (gap.source === "triage") {
+    return INTRO.triage;
+  }
+  if (gap.fact === REPLY_FACTS[gap.kind]) {
+    return gap.kind === "docs" ? INTRO.docs : INTRO.reply;
+  }
+  const part = UNREAD.exec(gap.fact)?.[1];
+  if (part) {
+    const what = part === "whole check" ? "" : `the ${part} of `;
+    return `The support chat tried to read ${what}a customer's ${areaWords(gap.area)} and the read failed, so it couldn't answer and they waited for the team.`;
+  }
+  if (gap.source === "reply") {
+    return gap.kind === "docs"
+      ? `A customer asked the support chat about ${gap.fact}, and it told them the Help Centre doesn't explain it, so they waited for the team instead of getting an answer.`
+      : `The support chat told a customer it couldn't check ${gap.fact}, so they waited for the team instead of getting an answer.`;
+  }
+  return gap.kind === "docs"
+    ? `The Help Centre doesn't explain ${gap.fact}, so the support chat can't answer customers who ask about it.`
+    : `The support chat can't check ${gap.fact} for customers: no Foreman tool or support endpoint returns it, or the read failed.`;
+};
 
 const AFTER = {
   docs: "the support chat answers these questions from the Help Centre, or this ticket is canceled with the reason it doesn't need a page.",
@@ -429,6 +471,15 @@ const AFTER = {
   triage:
     "customers find the answer in the Help Centre or on the screen, or this ticket is canceled with the reason nothing should change.",
 } as const;
+
+const exampleOf = (gap: CapabilityGap, kind: keyof typeof EXAMPLE) => {
+  if (kind === "triage" || general(gap)) {
+    return EXAMPLE[kind];
+  }
+  return gap.kind === "docs"
+    ? `I asked the support chat about ${gap.fact} and it said the Help Centre doesn't cover it.`
+    : `I asked the support chat about ${gap.fact} and it said it couldn't check, so I'm still waiting.`;
+};
 
 const EXAMPLE = {
   docs: "I asked the support chat how this works and it said the Help Centre doesn't cover it.",
@@ -451,7 +502,7 @@ export const gapDescription = (gap: CapabilityGap) => {
   const kind = triage ? "triage" : gap.kind;
   return [
     introOf(gap),
-    `**Now:** each comment below names one ${triage ? "closed ticket that asked" : "support conversation that hit this, with what it couldn't check in general terms"}.`,
+    `**Now:** each comment below ${triage ? "names one closed ticket that asked" : `links one support conversation that hit this${general(gap) ? ", with what its reply couldn't check" : ""}`}.`,
     `**After:** ${AFTER[kind]}`,
     [
       "**Done when**",
@@ -473,7 +524,7 @@ export const gapDescription = (gap: CapabilityGap) => {
       "- Conversations: 1",
     ].join("\n"),
     "+++",
-    `**Example** (paraphrased): "${EXAMPLE[kind]}"`,
+    `**Example** (paraphrased): "${exampleOf(gap, kind)}"`,
   ].join("\n\n");
 };
 
@@ -483,19 +534,36 @@ export const countedDescription = (description: string, count: number) =>
     (_line, prefix: string) => `${prefix}${count}`
   );
 
-const OCCURRENCE = "Seen in support conversation ";
+/**
+ * The conversation's link on a gap ticket: the support inbox's link, marked
+ * so Fixy's bots, which take a plain support chat link as the ticket's own
+ * customer chat, never treat a gap ticket as one.
+ */
+const gapChatUrl = (conversationId: string) => {
+  const url = new URL(supportChatUrl(conversationId));
+  url.searchParams.set("from", "capability-gap");
+  return url.toString();
+};
+const GAP_CHAT_TITLE = "Support conversation";
+
+const OCCURRENCE = "Seen in [support conversation](";
 const TICKET_OCCURRENCE = "Seen in closed ticket ";
+/** How a comment named its conversation before the link, with the Foreman run after it. */
+const LEGACY_OCCURRENCE = "Seen in support conversation ";
 const seenId = (seen: GapSeen) =>
   "ticket" in seen ? seen.ticket : seen.conversationId;
 const seenAs = (seen: GapSeen) =>
-  `${"ticket" in seen ? TICKET_OCCURRENCE : OCCURRENCE}${seenId(seen)}`;
+  "ticket" in seen
+    ? `${TICKET_OCCURRENCE}${seen.ticket}`
+    : `${OCCURRENCE}${gapChatUrl(seen.conversationId)})`;
+const legacySeenAs = (seen: GapSeen) =>
+  `${"ticket" in seen ? TICKET_OCCURRENCE : LEGACY_OCCURRENCE}${seenId(seen)} `;
 const COULD_NOT_CHECK = " Couldn't check: ";
 const TRAILING_STOP = /\.$/u;
 const occurrenceBody = (gap: CapabilityGap, seen: GapSeen) =>
-  [
-    `${seenAs(seen)} (Foreman run ${seen.runId}).`,
-    ...(gap.reason ? [`Reason: ${gap.reason}.`] : []),
-  ].join(" ") +
+  [`${seenAs(seen)}.`, ...(gap.reason ? [`Reason: ${gap.reason}.`] : [])].join(
+    " "
+  ) +
   (gap.details?.length
     ? `${COULD_NOT_CHECK}${gap.details.join(DETAIL_SEPARATOR)}.`
     : "");
@@ -523,11 +591,11 @@ export const withDetails = (
 
 // Linear's Duplicate state has its own type, `duplicate`. A ticket filed
 // before ENG-23747 has the old title, so both titles find the key's ticket.
-const FIND = `query CapabilityGapFind($team: String!, $title: String!, $legacy: String!, $since: DateTimeOrDuration!, $seen: String!, $owner: String!) {
+const FIND = `query CapabilityGapFind($team: String!, $title: String!, $legacy: String!, $since: DateTimeOrDuration!, $seen: String!, $seenLegacy: String!, $owner: String!) {
   issues(first: 5, filter: { team: { key: { eq: $team } }, or: [{ title: { eqIgnoreCase: $title } }, { title: { eqIgnoreCase: $legacy } }], state: { type: { nin: ["completed", "canceled", "duplicate"] } } }) {
     nodes { id identifier description project { id } comments(first: 250) { nodes { id body } } }
   }
-  judged: issues(first: 1, filter: { team: { key: { eq: $team } }, state: { type: { in: ["completed", "canceled", "duplicate"] } }, and: [{ or: [{ title: { eqIgnoreCase: $title } }, { title: { eqIgnoreCase: $legacy } }] }, { or: [{ completedAt: { gt: $since } }, { canceledAt: { gt: $since } }] }], comments: { some: { body: { startsWith: $seen } } } }) {
+  judged: issues(first: 1, filter: { team: { key: { eq: $team } }, state: { type: { in: ["completed", "canceled", "duplicate"] } }, and: [{ or: [{ title: { eqIgnoreCase: $title } }, { title: { eqIgnoreCase: $legacy } }] }, { or: [{ completedAt: { gt: $since } }, { canceledAt: { gt: $since } }] }], comments: { some: { or: [{ body: { startsWith: $seen } }, { body: { startsWith: $seenLegacy } }] } } }) {
     nodes { identifier }
   }
   teams(filter: { key: { eq: $team } }) { nodes { id } }
@@ -545,6 +613,11 @@ const COUNT = `mutation CapabilityGapCount($id: String!, $description: String!) 
 }`;
 const UPDATE_COMMENT = `mutation CapabilityGapDetails($id: String!, $body: String!) {
   commentUpdate(id: $id, input: { body: $body }) { success }
+}`;
+// attachmentCreate, because Linear refuses attachmentLinkURL for a URL the
+// issue already has, and updates the existing attachment on attachmentCreate.
+const LINK = `mutation CapabilityGapLink($input: AttachmentCreateInput!) {
+  attachmentCreate(input: $input) { success }
 }`;
 const FILL = `mutation CapabilityGapFill($id: String!, $input: IssueUpdateInput!) {
   issueUpdate(id: $id, input: $input) { success }
@@ -568,9 +641,10 @@ interface Found {
 }
 
 const occurrences = (comments: readonly { body: string }[]) =>
-  comments.filter(
-    ({ body }) =>
-      body.startsWith(OCCURRENCE) || body.startsWith(TICKET_OCCURRENCE)
+  comments.filter(({ body }) =>
+    [OCCURRENCE, TICKET_OCCURRENCE, LEGACY_OCCURRENCE].some((prefix) =>
+      body.startsWith(prefix)
+    )
   ).length;
 
 export type GapFiling =
@@ -702,7 +776,8 @@ export async function fileCapabilityGap(
     {
       legacy: legacyGapTitle(gap),
       owner: SUPPORT_OWNER,
-      seen: `${seenAs(seen)} `,
+      seen: `${seenAs(seen)}.`,
+      seenLegacy: legacySeenAs(seen),
       since: JUDGED_WINDOW,
       team: teamKey,
       title,
@@ -734,6 +809,19 @@ export async function fileCapabilityGap(
       signal,
       request
     );
+  // Last, so a refused link leaves the count and project written; every call
+  // repeats it, so a retry repairs it.
+  const link = async (issueId: string) => {
+    if (!("ticket" in seen)) {
+      await write("CapabilityGapLink", LINK, {
+        input: {
+          issueId,
+          title: GAP_CHAT_TITLE,
+          url: gapChatUrl(seen.conversationId),
+        },
+      });
+    }
+  };
   const [open] = found.issues.nodes;
   if (open) {
     const added = await record(open.id);
@@ -751,7 +839,13 @@ export async function fileCapabilityGap(
     }
     const count = occurrences(open.comments.nodes) + Number(added);
     const description = open.description ?? "";
-    const counted = countedDescription(description, count);
+    // A how-to ticket waits for three closed tickets (ENG-23845); a gap from
+    // a conversation with the same title makes it a gap to judge now.
+    const promoted =
+      gap.source !== "triage" && description.includes(TRIAGE_FOUND_BY)
+        ? gapDescription(gap)
+        : description;
+    const counted = countedDescription(promoted, count);
     if (counted !== description) {
       await write("CapabilityGapCount", COUNT, {
         description: counted,
@@ -766,6 +860,7 @@ export async function fileCapabilityGap(
         input: { projectId: WIDGET_FEEDBACK_PROJECT_ID },
       });
     }
+    await link(open.id);
     return { identifier: open.identifier, outcome: added ? "counted" : "seen" };
   }
   const created = await createGapTicket(gap, seen, title, found, teamKey, {
@@ -777,6 +872,7 @@ export async function fileCapabilityGap(
   }
   const { issue, missing } = created;
   await record(issue.id);
+  await link(issue.id);
   return filedOutcome(issue.identifier, missing);
 }
 
