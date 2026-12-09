@@ -88,20 +88,28 @@ test("the card list without what each card holds is refused", () => {
 });
 
 test("lines that only look like a fact don't stand in for it", () => {
-  const lookalikes: [keyof typeof FACTS, string][] = [
-    ["save", "- Unsaved brief edits can be saved or discarded."],
+  const lookalikes: [keyof typeof FACTS, string[]][] = [
+    ["save", ["- Unsaved brief edits can be saved or discarded."]],
     [
       "workspace",
-      "- Until you answer the interview cost question, the AI SDR only names a fee your brief, workspace knowledge or sent emails state.",
+      [
+        "- Until you answer the interview cost question, the AI SDR only names a fee your brief, workspace knowledge or sent emails state.",
+      ],
     ],
     [
       "cards",
-      '- Google reviews check: in "When they say yes" pick "Make something for them"; if times can\'t be shown, the page falls back to the call link.',
+      [
+        ...FACTS.cards.filter((line) => !line.includes("When they say yes")),
+        '- Google reviews check: in "When they say yes" pick "Make something for them"; if times can\'t be shown, the page falls back to the call link.',
+      ],
     ],
   ];
-  for (const [fact, line] of lookalikes) {
-    const section = withFacts({ ...FACTS, [fact]: [line] });
-    assert.notDeepEqual(sectionProblems(BRIEF, section), [], line);
+  for (const [fact, lines] of lookalikes) {
+    const problems = sectionProblems(
+      BRIEF,
+      withFacts({ ...FACTS, [fact]: lines })
+    );
+    assert.equal(problems.length, 1, lines.join("\n"));
   }
 });
 
