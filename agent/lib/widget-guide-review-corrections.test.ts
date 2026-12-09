@@ -212,6 +212,22 @@ test("the facts the review found still dropped are asked for", () => {
   }
 });
 
+test("the Leads article keeps every skip reason, scoped to this workspace", () => {
+  const LEADS = "cold-email-agent/campaigns/managing-campaigns/leads";
+  const thin = PRODUCT_GUIDE.split("\n").find((line) =>
+    line.startsWith("- Status cards:")
+  );
+  assert.ok(thin);
+  const status = '- "Status" has "Now" or "At any time".';
+  assert.notDeepEqual(sectionProblems(LEADS, section(LEADS, status, thin)), []);
+  const full = section(
+    LEADS,
+    status,
+    "- Skip reasons: duplicates in the file, already in another campaign in this workspace, already emailed in an earlier campaign, company email filter, DNC list, cold email blocklist, no email, broken email, failed verification, missing required info, already in this campaign or weren't uploaded."
+  );
+  assert.deepEqual(sectionProblems(LEADS, full), []);
+});
+
 test("a can't line alone doesn't stand in for who can request a phone line", () => {
   const summary = (...who: string[]) =>
     [
