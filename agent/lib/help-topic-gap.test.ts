@@ -61,9 +61,9 @@ test("three how-to tickets triage closed on one topic leave one Docs gap counted
   assert.deepEqual(
     issue?.comments.map((c) => c.body),
     [
-      "Seen in closed ticket ENG-101 (Foreman run session-1).",
-      "Seen in closed ticket ENG-102 (Foreman run session-1).",
-      "Seen in closed ticket ENG-103 (Foreman run session-1).",
+      "Seen in closed ticket ENG-101.",
+      "Seen in closed ticket ENG-102.",
+      "Seen in closed ticket ENG-103.",
     ]
   );
 });

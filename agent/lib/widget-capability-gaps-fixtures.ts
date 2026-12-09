@@ -11,6 +11,7 @@ interface FakeIssue {
   id: string;
   identifier: string;
   labels: string[];
+  links?: { title: string; url: string }[];
   project?: string;
 }
 
@@ -60,6 +61,7 @@ export const fakeLinear = (labels = ["Improvement"]) => {
           id: `issue-${issues.length + 1}`,
           identifier: `ENG-${issues.length + 1}`,
           labels: [...((input?.labelIds as string[] | undefined) ?? [])],
+          links: [],
           project: input?.projectId as string | undefined,
         };
         issues.push(issue);
@@ -135,7 +137,11 @@ export const fakeLinear = (labels = ["Improvement"]) => {
               ({ closedDaysAgo, comments }) =>
                 closedDaysAgo !== undefined &&
                 closedDaysAgo <= 30 &&
-                comments.some((c) => c.body.startsWith(String(variables.seen)))
+                comments.some(
+                  (c) =>
+                    c.body.startsWith(String(variables.seen)) ||
+                    c.body.startsWith(String(variables.seenLegacy))
+                )
             )
             .slice(0, 1)
             .map(({ identifier }) => ({ identifier })),
@@ -144,6 +150,17 @@ export const fakeLinear = (labels = ["Improvement"]) => {
         users: { nodes: [{ id: "user-aaron" }] },
         workflowStates: { nodes: [{ id: "state-todo" }] },
       }),
+      CapabilityGapLink: () => {
+        const issue = issueOf(variables.issueId);
+        const url = String(variables.url);
+        if (issue) {
+          issue.links = [
+            ...(issue.links ?? []).filter((link) => link.url !== url),
+            { title: String(variables.title), url },
+          ];
+        }
+        return { attachmentLinkURL: { success: true } };
+      },
       WidgetTicketComment: () => {
         const issue = issueOf(input?.issueId);
         const id = String(input?.id);

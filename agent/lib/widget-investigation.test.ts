@@ -3476,7 +3476,7 @@ test("a message that stays at the front door never asks for the timeline", async
   assert.deepEqual(asked, [false]);
 });
 
-test("a write-up that lists what it could not check files one gap per area with no report_capability_gap call (ENG-20478)", async () => {
+test("a write-up that lists what it could not check files one gap per fact with no report_capability_gap call (ENG-20478)", async () => {
   const notLinked = event("action.result", {
     result: {
       callId: "site",
@@ -3555,10 +3555,14 @@ test("a write-up that lists what it could not check files one gap per area with 
       },
       {
         area: "orders",
-        details: [
-          "why a managed domain is suspended",
-          "one item that named workspace data, left out",
-        ],
+        details: [],
+        fact: "why a managed domain is suspended",
+        source: "reply",
+      },
+      // A fact that named workspace data goes on the area's general ticket.
+      {
+        area: "orders",
+        details: ["one item that named workspace data, left out"],
         fact: "something a reply said could not be checked",
         source: "reply",
       },
