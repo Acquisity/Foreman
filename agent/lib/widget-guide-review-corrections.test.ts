@@ -77,7 +77,10 @@ test("the wrong section lines from Foreman#518's reviews are refused", () => {
       BUYING,
       "- Renews on the 15th monthly. Inbox purchases are not refundable; domains aren't once registered.",
     ],
-    [BUYING, "- Inbox purchases are not refundable. Domains are not once registered."],
+    [
+      BUYING,
+      "- Inbox purchases are not refundable. Domains are not once registered.",
+    ],
   ];
   for (const [slug, line] of wrong) {
     assert.notDeepEqual(claims(slug, section(slug, line)), [], line);
