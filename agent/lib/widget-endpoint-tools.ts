@@ -181,9 +181,8 @@ const workspaceLeadRead = z.looseObject({
 /**
  * ENG-23934: lead-pipeline's campaign sections (upload skips, lead check, leads
  * not pushed) are null when the call names no campaign. When everything the
- * workspace-wide read lists belongs to one campaign, that is the campaign the
- * customer means; the investigator once answered "I can't see why" with that
- * campaign's id in hand.
+ * workspace-wide read lists belongs to one campaign (a search with no campaign
+ * counts as another), that is the campaign the customer means.
  */
 const soleCampaign = (input: Record<string, unknown>, body: unknown) => {
   if (input.campaignId || input.campaignName || input.scrapeRunId) {
@@ -237,7 +236,7 @@ async function readEndpoint(
   ctx: WidgetAppContext,
   tool: { name: string; path: string },
   input: Record<string, unknown>,
-  request: typeof fetch = fetch
+  request: typeof fetch
 ): Promise<Record<string, unknown>> {
   const { conversationId } = requireWidgetContext(ctx.session?.auth.initiator);
   let outcome = "error";
