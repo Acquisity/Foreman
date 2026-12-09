@@ -24,6 +24,25 @@ const BRAIN_ROLE = String.raw`\b(?:[Oo]wners?|[Aa]dmins?|[Mm]embers?|[Aa]nyone|[
 const BRAIN_CONDITION = String.raw`[^\n]*(?:\b[Ww]here\b[^\n]{0,60}?\bturned on\b|\bAcquisity Agent layout\b|\b[Ww]ith(?:out)? the Acquisity Agent,)`;
 
 /**
+ * The Campaign brief facts a customer asks the widget about that the guide
+ * left out (ENG-21934). A fact counts only when its words share one line, so
+ * the "Edit" then "Save and use" step, a fee line naming workspace knowledge
+ * or the Google reviews step in "When they say yes" doesn't pass.
+ */
+const CAMPAIGN_BRIEF_FACTS = [
+  /\b(?:still|also) uses?\b[^\n]*\bworkspace knowledge\b|\bworkspace knowledge\b[^\n]*\b(?:still|too|as well)\b|\b(?:adds? to|on top of|(?:doesn['’]?t|does not|not) replace)\b[^\n]*\bworkspace knowledge\b/iu,
+  /^(?=[^\n]*(?:\bunsaved\b|\bhaven['’]?t saved\b|\bnot saved\b|\bsave\b(?! and use)))(?=[^\n]*\bcheck)(?=[^\n]*\b(?:wait|first|before|then|until)\b)/imu,
+  /^(?=[^\n]*"What we offer")(?=[^\n]*(?:\bcheck|Looks right))/imu,
+  /^(?=[^\n]*"Never say")(?=[^\n]*(?:\bcheck|Looks right|\bnever promise\b))/imu,
+  /^(?=[^\n]*\bpric)(?=[^\n]*\bknowledge base\b)(?=[^\n]*(?:\b(?:thread|conversation)\b|\b(?:pass|hand)\w*)[^\n]*\byou\b)/imu,
+  /"What it knows"[^\n]*(?:"What we offer"|\boffer\b|\bProof\b|\bWho they are\b)/iu,
+  /"Rules for this campaign"[^\n]*(?:\bPromises\b|"Never say"|\bQuestions we can['’]?t answer\b)/iu,
+  /^(?![^\n]*\bGoogle reviews\b)(?=[^\n]*"When they say yes")(?=[^\n]*\bnext step\b)/imu,
+  /"On phone calls"[^\n]*\b(?:only|if|when)\b[^\n]*\bAI phone calls\b/iu,
+  /"On phone calls"[^\n]*\b(?:ask|stress)\b/iu,
+];
+
+/**
  * Corrections for the Help Centre facts the guide reviews from 29 Nov to
  * 4 Dec 2026 found dropped or garbled (ENG-23810's sub-issues). Each has a
  * note, and a check only where one can catch the wrong claim alone.
@@ -34,8 +53,11 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["ai-consultant/acquisity-agent/answer-cards"],
   },
   {
-    note: "Memories need Acquisity Brain, which comes with the Cold Email Agent: without it the agent saves no memories. Say so.",
-    require: [/\bCold Email Agent\b/iu],
+    note: "Memories need Acquisity Brain, which comes with the Cold Email Agent: without it the agent saves no memories. Say so. Keep the recorded-calls lessons: a lesson is a pattern across many calls, never quotes a call and never names a person or company, and each rep can turn this off for their own calls.",
+    require: [
+      /\bCold Email Agent\b/iu,
+      /\bnever quotes\b|\bturn (?:this|it) off\b/iu,
+    ],
     slugs: ["ai-consultant/acquisity-agent/memories"],
   },
   {
@@ -66,8 +88,12 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["workspace-settings/acquisity-brain"],
   },
   {
-    note: '"Agent mode" is also on "Settings" > "Agent permissions", on its "Cold Email Agent" tab; its "All agents" tab sets one preset for the Cold Email Agent and the Acquisity Agent together. Keep these as "What Acquisity cannot do" lines: "Email sending" shows only for workspaces that send through, or can connect, their own sending account; only custom thresholds and "What goes in your emails" need "Save changes"; "Sending schedule" keeps at least one day and needs the end time after the start; "Kind of campaign" keeps one kind on.',
-    require: [/\bCold Email Agent[*"' ]{0,4}tab\b/iu, /\bAll agents\b/iu],
+    note: '"Agent mode" is also on "Settings" > "Agent permissions", on its "Cold Email Agent" tab; its "All agents" tab sets one preset for the Cold Email Agent and the Acquisity Agent together. Keep these as "What Acquisity cannot do" lines: "Email sending" shows only for workspaces that send through, or can connect, their own sending account; only custom thresholds and "What goes in your emails" need "Save changes"; "Sending schedule" keeps at least one day and needs the end time after the start; "Kind of campaign" keeps one kind on. A workspace on the newer agent sees "Agent mode" instead of "Agent automation" and "Approvals". "How your emails sign off" (job title, company and extra lines under the inbox\'s name) shows only when some inboxes are new rather than pre-warmed, and applies only to new campaigns: emails already written keep their sign-off.',
+    require: [
+      /\bCold Email Agent[*"' ]{0,4}tab\b/iu,
+      /\bAll agents\b/iu,
+      /How your emails sign off/u,
+    ],
     requireSummary: { cannot: [/\bEmail sending\b/iu] },
     slugs: ["cold-email-agent/settings"],
   },
@@ -104,11 +130,13 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    keepWords: 60,
-    note: 'Keep the standard answers part: the podcast brief asks for the show name, link and host; the interview brief asks who runs it, what it\'s for, what people get and whether it\'s free; direct campaigns have no card. Keep "Only you can answer these", that the fee answer is "Free" by default, and the "Don\'t use this line" and "Use it again" buttons.',
+    keepWords: 230,
+    note: 'Keep the standard answers part: the podcast brief asks for the show name, link and host; the interview brief asks who runs it, what it\'s for, what people get and whether it\'s free; direct campaigns have no card. Keep "Only you can answer these", that the fee answer is "Free" by default, and the "Don\'t use this line" and "Use it again" buttons. The brief is this campaign\'s: say "this campaign\'s replies". Its limits: prices, guarantees and "never promise" lines aren\'t used until checked; "On phone calls" is shown only if your workspace has AI phone calls. When a changed line is word for word in other campaigns\' briefs, "Update all" ("Update it" with one campaign) or "Only this campaign". The Google reviews check: in "When they say yes" pick "Make something for them", then "Set up the Google reviews check workflow", then "Publish"; when the report ends on a call, set "Booking on the page" in the "Publish Report" step to "Show open times". A past version also dropped these, so keep each on its own line: the AI SDR still uses your workspace knowledge, and the brief adds what\'s true for this campaign only; if you changed the brief and haven\'t saved it, the check buttons wait, so save first, then check the lines; a checked price or guarantee goes into "What we offer", and a checked "never promise" line into "Never say"; until you check a price, the AI SDR answers price questions from your Knowledge Base, or passes the thread to you if the answer isn\'t there. Keep what each card holds, one line per card: "What it knows" ("What we offer", "Who they are and how to talk to them", "Proof they can mention"), "Rules for this campaign" ("Promises the emails made", "Never say", "Questions we can\'t answer"), "When they say yes" (the next step, then a call or a link, with prices under "Pricing guidance"), and "On phone calls" (only if the workspace has AI phone calls: what to ask or stress on a call; email replies don\'t read it).',
     require: [
+      /Publish Report/u,
       /Only you can answer these/u,
       /\bFree\b[^\n]*\bby default\b|\bby default\b[^\n]*\bFree\b/u,
+      ...CAMPAIGN_BRIEF_FACTS,
     ],
     slugs: ["cold-email-agent/campaigns/managing-campaigns/campaign-brief"],
   },
@@ -178,13 +206,25 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["cold-email-agent/faq/lead-search/can-i-search-by-city-or-state"],
   },
   {
-    note: 'A deal import adds any pipeline or stage in the file\'s "Pipeline" and "Stage" columns that the CRM doesn\'t have yet, so a misspelling ("Proposall") adds a second stage next to "Proposal": say to check the spelling first. Capitals and spaces at either end don\'t matter.',
-    require: [/\b(?:spelling|misspel|typo)/iu],
+    note: 'For deals, pick one pipeline after uploading if every deal goes in the same one, or add "Pipeline" and "Stage" columns to the file. A deal import adds any pipeline or stage in the file\'s "Pipeline" and "Stage" columns that the CRM doesn\'t have yet, so a misspelling ("Proposall") adds a second stage next to "Proposal": say to check the spelling first. Capitals and spaces at either end don\'t matter.',
+    require: [
+      /\b(?:spelling|misspel|typo)/iu,
+      /\bPipeline"?\s+and\s+"?Stage\b/u,
+    ],
     slugs: ["crm/importing"],
   },
   {
-    note: "A number's daily limit on new people is the smaller of the workspace limit (50 a day unless changed, at most 75) and the number's warm-up limit (20, 35 and 50 in its first three weeks). Only buying a new number is US only: outside the US a spare number is reused when there is one. Never say automatic numbers are US only.",
-    rejectSummary: [AUTOMATIC_NUMBERS_US_ONLY],
+    note: "A number's daily limit on new people is the smaller of the workspace limit (50 a day unless changed, at most 75) and the number's warm-up limit (20, 35 and 50 in its first three weeks). Only buying a new number is US only: outside the US a spare number is reused when there is one. Never say automatic numbers are US only. An \"iMessage line\" is only in the full phone bundle: say so wherever you say owners and admins can request one, in the section and the role summary.",
+    rejectSummary: [
+      AUTOMATIC_NUMBERS_US_ONLY,
+      /^(?![^\n]*\bbundle\b)(?![^\n]*\b(?:can['’]?t|cannot|not|never)\b)[^\n]*\biMessage line\b/iu,
+    ],
+    require: [/\bfull (?:phone )?bundle\b/iu],
+    requireSummary: {
+      who: [
+        /\b(?:owners?|admins?)\b[^\n]*\bRequest number\b[^\n]*\bbundle\b|\b(?:owners?|admins?)\b[^\n]*\bbundle\b[^\n]*\bRequest number\b/iu,
+      ],
+    },
     slugs: ["crm/phone-numbers"],
   },
   {
