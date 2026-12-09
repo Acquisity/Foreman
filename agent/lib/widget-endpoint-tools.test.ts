@@ -496,6 +496,32 @@ test("a lead read reads once when a campaign was named, several or none were fou
   assert.equal((await leadCalls({}, empty)).bodies.length, 1);
 });
 
+test("a lead read reads once when a search outside any campaign is running", async (context) => {
+  configure(context);
+  const standalone = workspaceRead();
+  Object.assign(standalone.sections.inProgressCampaigns, {
+    standaloneSources: [{ source: "apollo", status: "pending" }],
+  });
+  const { bodies, result } = await leadCalls({}, standalone);
+  assert.equal(bodies.length, 1);
+  assert.deepEqual(result, standalone);
+});
+
+test("a lead read reads once, keeping what could not be checked, when a section it picks by was unreadable", async (context) => {
+  configure(context);
+  for (const missing of ["failureReason", "inProgressCampaigns"] as const) {
+    const partial = workspaceRead();
+    delete (partial.sections as Partial<typeof partial.sections>)[missing];
+    Object.assign(partial, {
+      unavailable: [{ reason: "timeout", section: missing }],
+    });
+    // biome-ignore lint/performance/noAwaitInLoops: each case is its own read.
+    const { bodies, result } = await leadCalls({}, partial);
+    assert.equal(bodies.length, 1, missing);
+    assert.deepEqual(result, partial);
+  }
+});
+
 test("a lead read keeps the workspace result when the campaign read fails", async (context) => {
   configure(context);
   const first = workspaceRead();

@@ -164,12 +164,16 @@ const LEAD_PIPELINE_TOOL = endpointToolName("lead-pipeline");
 const campaignRows = z.array(
   z.looseObject({ campaignId: z.string().nullish() })
 );
+// A section that could not be read is left out of sections, so each one the
+// choice rests on must be present.
 const workspaceLeadRead = z.looseObject({
   sections: z.looseObject({
-    failureReason: campaignRows.nullish(),
-    inProgressCampaigns: z
-      .looseObject({ campaigns: campaignRows, truncated: z.literal(false) })
-      .nullish(),
+    failureReason: campaignRows,
+    inProgressCampaigns: z.looseObject({
+      campaigns: campaignRows,
+      standaloneSources: z.tuple([]),
+      truncated: z.literal(false),
+    }),
     searches: z.looseObject({
       searches: campaignRows,
       truncated: z.literal(false),
@@ -181,8 +185,8 @@ const workspaceLeadRead = z.looseObject({
 /**
  * ENG-23934: lead-pipeline's campaign sections (upload skips, lead check, leads
  * not pushed) are null when the call names no campaign. When everything the
- * workspace-wide read lists belongs to one campaign (a search with no campaign
- * counts as another), that is the campaign the customer means.
+ * workspace-wide read lists belongs to one campaign, with no search outside a
+ * campaign, that is the campaign the customer means.
  */
 const soleCampaign = (input: Record<string, unknown>, body: unknown) => {
   if (input.campaignId || input.campaignName || input.scrapeRunId) {
@@ -196,8 +200,8 @@ const soleCampaign = (input: Record<string, unknown>, body: unknown) => {
   const ids = new Set(
     [
       ...searches.searches,
-      ...(failureReason ?? []),
-      ...(inProgressCampaigns?.campaigns ?? []),
+      ...failureReason,
+      ...inProgressCampaigns.campaigns,
     ].map((row) => row.campaignId ?? null)
   );
   const [only] = ids;
