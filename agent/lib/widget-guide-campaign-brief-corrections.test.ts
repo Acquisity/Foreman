@@ -51,6 +51,7 @@ const STANDARD = [
   '- "Is it free to be a guest?" is "Free" by default.',
   '- "Don\'t use this line" turns off a standard answer. "Use it again" restores it.',
   '- Prices, guarantees and "never promise" lines wait under "Waiting for your check". They stay unused until you click "Looks right", "Edit" then "Save and use", or "Remove".',
+  '- When the report ends on a call, set "Booking on the page" in the "Publish Report" step to "Show open times".',
 ];
 
 const withFacts = (facts: typeof FACTS) =>
