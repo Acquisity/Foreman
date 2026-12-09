@@ -140,8 +140,22 @@ test("the High-volume Calling section says who sees and adds it, and every block
     "- Only owners and admins see it and can add it; reps' new calls spread across their numbers.",
     '- "Before you can add it" lists what is missing: "Not available to buy yet", "The CRM is off", "Billed through a partner", "Shared billing account", "Numbers not on your own phone account", "Signed calls not approved".'
   );
-  assert.equal(sectionProblems(HIGH_VOLUME, main).length, 6);
+  const otherAdd = section(
+    HIGH_VOLUME,
+    '- Owners and admins give numbers via "Add extra number".',
+    '- "Before you can add it": "Not available to buy yet", "The CRM is off", "Billed through a partner", "Shared billing account", "Numbers not on your own phone account", "Signed calls not approved".'
+  );
+  const buttons = [
+    '- Owners and admins use "Add numbers" to buy up to 50 numbers.',
+    "- Only owners and admins can use the switch to add High-volume calling; reps' new calls use it.",
+  ];
+  assert.equal(sectionProblems(HIGH_VOLUME, main).length, 7);
+  assert.equal(sectionProblems(HIGH_VOLUME, otherAdd).length, 2);
   assert.deepEqual(sectionProblems(HIGH_VOLUME, full), []);
+  assert.deepEqual(
+    sectionProblems(HIGH_VOLUME, [full, ...buttons].join("\n")),
+    []
+  );
 
   const wrong = [
     `- Only owners and admins can use High-volume calling. {${HIGH_VOLUME}}`,
@@ -150,6 +164,7 @@ test("the High-volume Calling section says who sees and adds it, and every block
   const right = [
     `- Only Owners and Admins see "High-volume calling" under "Settings" > "Phone & dialling" > "Numbers". {${HIGH_VOLUME}}`,
     `- Only owners and admins can add High-volume calling; reps' calls use it. {${HIGH_VOLUME}}`,
+    ...buttons.map((line) => `${line} {${HIGH_VOLUME}}`),
   ];
   assert.deepEqual(refusedLines([...wrong, ...right]), wrong);
   for (const line of wrong) {

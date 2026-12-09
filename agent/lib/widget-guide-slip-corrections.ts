@@ -7,6 +7,10 @@ const AUTOMATIC_NUMBERS_US_ONLY =
 const ADMINS_ONLY_ASSIGN =
   /(?<!\bowners? (?:and|or|&) )(?<!\bowners?\/)\bAdmins:?\s+(?:assign|give|hand|"Numbers")/iu;
 
+const OWNERS_ADMINS = String.raw`\b(?:owners?|admins?)(?:\s*(?:and|or|&|\/)\s*(?:owners?|admins?))?`;
+/** High-volume Calling itself, not a switch or button on its tab. */
+const HIGH_VOLUME = String.raw`(?:it|this|the add-on|"?High-volume calling"?)(?![\w-])`;
+
 /**
  * The Acquisity Brain parts that sit in the page's acquisity_agent gate, off
  * for most workspaces (ENG-23163). Elsewhere every role opens the Brain and
@@ -185,10 +189,17 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     keepWords: 40,
     note: 'Only owners and admins see High-volume calling and can add it, but every rep\'s new calls use it: say "see" and "add", never that only owners and admins can use it. "Before you can add it" lists whatever is missing from the "What You Need First" table, and the table has six rows: name each one ("Not available to buy yet", "The CRM is off", "Billed through a partner", "Shared billing account", "Numbers not on your own phone account", "Signed calls not approved").',
     reject: [
-      /\b(?:owners?|admins?)(?:\s*(?:and|or|&|\/)\s*(?:owners?|admins?))?(?:\s+only)?\s+(?:can\s+)?use\b/iu,
+      new RegExp(
+        String.raw`${OWNERS_ADMINS}(?:\s+only)?\s+(?:can\s+)?use\s+${HIGH_VOLUME}`,
+        "iu"
+      ),
     ],
     require: [
-      /\b(?:owners?|admins?)\b[^.;\n]*\badd\b/iu,
+      new RegExp(String.raw`${OWNERS_ADMINS}[^.;\n]*\bsees?\b`, "iu"),
+      new RegExp(
+        String.raw`${OWNERS_ADMINS}[^.;\n]*\badd\s+${HIGH_VOLUME}`,
+        "iu"
+      ),
       /\bnot available to buy\b/iu,
       /\bCRM (?:is )?(?:turned )?off\b/iu,
       /\bpartner\b/iu,
