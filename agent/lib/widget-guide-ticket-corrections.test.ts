@@ -154,7 +154,7 @@ test("the Calling and texting summary keeps the do-not-contact and Contact hours
   );
   assert.deepEqual(
     summary(
-      '- Calls and texts are blocked when the person\'s status is "Do not contact" or the number is on the workspace\'s do-not-contact list.',
+      "- Calls and texts are blocked when the person's status is \"Do not contact\" or the number is on the workspace's do-not-contact list.",
       "- When Contact hours is on, the Power Dialer only calls inside them, in the person's own time zone."
     ),
     []

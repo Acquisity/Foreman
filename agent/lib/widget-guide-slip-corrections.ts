@@ -18,6 +18,13 @@ const BRAIN_ROLE = String.raw`\b(?:[Oo]wners?|[Aa]dmins?|[Mm]embers?|[Aa]nyone|[
 const BRAIN_CONDITION = String.raw`[^\n]*(?:\b[Ww]here\b[^\n]{0,60}?\bturned on\b|\bAcquisity Agent layout\b|\b[Ww]ith(?:out)? the Acquisity Agent,)`;
 
 /**
+ * A line about the kind of campaign or an agent-built campaign's start that
+ * drops the Agent mode version it belongs to (ENG-22370).
+ */
+const AGENT_MODE_ONLY =
+  /^(?![^\n]*\bAgent mode\b)[^\n]*(?:\bKind of campaign\b|\bagent-built\b|\bcampaigns? the agent builds\b)/iu;
+
+/**
  * Corrections for the Help Centre facts the guide reviews from 29 Nov to
  * 4 Dec 2026 found dropped or garbled (ENG-23810's sub-issues). Each has a
  * note, and a check only where one can catch the wrong claim alone.
@@ -60,7 +67,8 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["workspace-settings/acquisity-brain"],
   },
   {
-    note: '"Agent mode" is also on "Settings" > "Agent permissions", on its "Cold Email Agent" tab; its "All agents" tab sets one preset for the Cold Email Agent and the Acquisity Agent together. Keep these as "What Acquisity cannot do" lines: "Email sending" shows only for workspaces that send through, or can connect, their own sending account; only custom thresholds and "What goes in your emails" need "Save changes"; "Sending schedule" keeps at least one day and needs the end time after the start; "Kind of campaign" keeps one kind on.',
+    note: '"Agent mode" is also on "Settings" > "Agent permissions", on its "Cold Email Agent" tab; its "All agents" tab sets one preset for the Cold Email Agent and the Acquisity Agent together. Keep these as "What Acquisity cannot do" lines: "Email sending" shows only for workspaces that send through, or can connect, their own sending account; only custom thresholds and "What goes in your emails" need "Save changes"; "Sending schedule" keeps at least one day and needs the end time after the start; with "Agent mode", "Kind of campaign" keeps one kind on. "Kind of campaign", and an agent-built campaign starting only once the AI SDR knows it, are only on the Agent mode version of the page: say "Agent mode" on every line about either.',
+    rejectSummary: [AGENT_MODE_ONLY],
     require: [/\bCold Email Agent[*"' ]{0,4}tab\b/iu, /\bAll agents\b/iu],
     requireSummary: { cannot: [/\bEmail sending\b/iu] },
     slugs: ["cold-email-agent/settings"],
@@ -98,9 +106,10 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    keepWords: 60,
-    note: 'Keep the standard answers part: the podcast brief asks for the show name, link and host; the interview brief asks who runs it, what it\'s for, what people get and whether it\'s free; direct campaigns have no card. Keep "Only you can answer these", that the fee answer is "Free" by default, and the "Don\'t use this line" and "Use it again" buttons.',
+    keepWords: 75,
+    note: 'Say on the first line that every workspace has the "Campaign brief" tab unless campaign briefs or the AI SDR have been turned off for it. Keep the standard answers part: the podcast brief asks for the show name, link and host; the interview brief asks who runs it, what it\'s for, what people get and whether it\'s free; direct campaigns have no card. Keep "Only you can answer these", that the fee answer is "Free" by default, and the "Don\'t use this line" and "Use it again" buttons.',
     require: [
+      /\bturned off\b/iu,
       /Only you can answer these/u,
       /\bFree\b[^\n]*\bby default\b|\bby default\b[^\n]*\bFree\b/u,
     ],
@@ -180,5 +189,31 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     note: "A number's daily limit on new people is the smaller of the workspace limit (50 a day unless changed, at most 75) and the number's warm-up limit (20, 35 and 50 in its first three weeks). Only buying a new number is US only: outside the US a spare number is reused when there is one. Never say automatic numbers are US only.",
     rejectSummary: [AUTOMATIC_NUMBERS_US_ONLY],
     slugs: ["crm/phone-numbers"],
+  },
+  {
+    keepWords: 60,
+    note: 'Keep: "Save any changes first" to the saved view before "Power dialler"; on the start screen, check the Caller ID and the ring time before "Start calling". In another browser tab the next call waits until you come back, unless you turn on "Keep calling when I switch tabs", your own setting, off to begin with; typing, an open pop-up or an open text still hold it.',
+    require: [
+      /\bsave (?:any |your )?changes first\b/iu,
+      /\bCaller ID\b/iu,
+      /\bring time\b/iu,
+      /Keep calling when I switch tabs/u,
+      /\btab\b[^\n]*\bwaits?\b|\bwaits?\b[^\n]*\btab\b/iu,
+    ],
+    slugs: ["crm/calling-a-list"],
+  },
+  {
+    keepWords: 80,
+    note: 'Say "Queues" and "Outcomes" in one phrase that both show only when the Power Dialer is on. Keep: team ringing ("Ring available teammates") works for teams of up to 11 people; the four "Confirmation" settings ("Text people to confirm their booked call", "Send the text", "Call people who haven\'t replied by", "The text"); the "Team" picker, with "Change for this team only" and "Go back to workspace settings"; texts sent by a Sequence follow the text hours in Sequences settings.',
+    require: [
+      /\bQueues"? and "?Outcomes\b[^\n]*\bPower Dialer\b/iu,
+      /\bup to 11\b/iu,
+      /Text people to confirm their booked call/u,
+      /Call people who haven['’]t replied by/u,
+      /Change for this team only/u,
+      /Go back to workspace settings/u,
+      /\bSequences?\b[^\n]*\btext hours\b|\btext hours\b[^\n]*\bSequences?\b/iu,
+    ],
+    slugs: ["crm/contact-hours-and-calling-settings"],
   },
 ];

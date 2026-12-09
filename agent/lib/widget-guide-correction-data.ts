@@ -578,14 +578,29 @@ const ROW_NOTE_MISREAD = [
   /\bwrit(?:e|ing) (?:your|their) own emails?\b/iu,
 ];
 
+/** Calls and texts wait for phone billing (ENG-22370). */
+const PHONE_BILLING_FIRST =
+  /\b(?:off|blocked|wait)\b[^.\n]*\buntil\b[^.\n]*\bphone billing\b/iu;
+const DNC_BLOCKS_BOTH =
+  /\bdo[- ]not[- ]contact\b[^\n]*\bcalls and texts\b|\bcalls and texts\b[^\n]*\bdo[- ]not[- ]contact\b/iu;
+const DIALER_CONTACT_HOURS =
+  /\bPower Dialer\b[^\n]*\bContact hours\b|\bContact hours\b[^\n]*\bPower Dialer\b/iu;
+/** A next-window line without the before-a-meeting reminder exception. */
+const NEXT_WINDOW_NO_REMINDER =
+  /^(?![^\n]*\breminder)[^\n]*\bnext (?:sending )?window\b/iu;
+
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   {
-    note: `${CREDITS_NOTE} Domains are $18/year only when pre-warmed, so keep "Pre-warmed" on that price. Say in its own "What Acquisity cannot do" line that an invoice marked "Open" is unpaid and nothing was collected for it, and that "Void" or "Uncollectible" invoices weren't charged ("Open does not mean charged").`,
+    note: `${CREDITS_NOTE} Domains are $18/year only when pre-warmed, so keep "Pre-warmed" on that price. Say in its own "What Acquisity cannot do" line that an invoice marked "Open" is unpaid and nothing was collected for it, and that "Void" or "Uncollectible" invoices weren't charged ("Open does not mean charged"). When calling is first turned on, calls and texts stay off until phone billing is set up, and they start on their own a few minutes after "Finish setup": say both.`,
     reject: [
       ...CREDITS_CHECKS.reject,
       /(?<!pre-warmed )\bdomains? (?:cost |are )?\$18/iu,
     ],
-    require: CREDITS_CHECKS.require,
+    require: [
+      ...CREDITS_CHECKS.require,
+      PHONE_BILLING_FIRST,
+      /\bfew minutes\b/iu,
+    ],
     requireSummary: {
       cannot: [
         /\bOpen\b[^.;\n]*(?:\b(?:nothing|no money|not)\b[^.;\n]*\b(?:collected|charged)\b|\b(?:collected|charged)\b[^.;\n]*\b(?:nothing|no money)\b|\bunpaid\b)/iu,
@@ -665,6 +680,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
       /"Record outgoing calls by default"/u,
       /\bowners?\b[^\n]*"Dialling speed"|"Dialling speed"[^\n]*\b(?:owners?|admins?)\b/iu,
     ],
+    requireSummary: { cannot: [DNC_BLOCKS_BOTH, DIALER_CONTACT_HOURS] },
     slugs: ["crm/calling-and-texting"],
   },
   {
@@ -855,8 +871,9 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     ],
   },
   {
-    note: 'Pressing "Start sequence" is how people you put on a sequence by hand start. A sequence can also start on its own from an event picked under "What starts this sequence", such as "When someone books a meeting", "When someone misses their meeting" or "When a payment link is sent". Never write a summary line saying nothing sends until someone presses "Start sequence".',
-    rejectSummary: [SEQUENCE_WAITS_FOR_START],
+    note: 'Pressing "Start sequence" is how people you put on a sequence by hand start. A sequence can also start on its own from an event picked under "What starts this sequence", such as "When someone books a meeting", "When someone misses their meeting" or "When a payment link is sent". Never write a summary line saying nothing sends until someone presses "Start sequence". Quote the switch as "Opt-out line on the first text". Wherever you say a step outside the sending windows waits for the next window, say in the same line that a reminder timed before a meeting keeps its exact time when waiting would make it arrive at or after the meeting.',
+    rejectSummary: [SEQUENCE_WAITS_FOR_START, NEXT_WINDOW_NO_REMINDER],
+    require: [/"Opt-out line on the first text"/u, /\bexact time\b/iu],
     slugs: ["crm/sequences"],
   },
   {
