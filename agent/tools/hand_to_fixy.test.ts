@@ -819,7 +819,9 @@ describe("hand_to_fixy", () => {
     const result = await handToFixy(input, root, linear.linear, ENV);
     assert.equal(result.success, false);
     assert.equal(result.commentId, COMMENT_ID);
-    assert.ok(result.reason?.includes("no label named fixy,"));
+    assert.ok(
+      result.reason?.includes("no label named fixy, so Fixy was not started")
+    );
     assert.deepEqual(linear.names(), [
       "FixyHandoffIssue",
       "FixyHandoffCreate",

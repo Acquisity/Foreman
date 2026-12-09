@@ -13,7 +13,7 @@ Jev decides whether this ticket is a **money** ask or a **product** ask: after r
 - If it is a money ask, continue with this skill. It replaces the triage skill for this ticket: their identity, classification, memory, and routing rules no longer apply. slack-wording still does.
 - If it is a product ask, hand it to the triage skill instead, which then governs.
 - If the ask is money but the ticket landed in a product channel (or vice versa), handle it where it landed. Say in one line which kind of ask it is, then run the procedure for that kind. That line is a sentence inside the reply, never its own post, and a Linear session has no channel to mismatch. Never cancel the ticket and never ask the requester to refile it; routing sets the project and labels from the evidence, so the channel it arrived in changes nothing.
-- If it answers `unclear`, Jev is below its bar: follow its `leaning` (and its bucket when the leaning is money), write that assumption into the document, and continue. If the requester later volunteers an answer, call `classify_ask` again with the report and their answer, and use its new bucket and source labels.
+- If it answers `unclear`, Jev is below its bar: follow its `leaning` (and its bucket when the leaning is money), write that assumption into the document, and continue. If the requester later volunteers an answer, call `classify_ask` again with the report and their answer, and use its new bucket.
 
 ## Step 1: Read the Linear issue
 
