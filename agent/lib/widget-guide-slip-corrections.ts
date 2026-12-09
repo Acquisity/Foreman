@@ -1,4 +1,5 @@
 import type { GuideCorrection } from "./widget-guide-correction-data.js";
+import { BRIEF_TAB_CONDITION } from "./widget-guide-ticket-checks.js";
 
 const CHAT_OWNER_ONLY =
   /\bOwners?(?: and | or |\/)Admins?\b[^.;\n]*\b(?:can['’]?t|cannot|don['’]?t|do not)\b[^.;\n]*\bopen\b/iu;
@@ -116,7 +117,7 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     keepWords: 135,
     note: 'Say on the first line that every workspace has the "Campaign brief" tab unless campaign briefs or the AI SDR have been turned off for it. Keep the standard answers part: the podcast brief asks for the show name, link and host; the interview brief asks who runs it, what it\'s for, what people get and whether it\'s free; direct campaigns have no card. Keep "Only you can answer these", that the fee answer is "Free" by default, and the "Don\'t use this line" and "Use it again" buttons. The brief is this campaign\'s: say "this campaign\'s replies". Its limits: prices, guarantees and "never promise" lines aren\'t used until checked; "On phone calls" is shown only if your workspace has AI phone calls. When a changed line is word for word in other campaigns\' briefs, "Update all" ("Update it" with one campaign) or "Only this campaign". The Google reviews check: in "When they say yes" pick "Make something for them", then "Set up the Google reviews check workflow", then "Publish"; when the report ends on a call, set "Booking on the page" in the "Publish Report" step to "Show open times".',
     require: [
-      /\bturned off\b/iu,
+      BRIEF_TAB_CONDITION,
       /Publish Report/u,
       /Only you can answer these/u,
       /\bFree\b[^\n]*\bby default\b|\bby default\b[^\n]*\bFree\b/u,

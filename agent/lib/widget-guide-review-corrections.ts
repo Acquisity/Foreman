@@ -1,4 +1,5 @@
 import type { GuideCorrection } from "./widget-guide-correction-data.js";
+import { CANT_CALL_NOW_SKIPPED } from "./widget-guide-ticket-checks.js";
 
 /**
  * Corrections for the Help Centre facts Foreman#518's reviews found dropped or
@@ -112,6 +113,9 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
       /Text people to confirm their booked call/u,
       /Call people who haven['’]t replied by/u,
       /Go back to workspace settings/u,
+      /Send the text/u,
+      /\bThe text\b/u,
+      /"?Team"? picker\b/iu,
       /\bSequences?\b[^\n]*\btext hours\b|\btext hours\b[^\n]*\bSequences?\b/iu,
     ],
     slugs: ["crm/contact-hours-and-calling-settings"],
@@ -123,13 +127,14 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 60,
-    note: 'Put the skip reasons under the article\'s "Who gets skipped" heading, by name. Keep: "Save any changes first" to the saved view before "Power dialler"; on the start screen, check the Caller ID and the ring time before "Start calling". In another browser tab the next call waits until you come back, unless you turn on "Keep calling when I switch tabs", your own setting, off to begin with; typing, an open pop-up or an open text still hold it (ENG-22370).',
+    note: 'Put the skip reasons under the article\'s "Who gets skipped" heading, by name. Keep that people you can\'t call right now are skipped. Keep: "Save any changes first" to the saved view before "Power dialler"; on the start screen, check the Caller ID and the ring time before "Start calling". In another browser tab the next call waits until you come back, unless you turn on "Keep calling when I switch tabs", your own setting, off to begin with; typing, an open pop-up or an open text still hold it (ENG-22_370).',
     require: [
       /Who gets skipped/iu,
       /\bsave (?:any |your )?changes first\b/iu,
       /\bCaller ID\b/iu,
       /\bring time\b/iu,
       /Keep calling when I switch tabs/u,
+      CANT_CALL_NOW_SKIPPED,
       /\btab\b[^\n]*\bwaits?\b|\bwaits?\b[^\n]*\btab\b/iu,
     ],
     slugs: ["crm/calling-a-list"],

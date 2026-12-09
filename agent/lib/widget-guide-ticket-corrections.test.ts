@@ -54,9 +54,9 @@ test("the Start calling a list section keeps switching tabs, saving first and th
     '- Open a saved view in "People" or "Deals". Save any changes first.',
     '- Click "Power dialler". On the start screen, check the Caller ID and the ring time, then click "Start calling".',
     '- In another browser tab the next call waits, unless you turn on "Keep calling when I switch tabs" (your own setting, off to begin with).',
-    '- Who gets skipped: "Already a customer", "Called recently".'
+    '- Who gets skipped: "Already a customer", "Called recently", people you can\'t call right now.'
   );
-  assert.equal(sectionProblems(LIST, wrong).length, 6);
+  assert.equal(sectionProblems(LIST, wrong).length, 7);
   assert.deepEqual(sectionProblems(LIST, right), []);
 });
 
@@ -78,7 +78,7 @@ test("the Contact hours section keeps the calling tabs' conditions and settings"
     '- "Confirmation": "Text people to confirm their booked call", "Send the text", "Call people who haven\'t replied by", "The text".',
     '- "Team" picker: "Change for this team only"; "Go back to workspace settings".'
   );
-  assert.equal(sectionProblems(CONTACT_HOURS, wrong).length, 7);
+  assert.equal(sectionProblems(CONTACT_HOURS, wrong).length, 10);
   assert.equal(
     sectionProblems(CONTACT_HOURS, mainWrong).some((p) => p.includes("Queues")),
     true
@@ -123,13 +123,13 @@ test("a Sequences summary line about the next window keeps the reminder exceptio
     `- A sequence step outside the sending windows goes when the next window opens. {${SEQUENCES}}`,
   ];
   const right = [
-    `- A step outside the sending windows waits for the next window, except a reminder before a meeting that would then arrive at or after it. {${SEQUENCES}}`,
+    `- A step outside the sending windows waits for the next window, except a reminder that would then arrive at or after the meeting, which keeps its exact time. {${SEQUENCES}}`,
     `- Owners and admins set the sending rules in "Settings" > "Sequences" (sending windows, weekends, daily cap). {${SEQUENCES}}`,
   ];
   assert.deepEqual(refusedLines([...wrong, ...right]), wrong);
 });
 
-test("the Calling and texting summary keeps the do-not-contact and Contact hours limits", () => {
+test("the Calling and texting summary keeps the do-not-contact, Contact hours, A2P and STOP limits", () => {
   const summary = (...cannot: string[]) =>
     summaryOutcome(
       [
@@ -143,10 +143,12 @@ test("the Calling and texting summary keeps the do-not-contact and Contact hours
     summary(
       "- Without A2P registration, texts from your numbers may be blocked."
     ).length,
-    2
+    3
   );
   assert.deepEqual(
     summary(
+      "- Without A2P registration, texts from your numbers may be blocked.",
+      "- After a STOP reply, texts to the person are blocked until they reply START.",
       "- Calls and texts are blocked when the person's status is \"Do not contact\" or the number is on the workspace's do-not-contact list.",
       "- When Contact hours is on, the Power Dialer only calls inside them, in the person's own time zone."
     ),
@@ -165,4 +167,111 @@ test("a Cold Email Agent summary line about the kind of campaign says Agent mode
     `- "Sending schedule" needs at least one sending day and an end time after the start. {${SETTINGS}}`,
   ];
   assert.deepEqual(refusedLines([...wrong, ...right]), wrong);
+});
+
+// Each check must hold the condition, not only the words around it.
+test("the reminder exception must keep its meeting condition", () => {
+  const label = '- "Opt-out line on the first text": only with phone calling.';
+  assert.equal(
+    sectionProblems(
+      SEQUENCES,
+      section(
+        SEQUENCES,
+        label,
+        "- A reminder timed before a meeting keeps its exact time."
+      )
+    ).length,
+    1
+  );
+  const wrong = [
+    `- A reminder outside the sending windows keeps its exact time instead of waiting for the next window. {${SEQUENCES}}`,
+    `- Reminders and other steps outside the sending windows go at the next window. {${SEQUENCES}}`,
+    `- A step outside the sending windows waits until the window opens again. {${SEQUENCES}}`,
+  ];
+  const right = [
+    `- A step outside the sending windows waits for the next window, except a reminder that would then arrive at or after its meeting, which keeps its exact time. {${SEQUENCES}}`,
+  ];
+  assert.deepEqual(refusedLines([...wrong, ...right]), wrong);
+});
+
+test("the Power Dialer summary line must say it calls only inside contact hours", () => {
+  const dnc =
+    '- Calls and texts are blocked when the person\'s status is "Do not contact" or the number is on the do-not-contact list.';
+  const lines = (...cannot: string[]) =>
+    summaryOutcome(
+      [
+        "## Who can do what",
+        "## What Acquisity cannot do",
+        ...[
+          dnc,
+          "- Without A2P registration, texts from your numbers may be blocked.",
+          "- After a STOP reply, texts to the person are blocked until they reply START.",
+          ...cannot,
+        ].map((line) => `${line} {${CALLING}}`),
+      ].join("\n"),
+      [CALLING]
+    ).missing;
+  assert.equal(
+    lines(
+      "- Power Dialer with Contact hours on: a person whose time zone can't be found is held back until a time zone is added."
+    ).length,
+    1
+  );
+  assert.deepEqual(
+    lines(
+      "- When Contact hours is on, the Power Dialer only calls inside them, in the person's own time zone."
+    ),
+    []
+  );
+});
+
+test("the Calling and texting summary keeps the A2P and STOP until START limits", () => {
+  const { missing } = summaryOutcome(
+    [
+      "## Who can do what",
+      "## What Acquisity cannot do",
+      `- Calls and texts are blocked by "Do not contact" or the do-not-contact list. {${CALLING}}`,
+      `- When Contact hours is on, the Power Dialer only calls inside them. {${CALLING}}`,
+    ].join("\n"),
+    [CALLING]
+  );
+  assert.equal(missing.length, 2);
+});
+
+test("the calling sections keep the can't-call-now skip, every Confirmation setting and the Team picker", () => {
+  const list = section(
+    LIST,
+    '- Save any changes first. Check the Caller ID and ring time. In another tab the next call waits unless "Keep calling when I switch tabs" is on.',
+    '- Who gets skipped: "Already a customer", "Called recently".'
+  );
+  assert.equal(sectionProblems(LIST, list).length, 1);
+  assert.deepEqual(
+    sectionProblems(
+      LIST,
+      `${list}\n- People you can't call right now are skipped.`
+    ),
+    []
+  );
+  const hours = section(
+    CONTACT_HOURS,
+    '- "Queues" and "Outcomes" only with the Power Dialer. Team ringing: up to 11 people. Sequence texts follow Sequences\' text hours.',
+    '- "Confirmation": "Text people to confirm their booked call", "Call people who haven\'t replied by".',
+    '- "Change for this team only"; "Go back to workspace settings".'
+  );
+  assert.equal(sectionProblems(CONTACT_HOURS, hours).length, 3);
+});
+
+test("the Campaign brief check needs the tab's own condition", () => {
+  assert.equal(
+    sectionProblems(
+      BRIEF,
+      section(
+        BRIEF,
+        "- If the AI SDR is turned off for the campaign, nobody answers.",
+        '- Only you can answer these. "Free" by default.',
+        '- In "Publish Report", set "Booking on the page".'
+      )
+    ).length,
+    1
+  );
 });

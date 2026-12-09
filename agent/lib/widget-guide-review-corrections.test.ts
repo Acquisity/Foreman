@@ -198,7 +198,7 @@ test("the facts the review found still dropped are asked for", () => {
     [
       "crm/calling-a-list",
       '- Skipped: "Already a customer", "Called recently".',
-      '- Save any changes first. Check the Caller ID and ring time. In another tab the next call waits unless "Keep calling when I switch tabs" is on. Who gets skipped: "Already a customer", "Called recently".',
+      '- Save any changes first. Check the Caller ID and ring time. In another tab the next call waits unless "Keep calling when I switch tabs" is on. Who gets skipped: "Already a customer", "Called recently", people you can\'t call right now.',
     ],
     [
       "ai-consultant/acquisity-agent/memories",
