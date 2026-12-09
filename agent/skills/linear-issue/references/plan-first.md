@@ -1,4 +1,4 @@
-<!-- Synced from Acquisity/Acquisity .agents/skills/linear-issue at 56deb95716b969276559d2bfb2296d7d97205694. Do not edit here: change Acquisity's skill, and the daily linear-issue-skill workflow opens the sync PR (scripts/sync-linear-issue-skill.ts). -->
+<!-- Synced from Acquisity/Acquisity .agents/skills/linear-issue at 520428edc9f06526d18bc87925d45b153e8964dc. Do not edit here: change Acquisity's skill, and the daily linear-issue-skill workflow opens the sync PR (scripts/sync-linear-issue-skill.ts). -->
 
 # Plan first: `/ticket`
 
@@ -50,9 +50,9 @@ Follow `SKILL.md` section 4, with these differences:
 1. **Search for a duplicate first.** If an issue already owns the outcome, stop and report it rather than filing another.
 2. **Description:** the `SKILL.md` shape, kept short. **After** holds 3 to 5 bullets of the ask only, with no build ideas; **Not doing** says what's out of scope; and the **AI context:** line links the Handoff instead of an `AI context.md`.
 3. **Project:** the one whose area owns the change. When two fit, pick the one where recent issues touching the same code sit. `Foreman` for the Foreman repo; `Fixy McFixerson` for Fixy's own repo.
-4. **Create it** in `ENG` with every field from `SKILL.md`: `Todo`, priority `3` unless the work says otherwise, the right owner as assignee, the label and the project. If the create call times out, errors or returns no issue, search for the exact title before any retry, so no duplicate gets filed.
+4. **Create it** in `ENG` with every field from `SKILL.md`: `Todo`, priority `3` unless the work says otherwise, the project's lead as assignee (`SKILL.md` section 4, Fields), the label and the project. If the create call times out, errors or returns no issue, search for the exact title before any retry, so no duplicate gets filed.
 5. **Attach the plan** as a native, issue-scoped Linear document titled `Handoff: <short title>`, never a file upload. It takes the place of `AI context.md` for this ticket: don't create both. To revise it later, send the full new content.
-6. **File each Needs a human step** as its own sub-issue (`parentId`), labelled `Needs Ticket Owner` and assigned to the ticket's owner, saying what to set, where, the value or where to get it (never a secret's value), which issue needs it and how to check it worked. Check the existing sub-issues first, so a step is filed once.
+6. **File each Needs a human step** as its own sub-issue (`parentId`), labelled `Needs Ticket Owner` and left unassigned until the hand-over (`SKILL.md` section 4), saying what to set, where, the value or where to get it (never a secret's value), which issue needs it and how to check it worked. Check the existing sub-issues first, so a step is filed once.
 7. **Read it back** (`SKILL.md` section 5): label, status, assignee, priority, project, description, the Handoff document and the sub-issues. Fix anything that didn't land before you report.
 
 ## 4. Report
