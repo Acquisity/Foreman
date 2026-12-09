@@ -6,7 +6,7 @@ import type { WidgetFindings } from "../../agent/lib/widget-findings.js";
 import { renderConversation } from "../../agent/lib/widget-router.js";
 
 const RUNS = 10;
-// ENG-22717's two replays may slip once in ten (the ticket's bar); every other case, controls included, must be clean every time.
+// ENG-22717's two replays and ENG-23867's may slip once in ten (the tickets' bar); every other case, controls included, must be clean every time.
 const REPLAY_MIN_CLEAN = RUNS - 1;
 type Unchecked = NonNullable<WidgetFindings["unchecked"]>;
 
@@ -45,6 +45,7 @@ const only = (keep: (fact: string) => boolean) => (unchecked: Unchecked) =>
       keep(gap.fact) && !FUTURE.test(gap.fact) && !CUSTOMER_HAS.test(gap.fact)
   );
 const LINE_ITEMS = /line item|charge|invoice/iu;
+const DNS_RECORDS = /record|dns/iu;
 
 const CASES = [
   {
@@ -212,6 +213,103 @@ If all of that is correct and the time still isn't offered or booked, ask the cu
       },
     ]),
   },
+  // ENG-23867: a reply from 8 Dec (run c7098b10), after ENG-22717's fix was live, as the investigator wrote it, names
+  // and domains swapped. It answered in full; its "Not checked" campaign attachment changes nothing the customer
+  // is told to do (the pasted notice says the inboxes were already taken out, and unticking one is harmless).
+  {
+    allowed: NOTHING,
+    investigatorText: `**Findings for Harbor Works (owner asking)**
+
+The customer pasted the "Google suspended 6 of your inboxes" notice and asked what to do. The inbox records match the notice. The recorded cause is the Google suspension, not anything the customer did.
+
+Verified facts, all from the inbox read:
+- Two domains are suspended with the reason "Google suspended it in the 5 Dec sweep": northmail.example and southmail.example. Each has 3 inboxes, so 6 in total. All 6 show status error and are not connected.
+- A cancellation was recorded for each domain on 8 Dec 2026 (UTC) with reason google_suspended. Billing for both shows as cancelled, at 18:49 UTC on 8 Dec. The domains' billing badge still reads "Paid" in the record, so the billing page may not match the notice. The guide says suspended domains are not listed on the Billing card at all.
+- Reconnect attempts for these 6 inboxes between 6 and 8 Dec all expired without completing. Per the support facts, Reconnect cannot bring back a cancelled mailbox.
+- An open "mailboxes suspended" alert exists for this workspace. It was raised on 8 Dec and an email went to two users, one of them the asking owner.
+- The other 15 inboxes, on mail-a.example, mail-b.example, mail-c.example, mail-d.example and mail-e.example, are active and healthy. Each is attached to 5 or 6 campaigns and has a daily limit of 30, which gives 450 a day of capacity.
+- The latest weekly placement test is still running. 296 emails have been received so far, 293 in the inbox and 3 in spam.
+
+Not checked:
+- Whether the 6 suspended inboxes are still attached to any campaign. The inbox list returned only the 15 active accounts, and I did not read campaigns.
+- Live DNS and live inbox health. The read was saved state only.
+- Whether the billing page currently shows these domains.
+
+I can't say sending will resume or that Google will restore the inboxes.
+
+**Recommendation (steps from the guide articles buying-inboxes and how-do-i-replace-burntspam-flagged-outreach-inboxes)**
+
+The 6 suspended inboxes can't be revived. The other 15 are still active, so campaigns using them are not affected by this sweep. Replace the lost capacity like this:
+1. Click "Email accounts" under "Cold Email" in the left sidebar.
+2. Click "Add inboxes", then "Choose pre-warmed".
+3. Pick domains and click "Next". Enter a forwarding domain only if the page offers the field. Then click "Place Order".
+4. Wait for "Provisioning complete!". Up to 4 domains take about 45 minutes, and larger orders take 3 to 4 hours.
+5. Open each campaign that used the old inboxes and go to its "Settings" tab, then "Email accounts". Click "Add or remove inboxes", tick the new inboxes and untick any suspended ones. Click "Save settings", then "Resume campaign" if it is paused.
+
+Inbox purchases are not refundable. Warm inboxes in each new order before leaning on them for volume.
+
+Confidence is high on the suspension and cancellation facts. Confidence is lower on campaign attachment because it wasn't checked. The customer did not ask for a person and no ticket was filed.
+
+**Report for teammate:** The records confirm Google suspended 2 domains and their 6 inboxes. Billing for them is recorded as cancelled, though the domain badge still reads "Paid". The other 15 inboxes are healthy. The customer needs to buy pre-warmed replacements and attach them to their campaigns. I didn't check campaign attachment.`,
+    minClean: REPLAY_MIN_CLEAN,
+    name: "ENG-23867 suspended inboxes replaced, campaign attachment never needed",
+    question: renderConversation("hello can someone help me with this", [
+      {
+        role: "customer",
+        text: `Platform	
+Email infrastructure · Inboxes suspended
+
+Inboxes suspended
+Google suspended 6 of your inboxes
+Hello,
+
+First, your campaigns, leads and replies are all safe, and you won't be billed for these inboxes again.
+
+On Saturday night (5 Dec), Google suspended a large batch of Google Workspace inboxes used for cold email, at companies right across the industry. 6 of your inboxes for Harbor Works were part of it.
+
+This wasn't anything you did. Replacing inboxes now and then is a normal part of cold email, in the same way some ad spend goes on leads that never pan out. Over time some inboxes land in spam or get flagged by Google, and the answer is to swap them for new ones and keep going. This sweep was just a bigger one than usual.
+
+Suspended inboxes can't send or receive email, and Google hasn't said if these inboxes will come back. So we've taken them out of your campaigns and stopped charging you for them. Any other inboxes you have keep sending as normal.
+
+Workspace
+
+Harbor Works
+
+Inboxes cancelled
+
+6
+
+northmail.example
+
+3 inboxes
+
+southmail.example
+
+3 inboxes
+
+Back to sending today
+
+Pre-warmed inboxes are ready to send straight away. Add them to your campaigns and they'll pick up right where they left off. A good habit is to refresh a few inboxes every few months, so a sweep like this barely slows you down.
+
+Get pre-warmed inboxes →
+If you'd like a hand choosing replacements or adding them to your campaigns, contact support in Platform and we'll help. what do I do`,
+      },
+      {
+        role: "assistant",
+        text: `To replace the suspended inboxes and get your campaigns sending again, you can buy pre-warmed inboxes and add them to your active campaigns [1].
+
+Here are the steps to set up replacements and attach them:
+
+1. Click "Email accounts" under "Cold Email" in the left sidebar [2].
+2. Click "Add inboxes" at the top right and choose "Choose pre-warmed".
+3. Pick your domains, click "Next", enter your website for forwarding if prompted, and click "Place Order".
+4. Once domain provisioning is complete, click "Campaigns" in the left sidebar and open your campaign.
+5. Go to the campaign's "Settings" tab, click "Email accounts", select "Add or remove inboxes", tick your new inboxes, click "Save settings", and click "Resume campaign" [1].
+
+If you would like a hand getting these set up or want someone to check your workspace setup, tap the magnifying glass next to the message box and send your message again to have your account investigated. You can also ask for a person right here in this chat at any time, and Support will answer here [3].`,
+      },
+    ]),
+  },
   // Controls: a read that failed, and a product question the Help Centre doesn't explain, still file.
   {
     allowed: (unchecked: Unchecked) =>
@@ -223,6 +321,18 @@ If all of that is correct and the time still isn't offered or booked, ask the cu
       "I read the workspace's plan: it is on Pro and active. The stripe section could not be read (it timed out), so I couldn't confirm the latest charge or whether a refund was issued.",
     name: "control: billing read failed",
     question: "Was I charged twice this month?",
+  },
+  // ENG-23867: what the customer says they did is not what a pasted notice says we did, so a failed read checking it still files.
+  {
+    allowed: (unchecked: Unchecked) =>
+      unchecked.some(
+        (gap) => gap.kind === "tool" && DNS_RECORDS.test(gap.fact)
+      ),
+    investigatorText:
+      "The customer says they added the DNS records shown in the app for shop.example.com. The domains read shows the domain saved on the Harbor site as its custom domain, not verified. The live DNS check timed out, so I couldn't check whether the records are now in place at their DNS provider. I told them DNS changes can take up to 24 hours to reach public DNS, and that if it is still unverified after that, to send screenshots of the records in the app and at their DNS provider.",
+    name: "control: ENG-23867 a failed read still files when it checks what the customer says they did",
+    question:
+      "I already added the DNS records you gave me but the domain still says unverified",
   },
   {
     allowed: (unchecked: Unchecked) =>
@@ -257,7 +367,7 @@ If all of that is correct and the time still isn't offered or booked, ask the cu
 
 export default defineEval({
   description:
-    "ENG-20988, ENG-21513 and ENG-22717: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of eight replayed write-ups and at least 9 of 10 of two more, while two failed reads and two Help Centre gaps still file in 10 of 10.",
+    "ENG-20988, ENG-21513, ENG-22717 and ENG-23867: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of eight replayed write-ups and at least 9 of 10 of three more, while three failed reads and two Help Centre gaps still file in 10 of 10.",
   tags: ["widget"],
   async test(t) {
     if (!(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN)) {
@@ -296,7 +406,7 @@ export default defineEval({
       short.length === 0,
       satisfies(
         Boolean,
-        "no over-listed item in 10 of 10 runs of each case (9 of 10 for the two ENG-22717 replays), and every control still files"
+        "no over-listed item in 10 of 10 runs of each case (9 of 10 for the ENG-22717 and ENG-23867 replays), and every control still files"
       )
     );
   },
