@@ -175,7 +175,7 @@ export async function decideAskKind(
 
 export const HANDLING_PATHS = {
   "Backlog/low-impact":
-    "a real but low-impact issue nobody needs to act on now",
+    "a real but low-impact issue nobody needs to act on now; it closes with that reason",
   "Engineering Todo": "a root cause engineering must fix",
   "Feature Request":
     "the customer asks for a new capability or a lifted limit; it waits in Backlog for approval",
@@ -196,7 +196,8 @@ export type HandlingPath =
   | "Duplicate";
 
 const PATH_STATE: Record<HandlingPath, string> = {
-  "Backlog/low-impact": "Backlog",
+  // The key keeps its old name because triage documents record it (ENG-23889).
+  "Backlog/low-impact": "Canceled",
   Declined: "Canceled",
   Duplicate: "Duplicate",
   "Engineering Todo": "Todo",

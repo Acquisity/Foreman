@@ -1053,13 +1053,6 @@ test("an open follow-up a person owes goes to Aaron instead of being left with n
       { classification: pick("user_error"), path: pick("Support/Financial") },
     ],
     [
-      "Backlog/low-impact",
-      {
-        classification: pick("platform_limitation"),
-        path: pick("Backlog/low-impact"),
-      },
-    ],
-    [
       "unapproved request on the engineering path",
       {
         classification: pick("feature_request"),
