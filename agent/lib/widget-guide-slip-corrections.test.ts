@@ -11,6 +11,7 @@ const MY_DAY = "crm/my-day";
 const NUMBERS = "crm/phone-numbers";
 const OWN_NUMBER = "crm/calling-from-your-own-number";
 const SEVERAL = "crm/calling-several-people-at-once";
+const HIGH_VOLUME = "crm/high-volume-calling";
 
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
@@ -123,4 +124,35 @@ test("the leaked review-note line about the second-person message is refused", (
   const leaked = `- Owners and admins can change "Message when a second person answers" under "Settings" > "Phone" > "Calling"; the guide's review note says to tell others to ask an owner or an admin, because only they can see and change it. {${SEVERAL}}`;
   const plain = `- Owners and admins change "Message when a second person answers"; anyone else asks an owner or an admin. {${SEVERAL}}`;
   assert.deepEqual(refusedLines([leaked, plain]), [leaked]);
+});
+
+// Main's section and summary line are at Acquisity 99d1a7abf50a; the "can use"
+// line is Foreman#382's at 008684b409b6 (ENG-21400).
+test("the High-volume Calling section says who sees and adds it, and every blocker", () => {
+  const main = section(
+    HIGH_VOLUME,
+    'Get here: "Settings" > "Phone & dialling" > "Numbers" > "High-volume calling" (owners/admins only).',
+    'Turn on: fix "Before you can add it" items ("Signed calls"), click "Add High-volume calling"; "On" after minutes. Flat fee. Only Acquisity grants "On, at no cost".'
+  );
+  const full = section(
+    HIGH_VOLUME,
+    'Get here: "Settings" > "Phone & dialling" > "Team calls" > "High-volume calling" (owners/admins only).',
+    "- Only owners and admins see it and can add it; reps' new calls spread across their numbers.",
+    '- "Before you can add it" lists what is missing: "Not available to buy yet", "The CRM is off", "Billed through a partner", "Shared billing account", "Numbers not on your own phone account", "Signed calls not approved".'
+  );
+  assert.equal(sectionProblems(HIGH_VOLUME, main).length, 6);
+  assert.deepEqual(sectionProblems(HIGH_VOLUME, full), []);
+
+  const wrong = [
+    `- Only owners and admins can use High-volume calling. {${HIGH_VOLUME}}`,
+    `- Only Owners/Admins can use "High-volume calling". {${HIGH_VOLUME}}`,
+  ];
+  const right = [
+    `- Only Owners and Admins see "High-volume calling" under "Settings" > "Phone & dialling" > "Numbers". {${HIGH_VOLUME}}`,
+    `- Only owners and admins can add High-volume calling; reps' calls use it. {${HIGH_VOLUME}}`,
+  ];
+  assert.deepEqual(refusedLines([...wrong, ...right]), wrong);
+  for (const line of wrong) {
+    assert.notDeepEqual(sectionProblems(HIGH_VOLUME, `${full}\n${line}`), []);
+  }
 });
