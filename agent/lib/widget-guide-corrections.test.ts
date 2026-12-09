@@ -891,10 +891,12 @@ test("a summary line that cites the guide instead of the Help Centre is refused 
       "- The guide states no such option {slug: cold-email-agent/concepts/credits}.",
       "- Members can't change roles; the guide's review note says to ask an owner or an admin {slug: workspace-settings/members}.",
       "- Warm up slowly: the guide advises 30 to 40 a day {slug: cold-email-agent/email-accounts/warmup}.",
+      // Foreman#518 at ff4b432e: role lines that named no role (ENG-23227).
+      "- Pre-warmed inboxes: the guide does not name which roles can use it {slug: cold-email-agent/email-accounts/buying-inboxes}.",
     ],
     who: ["- The setup guide is for Owners {slug: onboarding}."],
   });
-  assert.equal(refused.length, 4);
+  assert.equal(refused.length, 5);
   assert.deepEqual(kept.who, [
     "- The setup guide is for Owners {slug: onboarding}.",
   ]);

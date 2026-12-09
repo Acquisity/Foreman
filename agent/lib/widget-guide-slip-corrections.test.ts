@@ -93,7 +93,7 @@ test("the facts the guide never kept are required", () => {
   assert.equal(
     sectionProblems(
       IMPORTING,
-      section(IMPORTING, "- Deals: pipeline and stage columns.")
+      section(IMPORTING, '- Deals: "Pipeline" and "Stage" columns.')
     ).length,
     1
   );
@@ -102,7 +102,7 @@ test("the facts the guide never kept are required", () => {
       IMPORTING,
       section(
         IMPORTING,
-        '- Missing pipelines and stages are added, so check the spelling: "Proposall" adds a second stage.'
+        '- Deals: one pipeline, or "Pipeline" and "Stage" columns. Missing pipelines and stages are added, so check the spelling: "Proposall" adds a second stage.'
       )
     ),
     []
