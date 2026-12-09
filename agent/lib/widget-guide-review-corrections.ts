@@ -1,4 +1,5 @@
 import type { GuideCorrection } from "./widget-guide-correction-data.js";
+import { CANT_CALL_NOW_SKIPPED } from "./widget-guide-ticket-checks.js";
 
 /**
  * Corrections for the Help Centre facts Foreman#518's reviews found dropped or
@@ -109,8 +110,20 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    note: 'On the "Calling" page, "Queues" and "Outcomes" both show only when the Power Dialer is on. Texts you send by hand still go out outside contact hours. Keep the per-team settings: the "Team" picker at the top of "Calling" chooses the whole workspace or one team; "Change for this team only" (on "Inbound", "Confirmation" and each calling list under "Queues") gives that team its own settings, and "Go back to workspace settings" undoes it. A team is also reached from "Settings" > "Phone & dialling" > "Team calls" > "Edit".',
-    require: [/Change for this team only/iu],
+    keepWords: 80,
+    note: 'On the "Calling" page, "Queues" and "Outcomes" both show only when the Power Dialer is on. Texts you send by hand still go out outside contact hours. Keep the per-team settings: the "Team" picker at the top of "Calling" chooses the whole workspace or one team; "Change for this team only" (on "Inbound", "Confirmation" and each calling list under "Queues") gives that team its own settings, and "Go back to workspace settings" undoes it. A team is also reached from "Settings" > "Phone & dialling" > "Team calls" > "Edit". Say "Queues" and "Outcomes" in one phrase. Keep: team ringing ("Ring available teammates") works for teams of up to 11 people; the four "Confirmation" settings ("Text people to confirm their booked call", "Send the text", "Call people who haven\'t replied by", "The text"); texts sent by a Sequence follow the text hours in Sequences settings (ENG-22370).',
+    require: [
+      /Change for this team only/iu,
+      /\bQueues"? and "?Outcomes\b[^\n]*\bPower Dialer\b/iu,
+      /\bup to 11\b/iu,
+      /Text people to confirm their booked call/u,
+      /Call people who haven['’]t replied by/u,
+      /Go back to workspace settings/u,
+      /Send the text/u,
+      /\bThe text\b/u,
+      /"?Team"? picker\b/iu,
+      /\bSequences?\b[^\n]*\btext hours\b|\btext hours\b[^\n]*\bSequences?\b/iu,
+    ],
     slugs: ["crm/contact-hours-and-calling-settings"],
   },
   {
@@ -120,8 +133,17 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: ["cold-email-agent/email-accounts/buying-inboxes"],
   },
   {
-    note: 'Put the skip reasons under the article\'s "Who gets skipped" heading, by name.',
-    require: [/Who gets skipped/iu],
+    keepWords: 60,
+    note: 'Put the skip reasons under the article\'s "Who gets skipped" heading, by name. Keep that people you can\'t call right now are skipped. Keep: "Save any changes first" to the saved view before "Power dialler"; on the start screen, check the Caller ID and the ring time before "Start calling". In another browser tab the next call waits until you come back, unless you turn on "Keep calling when I switch tabs", your own setting, off to begin with; typing, an open pop-up or an open text still hold it (ENG-22_370).',
+    require: [
+      /Who gets skipped/iu,
+      /\bsave (?:any |your )?changes first\b/iu,
+      /\bCaller ID\b/iu,
+      /\bring time\b/iu,
+      /Keep calling when I switch tabs/u,
+      CANT_CALL_NOW_SKIPPED,
+      /\btab\b[^\n]*\bwaits?\b|\bwaits?\b[^\n]*\btab\b/iu,
+    ],
     slugs: ["crm/calling-a-list"],
   },
 ];
