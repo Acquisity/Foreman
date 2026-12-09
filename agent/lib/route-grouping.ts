@@ -1,6 +1,11 @@
 import { FIXY_LABEL } from "./fixy-handoff.js";
 import type { IssueNode, IssuesData } from "./linear-api.js";
-import { BUG_LABEL, FALLBACK_OWNER, SUPPORT_OWNER } from "./owner-map.js";
+import {
+  BUG_LABEL,
+  FALLBACK_OWNER,
+  FEATURE_REQUEST_LABEL,
+  SUPPORT_OWNER,
+} from "./owner-map.js";
 
 /** Where a repeat with no open master waits, open, for a person or Fixy's feature sweep. */
 const DEFERRED_STATE = "Backlog";
@@ -63,6 +68,24 @@ function refuseFeatureClose(
     );
   }
 }
+
+/**
+ * Whether this route is for a customer feature request: the session's
+ * recorded decision says so, or, when no decision was recorded (Jev could
+ * not answer, or the route is hand-written), the route itself adds the
+ * Feature label. A Feature label already on the ticket never counts, so an
+ * engineer's own Feature ticket routes freely (ENG-23988).
+ */
+export const routesFeatureRequest = (
+  classification: string | null | undefined,
+  input: Pick<RouteTicketInput, "addLabels">
+): boolean =>
+  classification === null || classification === undefined
+    ? (input.addLabels ?? []).some(
+        (name) =>
+          name.trim().toLowerCase() === FEATURE_REQUEST_LABEL.toLowerCase()
+      )
+    : classification === "Feature Request";
 
 export interface DuplicateRouting {
   /** The latest recorded triage decision for this issue is a Feature Request. */
@@ -419,7 +442,7 @@ export async function planRoute(
       state: keepsState ? input.state : undefined,
       ...(deferred
         ? {
-            // A feature request never closes, so it is never deferred.
+            // refuseFeatureClose already refused a closing feature route.
             assignee: SUPPORT_OWNER,
             inheritAssigneeFrom: undefined,
             state: DEFERRED_STATE,

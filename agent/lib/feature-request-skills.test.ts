@@ -66,6 +66,7 @@ test("a master carries only labels ENG has, and the read-back checks them (ENG-2
     "## Create one master"
   );
   assert.ok(reuse.includes("Add `Bug` to the master"));
+  assert.ok(reuse.includes("whenever it lacks `Bug`"));
   const readBack = extractInstruction(
     handoffSkill,
     "## Read back before finishing",
@@ -75,6 +76,11 @@ test("a master carries only labels ENG has, and the read-back checks them (ENG-2
   for (const gone of ["`Area:`", "`Approved`", "`fast-lane`"]) {
     assert.equal(handoffSkill.includes(gone), false, gone);
   }
+  const hotlane = readFileSync(
+    new URL("../skills/triage/references/incident-hotlane.md", import.meta.url),
+    "utf8"
+  );
+  assert.equal(hotlane.includes("proposed_label"), false);
 });
 
 test("Stage 5 hands decide_triage the ticket's own labels", () => {

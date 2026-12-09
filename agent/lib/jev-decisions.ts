@@ -205,6 +205,8 @@ export interface TriageInput extends ChangeEvidence {
   evidence: string;
   identifier: string;
   organizationId?: string;
+  /** The classification an earlier triage of this ticket recorded in its investigation document. */
+  priorClassification?: TriageClassification;
   projects: { description?: string; name: string }[];
   /** What check_regression concluded about the blamed code (ENG-16056). */
   regression?: RegressionOutcome;
@@ -550,7 +552,11 @@ export function resolveTriage(
     return unproven(["A deciding confirmation for the claim."]);
   }
 
-  const classification = settleClassification(classificationPick, notes);
+  const classification = settleClassification(
+    classificationPick,
+    input.priorClassification,
+    notes
+  );
   const { duplicate, related } = splitMatch(
     classification,
     findDuplicate(input, answers)

@@ -74,7 +74,7 @@ export default defineTool({
     "An inbox error needs billingFacts before it can be a Bug or a duplicate; if they show non-payment, failing payments or domains not live, the decision is billing (Support/Financial), never a code bug. " +
     "A Bug needs check_regression run for the ticket first (label every commit it returns), on exactly the file, function, line range and commit codePath names, and the same failureAt; its result is read from the session, never passed in, and a result for other code does not count. If the regression check is the only item in missing, run it and call this again: never take the unproven branch or tell the requester for that. A Bug main already fixes comes back as Resolved by triage, state Done (fixed and live), or Support/Product follow-up held by the area owner (fixed, not live yet): neither gets a master. " +
     "Resolved by triage closes Done only with evidence of a change: that live fix, or changeMade naming the staff or triage action and where this ticket records it. Without one, an explanation comes back as User Error or Platform Limitation (Canceled) and a Bug comes back unproven. " +
-    "For a Bug that is not a Duplicate, hotlane carries the incident-hotlane route, impact, and proposed label. " +
+    "For a Bug that is not a Duplicate, hotlane carries the incident-hotlane route and impact. " +
     "outcome route carries the exact state, priority, addLabels (only type and root-cause labels), project, assignee, and duplicate fields for route_ticket; pass them unchanged. decision.assignee is the mapped owner of the area it chose, James Keeble when no area fits or a feature request waits for him, and null when the ticket may not go to a developer; decision.area names the area whose owner it chose. A Feature Request waits in Backlog for James whatever path was picked (a SAN sandbox one is held by Aaron Fraga) and never closes: Fixy's feature sweep and #feature-requests decide it, and a match only puts relatedTo on its route. No label on the ticket changes the classification or approves anything. " +
     "Put every note in the Triage investigation document. " +
     "decided false means Jev could not answer: the claim is unproven. Say so in the document and hand the ticket to Aaron Fraga with a route_ticket call carrying only issue and assignee (under read-only validation, describe that call instead of making it); route_ticket holds any other route for it.",
@@ -249,6 +249,12 @@ export default defineTool({
     organizationId: text(100)
       .optional()
       .describe("The workspace the investigation pinned, when it pinned one."),
+    priorClassification: z
+      .enum(["Bug", "Feature Request", "Platform Limitation", "User Error"])
+      .optional()
+      .describe(
+        "The **Classification** line of the ticket's existing Triage investigation document, read from Linear now; omit when it has none. An earlier Feature Request keeps a retriage from closing the ask."
+      ),
     projects: z
       .array(z.object({ description: text(300).optional(), name: text(120) }))
       .min(1)

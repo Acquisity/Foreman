@@ -568,7 +568,6 @@ test("a reviewed Bug carries its hotlane route; a duplicate or non-Bug carries n
   assert.deepEqual(standard.hotlane, {
     impact: "MATERIALLY_IMPAIRED",
     notes: [],
-    proposedLabel: "none",
     route: "STANDARD_ENGINEERING",
   });
 
@@ -578,7 +577,6 @@ test("a reviewed Bug carries its hotlane route; a duplicate or non-Bug carries n
   );
   assert.ok(hot.outcome === "route");
   assert.equal(hot.hotlane?.route, "HOTLANE");
-  assert.equal(hot.hotlane?.proposedLabel, "fast-lane");
 
   const userError = resolveTriage(
     triageInput(),
@@ -597,7 +595,6 @@ test("an unconfirmed or unsure hotlane goes to a person, never routine work", ()
     assert.ok(decision.outcome === "route");
     assert.equal(decision.hotlane?.route, "NEEDS_HUMAN_URGENT");
     assert.equal(decision.hotlane?.impact, "UNCONFIRMED");
-    assert.equal(decision.hotlane?.proposedLabel, "none");
   }
 });
 

@@ -3,6 +3,7 @@ import type { ProviderContext } from "../executor/dispatch.js";
 import {
   FALLBACK_OWNER,
   FEATURE_REQUEST_LABEL,
+  mappedOwner,
   SUPPORT_OWNER,
 } from "../owner-map.js";
 import { SupportRefusal } from "./errors.js";
@@ -82,11 +83,8 @@ const ownerRecordMissing = (
   if (!issue.assignee) {
     return !UNASSIGNED_BUG_STATES.includes(issue.status);
   }
-  return !(
-    issue.project ||
-    issue.assignee === SUPPORT_OWNER ||
-    issue.assignee === FALLBACK_OWNER
-  );
+  // The area owner the route chose is the owner record when the project did not settle.
+  return !(issue.project || mappedOwner(issue.assignee));
 };
 
 const needsMaster = (

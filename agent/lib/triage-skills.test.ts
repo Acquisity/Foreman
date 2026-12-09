@@ -865,7 +865,6 @@ test("the hotlane assessment adds the work decide_triage does not return, and ne
     "`HOTLANE`",
     "`STANDARD_ENGINEERING`",
     "`NEEDS_HUMAN_URGENT`",
-    "`fast-lane`",
     "`confirmed_affected`",
     "`potentially_exposed`",
     "Containment",

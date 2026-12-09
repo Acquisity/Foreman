@@ -31,20 +31,28 @@ export const classificationQuestion = (): JevQuestion => ({
 /**
  * The classification code acts on. Feature Request fails open: an
  * explanation Jev is not sure of (below `BARS.closeExplanation`, however low)
- * would close a ticket nobody saw, so it stays a feature request (ENG-15932).
- * No label pins a classification: `Feature` is ENG's ordinary type label, and
- * the approval labels are gone (ENG-23988).
+ * would close a ticket nobody saw, so it stays a feature request (ENG-15932),
+ * and so does one an earlier triage already recorded as a Feature Request in
+ * the ticket's investigation document. No label pins a classification:
+ * `Feature` is ENG's ordinary type label (ENG-23988).
  */
 export const settleClassification = (
   pick: { choice: string; confidence: number },
+  prior: TriageClassification | undefined,
   notes: string[]
 ): TriageClassification => {
   const named =
     CLASSIFICATION_NAMES[pick.choice as keyof typeof CLASSIFICATION_NAMES];
-  if (
-    EXPLANATIONS.has(pick.choice) &&
-    pick.confidence < BARS.closeExplanation
-  ) {
+  if (!EXPLANATIONS.has(pick.choice)) {
+    return named;
+  }
+  if (prior === "Feature Request") {
+    notes.push(
+      `An earlier triage recorded this ticket as a Feature Request, so retriage keeps it one for #feature-requests to decide instead of closing it as ${named}.`
+    );
+    return "Feature Request";
+  }
+  if (pick.confidence < BARS.closeExplanation) {
     notes.push(
       `${named} was below ${BARS.closeExplanation}, too unsure to close the ticket, so it stays open as a Feature Request for James to see.`
     );

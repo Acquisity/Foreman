@@ -714,6 +714,20 @@ test("only a Bug on a Support path is exempt from needing a master, even when Aa
   );
 });
 
+test("an assigned Bug with no settled project finishes when its holder is a mapped owner", () => {
+  const routed = { ...report, assignee: "Anthony Adewale", project: null };
+  assert.doesNotThrow(() => assertTriageOutputs(routed, document, comments));
+  assert.throws(
+    () =>
+      assertTriageOutputs(
+        { ...routed, assignee: "Someone Else" },
+        document,
+        comments
+      ),
+    SupportRefusal
+  );
+});
+
 test("only a Bug finishes on the engineering path: no label approves anything else (ENG-23988)", () => {
   const request = {
     ...report,
