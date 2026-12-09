@@ -164,8 +164,6 @@ const LEAD_PIPELINE_TOOL = endpointToolName("lead-pipeline");
 const campaignRows = z.array(
   z.looseObject({ campaignId: z.string().nullish() })
 );
-// A section that could not be read is left out of sections, so each one the
-// choice rests on must be present.
 const workspaceLeadRead = z.looseObject({
   sections: z.looseObject({
     failureReason: campaignRows,
