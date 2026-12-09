@@ -257,6 +257,14 @@ const REPLY_FACTS = {
 const DETAIL_SEPARATOR = "; ";
 const NAMED_DATA = "one item that named workspace data, left out";
 
+type ReplyGap = CapabilityGap & { details: string[] };
+
+const addDetail = (gap: ReplyGap, detail: string) => {
+  if (!gap.details.includes(detail)) {
+    gap.details.push(detail);
+  }
+};
+
 /**
  * What a reply said it couldn't check (ENG-20478), one gap per fact, so each
  * ticket says what customers asked; Fixy's daily triage merges two wordings
@@ -267,14 +275,6 @@ const NAMED_DATA = "one item that named workspace data, left out";
  * whole check by design, tool facts file nothing; docs facts still do. An
  * area a feature that is off closes for the workspace files nothing at all.
  */
-type ReplyGap = CapabilityGap & { details: string[] };
-
-const addDetail = (gap: ReplyGap, detail: string) => {
-  if (!gap.details.includes(detail)) {
-    gap.details.push(detail);
-  }
-};
-
 export function replyGaps(
   unchecked: readonly UncheckedFact[] | undefined,
   fromTools: readonly CapabilityGap[] = [],
@@ -331,7 +331,7 @@ export function replyGaps(
 export const distinctGaps = (gaps: readonly CapabilityGap[]) => {
   const byKey = new Map<string, CapabilityGap>();
   for (const gap of gaps) {
-    const key = gapKey(gap).toLowerCase();
+    const key = `${gap.kind}:${gapKey(gap)}`.toLowerCase();
     if (!byKey.has(key)) {
       byKey.set(key, gap);
     }
@@ -429,11 +429,12 @@ const FOUND_BY = {
   triage: "Foreman's triage, from a how-to question it closed as user error",
 } as const;
 
+const TRIAGE_FOUND_BY = `Found by: ${FOUND_BY.triage}`;
+
 const INTRO = {
   docs: "Customers ask the support chat product questions the Help Centre doesn't answer, so they wait for the team instead of getting an answer.",
   reply:
     "The support chat tells customers it can't check something in this area, so they wait for the team instead of getting an answer.",
-  tool: "The support chat can't check this for customers: no Foreman tool or support endpoint returns it, or the read failed.",
   triage:
     "Customers keep asking how to do this, and triage closes each question as user error: the Help Centre or the screen covers it, but they don't find it.",
 } as const;
@@ -454,9 +455,14 @@ const introOf = (gap: CapabilityGap) => {
     const what = part === "whole check" ? "" : `the ${part} of `;
     return `The support chat tried to read ${what}a customer's ${areaWords(gap.area)} and the read failed, so it couldn't answer and they waited for the team.`;
   }
+  if (gap.source === "reply") {
+    return gap.kind === "docs"
+      ? `A customer asked the support chat about ${gap.fact}, and it told them the Help Centre doesn't explain it, so they waited for the team instead of getting an answer.`
+      : `The support chat told a customer it couldn't check ${gap.fact}, so they waited for the team instead of getting an answer.`;
+  }
   return gap.kind === "docs"
-    ? `A customer asked the support chat about ${gap.fact}, and it told them the Help Centre doesn't explain it, so they waited for the team instead of getting an answer.`
-    : `The support chat told a customer it couldn't check ${gap.fact}, because no Foreman tool or support endpoint returns it, so they waited for the team instead of getting an answer.`;
+    ? `The Help Centre doesn't explain ${gap.fact}, so the support chat can't answer customers who ask about it.`
+    : `The support chat can't check ${gap.fact} for customers: no Foreman tool or support endpoint returns it, or the read failed.`;
 };
 
 const AFTER = {
@@ -793,23 +799,24 @@ export async function fileCapabilityGap(
   };
   const commentId = (issueId: string) =>
     commentIdFor(`capability-gap:${issueId}:${seenId(seen)}`);
-  // A conversation's first comment also links it in the ticket's resources.
-  const record = async (issueId: string) => {
-    const added = await commentOnce(
+  const record = (issueId: string) =>
+    commentOnce(
       issueId,
       occurrenceBody(gap, seen),
       commentId(issueId),
       signal,
       request
     );
-    if (added && !("ticket" in seen)) {
+  // Last, so a refused link leaves the count and project written; Linear
+  // keeps one link per URL, so every call repeats it and a retry repairs it.
+  const link = async (issueId: string) => {
+    if (!("ticket" in seen)) {
       await write("CapabilityGapLink", LINK, {
         issueId,
         title: GAP_CHAT_TITLE,
         url: gapChatUrl(seen.conversationId),
       });
     }
-    return added;
   };
   const [open] = found.issues.nodes;
   if (open) {
@@ -828,7 +835,13 @@ export async function fileCapabilityGap(
     }
     const count = occurrences(open.comments.nodes) + Number(added);
     const description = open.description ?? "";
-    const counted = countedDescription(description, count);
+    // A how-to ticket waits for three closed tickets (ENG-23845); a gap from
+    // a conversation with the same title makes it a gap to judge now.
+    const promoted =
+      gap.source !== "triage" && description.includes(TRIAGE_FOUND_BY)
+        ? gapDescription(gap)
+        : description;
+    const counted = countedDescription(promoted, count);
     if (counted !== description) {
       await write("CapabilityGapCount", COUNT, {
         description: counted,
@@ -843,6 +856,7 @@ export async function fileCapabilityGap(
         input: { projectId: WIDGET_FEEDBACK_PROJECT_ID },
       });
     }
+    await link(open.id);
     return { identifier: open.identifier, outcome: added ? "counted" : "seen" };
   }
   const created = await createGapTicket(gap, seen, title, found, teamKey, {
@@ -854,6 +868,7 @@ export async function fileCapabilityGap(
   }
   const { issue, missing } = created;
   await record(issue.id);
+  await link(issue.id);
   return filedOutcome(issue.identifier, missing);
 }
 

@@ -23,6 +23,7 @@ const CHAT = "https://app.acquisity.ai/dashboard/admin/support?conversation=";
 const REFUND_ADDED =
   /Couldn't check: whether an invoice was paid; whether a refund went out\.$/u;
 const FOUND_BY_EXTRACTION = /Found by: the extraction pass/u;
+const FOUND_BY_TRIAGE = /Found by: Foreman's triage/u;
 const KEY_LINE = /^- Gap key: orders: why a domain order/mu;
 const COUNT_THREE = /^\* Conversations: 3$/mu;
 const COUNT_TWO = /^- Conversations: 2$/mu;
@@ -444,11 +445,83 @@ test("a second conversation counts once on the open ticket; the same conversatio
     identifier: "ENG-1",
     outcome: "seen",
   });
-  // Only the find and the refused comment: the count and labels already hold.
-  assert.equal(linear.calls.length - writes, 2);
+  // The find, the refused comment and the link Linear keeps once per URL:
+  // the count and labels already hold.
+  assert.deepEqual(
+    linear.calls.slice(writes).map(({ name }) => name),
+    ["CapabilityGapFind", "WidgetTicketComment", "CapabilityGapLink"]
+  );
   assert.equal(linear.issues.length, 1);
   assert.equal(linear.issues[0]?.comments.length, 2);
   assert.match(linear.issues[0]?.description ?? "", COUNT_TWO);
+  assert.deepEqual(
+    linear.issues[0]?.links?.map(({ url }) => url),
+    [`${CHAT}conv-1&from=capability-gap`, `${CHAT}conv-2&from=capability-gap`]
+  );
+});
+
+test("a refused link leaves the count written, and the next call adds it", async () => {
+  const linear = fakeLinear();
+  const file = fileWith(linear);
+  await file("conv-1", "run-1");
+  linear.failing.add("CapabilityGapLink");
+  await assert.rejects(file("conv-2", "run-2"));
+  assert.match(linear.issues[0]?.description ?? "", COUNT_TWO);
+  assert.equal(linear.issues[0]?.links?.length, 1);
+  assert.equal((await file("conv-2", "run-3")).outcome, "seen");
+  assert.equal(linear.issues[0]?.links?.length, 2);
+});
+
+test("comments written before the link still count and still mark a conversation judged", async () => {
+  const linear = fakeLinear();
+  const legacy = (conversation: string) => ({
+    body: `Seen in support conversation ${conversation} (Foreman run run-0). Reason: timeout.`,
+    id: `legacy-${conversation}`,
+  });
+  linear.issues.push({
+    comments: [legacy("conv-1")],
+    description: "## Capability gap\n\n- Conversations: 1",
+    id: "old-1",
+    identifier: "ENG-1",
+    labels: [],
+    project: "84ab288a-6a7b-4316-ab6f-f67809a40211",
+  });
+  assert.equal((await fileWith(linear)("conv-2", "run-1")).outcome, "counted");
+  assert.match(linear.issues[0]?.description ?? "", COUNT_TWO);
+  const [open] = linear.issues;
+  if (open) {
+    open.closedDaysAgo = 1;
+  }
+  assert.deepEqual(await fileWith(linear)("conv-1", "run-2"), {
+    identifier: "ENG-1",
+    outcome: "judged",
+  });
+});
+
+test("a conversation reaching a how-to ticket of the same title makes it a gap to judge now; a how-to reaching a conversation's ticket only counts", async () => {
+  const fact = "how to cancel a plan";
+  const howTo: CapabilityGap = {
+    area: "billing",
+    fact,
+    kind: "docs",
+    source: "triage",
+  };
+  const reply: CapabilityGap = { ...howTo, source: "reply" };
+  const closed = { runId: "run-0", ticket: "ENG-900" };
+
+  const first = fakeLinear();
+  await fileCapabilityGap(howTo, closed, signal, first.request as never);
+  assert.match(first.issues[0]?.description ?? "", FOUND_BY_TRIAGE);
+  assert.deepEqual(first.issues[0]?.links, []);
+  await fileWith(first, reply)("conv-1", "run-1");
+  assert.match(first.issues[0]?.description ?? "", FOUND_BY_EXTRACTION);
+  assert.match(first.issues[0]?.description ?? "", COUNT_TWO);
+
+  const second = fakeLinear();
+  await fileWith(second, reply)("conv-1", "run-1");
+  await fileCapabilityGap(howTo, closed, signal, second.request as never);
+  assert.match(second.issues[0]?.description ?? "", FOUND_BY_EXTRACTION);
+  assert.match(second.issues[0]?.description ?? "", COUNT_TWO);
 });
 
 test("a first comment that failed is saved by a retry, counted once", async () => {
@@ -599,6 +672,24 @@ test("a run files each gap key once, and a failure never throws", async () => {
     "the stripe section could not be read",
     "another fact",
   ]);
+});
+
+test("a tool and a docs gap for one fact are both filed", async () => {
+  const kinds: string[] = [];
+  const fact = { area: "orders", fact: "why a domain is suspended" } as const;
+  await fileRunGaps(
+    replyGaps([
+      { ...fact, kind: "tool" },
+      { ...fact, kind: "docs" },
+    ]),
+    { conversationId: "conv-1", organizationId: CUSTOMER_ORG, runId: "run-1" },
+    signal,
+    (filed): Promise<GapFiling> => {
+      kinds.push(filed.kind);
+      return Promise.resolve({ identifier: "ENG-1", outcome: "filed" });
+    }
+  );
+  assert.deepEqual(kinds, ["tool", "docs"]);
 });
 
 test("a run in an internal workspace files nothing and logs each gap skipped_internal", async () => {
