@@ -579,7 +579,6 @@ const ROW_NOTE_MISREAD = [
   /\bwrit(?:e|ing) (?:your|their) own emails?\b/iu,
 ];
 
-/** Calls and texts wait for phone billing (ENG-22370). */
 const PHONE_BILLING_FIRST =
   /\b(?:off|blocked|wait)\b[^.\n]*\buntil\b[^.\n]*\bphone billing\b/iu;
 const DNC_BLOCKS_BOTH =
