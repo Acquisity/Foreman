@@ -160,7 +160,7 @@ export const fakeLinear = (labels = ["Improvement"]) => {
         const url = String(link.url);
         if (issue) {
           issue.links = [
-            ...(issue.links ?? []).filter((link) => link.url !== url),
+            ...(issue.links ?? []).filter((each) => each.url !== url),
             { title: String(link.title), url },
           ];
         }
