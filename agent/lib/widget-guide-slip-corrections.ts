@@ -19,18 +19,19 @@ const BRAIN_CONDITION = String.raw`[^\n]*(?:\b[Ww]here\b[^\n]{0,60}?\bturned on\
 
 /**
  * The Campaign brief facts a customer asks the widget about that the guide
- * left out (ENG-21934). A fact counts only on its own line, so the "Edit" then
- * "Save and use" step or a fee line naming workspace knowledge doesn't pass.
+ * left out (ENG-21934). A fact counts only when its words share one line, so
+ * the "Edit" then "Save and use" step, a fee line naming workspace knowledge
+ * or the Google reviews step in "When they say yes" doesn't pass.
  */
 const CAMPAIGN_BRIEF_FACTS = [
   /\b(?:still|also) uses?\b[^\n]*\bworkspace knowledge\b|\bworkspace knowledge\b[^\n]*\b(?:still|too|as well)\b|\b(?:adds? to|on top of|(?:doesn['’]?t|does not|not) replace)\b[^\n]*\bworkspace knowledge\b/iu,
-  /\bunsaved\b|\bhaven['’]?t saved\b|\bnot saved\b|\bsave\b(?! and use)[^\n]*\b(?:first|before|then)\b[^\n]*\bcheck/iu,
+  /^(?=[^\n]*(?:\bunsaved\b|\bhaven['’]?t saved\b|\bnot saved\b|\bsave\b(?! and use)))(?=[^\n]*\bcheck)(?=[^\n]*\b(?:wait|first|before|then|until)\b)/imu,
   /^(?=[^\n]*"What we offer")(?=[^\n]*(?:\bcheck|Looks right))/imu,
   /^(?=[^\n]*"Never say")(?=[^\n]*(?:\bcheck|Looks right|\bnever promise\b))/imu,
-  /^(?=[^\n]*\bpric)(?=[^\n]*\bknowledge base\b)(?=[^\n]*\b(?:pass(?:es)?|hands?)\b)/imu,
+  /^(?=[^\n]*\bpric)(?=[^\n]*\bknowledge base\b)(?=[^\n]*(?:\b(?:thread|conversation)\b|\b(?:pass|hand)\w*)[^\n]*\byou\b)/imu,
   /"What it knows"[^\n]*(?:"What we offer"|\boffer\b|\bProof\b|\bWho they are\b)/iu,
   /"Rules for this campaign"[^\n]*(?:\bPromises\b|"Never say"|\bQuestions we can['’]?t answer\b)/iu,
-  /"When they say yes"[^\n]*\b(?:next step|books?|link|resource)\b/iu,
+  /^(?![^\n]*\bGoogle reviews\b)(?=[^\n]*"When they say yes")(?=[^\n]*\bnext step\b)/imu,
   /"On phone calls"[^\n]*\b(?:only|if|when)\b[^\n]*\bAI phone calls\b/iu,
   /"On phone calls"[^\n]*\b(?:ask|stress)\b/iu,
 ];

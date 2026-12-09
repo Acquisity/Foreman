@@ -87,21 +87,54 @@ test("the card list without what each card holds is refused", () => {
   assert.notDeepEqual(sectionProblems(BRIEF, section), []);
 });
 
-test("the edit-then-save check step isn't taken for saving first", () => {
-  assert.notDeepEqual(
-    sectionProblems(BRIEF, withFacts({ ...FACTS, save: [] })),
-    []
-  );
-});
-
-test("a fee line naming workspace knowledge isn't taken for the brief adding to it", () => {
-  const section = withFacts({
-    ...FACTS,
-    workspace: [
+test("lines that only look like a fact don't stand in for it", () => {
+  const lookalikes: [keyof typeof FACTS, string][] = [
+    ["save", "- Unsaved brief edits can be saved or discarded."],
+    [
+      "workspace",
       "- Until you answer the interview cost question, the AI SDR only names a fee your brief, workspace knowledge or sent emails state.",
     ],
-  });
-  assert.notDeepEqual(sectionProblems(BRIEF, section), []);
+    [
+      "cards",
+      '- Google reviews check: in "When they say yes" pick "Make something for them"; if times can\'t be shown, the page falls back to the call link.',
+    ],
+  ];
+  for (const [fact, line] of lookalikes) {
+    const section = withFacts({ ...FACTS, [fact]: [line] });
+    assert.notDeepEqual(sectionProblems(BRIEF, section), [], line);
+  }
+});
+
+test("each half of a two-fact line is required on its own", () => {
+  for (const [fact, half] of [
+    [
+      "checkedLines",
+      '- A checked price or guarantee goes into "What we offer".',
+    ],
+    ["checkedLines", '- A checked "never promise" line goes into "Never say".'],
+    ["phone", '- "On phone calls": only if your workspace has AI phone calls.'],
+    ["phone", '- "On phone calls": what to ask or stress on a call.'],
+    [
+      "price",
+      "- Until you check a price, the AI SDR answers price questions from your Knowledge Base.",
+    ],
+  ] as const) {
+    const section = withFacts({ ...FACTS, [fact]: [half] });
+    assert.notDeepEqual(sectionProblems(BRIEF, section), [], half);
+  }
+});
+
+test("the price fallback passes however the hand-over is worded", () => {
+  for (const line of [
+    "- Until you check a price, the AI SDR answers price questions from your Knowledge Base; if it isn't there, the thread goes to you.",
+    "- Before a price is checked, price questions are answered from the Knowledge Base, or the conversation is handed to you.",
+  ]) {
+    assert.deepEqual(
+      sectionProblems(BRIEF, withFacts({ ...FACTS, price: [line] })),
+      [],
+      line
+    );
+  }
 });
 
 test("rewordings of the facts pass", () => {
