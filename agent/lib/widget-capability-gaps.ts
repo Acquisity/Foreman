@@ -269,7 +269,6 @@ const NAMED_DATA = "one item that named workspace data, left out";
  */
 type ReplyGap = CapabilityGap & { details: string[] };
 
-/** A fact on a gap that names no one fact: a failed read's, or its area and kind's general ticket. */
 const addDetail = (gap: ReplyGap, detail: string) => {
   if (!gap.details.includes(detail)) {
     gap.details.push(detail);
@@ -313,13 +312,13 @@ export function replyGaps(
         source: "reply",
       });
     } else {
-      const general = keep(`${item.area}:${item.kind}`, {
+      const bucket = keep(`${item.area}:${item.kind}`, {
         ...item,
         details: [],
         fact: REPLY_FACTS[item.kind],
         source: "reply",
       });
-      addDetail(general, NAMED_DATA);
+      addDetail(bucket, NAMED_DATA);
     }
   }
   return [
@@ -534,12 +533,12 @@ export const countedDescription = (description: string, count: number) =>
  * so Fixy's bots, which take a plain support chat link as the ticket's own
  * customer chat, never treat a gap ticket as one.
  */
-export const gapChatUrl = (conversationId: string) => {
+const gapChatUrl = (conversationId: string) => {
   const url = new URL(supportChatUrl(conversationId));
   url.searchParams.set("from", "capability-gap");
   return url.toString();
 };
-export const GAP_CHAT_TITLE = "Support conversation";
+const GAP_CHAT_TITLE = "Support conversation";
 
 const OCCURRENCE = "Seen in [support conversation](";
 const TICKET_OCCURRENCE = "Seen in closed ticket ";
