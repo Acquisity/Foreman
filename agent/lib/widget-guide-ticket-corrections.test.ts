@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  correctionNotes,
   refuseSummaryLines,
   sectionProblems,
   summaryOutcome,
@@ -276,4 +277,12 @@ test("the Campaign brief check needs the tab's own condition", () => {
     ).length,
     1
   );
+});
+
+// The summary call sees only the notes, so a summary fact a check requires is
+// asked for in the note: Foreman#518 at da093090 left it out on every try.
+test("the Calling and texting note asks for the Power Dialer's Contact hours line", () => {
+  const [note] = correctionNotes(CALLING);
+  assert.match(note, /What Acquisity cannot do/u);
+  assert.match(note, /Power Dialer only calls inside/u);
 });
