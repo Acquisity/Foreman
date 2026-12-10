@@ -283,6 +283,6 @@ test("the Campaign brief check needs the tab's own condition", () => {
 // asked for in the note: Foreman#518 at da093090 left it out on every try.
 test("the Calling and texting note asks for the Power Dialer's Contact hours line", () => {
   const [note] = correctionNotes(CALLING);
-  assert.match(note, /What Acquisity cannot do/u);
-  assert.match(note, /Power Dialer only calls inside/u);
+  assert.ok(note.includes('"What Acquisity cannot do" line'), note);
+  assert.ok(note.includes("the Power Dialer only calls inside them"), note);
 });
