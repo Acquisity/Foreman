@@ -11,8 +11,17 @@ const GROUP_ID = /(\w+): '([^']+)'/gu;
 const GROUP = /id: SIDEBAR_GROUP_IDS\.(\w+),\s*label: '([^']*)'/gu;
 const CRM_LABEL = /label: '([^']+)'/u;
 const CRM_ENTRY = /\n {2}\{/u;
-const PAGE =
-  /key: '([^']+)',\s*label: '([^']+)',[\s\S]*?defaultGroupId: SIDEBAR_GROUP_IDS\.(\w+)[\s\S]*?\n {2}\},/gu;
+const PAGE_ENTRY = /\n {2}\{[\s\S]*?\n {2}\},/gu;
+const PAGE_KEY = /\n {4}key: '([^']+)'/u;
+const PAGE_LABEL = /\n {4}label: '([^']+)'/u;
+const PAGE_GROUP = /\n {4}defaultGroupId: SIDEBAR_GROUP_IDS\.(\w+)/u;
+const PAGE_AFTER = /\n {4}insertAfter: '([^']+)'/u;
+/**
+ * Home (Dashboard for Client users), whose label comes from home-nav.ts: the
+ * guide describes it as an entry point (ENTRY_POINTS in
+ * scripts/widget-product-guide.ts), not in a sidebar line.
+ */
+const ENTRY_POINT_KEYS = new Set(["dashboard"]);
 /** A page kept only for saved layouts, such as the old "CRM" item. */
 const NEVER_SHOWN = /isVisible: \(\) => false/u;
 const OPT_IN_BLOCK = /OPT_IN_FEATURES[^=]*= \[([\s\S]*?)\];/u;
@@ -20,10 +29,15 @@ const FEATURES_BLOCK = /export const FEATURES = \{([\s\S]*?)\n\}/u;
 const FEATURE_VALUE = /(\w+): '([a-z0-9_]+)'/gu;
 const FEATURE_NAME = /FEATURES\.(\w+)/gu;
 /**
- * The CRM's My Day and Conversations pages follow the opt-in MY_DAY feature
- * (apps/web/lib/crm/nav-access.ts: `conversations: myDay`).
+ * Pages gated through the sidebar context rather than a feature name: the
+ * CRM's My Day and Conversations follow the opt-in MY_DAY feature
+ * (apps/web/lib/crm/nav-access.ts: `conversations: myDay`), and Cold Email's
+ * Leads follows `canViewLeads`, which is `leadsEnabled` in
+ * apps/web/lib/auth/organization-feature-access.ts: the BIG_DADDY_AGENT flag,
+ * off for every workspace until Acquisity turns it on.
  */
-const CRM_OPT_IN = /crmV2Access\(ctx\)\.(?:myDay|conversations)/u;
+const CONTEXT_OPT_IN =
+  /crmV2Access\(ctx\)\.(?:myDay|conversations)|ctx\.canViewLeads\b/u;
 const OPT_IN_NOTE = " (only where turned on)";
 const UNDER_GROUP = /"([^"]+)" \(under (the )?"([^"]+)"( group)?\)/gu;
 
@@ -73,6 +87,44 @@ function parseOptIn(features: string) {
   };
 }
 
+interface SidebarGroup {
+  id: string | undefined;
+  label: string;
+  pages: string[];
+}
+
+/**
+ * One catalog page's key, label and group, or nothing for a page the sidebar
+ * never lists. A new entry shape must fail here, not drop its page from the
+ * guide.
+ */
+function readPage(
+  entry: string,
+  groups: SidebarGroup[],
+  groupIds: Record<string, string>
+) {
+  const key = PAGE_KEY.exec(entry)?.[1];
+  if (!key || ENTRY_POINT_KEYS.has(key) || NEVER_SHOWN.test(entry)) {
+    return;
+  }
+  const label = PAGE_LABEL.exec(entry)?.[1];
+  const group = groups.find(
+    (g) => g.id === groupIds[PAGE_GROUP.exec(entry)?.[1] ?? ""]
+  );
+  if (!(label && group)) {
+    throw new Error(
+      `sidebar parse could not read the label or group of ${key}`
+    );
+  }
+  return { group, key, label };
+}
+
+/** A line goes right after its `insertAfter` page, as the app places it (resolve.ts). */
+function placeAfter(lines: string[], after: string | undefined, line: string) {
+  const at = after ? lines.findIndex((l) => l.startsWith(`"${after}"`)) : -1;
+  lines.splice(at >= 0 ? at + 1 : lines.length, 0, line);
+}
+
 /**
  * The sidebar's groups and pages, in order, from the catalog source. A page
  * whose gate is an opt-in feature in apps/web/lib/features.ts is marked, since
@@ -84,7 +136,7 @@ export function parseGuideSidebar(
 ): GuideSidebar {
   const optIn = parseOptIn(features);
   const opensOnlyWhereOn = (entry: string) =>
-    CRM_OPT_IN.test(entry) ||
+    CONTEXT_OPT_IN.test(entry) ||
     [...entry.matchAll(FEATURE_NAME)].some((m) => optIn.names.has(m[1]));
   const groupIds = Object.fromEntries(
     [...(source.match(GROUP_IDS_BLOCK)?.[1] ?? "").matchAll(GROUP_ID)].map(
@@ -93,7 +145,7 @@ export function parseGuideSidebar(
   );
   const groups = [
     ...(source.match(GROUPS_BLOCK)?.[1] ?? "").matchAll(GROUP),
-  ].map((m) => ({ id: groupIds[m[1]], label: m[2], pages: [] as string[] }));
+  ].map((m): SidebarGroup => ({ id: groupIds[m[1]], label: m[2], pages: [] }));
   const pages = new Set<string>();
   const groupOf = new Map<string, string>();
   const crmGroup = groups.find((g) => g.id === "crm");
@@ -108,15 +160,24 @@ export function parseGuideSidebar(
       );
     }
   }
-  for (const m of (source.match(PAGES_BLOCK)?.[1] ?? "").matchAll(PAGE)) {
-    if (!NEVER_SHOWN.test(m[0])) {
-      const group = groups.find((g) => g.id === groupIds[m[3]]);
-      pages.add(m[2]);
-      groupOf.set(m[2], group?.label ?? "");
-      group?.pages.push(
-        `"${m[2]}"${opensOnlyWhereOn(m[0]) ? OPT_IN_NOTE : ""}`
-      );
+  const labelOfKey = new Map<string, string>();
+  for (const [entry] of (source.match(PAGES_BLOCK)?.[1] ?? "").matchAll(
+    PAGE_ENTRY
+  )) {
+    const page = readPage(entry, groups, groupIds);
+    if (!page) {
+      continue;
     }
+    const { group, key, label } = page;
+    pages.add(label);
+    groupOf.set(label, group.label);
+    labelOfKey.set(key, label);
+    const line = `"${label}"${opensOnlyWhereOn(entry) ? OPT_IN_NOTE : ""}`;
+    placeAfter(
+      group.pages,
+      labelOfKey.get(PAGE_AFTER.exec(entry)?.[1] ?? ""),
+      line
+    );
   }
   // A reshaped catalog must fail here, not ship a guide without a sidebar.
   if (groups.length < 4 || pages.size < 15) {
