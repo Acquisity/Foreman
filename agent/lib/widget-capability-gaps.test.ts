@@ -314,10 +314,10 @@ test("a new gap files one ticket with only its type label, then comments for the
       "The support chat couldn't read the stripe section of a customer's billing",
   });
   for (const section of [
-    "**Now:**",
-    "**After:**",
-    "**Done when**",
-    "**Example**",
+    "**Background:**",
+    "**What we want:**",
+    "**Why:**",
+    "**How it should work:**",
     "## Capability gap",
   ]) {
     assert.ok(String(description).includes(section), section);
@@ -767,17 +767,17 @@ test("what a reply couldn't check is one ticket per fact, named for it; a fact n
   assert.match(docs, FOUND_BY_EXTRACTION);
   assert.ok(
     docs.startsWith(
-      "A customer asked the support chat about the rule behind the inactive badge, and it told them the Help Centre doesn't explain it"
+      "**Background:** A customer asked the support chat about the rule behind the inactive badge, and it told them the Help Centre doesn't explain it"
     )
   );
   assert.ok(
     docs.includes(
-      '**Example** (paraphrased): "I asked the support chat about the rule behind the inactive badge and it said the Help Centre doesn\'t cover it."'
+      "**How it should work:**\n\n### Help Centre — A page explains this"
     )
   );
   assert.ok(
     gapDescription(gaps[0]).startsWith(
-      "The support chat told a customer it couldn't check why a domain was suspended"
+      "**Background:** The support chat told a customer it couldn't check why a domain was suspended"
     )
   );
   // The general ticket's comments carry what each reply couldn't check.

@@ -39,8 +39,6 @@ export const BUG_REPORT_ADDED = "Thanks, I've added that to your report.";
 const DRAFT_MS = 20_000;
 const WORDS = /\s+/u;
 const WHITESPACE = /\s+/gu;
-const CAPITALISED = /^[A-Z][a-z]/u;
-const TRAILING_PERIOD = /\.$/u;
 
 const NOT_STATED = "Not stated.";
 const FALLBACK_TITLE = "Customer reports a problem from the support chat";
@@ -67,9 +65,8 @@ const excerptTitle = (text: string | null) => {
 };
 
 const draftSchema = z.object({
-  example: z.string().trim().min(1).max(400),
+  background: z.string().trim().min(1).max(400),
   impact: z.string().trim().max(300).nullable(),
-  summary: z.string().trim().min(1).max(300),
   title: z.string().trim().min(1).max(TITLE_CHARS),
   whatShouldHappen: z.string().trim().min(1).max(300),
   whatsHappening: z.string().trim().min(1).max(600),
@@ -121,16 +118,15 @@ const blockquote = (text: string, max = 1500) =>
 export const fallbackDraft = (turn: BugReportTurn): BugReportDraft => {
   const details = firstDetails(turn);
   return {
-    // The customer's own words, quoted as the Example.
-    example: details ?? NOT_STATED,
+    background:
+      "Customers report problems from the in-app support chat, and Foreman, the support bot, files them here.",
     fallback: true,
     impact: null,
-    summary: "A customer reported a problem from the support chat.",
     // The latest message describes the bug; the first can be the button's own words.
     title: excerptTitle(turn.question.trim() || details),
     whatShouldHappen: NOT_STATED,
     whatsHappening: details
-      ? "The customer's words are in the Example below."
+      ? `In the customer's words, from the linked support chat:\n\n${blockquote(details)}`
       : NOT_STATED,
   };
 };
@@ -140,20 +136,16 @@ const DATA_ONLY =
 /** Acquisity's linear-issue guide (agent/skills/linear-issue), section 2: the title in the user's words. */
 const PLAIN_TITLE =
   "what goes wrong for the customer, or what they want, the way they would say it to support: one plain sentence, 15 words or fewer, no colon, no quotation marks. Name the feature the way customers know it, say plainly what is wrong, and never use internal names, field names or the word Foreman.";
-/** The guide's Example: the problem as the customer would tell support. */
-const EXAMPLE =
-  "two or three sentences in the customer's voice, first person, saying what they did, what they saw and why it bothers them, using only facts from the conversation. No names, emails, domains or ids.";
 
 const DRAFT_PROMPT = `You are writing a Linear bug ticket from a customer's bug report in a support chat.
 ${DATA_ONLY}
 
 Write in plain words a non-engineer would use, naming screens and buttons the way the customer sees them. State only what the customer said. Never invent steps, causes or details. Do not include the customer's name, email or workspace.
 - "title": ${PLAIN_TITLE} Example: "My campaign stays on Scheduling and never sends".
-- "summary": one sentence on what's broken and why it matters to the customer, never the cause.
+- "background": one or two sentences on what the part of Acquisity the customer was using does for them, so a reader who has never seen it can follow. Only what the conversation shows; never the problem or its cause.
 - "whatsHappening": one or two sentences on what goes wrong for the customer.
 - "whatShouldHappen": one sentence on what the customer expected instead. Write exactly "${NOT_STATED}" when the customer didn't say.
-- "impact": one sentence on what this costs the customer (for example, emails not going out), only if the conversation says so; otherwise null.
-- "example": ${EXAMPLE}`;
+- "impact": one sentence on what this costs the customer (for example, emails not going out), only if the conversation says so; otherwise null.`;
 
 /** The model lookup reads Blob under its own deadline, so the draft's bound is raced against it. */
 const untilAborted = <T>(work: Promise<T>, signal: AbortSignal) =>
@@ -229,7 +221,6 @@ export const HANDOFF_DRAFT_MS = 10_000;
 const HANDOFF_BODY_MAX = 4000;
 
 const handoffSchema = z.object({
-  example: z.string().trim().min(1).max(400),
   open: z.string().trim().min(1).max(500),
   title: z.string().trim().min(1).max(TITLE_CHARS),
   told: z.string().trim().min(1).max(500),
@@ -246,8 +237,7 @@ Write in plain words, naming screens and buttons the way the customer sees them.
 - "title": ${PLAIN_TITLE} Name the customer's actual problem or request, taken from the whole conversation, never only that they asked for a person or for help. Example: "Customer wants their workspace cancelled before tomorrow's renewal".
 - "wants": one or two sentences on what the customer wants and why it matters to them.
 - "told": one or two sentences summarising what Foreman has told the customer in this conversation, its earlier replies included. Write exactly "${NOTHING_YET}" only when Foreman has not replied at all.
-- "open": one or two sentences on what the team still has to answer or do, using the note and Foreman's findings.
-- "example": ${EXAMPLE}`;
+- "open": one or two sentences on what the team still has to answer or do, using the note and Foreman's findings.`;
 
 const handoffSaid = (facts: HandoffFacts): Said[] => [
   ...(facts.history ?? []).map(({ role, text }) => ({
@@ -294,8 +284,6 @@ export const fallbackHandoffDraft = (facts: HandoffFacts): HandoffDraft => {
   );
   const told = lastToldTheCustomer(facts);
   return {
-    // The customer's own words, quoted as the Example.
-    example: facts.latest.trim() || NOT_STATED,
     fallback: true,
     open: facts.why,
     title: excerptTitle(
@@ -304,8 +292,13 @@ export const fallbackHandoffDraft = (facts: HandoffFacts): HandoffDraft => {
         : longest
     ),
     told: told ? blockquote(told, 500) : NOTHING_YET,
-    wants:
-      "A customer in the support chat needs the team. Their words are in the Example below.",
+    wants: [
+      "A customer in the support chat needs the team. In their words:",
+      blockquote(facts.latest.trim() || NOT_STATED, 1500),
+      ...(earlier.length
+        ? ["Earlier they wrote:", blockquote(earlier.join("\n\n"), 1000)]
+        : []),
+    ].join("\n\n"),
   };
 };
 
@@ -330,24 +323,6 @@ const BLOCK_MARKER = /^(?:(?:#{1,6}|[-+*]|\d{1,9}[.)])\s+|>\s*)+/u;
 const sentence = (text: string) =>
   text.replaceAll(WHITESPACE, " ").trim().replace(BLOCK_MARKER, "");
 
-/** The guide's Example: the drafted paraphrase, or the customer's own words when the draft failed. */
-const exampleSection = (
-  draft: { example: string; fallback?: true },
-  earlier: string[] = []
-) =>
-  draft.fallback
-    ? [
-        "**Example** (the customer's words, in the linked support chat):",
-        blockquote(draft.example, 1500),
-        ...(earlier.length
-          ? ["Earlier they wrote:", blockquote(earlier.join("\n\n"), 1000)]
-          : []),
-      ].join("\n\n")
-    : `**Example** (paraphrased): "${sentence(draft.example).replaceAll('"', "'")}"`;
-
-const doneWhen = (items: string[]) =>
-  ["**Done when**", ...items.map((item) => `- [ ] ${item}`)].join("\n");
-
 /** The collapsible part the guide keeps for whoever builds it. */
 const forWhoeverBuildsIt = (lines: string[]) =>
   ["+++ For whoever builds it", lines.join("\n"), "+++"].join("\n\n");
@@ -357,24 +332,26 @@ const whoItHits = (scope: WidgetContext, at: Date) =>
   `One ${scope.role} in their workspace, from the support chat on ${inWords(at)}. The workspace and its id are in the Support report.`;
 
 /**
- * A handoff ticket's body in the linear-issue guide's shape (ENG-23747):
- * what the customer wants, Now (what Foreman told them), After (what the
- * team still has to do), Done when and the Example; who it hits and the
- * customer's latest message go in the collapsible part. Foreman's findings
- * and the whole conversation go in the Support report instead
- * (`handoffReport`), because they carry ids.
+ * A handoff ticket's body in the linear-issue guide's Feature template
+ * (section 3): how the support chat works and what Foreman told the customer,
+ * what the customer wants and what the team still has to do, why (who it
+ * hits), and how it should work from here. The customer's latest message goes
+ * in the collapsible part. Foreman's findings and the whole conversation go in
+ * the Support report instead (`handoffReport`), because they carry ids.
  */
-const HANDOFF_DONE_WHEN = [
-  "The customer gets an answer in the support chat",
-  "What they asked for is done, or they are told why not",
+const HANDOFF_NEXT = [
+  "### Support chat — The customer gets an answer here: what they asked for is done, or they are told why not.",
 ];
+
+const SUPPORT_CHAT_BACKGROUND =
+  "Customers ask for help in the in-app support chat. Foreman, the support bot, answers first and passes the team what it can't settle.";
 
 export const handoffTicketBody = (
   draft: HandoffDraft,
   facts: HandoffFacts,
   scope: WidgetContext,
   at: Date,
-  done: string[] = HANDOFF_DONE_WHEN
+  next: string[] = HANDOFF_NEXT
 ) => {
   const prose = (text: string) => (draft.fallback ? text : sentence(text));
   const told =
@@ -382,18 +359,21 @@ export const handoffTicketBody = (
       ? "Foreman hasn't replied to the customer yet."
       : `Foreman told the customer:${draft.fallback ? `\n\n${draft.told}` : ` ${prose(draft.told)}`}`;
   return [
-    prose(draft.wants),
-    // A quoted reply needs a blank line, or Markdown reads After into the quote.
-    `**Now:** ${told}${told.includes("\n") ? "\n\n" : "\n"}**After:** ${prose(draft.open)}`,
-    doneWhen(done),
-    forWhoeverBuildsIt([
-      // The fallback's After is already the reason it was filed.
-      `- Who it hits: ${whoItHits(scope, at)}${draft.fallback ? "" : ` ${sentence(facts.why)}`}`,
-      ...(draft.fallback
-        ? []
-        : ["- What the customer wrote last:", "", blockquote(facts.latest)]),
-    ]),
-    exampleSection(draft, draft.fallback ? earlierWords(facts) : []),
+    `**Background:** ${SUPPORT_CHAT_BACKGROUND} ${told}`,
+    // The fallback's wants ends in a quote, so the team's part needs its own paragraph.
+    `**What we want:** ${prose(draft.wants)}${draft.fallback ? "\n\n" : " "}${prose(draft.open)}`,
+    // The fallback's open is already the reason it was filed.
+    `**Why:** ${whoItHits(scope, at)}${draft.fallback ? "" : ` ${sentence(facts.why)}`}`,
+    ["**How it should work:**", ...next].join("\n\n"),
+    ...(draft.fallback
+      ? []
+      : [
+          forWhoeverBuildsIt([
+            "- What the customer wrote last:",
+            "",
+            blockquote(facts.latest),
+          ]),
+        ]),
   ]
     .join("\n\n")
     .slice(0, HANDOFF_BODY_MAX);
@@ -537,9 +517,6 @@ const saidLines = (turn: BugReportTurn, chars: number) => {
   });
 };
 
-const lowerFirstWord = (text: string) =>
-  CAPITALISED.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
-
 interface TicketInput {
   draft: BugReportDraft;
   evidence: Record<EvidenceSource, Evidence>;
@@ -564,33 +541,23 @@ const pageWithoutIds = (page: string) =>
 export function bugReportTicket(input: TicketInput) {
   const { draft, evidence, scope, turn } = input;
   const stated = draft.whatShouldHappen !== NOT_STATED;
-  const expected = stated
-    ? lowerFirstWord(draft.whatShouldHappen.trim().replace(TRAILING_PERIOD, ""))
-    : "it works as the customer expects";
   const activity =
     evidence.PostHog.status === "found" ? evidence.PostHog : null;
   const page = turn.browser?.page ?? activity?.page;
   const capture = turn.browser;
   const lastView = turn.browser ? "" : " (their last page view)";
   const body = [
-    sentence(draft.summary),
+    `**Background:** ${draft.fallback ? draft.background : `${sentence(draft.background)} The customer reported it from the in-app support chat.`}`,
+    `**What's happening:** ${draft.fallback ? draft.whatsHappening : sentence(draft.whatsHappening)}`,
+    `**What should happen:** ${stated ? sentence(draft.whatShouldHappen) : "It works the way the customer expects."}`,
+    `**Who it hits and how bad:** ${whoItHits(scope, input.reportedAt)}${draft.impact ? ` ${sentence(draft.impact)}` : ""}`,
     [
-      `**Now:** ${draft.fallback ? draft.whatsHappening : sentence(draft.whatsHappening)}`,
-      `**After:** ${stated ? sentence(draft.whatShouldHappen) : "It works the way the customer expects."}`,
-    ].join("\n"),
-    doneWhen([
-      "Triage verdict recorded: bug, working as intended, or a how-to question, and the customer gets a reply in the chat",
-      `If it's a bug: ${expected} on the customer's workspace, with a test covering it`,
-    ]),
-    forWhoeverBuildsIt([
-      `- Who it hits: ${whoItHits(scope, input.reportedAt)}${draft.impact ? ` ${sentence(draft.impact)}` : ""}`,
-      "- How to see it:",
+      "**How to see it:**\n",
       `1. ${page ? `Open ${pageWithoutIds(page)}, the page the customer was on${lastView}.` : "The page the customer was on is unknown."}`,
-      "2. Do what the customer describes in the Example.",
+      "2. Do what the customer describes under What's happening.",
       "3. The recordings, screenshots and what Foreman's lookups found are in the Support report.",
-      "- Not reproduced yet.",
-    ]),
-    exampleSection(draft),
+    ].join("\n"),
+    `**What we know so far:** Not reproduced yet. ${lookupsFound(evidence)}`,
   ].join("\n\n");
   const report = [
     "## How to see it",
@@ -625,6 +592,22 @@ const OUTCOMES = {
   not_sent: "not sent",
   unchecked: "not checked",
 } as const;
+
+/** Which lookups found something or couldn't run, by name only: what they found carries ids, so it stays in the Support report. */
+const lookupsFound = (evidence: Record<EvidenceSource, Evidence>) => {
+  const named = (status: Evidence["status"]) =>
+    SOURCE_ORDER.filter((source) => evidence[source].status === status).join(
+      ", "
+    );
+  const found = named("found");
+  const unchecked = named("unchecked");
+  return [
+    found
+      ? `Foreman's lookups found something in ${found}; the Support report has what they found.`
+      : `Foreman's lookups found nothing${unchecked ? " in the ones that ran" : ""}.`,
+    ...(unchecked ? [`Couldn't check: ${unchecked}.`] : []),
+  ].join(" ");
+};
 
 const evidenceSummary = (evidence: Record<EvidenceSource, Evidence>) =>
   SOURCE_ORDER.map((source) => {

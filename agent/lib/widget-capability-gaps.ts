@@ -465,54 +465,37 @@ const introOf = (gap: CapabilityGap) => {
     : `The support chat can't check ${gap.fact} for customers: no Foreman tool or support endpoint returns it, or the read failed.`;
 };
 
-const AFTER = {
-  docs: "the support chat answers these questions from the Help Centre, or this ticket is canceled with the reason it doesn't need a page.",
-  tool: "the support chat can check this itself, or this ticket is canceled with the reason it doesn't need to.",
-  triage:
-    "customers find the answer in the Help Centre or on the screen, or this ticket is canceled with the reason nothing should change.",
+const WANT = {
+  docs: "The support chat answers these questions from the Help Centre.",
+  tool: "The support chat can check this itself and answer the customer.",
+  triage: "Customers find the answer in the Help Centre or on the screen.",
 } as const;
 
-const exampleOf = (gap: CapabilityGap, kind: keyof typeof EXAMPLE) => {
-  if (kind === "triage" || general(gap)) {
-    return EXAMPLE[kind];
-  }
-  return gap.kind === "docs"
-    ? `I asked the support chat about ${gap.fact} and it said the Help Centre doesn't cover it.`
-    : `I asked the support chat about ${gap.fact} and it said it couldn't check, so I'm still waiting.`;
-};
-
-const EXAMPLE = {
-  docs: "I asked the support chat how this works and it said the Help Centre doesn't cover it.",
-  tool: "I asked the support chat about this and it said it couldn't check, so I'm still waiting.",
-  triage: "I couldn't work out how to do this, so I had to ask support.",
+const HOW = {
+  docs: "### Help Centre — A page explains this, and the support chat answers customers from it instead of passing them to the team.",
+  tool: "### Support chat — Checks this for the customer and answers in the chat, instead of saying it can't check.",
+  triage:
+    "### Help Centre or the screen — The answer is easy to find, so customers stop asking support how to do it.",
 } as const;
 
 const CONVERSATIONS_NOTE =
   "Fixy's daily triage judges whether this would have changed the reply and can be known from our data, and adds the `fixy` label only when there is something to build; otherwise it cancels the ticket with the reason, with no plan card, question card or draft (Aaron, 2026-11-25). A fix that would add an action, write customer data or move money becomes its own ENG ticket without the `fixy` label, linked from this one. After a read or Help Centre fix is live, Fixy reruns the check for each conversation and answers the ones whose question it now answers and that are still waiting.";
 const TRIAGE_NOTE =
-  "Fixy's daily triage reads this ticket only once three tickets have asked, and judges whether a Help Centre page or the screen should change so customers stop asking.";
+  "Fixy's daily triage reads this ticket only once three tickets have asked, and judges whether a Help Centre page or the screen should change so customers stop asking; otherwise it cancels the ticket with the reason nothing should change.";
 
 /**
- * The guide's shape (ENG-23747). The `## Capability gap` block stays as
- * written inside the collapsible part, because Fixy's daily triage finds gap
- * tickets by it and the Conversations line is rewritten in place.
+ * The guide's Feature template (section 3). The `## Capability gap` block
+ * stays as written inside the collapsible part, because Fixy's daily triage
+ * finds gap tickets by it and the Conversations line is rewritten in place.
  */
 export const gapDescription = (gap: CapabilityGap) => {
   const triage = gap.source === "triage";
   const kind = triage ? "triage" : gap.kind;
   return [
-    introOf(gap),
-    `**Now:** each comment below ${triage ? "names one closed ticket that asked" : `links one support conversation that hit this${general(gap) ? ", with what its reply couldn't check" : ""}`}.`,
-    `**After:** ${AFTER[kind]}`,
-    [
-      "**Done when**",
-      triage
-        ? "- [ ] Fixy's daily triage has judged it once three tickets have asked"
-        : "- [ ] Fixy's daily triage has judged each conversation's item",
-      triage
-        ? "- [ ] What's real is built: a Help Centre page or a clearer screen"
-        : "- [ ] What's real is built, and each still-waiting conversation is answered",
-    ].join("\n"),
+    `**Background:** ${introOf(gap)}`,
+    `**What we want:** ${WANT[kind]}`,
+    `**Why:** Each comment below ${triage ? "names one closed ticket that asked" : `links one support conversation that hit this${general(gap) ? ", with what its reply couldn't check" : ""}`}.`,
+    ["**How it should work:**", HOW[kind]].join("\n\n"),
     "+++ For whoever builds it",
     triage ? TRIAGE_NOTE : CONVERSATIONS_NOTE,
     "## Capability gap",
@@ -524,7 +507,6 @@ export const gapDescription = (gap: CapabilityGap) => {
       "- Conversations: 1",
     ].join("\n"),
     "+++",
-    `**Example** (paraphrased): "${exampleOf(gap, kind)}"`,
   ].join("\n\n");
 };
 
