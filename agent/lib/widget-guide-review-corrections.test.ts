@@ -400,6 +400,7 @@ test("Duplicate shows on every template, team and personal", () => {
   const wrong = [
     `- "Duplicate" and "Share with team" for templates are available only with personal templates. {${MESSAGING}}`,
     `- "Duplicate" is only on personal templates. {${MESSAGING}}`,
+    `- "Duplicate" and "Share with team" show only on personal templates. {${MESSAGING}}`,
     `- You can't duplicate a team template. {${MESSAGING}}`,
     `- Team templates can't be duplicated. {${MESSAGING}}`,
   ];
@@ -410,6 +411,7 @@ test("Duplicate shows on every template, team and personal", () => {
     `- Without personal templates, every template is a team template and neither "Duplicate" nor "Share with team" shows. {${MESSAGING}}`,
     `- "Duplicate" (on every template) and "Share with team" (only on personal templates you can edit) need a workspace with personal templates. {${MESSAGING}}`,
     `- You can't share a team template, but you can duplicate it. {${MESSAGING}}`,
+    `- "Duplicate" makes your own personal copy, and "Share with team" shows only on personal templates you can edit. {${MESSAGING}}`,
   ];
   assert.deepEqual(refuseSummaryLines({ cannot: wrong, who: right }), {
     kept: { cannot: [], who: right },
@@ -427,7 +429,8 @@ test("Duplicate shows on every template, team and personal", () => {
       section(
         MESSAGING,
         '- "Personal" (you, Admins)/"Team" sections show with personal templates. "⋯": "Edit", "Duplicate" (personal copy, any template), "Share with team" (your personal templates you can edit), "Delete" (sent messages keep text), "Delete selected".',
-        '- "Duplicate" and "Share with team" show only when the workspace has personal templates.'
+        '- "Duplicate" and "Share with team" show only when the workspace has personal templates.',
+        '- "Duplicate" makes your own personal copy, and "Share with team" shows only on personal templates you can edit.'
       )
     ),
     []
