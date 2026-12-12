@@ -141,11 +141,8 @@ const BATCH_TRIES = 3;
 const BATCH_CHARS = 30_000;
 
 /**
- * What a Client user opens, from client-portal/index.mdx ("What a client can
- * open") and home-nav.ts on Acquisity main, checked 2026-11-24. Since
- * ENG-22465 a Client on a workspace with the Acquisity Agent also gets the
- * Home/Chat toggle (organization-layout-shell.tsx) and a read-only Agent
- * (ai-consultant/acquisity-agent/index.mdx), checked 2026-12-12.
+ * What a Client user opens, from client-portal/index.mdx, home-nav.ts and
+ * organization-layout-shell.tsx on Acquisity main, checked 2026-12-12.
  */
 const CLIENT_PAGES =
   'Client users see "Client Portal", "Dashboard" (team members have "Home" instead), the CRM pages unless the CRM is off, and their own Personal settings. They see campaigns and the inbox only when their white-label partner has turned those on for clients, and even then not the setup, new campaign or email accounts pages. On workspaces with the Acquisity Agent turned on they also get the Home/Chat toggle, where "Chat" opens a read-only Agent. They never see the other tools, workspace settings, "Members" or "Billing".';
@@ -165,18 +162,16 @@ const AVAILABILITY = [
 
 /**
  * Places the sidebar catalog does not list, checked on Acquisity main on
- * 2026-12-12 in organization-layout-shell.tsx (the Home/Chat toggle),
- * organization-switcher.tsx, sidebar-account-menu.tsx and
- * organization-menu-items.tsx (OrganizationBottomMenuItems). The settings
- * menu itself is read from settings-nav.ts at the same ref (SETTINGS_MENU),
- * and the AI Consultant line is the ai-consultant article's own scope
- * (ENG-14932 round 4).
+ * 2026-12-12 in organization-layout-shell.tsx, open-agent-chat.ts and the
+ * switcher, account and bottom menus. The settings menu itself is read from
+ * settings-nav.ts at the same ref (SETTINGS_MENU), and the AI Consultant line
+ * is the ai-consultant article's own scope (ENG-14932 round 4).
  * Each line lists the labels a sidebar path may start from there (`starts`).
  */
 const ENTRY_POINTS: { starts: string[]; text: string }[] = [
   {
     starts: ["Home", "Dashboard"],
-    text: '"Home": the "Home" side of the Home/Chat toggle at the top of the left sidebar opens the workspace home page. Owners, Admins and Members always have it. Client users have it only on workspaces with the Acquisity Agent turned on; elsewhere they have "Dashboard" in the sidebar instead.',
+    text: '"Home": the "Home" side of the Home/Chat toggle at the top of the left sidebar opens the workspace home page. Owners, Admins and Members always have it. Client users always have "Dashboard" in the sidebar, which opens the same page, and get the toggle too on workspaces with the Acquisity Agent turned on.',
   },
   {
     starts: ["Settings"],
@@ -200,11 +195,7 @@ const ENTRY_POINTS: { starts: string[]; text: string }[] = [
   },
   {
     starts: ["Chat"],
-    text: 'Acquisity Agent: on a workspace with the Acquisity Agent turned on, the "Chat" side of the Home/Chat toggle at the top of the left sidebar opens the Agent, which looks up your campaigns, leads, replies, CRM records and calls, and makes changes when you ask. A Client user gets a read-only Agent there: it answers about their campaigns and the results on their Home page, and can\'t change anything or look at the CRM. {slug: ai-consultant/acquisity-agent}',
-  },
-  {
-    starts: [],
-    text: 'AI Consultant: on a workspace without the Acquisity Agent, the "Chat" side of the Home/Chat toggle at the top of the left sidebar opens the AI Consultant. It gives strategy advice (pricing, positioning, offer structure, niche selection, go-to-market), feedback on campaign results or copy you paste in, help troubleshooting performance, and market research in its Market Researcher mode; its Jacob AI mode helps with ad copy, campaign angles and offer messaging. It does not see your campaigns, CRM or calls, so paste in what you want it to look at. {slug: ai-consultant}',
+    text: 'Acquisity Agent (called "AI Agent" on white-label partner workspaces): on a workspace with the Acquisity Agent turned on, the "Chat" side of the Home/Chat toggle at the top of the left sidebar opens the Agent, which looks up your campaigns, leads, replies, CRM records and calls, and makes changes when you ask. A Client user gets a read-only Agent there: it answers about their campaigns and the results on their Home page, and can\'t change anything or look at the CRM. {slug: ai-consultant/acquisity-agent} AI Consultant: on a workspace without the Acquisity Agent, or a white-label partner workspace whose partner has no Agent set up, the "Chat" side of the Home/Chat toggle at the top of the left sidebar opens the AI Consultant. It gives strategy advice (pricing, positioning, offer structure, niche selection, go-to-market), feedback on campaign results or copy you paste in, help troubleshooting performance, and market research in its Market Researcher mode; its Jacob AI mode helps with ad copy, campaign angles and offer messaging. It does not see your campaigns, CRM or calls, so paste in what you want it to look at. {slug: ai-consultant}',
   },
 ];
 const SIDEBAR_ENTRIES = new Set(ENTRY_POINTS.flatMap((entry) => entry.starts));

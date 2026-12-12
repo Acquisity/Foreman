@@ -461,6 +461,7 @@ test("a summary line putting the On shift switch on a team row is refused", () =
   const right = [
     `- Owners/admins: "Settings" > "Teams" > pick team > "On shift" switch on a row. {${HOURS}}`,
     `- Owners and admins: open Settings, then Teams, pick a team, and use the On shift switch on a member's row. {${HOURS}}`,
+    `- Owners and admins use the On shift switch on a member's row, never on a team row. {${HOURS}}`,
   ];
   const { kept, refused } = refuseSummaryLines({
     cannot: [],
