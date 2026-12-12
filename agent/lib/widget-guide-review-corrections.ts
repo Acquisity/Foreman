@@ -12,6 +12,31 @@ const SECOND_PERSON_EDITABLE =
   /(?:^|[.;])(?=[^.;\n]*(?:Message when a second person answers|\bsecond(?:[- ]person| answerer)['’]?s? message\b))(?=[^.;\n]*\b(?:chang\w*|edit\w*|customi[sz]\w*|rewrite|Save message|\d+ characters)\b)(?![^.;\n]*\b(?:not|never|nobody|no one|cannot|can[’']?t|isn[’']?t|fixed|read-only)\b)/imu;
 
 /**
+ * A clause limiting "Duplicate" to personal templates: the limit follows it
+ * before any word of sharing, or covers both ("Duplicate and Share with team",
+ * "those two"), or says only personal templates can be duplicated. A limit on
+ * sharing alone is right, and so is one naming every template or the
+ * workspace (ENG-24326).
+ */
+const PERSONAL_ONLY = String.raw`(?:\b(?:only|just) (?:with|on|for|in|to) (?:your (?:own )?)?personal\b|\bpersonal(?: templates?)? only\b(?! +\w)|\bpersonal-only\b)`;
+const DUPLICATE_CLAUSE = String.raw`(?:^|[.;])(?![^.;\n]*\b(?:every|any|all|workspace|team and personal)\b)`;
+const NO_SHARING = String.raw`(?:(?!\bshar\w*)[^.;\n])*?`;
+const DUPLICATE_PERSONAL_ONLY = [
+  new RegExp(
+    String.raw`${DUPLICATE_CLAUSE}[^.;\n]*?\bduplicat\w*${NO_SHARING}(?:${PERSONAL_ONLY}|\b(?:limited|restricted) to personal\b|\bonly (?:your )?personal\b)`,
+    "imu"
+  ),
+  new RegExp(
+    String.raw`${DUPLICATE_CLAUSE}(?=[^.;\n]*\bduplicate\b)(?=[^.;\n]*(?:\b(?:those two|these two|last two|both options)\b|\bduplicate\b\W+(?:and|or)\W+share\b))[^.;\n]*?${PERSONAL_ONLY}`,
+    "imu"
+  ),
+  new RegExp(
+    String.raw`${DUPLICATE_CLAUSE}[^.;\n]*?(?:\bonly (?:your )?personal templates?\b${NO_SHARING}\bduplicat|\bonly (?:duplicate|copy) (?:your )?personal\b)`,
+    "imu"
+  ),
+];
+
+/**
  * Corrections for the Help Centre facts Foreman#518's reviews found dropped or
  * garbled and the guide on main still lacks (ENG-23227). Each has a note, and
  * a check only where one can catch the missing label or wrong claim alone.
@@ -162,6 +187,14 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: [
       "cold-email-agent/faq/lead-search/what-does-the-local-search-breakdown-card-mean",
     ],
+  },
+  {
+    note: 'In a workspace with personal templates, "Duplicate" (makes your own personal copy) shows on every template, team and personal, and "Share with team" only on personal templates you can edit. The page\'s "show only when your workspace has personal templates" is about the workspace, not the template: without personal templates every template is a team template and neither option shows. Never say "Duplicate" is only on personal templates or that a team template can\'t be duplicated.',
+    reject: [
+      ...DUPLICATE_PERSONAL_ONLY,
+      /(?:^|[.;])(?=[^.;\n]*\bteam\b)(?![^.;\n]*\b(?:but|without|workspace)\b)[^.;\n]*?(?:\b(?:can(?:no|['’])?t|not|never) (?:be )?duplicat\w*|\bduplicate\b\W+(?:is not|isn['’]t|doesn['’]t show|never shows?)\b)/imu,
+    ],
+    slugs: ["workspace-settings/messaging"],
   },
   {
     keepWords: 60,
