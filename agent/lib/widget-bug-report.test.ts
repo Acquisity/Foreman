@@ -399,7 +399,7 @@ test("What we know so far lists sources that found something, then folds the res
   );
   assert.ok(
     body.startsWith(
-      "**Background:** Customers report problems from the in-app support chat, and Foreman, the support bot, files them here. They reported it from the in-app support chat.\n\n**What's happening:** In the customer's words, from the linked support chat:\n\n> I found a bug"
+      "**Background:** Customers report problems from the in-app support chat, and Foreman, the support bot, files them here.\n\n**What's happening:** In the customer's words, from the linked support chat:\n\n> I found a bug"
     ),
     body
   );

@@ -547,7 +547,7 @@ export function bugReportTicket(input: TicketInput) {
   const capture = turn.browser;
   const lastView = turn.browser ? "" : " (their last page view)";
   const body = [
-    `**Background:** ${sentence(draft.background)} They reported it from the in-app support chat.`,
+    `**Background:** ${draft.fallback ? draft.background : `${sentence(draft.background)} They reported it from the in-app support chat.`}`,
     `**What's happening:** ${draft.fallback ? draft.whatsHappening : sentence(draft.whatsHappening)}`,
     `**What should happen:** ${stated ? sentence(draft.whatShouldHappen) : "It works the way the customer expects."}`,
     `**Who it hits and how bad:** ${whoItHits(scope, input.reportedAt)}${draft.impact ? ` ${sentence(draft.impact)}` : ""}`,
