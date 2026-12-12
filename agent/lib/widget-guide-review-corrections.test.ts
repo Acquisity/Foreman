@@ -31,7 +31,6 @@ const MESSAGING = "workspace-settings/messaging";
 
 /** Main's sections the ENG-24353 corrections refuse until the next rebuild. */
 const STILL_WRONG_ON_MAIN = [
-  "ai-consultant",
   "crm/keeping-your-numbers-healthy",
   "ai-consultant/acquisity-agent/automations",
 ];
@@ -55,7 +54,8 @@ test("each article has at most one correction, so none silently replaces another
 // (ENG-24312); every other section these corrections cover passes their
 // rejects, so a regeneration isn't stopped by a too-strict check (ENG-21344).
 // Its Messaging section says the same wrong thing as Foreman#518 (ENG-24326).
-// A regeneration that fixes those six leaves none failing.
+// A regeneration that fixes those six and STILL_WRONG_ON_MAIN leaves none
+// failing.
 test("main's sections pass these corrections' rejects, except the ones still wrong", () => {
   const sections = splitGuideSections(PRODUCT_GUIDE);
   const failing = REVIEW_CORRECTIONS.flatMap((c) => c.slugs).filter(

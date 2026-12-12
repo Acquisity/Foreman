@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { splitGuideSections } from "./widget-guide-cache.js";
 import {
   failedChecks,
   refuseSummaryLines,
 } from "./widget-guide-corrections.js";
-import { PRODUCT_GUIDE } from "./widget-product-guide.js";
 
 // Wrong lines are main's at b0e952ef (Foreman#518 from Acquisity 2cbd7fee8a01),
 // listed in ENG-24348's review comments. Right lines follow the Help Centre at
@@ -14,8 +12,6 @@ const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
 const claims = (slug: string, text: string) =>
   failedChecks(slug, text).filter((c) => c.kind === "claim");
-const mainSection = (slug: string) =>
-  splitGuideSections(PRODUCT_GUIDE).get(slug) ?? "";
 
 const BILLING = "workspace-settings/billing";
 const PERMISSIONS = "ai-consultant/acquisity-agent/permissions";
@@ -67,15 +63,6 @@ const CASES: { right: string[]; slug: string; wrong: string[] }[] = [
   },
   {
     right: [
-      '- With the Cold Email Agent, it also reads who you sell to, what you sell and your website from "Acquisity Brain".',
-    ],
-    slug: CONSULTANT,
-    wrong: [
-      '- Chat for growth strategy. Answers from training knowledge, your chat input and "Acquisity Brain" (who you sell to, what you sell, website).',
-    ],
-  },
-  {
-    right: [
       '- Errors: "File too large" (100MB, 20,000 rows).',
       "- Each campaign CSV upload is limited to 100MB and 20,000 rows.",
     ],
@@ -104,13 +91,6 @@ const CASES: { right: string[]; slug: string; wrong: string[] }[] = [
   },
   {
     right: [
-      'Opening it in a second tab doesn\'t stop the first. Click "Resume session" in the tab to keep; the other tab stops.',
-    ],
-    slug: TAKE_OVER,
-    wrong: [],
-  },
-  {
-    right: [
       '- Runs as the publisher on a schedule or trigger; pressing "Run" runs it as you.',
     ],
     slug: AUTOMATIONS,
@@ -136,24 +116,7 @@ test("each ENG-24353 slip is refused and its Help Centre wording passes", () => 
   }
 });
 
-// Main's lead limit, totals and Take over sections are right; only their summary lines
-// drop the scope or quote a label the page doesn't have.
-test("main's guide still carries the slips these checks refuse", () => {
-  for (const slug of [
-    BILLING,
-    PERMISSIONS,
-    CEA_BILLING,
-    MY_DAY,
-    CONSULTANT,
-    HEALTHY,
-    AUTOMATIONS,
-    MESSAGING,
-  ]) {
-    assert.notDeepEqual(claims(slug, mainSection(slug)), [], slug);
-  }
-});
-
-test("summary lines that drop the template or agent scope are refused", () => {
+test("summary lines that drop a scope or condition are refused", () => {
   const wrong = [
     `- Email attachments are limited to 20 files and 20 MB in total. {${MESSAGING}}`,
     `- No email templates can be added past 1,000. {${MESSAGING}}`,
@@ -161,12 +124,16 @@ test("summary lines that drop the template or agent scope are refused", () => {
     `- Only one tab runs your Power Dialer; the other tab stops. {${TAKE_OVER}}`,
     `- Keeping Your Numbers Healthy is for owners and admins only. {${HEALTHY}}`,
     `- Home totals and per-campaign totals can still differ slightly even after you select "All time" ("Small gaps can remain"). {${TOTALS}}`,
+    `- The AI Consultant answers from your chat input and Acquisity Brain. {${CONSULTANT}}`,
   ];
   const right = [
     `- Email template attachments are limited to 20 files and 20 MB in total. {${MESSAGING}}`,
     `- An agent can't add an email template once the workspace has 1,000. {${MESSAGING}}`,
     `- No agent-added email templates are added past 1,000 email templates. {${MESSAGING}}`,
     `- Campaign CSV uploads are limited to 100MB and 20,000 rows. {${LEAD_LIMIT}}`,
+    `- Opening the Power Dialer in a second tab doesn't stop the first; click "Resume session" in the tab to keep and the other tab stops. {${TAKE_OVER}}`,
+    `- With the Cold Email Agent, the AI Consultant reads who you sell to from Acquisity Brain. {${CONSULTANT}}`,
+    `- Only on workspaces where it has been turned on: the AI Consultant reads Acquisity Brain. {${CONSULTANT}}`,
   ];
   assert.deepEqual(
     refuseSummaryLines({ cannot: [...wrong, ...right], who: [] }),

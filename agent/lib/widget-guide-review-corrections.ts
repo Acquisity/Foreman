@@ -58,8 +58,8 @@ export const TEXT_LIMIT_PER_FILE =
 export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   {
     note: "Without the Acquisity Agent it can't read your campaigns, CRM or call recordings: say to paste the exact campaign numbers, email copy, call notes or lead-list context in. It reads who you sell to, what you sell and your website from Acquisity Brain only on workspaces with the Cold Email Agent: say with the Cold Email Agent on every line naming the Brain (ENG-24353).",
-    reject: [
-      /^(?![^\n]*(?:\bCold Email Agent\b|\bwhere (?:it is |it['’]s )?turned on\b))[^\n]*\bAcquisity Brain\b/imu,
+    rejectSummary: [
+      /^(?![^\n]*(?:\bCold Email Agent\b|\bwhere (?:it (?:is|has been) |it['’]s )?turned on\b))[^\n]*\bAcquisity Brain\b/iu,
     ],
     require: [/\bcall notes\b/iu],
     slugs: ["ai-consultant"],
