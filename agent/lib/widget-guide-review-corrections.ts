@@ -16,17 +16,22 @@ const SECOND_PERSON_EDITABLE =
  * it before any "Share with team", or covers both ("Duplicate and Share with
  * team", "those two"); a
  * limit on "Share with team" alone is right, and so is one naming every
- * template or the workspace (ENG-24326).
+ * template or the workspace. Also "only personal templates can be
+ * duplicated" and its rewordings (ENG-24326).
  */
-const PERSONAL_ONLY = String.raw`(?:\bonly (?:with|on|for|in|to) (?:your (?:own )?)?personal\b|\bpersonal(?: templates?)? only\b|\bpersonal-only\b)`;
+const PERSONAL_ONLY = String.raw`(?:\bonly (?:with|on|for|in|to) (?:your (?:own )?)?personal\b|\bpersonal(?: templates?)? only\b(?! +\w)|\bpersonal-only\b)`;
 const DUPLICATE_CLAUSE = String.raw`(?:^|[.;])(?![^.;\n]*\b(?:every|any|all|workspace|team and personal)\b)`;
 const DUPLICATE_PERSONAL_ONLY = [
   new RegExp(
-    String.raw`${DUPLICATE_CLAUSE}[^.;\n]*?\bduplicate\b(?:(?!\bshare\b)[^.;\n])*?${PERSONAL_ONLY}`,
+    String.raw`${DUPLICATE_CLAUSE}[^.;\n]*?\bduplicat\w*(?:(?!\bshare\b)[^.;\n])*?${PERSONAL_ONLY}`,
     "imu"
   ),
   new RegExp(
     String.raw`${DUPLICATE_CLAUSE}(?=[^.;\n]*\bduplicate\b)(?=[^.;\n]*(?:\b(?:both|those|these|last two|are|they|them)\b|\bduplicate\b\W+(?:and|or)\W+share\b))[^.;\n]*?${PERSONAL_ONLY}`,
+    "imu"
+  ),
+  new RegExp(
+    String.raw`${DUPLICATE_CLAUSE}[^.;\n]*?(?:\bonly personal templates?\b[^.;\n]*\bduplicat|\bonly (?:duplicate|copy) (?:your )?personal\b|\bduplicat\w*[^.;\n]*\blimited to personal\b)`,
     "imu"
   ),
 ];
