@@ -478,4 +478,13 @@ test("the 5 MB and 600 KB text attachment limits are totals, not per file", () =
   });
   assert.notDeepEqual(claims(MESSAGING, section(MESSAGING, wrong[0])), []);
   assert.deepEqual(claims(MESSAGING, section(MESSAGING, ...right)), []);
+  // Main's Messaging section fails only its Duplicate checks (ENG-24326).
+  const mainSection = splitGuideSections(PRODUCT_GUIDE).get(MESSAGING) ?? "";
+  assert.ok(mainSection.includes("600 KB"));
+  assert.deepEqual(
+    claims(MESSAGING, mainSection).filter((c) =>
+      c.pattern.source.includes("600 ?KB")
+    ),
+    []
+  );
 });
