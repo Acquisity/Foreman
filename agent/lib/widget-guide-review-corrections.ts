@@ -2,6 +2,16 @@ import type { GuideCorrection } from "./widget-guide-correction-data.js";
 import { CANT_CALL_NOW_SKIPPED } from "./widget-guide-ticket-checks.js";
 
 /**
+ * A clause giving the second-person message to admins with no word of owners
+ * (ENG-22960), or saying someone can change it, or giving it a length or a
+ * save button: US calling rules set its words, so nobody can (ENG-24312).
+ */
+const SECOND_PERSON_ADMINS_ONLY =
+  /^(?![^{\n]*\bowners?\b)[^\n]*?(?:^|[.;])(?=[^.;\n]*Message when a second person answers)(?=[^.;\n]*\badmins?\b)/imu;
+const SECOND_PERSON_EDITABLE =
+  /(?:^|[.;])(?=[^.;\n]*(?:Message when a second person answers|\bsecond(?:[- ]person| answerer)['’]?s? message\b))(?=[^.;\n]*\b(?:chang\w*|edit\w*|customi[sz]\w*|rewrite|Save message|\d+ characters)\b)(?![^.;\n]*\b(?:not|never|nobody|no one|cannot|can[’']?t|isn[’']?t|fixed|read-only)\b)/imu;
+
+/**
  * Corrections for the Help Centre facts Foreman#518's reviews found dropped or
  * garbled and the guide on main still lacks (ENG-23227). Each has a note, and
  * a check only where one can catch the missing label or wrong claim alone.
@@ -131,6 +141,27 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     reject: [/\b(?:aren['’]?t|are not) once registered\b/iu],
     require: [/\bretried automatically\b/iu, /\bbusiness days\b/iu],
     slugs: ["cold-email-agent/email-accounts/buying-inboxes"],
+  },
+  {
+    note: 'The message a second person hears ("Message when a second person answers") is the same for every workspace, and nobody can change it, because US calling rules set its words. Owners and admins can see it in "Settings" > "Phone & dialling", on the "Team calls" tab. Never say anyone can change, edit or save it, or give it a character limit or a "Save message" button. Never say only admins see it.',
+    reject: [SECOND_PERSON_ADMINS_ONLY, SECOND_PERSON_EDITABLE],
+    slugs: ["crm/calling-several-people-at-once"],
+  },
+  {
+    note: 'Every workspace has Local business leads, with nothing to turn on, unless a white-label partner hides it from its workspaces. Never say it is hidden, off or unavailable on white-label partner workspaces without "unless a partner hides it".',
+    reject: [
+      /^(?![^\n]*(?:\b(?:unless|if|when|whether|can|may|chooses?|decides?|hides|has hidden|have hidden)\b|\bhidden by\b))(?=[^\n]*\bwhite-label\b)[^\n]*\b(?:hidden|not (?:available|shown)|unavailable|off)\b/imu,
+    ],
+    slugs: ["cold-email-agent/campaigns/local-business-leads"],
+  },
+  {
+    note: 'Only a local search that stopped before it found any emails added and charged nothing. A search that stopped partway, such as running out of lead credits, kept the leads it had added and charged 2 credits for each; the card says how many leads are waiting, and "Add the rest" adds them after a top-up. Never say a search that stopped early charged nothing without "before it found any emails".',
+    reject: [
+      /^(?![^\n]*(?:\bbefore\b[^\n]*\bemails?\b|\b(?:no|any) emails?\b|\b(?:if|when|and) nothing (?:was |is )?added\b|\b\d+ credits?\b|\b(?:charged|paid) for\b))(?=[^\n]*(?:\bstop(?:s|ped)? (?:early|partway|short)\b|\bdid(?:n['’]?t| not) finish\b))[^\n]*\b(?:nothing|not|no|weren['’]?t|wasn['’]?t)\b[^\n]*\b(?:charg\w*|paid|pay|cost\w*)\b/imu,
+    ],
+    slugs: [
+      "cold-email-agent/faq/lead-search/what-does-the-local-search-breakdown-card-mean",
+    ],
   },
   {
     keepWords: 60,

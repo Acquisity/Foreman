@@ -122,7 +122,7 @@ test("the facts the guide never kept are required", () => {
 
 test("the leaked review-note line about the second-person message is refused", () => {
   const leaked = `- Owners and admins can change "Message when a second person answers" under "Settings" > "Phone" > "Calling"; the guide's review note says to tell others to ask an owner or an admin, because only they can see and change it. {${SEVERAL}}`;
-  const plain = `- Owners and admins change "Message when a second person answers"; anyone else asks an owner or an admin. {${SEVERAL}}`;
+  const plain = `- Owners and admins see "Message when a second person answers"; nobody can change it. {${SEVERAL}}`;
   assert.deepEqual(refusedLines([leaked, plain]), [leaked]);
 });
 
