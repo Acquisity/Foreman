@@ -412,6 +412,39 @@ test("an item the reply never needed is dropped whatever its kind, one it never 
   ]);
 });
 
+const WITHHELD_RULE =
+  /except a refusal by design \([^)]*why the sending platform refused an inbox's emails or put it in error beyond the saved reason/;
+
+test("why an inbox is in error beyond its saved reason is withheld by design and files nothing, while a failed inboxes read still files", async () => {
+  // ENG-24296: ENG-23362 and ENG-24281 each filed the sending platform's own error text, which Acquisity withholds on purpose.
+  const out = await extractWidgetFindings(input, {
+    generate: () =>
+      Promise.resolve({
+        ...lenient,
+        unchecked: [
+          {
+            area: "inboxes",
+            fact: "why the two inboxes are in error beyond the recorded reason",
+            reason: "by_design",
+          },
+          {
+            area: "inboxes",
+            fact: "which sending accounts are in error",
+            reason: "read_failed",
+          },
+        ],
+      }),
+  });
+  assert.deepEqual(out?.unchecked, [
+    {
+      area: "inboxes",
+      fact: "which sending accounts are in error",
+      kind: "tool",
+    },
+  ]);
+  assert.match(EXTRACT_PROMPT, WITHHELD_RULE);
+});
+
 const NEVER_UNCHECKED_RULE =
   /Never list in unchecked a question the investigator asked the customer[^;]*whether something will happen later[^;]*; a read that failed or timed out, a source reported as unavailable, and a product question the Help Centre does not explain \(kind docs\) are still listed when the answer needed them, even when the investigator also asked the customer to send what it could not read/;
 
