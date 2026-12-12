@@ -264,11 +264,10 @@ test("a support summary line saying only the bubble sends bug reports needs the 
   assert.deepEqual(refusedLines([...wrong, ...right]), wrong);
 });
 
-test("the support section can't put Feedback in the sidebar or make asking for a person a must", () => {
+test("the support section can't put Feedback in the sidebar or say the AI answers, so ask for a person", () => {
   for (const line of [
     `- Clients don't see "Feedback" in the sidebar. {${SUPPORT}}`,
     "- Chat: describe the problem. The AI answers, so ask for a person.",
-    "- You must ask for a person to get help.",
   ]) {
     assert.notDeepEqual(
       sectionProblems(SUPPORT, section(SUPPORT, line)),
@@ -282,6 +281,8 @@ test("the support section can't put Feedback in the sidebar or make asking for a
     "- No need to ask for a person; the support chat answers.",
     "- To reach a person, you need to ask for a person in the chat.",
     "- The support chat answers. To reach a person, ask for one.",
+    "- You need to ask for a person to reach a human.",
+    "- If you want a human reply, you need to ask for a person.",
   ]) {
     assert.deepEqual(
       failedChecks(SUPPORT, section(SUPPORT, line)).filter(

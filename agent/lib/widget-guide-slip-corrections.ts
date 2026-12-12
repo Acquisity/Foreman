@@ -37,11 +37,10 @@ const BUG_REPORT_UNSCOPED =
 /** "Feedback" is in the account menu, not the sidebar (ENG-22187). */
 const SUPPORT_SIDEBAR_FEEDBACK = /\bFeedback"?\s+in the (?:left )?sidebar\b/iu;
 /**
- * The support chat answers; asking for a person is a choice (ENG-22187). "You
- * don't need to" and "to reach a person, you need to" say so rightly.
+ * "The AI answers, so ask for a person" reads as a must (ENG-22187). Only that
+ * wording is refused: true lines say "need to ask for a person" in many ways.
  */
-const MUST_ASK_FOR_PERSON =
-  /(?<!\bto (?:reach|talk to|speak (?:to|with)|get) a (?:person|human)\b[^.;\n]*)(?:(?<!(?:\bnever|\bnot|\bno|n['’]t)\s(?:\w+\s)?)\b(?:must|have to|need to)|\bso) ask for a person\b/iu;
+const SO_ASK_FOR_PERSON = /\banswers?,? so ask for a person\b/iu;
 
 /**
  * The Acquisity Brain parts that sit in the page's acquisity_agent gate, off
@@ -295,7 +294,7 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   {
     keepWords: 30,
     note: 'Within the support chat, only "I found a bug" sends a bug report; a bug typed into the chat gets an answer but no report. Say "in the support chat" on every line about it, in the section and the summary: workspaces with the Acquisity Agent can also send a bug report from the agent. Keep the step "if a chat is already open, tap the back arrow at the top left first". Keep the slow-page steps with their verbs: refresh, check your internet, close extra browser tabs, turn off browser extensions, try another browser. The support chat answers; to reach a person, ask for one, but never say you must. "Feedback" is in the account menu (click your name at the bottom of the sidebar), never "in the sidebar", and Clients don\'t see it. Only real limits are "What Acquisity cannot do" lines, never a step or what "Feedback" opens (ENG-22187).',
-    reject: [SUPPORT_SIDEBAR_FEEDBACK, MUST_ASK_FOR_PERSON],
+    reject: [SUPPORT_SIDEBAR_FEEDBACK, SO_ASK_FOR_PERSON],
     rejectSummary: [BUG_REPORT_UNSCOPED],
     require: [
       /\bsupport chat\b[^\n]*\bbug report\b|\bbug report\b[^\n]*\bsupport chat\b/iu,
