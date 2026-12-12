@@ -202,6 +202,7 @@ test("a summary line tying the re-upload box to leads in another campaign is ref
     `- Leads still in another campaign are skipped, and "Include leads already emailed in previous campaigns" brings back only already-emailed ones. {${REUPLOAD}}`,
     `- Leads in other campaigns must be deleted from them first, and "Include leads already emailed in previous campaigns" is for leads already emailed. {${REUPLOAD}}`,
     `- Leads still in another campaign are skipped, and "Include leads already emailed in previous campaigns" brings back only leads already emailed. {${REUPLOAD}}`,
+    `- "Include leads already emailed in previous campaigns" does not let you re-upload leads still in another campaign. {${REUPLOAD}}`,
   ];
   assert.deepEqual(refusedLines([...wrong, ...right]), wrong);
 });

@@ -19,10 +19,10 @@ const ONLY_THEY_USE = String.raw`(?:\bonly\s+(?:workspace\s+)?${OWNERS_ADMINS}|$
  * back leads still in another campaign: those must be deleted from it first,
  * and the box covers only leads already emailed (ENG-24343). A clause saying
  * the box brings back only emailed leads ("only", but not "only if" or "can
- * only be"), doesn't cover the other campaign's, or that they must be deleted
- * (not deleted or ticked) states both rules rightly.
+ * only be"), says what it does not do (with no "unless"), or that they must be
+ * deleted (not deleted or ticked) states both rules rightly.
  */
-const BOX_RIGHT_SCOPE = String.raw`\bonly\b(?! (?:be|if|when|after|by|with)\b)|\bis for\b|\beven with\b|\b(?:not|never|doesn['’]?t|does not|won['’]?t) (?:bring \w+ |cover \w+ )?(?:leads? )?(?:still )?in (?:an)?other\b|\bdelet\w*(?![^.;\n]*\bor (?:tick|check|turn on|select)\b)`;
+const BOX_RIGHT_SCOPE = String.raw`\bonly\b(?! (?:be|if|when|after|by|with)\b)|\bis for\b|\beven with\b|\b(?:not|never|doesn['’]?t|won['’]?t)\b(?![^.;\n]*\bunless\b)|\bdelet\w*(?![^.;\n]*\bor (?:tick|check|turn on|select)\b)`;
 const BOX_COVERS_OTHER_CAMPAIGN = new RegExp(
   String.raw`(?:^|[.;])(?=[^.;\n]*\b(?:an)?other (?:\w+ )?campaigns?\b)(?![^.;\n]*(?:${BOX_RIGHT_SCOPE}))[^.;\n]*Include leads already emailed`,
   "imu"
