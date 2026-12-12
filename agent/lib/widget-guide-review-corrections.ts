@@ -27,11 +27,11 @@ const DUPLICATE_PERSONAL_ONLY = [
     "imu"
   ),
   new RegExp(
-    String.raw`${DUPLICATE_CLAUSE}(?=[^.;\n]*\bduplicate\b)(?=[^.;\n]*(?:\b(?:both|those|these|last two)\b|\bduplicate\b\W+(?:and|or)\W+share\b))[^.;\n]*?${PERSONAL_ONLY}`,
+    String.raw`${DUPLICATE_CLAUSE}(?=[^.;\n]*\bduplicate\b)(?=[^.;\n]*(?:\b(?:those two|these two|last two|both options)\b|\bduplicate\b\W+(?:and|or)\W+share\b))[^.;\n]*?${PERSONAL_ONLY}`,
     "imu"
   ),
   new RegExp(
-    String.raw`${DUPLICATE_CLAUSE}[^.;\n]*?(?:\bonly (?:your )?personal templates?\b[^.;\n]*\bduplicat|\bonly (?:duplicate|copy) (?:your )?personal\b)`,
+    String.raw`${DUPLICATE_CLAUSE}[^.;\n]*?(?:\bonly (?:your )?personal templates?\b${NO_SHARING}\bduplicat|\bonly (?:duplicate|copy) (?:your )?personal\b)`,
     "imu"
   ),
 ];
