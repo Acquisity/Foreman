@@ -451,3 +451,31 @@ test("Duplicate shows on every template, team and personal", () => {
     []
   );
 });
+
+// ENG-24349: the first wrong line is Foreman#518's at 70ef9793 (guide line
+// 1618); the rest reword it. Right lines are the Help Centre's at Acquisity
+// eb9a8674e913 (messaging.mdx:81), the app's own (template-attachments-
+// editor.tsx:229), #518's line 5645 and main's 4821.
+test("the 5 MB and 600 KB text attachment limits are totals, not per file", () => {
+  const wrong = [
+    `- Text attachments are limited to 10 files, with images up to 5 MB and other files up to 600 KB each. {${MESSAGING}}`,
+    `- Text templates take up to 10 files: images up to 5 MB each, other files up to 600 KB each. {${MESSAGING}}`,
+    `- Each image on a text can be up to 5 MB, and each other file up to 600 KB. {${MESSAGING}}`,
+    `- Texts allow 10 files, 5 MB per image and 600 KB per file. {${MESSAGING}}`,
+    `- A text can carry 10 attachments of up to 600KB apiece. {${MESSAGING}}`,
+  ];
+  const right = [
+    `- Text templates: up to 10 files. Images up to 5 MB in total, other files up to 600 KB in total. {${MESSAGING}}`,
+    `- Text attachments: up to 10 files. Images up to 5 MB total; other files up to 600 KB total. {${MESSAGING}}`,
+    `- A text can carry up to 10 files, with images up to 5 MB combined and other files up to 600 KB combined. {${MESSAGING}}`,
+    `- "Attach files": email 20 files/20 MB; text 10 files, images 5 MB, others 600 KB. Scheduled texts: no files. Sequences: no attachments. {${MESSAGING}}`,
+    `- Each text template can carry up to 10 files, with images up to 5 MB and other files up to 600 KB in total. {${MESSAGING}}`,
+    `- Email templates take up to 20 files, 20 MB in total, and each file shows under the message. {${MESSAGING}}`,
+  ];
+  assert.deepEqual(refuseSummaryLines({ cannot: wrong, who: right }), {
+    kept: { cannot: [], who: right },
+    refused: wrong,
+  });
+  assert.notDeepEqual(claims(MESSAGING, section(MESSAGING, wrong[0])), []);
+  assert.deepEqual(claims(MESSAGING, section(MESSAGING, ...right)), []);
+});
