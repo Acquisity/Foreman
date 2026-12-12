@@ -56,36 +56,7 @@ const PINNED_WORKSPACE_ID = /^- Workspace ID: 1cfacf97-/mu;
 const IMPACT_LINE =
   /^\*\*Who it hits and how bad:\*\* The rep cannot text any lead/mu;
 const WORKAROUND_LINE =
-  /Workaround given in the thread: Send the text from the person's record page\./u;
-/** The guide's Bug template, then the form's fields in the collapsible part (ENG-24314). */
-const TICKET_PARTS = [
-  "**Background:** A rep reported this in their Slack thread while working in Conversations, Needs reply tab.",
-  "\n\n**What's happening:** The composer shows 'message failed' and nothing is sent.",
-  "\n\n**What should happen:** The text sends to the lead.",
-  "\n\n**Who it hits and how bad:** ",
-  "\n\n**How to see it:**\n\n1. Go to Conversations, Needs reply tab.\n2. Do what the rep tried: Sent a text to a lead from the Conversations tab.",
-  "\n\n**What we know so far:** Foreman checked: Read the Conversations code",
-  "\n\n+++ For whoever builds it\n\n- Outcome: ",
-  "\n- Customer email: ",
-  "\n- Workspace ID: ",
-  "\n- Which lead? ",
-  "\n- Where: ",
-  "\n- Screenshot: ",
-  "\n- Video link: ",
-  "\n\n+++\n\n",
-];
-/** The guide's Feature template, for an improvement (labelled Improvement, not Bug). */
-const IMPROVEMENT_PARTS = [
-  "**Background:** A rep reported this in their Slack thread while working in Conversations, Needs reply tab. The account, the record, the screenshot and the video are in the collapsible part below. Today: The composer shows",
-  "\n\n**What we want:** The rep can work in Conversations, Needs reply tab the way they expected.",
-  "\n\n**Why:** The rep cannot text any lead",
-  "\n\n**How it should work:**\n\n### Conversations, Needs reply tab — The text sends to the lead.",
-  "\n\n+++ For whoever builds it\n\n- Outcome: ",
-  "\n- What they tried: Sent a text",
-  "\n- What Foreman checked: Read the Conversations code",
-  "\n\n+++\n\n",
-];
-
+  /Workaround given: Send the text from the person's record page\./u;
 const slackAuth = (
   channel: string,
   user = "U0REP",
@@ -452,13 +423,6 @@ describe("file_migration_ticket filing", () => {
     // The same check the Linear channel runs before a triage session starts.
     assert.equal(isTriageIntakeAsk(input ? [input.link] : []), true);
     const description = String(input?.description);
-    let at = -1;
-    for (const part of TICKET_PARTS) {
-      const found = description.indexOf(part, at + 1);
-      assert.ok(found > at, part);
-      at = found;
-    }
-    assert.ok(description.startsWith(TICKET_PARTS[0]));
     assert.equal(input?.label, "Bug");
     assert.match(description, PINNED_WORKSPACE_ID);
     assert.match(description, IMPACT_LINE);
@@ -474,26 +438,6 @@ describe("file_migration_ticket filing", () => {
     assert.deepEqual(rec.synced, [
       { issue: "ENG-20001", title: "Ask from rep@example.com", url: permalink },
     ]);
-  });
-
-  it("files an improvement as Improvement, in the Feature template", async () => {
-    const rec = recorder({ memberOf: member });
-    await fileMigrationTicket(
-      ctxFor(slackAuth(MIGRATION)),
-      { ...complete, classification: "worth_improving" },
-      rec.deps
-    );
-    const [input] = rec.created;
-    const description = String(input?.description);
-    let at = -1;
-    for (const part of IMPROVEMENT_PARTS) {
-      const found = description.indexOf(part, at + 1);
-      assert.ok(found > at, part);
-      at = found;
-    }
-    assert.ok(description.startsWith(IMPROVEMENT_PARTS[0]));
-    assert.equal(input?.label, "Improvement");
-    assert.ok(!description.includes("**What's happening:**"));
   });
 
   it("files App Publishing's ticket in its own workspace and thread", async () => {

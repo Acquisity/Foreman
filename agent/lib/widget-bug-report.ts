@@ -547,12 +547,12 @@ export function bugReportTicket(input: TicketInput) {
   const capture = turn.browser;
   const lastView = turn.browser ? "" : " (their last page view)";
   const body = [
-    `**Background:** ${draft.fallback ? draft.background : `${sentence(draft.background)} They reported it from the in-app support chat.`}`,
+    `**Background:** ${draft.fallback ? draft.background : `${sentence(draft.background)} The customer reported it from the in-app support chat.`}`,
     `**What's happening:** ${draft.fallback ? draft.whatsHappening : sentence(draft.whatsHappening)}`,
     `**What should happen:** ${stated ? sentence(draft.whatShouldHappen) : "It works the way the customer expects."}`,
     `**Who it hits and how bad:** ${whoItHits(scope, input.reportedAt)}${draft.impact ? ` ${sentence(draft.impact)}` : ""}`,
     [
-      "**How to see it:**",
+      "**How to see it:**\n",
       `1. ${page ? `Open ${pageWithoutIds(page)}, the page the customer was on${lastView}.` : "The page the customer was on is unknown."}`,
       "2. Do what the customer describes under What's happening.",
       "3. The recordings, screenshots and what Foreman's lookups found are in the Support report.",
@@ -593,14 +593,20 @@ const OUTCOMES = {
   unchecked: "not checked",
 } as const;
 
-/** Which lookups found something, by name only: what they found carries ids, so it stays in the Support report. */
+/** Which lookups found something or couldn't run, by name only: what they found carries ids, so it stays in the Support report. */
 const lookupsFound = (evidence: Record<EvidenceSource, Evidence>) => {
-  const found = SOURCE_ORDER.filter(
-    (source) => evidence[source].status === "found"
-  );
-  return found.length
-    ? `Foreman's lookups found something in ${found.join(", ")}; the Support report has what they found.`
-    : "Foreman's lookups found nothing; the Support report says which ones ran.";
+  const named = (status: Evidence["status"]) =>
+    SOURCE_ORDER.filter((source) => evidence[source].status === status).join(
+      ", "
+    );
+  const found = named("found");
+  const unchecked = named("unchecked");
+  return [
+    found
+      ? `Foreman's lookups found something in ${found}; the Support report has what they found.`
+      : `Foreman's lookups found nothing${unchecked ? " in the ones that ran" : ""}.`,
+    ...(unchecked ? [`Couldn't check: ${unchecked}.`] : []),
+  ].join(" ");
 };
 
 const evidenceSummary = (evidence: Record<EvidenceSource, Evidence>) =>

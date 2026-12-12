@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ticketDescription, ticketTitle } from "./generated-pr-ticket.js";
+import {
+  type MigrationTicketInput,
+  migrationTicketDescription,
+} from "./migration-ticket.js";
+import { QUESTIONS_ONLY_WORKSPACES } from "./slack-intake.js";
 import { verifiedWidgetContext } from "./widget.fixture.js";
 import type { Evidence, EvidenceSource } from "./widget-bug-evidence.js";
 import {
@@ -166,6 +171,57 @@ test("every code lane's ticket has the guide's title and sections", () => {
       gapDescription(gap).includes("\n\n## Capability gap\n\n- Gap key: ")
     );
   }
+  const scope = {
+    channelId: "C0BQM9V6P47",
+    threadTs: "1789231558.984729",
+    userId: "U0REP",
+    workspace: QUESTIONS_ONLY_WORKSPACES.C0BQM9V6P47,
+  };
+  const report = {
+    affectedUser: "reporter",
+    checked: "Read the Conversations code.",
+    expected: "The text sends to the lead.",
+    happened: "The composer shows 'message failed'.",
+    impact: "The rep cannot text any lead.",
+    searchPhrases: ["text failed", "composer send"],
+    title: "Texts from Conversations fail with 'message failed'",
+    tried: "Sent a text to a lead.",
+    visual: false,
+    when: "28 Oct 2026",
+    where: "Conversations, Needs reply tab",
+    workaroundGiven: "Send the text from the person's record page.",
+  } satisfies MigrationTicketInput;
+  const people = {
+    affectedEmail: "rep@example.com",
+    record: null,
+    reporterEmail: "rep@example.com",
+  };
+  for (const classification of ["bug", "workaround"] as const) {
+    const body = migrationTicketDescription(
+      { ...report, classification },
+      scope,
+      people
+    );
+    assertShape(
+      `migration ${classification}`,
+      report.title,
+      body,
+      BUG_SECTIONS
+    );
+    assert.ok(body.includes("Workaround given: Send the text"));
+  }
+  const improvement = migrationTicketDescription(
+    { ...report, classification: "worth_improving" },
+    scope,
+    people
+  );
+  assertShape(
+    "migration improvement",
+    report.title,
+    improvement,
+    FEATURE_SECTIONS
+  );
+  assert.ok(improvement.includes("- Workaround given: Send the text"));
   const pr = "https://github.com/Acquisity/Foreman/pull/518";
   for (const kind of ["guide", "skill", "tools"] as const) {
     assertShape(

@@ -496,6 +496,9 @@ export function migrationTicketDescription(
     ...(feature
       ? [`- What they tried: ${tried}`, `- What Foreman checked: ${checked}`]
       : []),
+    ...(feature && input.workaroundGiven
+      ? [`- Workaround given: ${clean(input.workaroundGiven)}`]
+      : []),
     `- Where: ${where}`,
     `- When: ${clean(input.when)}`,
     `- Screenshot: ${input.screenshot ? clean(input.screenshot) : "None."}`,
@@ -515,7 +518,7 @@ export function migrationTicketDescription(
         `**What should happen:** ${sentenceEnd(clean(input.expected))}`,
         `**Who it hits and how bad:** ${sentenceEnd(clean(input.impact))}`,
         `**How to see it:**\n\n1. Go to ${where}.\n2. Do what the rep tried: ${tried}`,
-        `**What we know so far:** Foreman checked: ${checked}${input.workaroundGiven ? ` Workaround given in the thread: ${sentenceEnd(clean(input.workaroundGiven))}` : ""}`,
+        `**What we know so far:** Foreman checked: ${checked}${input.workaroundGiven ? ` Workaround given: ${sentenceEnd(clean(input.workaroundGiven))}` : ""}`,
       ];
   return [
     ...sections,

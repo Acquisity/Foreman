@@ -411,7 +411,7 @@ test("What we know so far lists sources that found something, then folds the res
   );
   assert.ok(
     body.endsWith(
-      "**What we know so far:** Not reproduced yet. Foreman's lookups found something in Sentry; the Support report has what they found."
+      "**What we know so far:** Not reproduced yet. Foreman's lookups found something in Sentry; the Support report has what they found. Couldn't check: Inngest, PostHog."
     ),
     body
   );
@@ -470,7 +470,7 @@ test("an unstated expectation says it should work as the customer expects, and H
   assert.ok(!body.includes("Not stated."));
   assert.ok(
     body.includes(
-      "**How to see it:**\n1. The page the customer was on is unknown.\n2. Do what the customer describes under What's happening.\n3. The recordings, screenshots and what Foreman's lookups found are in the Support report.\n\n**What we know so far:** Not reproduced yet."
+      "**How to see it:**\n\n1. The page the customer was on is unknown.\n2. Do what the customer describes under What's happening.\n3. The recordings, screenshots and what Foreman's lookups found are in the Support report.\n\n**What we know so far:** Not reproduced yet."
     ),
     body
   );
@@ -499,7 +499,7 @@ test("a drafted ticket reads in the guide's Bug template, with the expectation a
   });
   assert.ok(
     body.startsWith(
-      "**Background:** A campaign starts sending once it is set live and its schedule begins. They reported it from the in-app support chat.\n\n**What's happening:** The campaign stays on Scheduling.\n\n**What should happen:** The campaign starts sending.\n\n**Who it hits and how bad:** "
+      "**Background:** A campaign starts sending once it is set live and its schedule begins. The customer reported it from the in-app support chat.\n\n**What's happening:** The campaign stays on Scheduling.\n\n**What should happen:** The campaign starts sending.\n\n**Who it hits and how bad:** "
     ),
     body
   );
@@ -621,6 +621,35 @@ test("with no browser capture, the page comes from the last PostHog page view an
       "1. Open /dashboard/acme/crm/tasks, the page the customer was on (their last page view).\n2. Do what the customer describes under What's happening.\n3. The recordings, screenshots and what Foreman's lookups found are in the Support report."
     ),
     description
+  );
+});
+
+test("What we know so far never reads a failed lookup as nothing found", () => {
+  const known = (status: "empty" | "unchecked") =>
+    rendered({
+      draft: fallbackDraft(turn),
+      evidence: {
+        ...evidence,
+        Inngest: { status: "empty" },
+        PostHog:
+          status === "empty"
+            ? { status }
+            : { reason: "the lookup failed", status },
+        Sentry: { status: "empty" },
+      },
+      reportedAt: new Date("2026-11-04T10:30:00.000Z"),
+      scope: verifiedWidgetContext,
+      turn,
+    }).body;
+  assert.ok(
+    known("empty").endsWith(
+      "**What we know so far:** Not reproduced yet. Foreman's lookups found nothing."
+    )
+  );
+  assert.ok(
+    known("unchecked").endsWith(
+      "**What we know so far:** Not reproduced yet. Foreman's lookups found nothing in the ones that ran. Couldn't check: PostHog."
+    )
   );
 });
 

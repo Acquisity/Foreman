@@ -190,6 +190,7 @@ const assertLinked = (write: {
   );
 };
 
+const WANTS_THEN_OPEN = /\*\*What we want:\*\* wants word[^\n]* open word/u;
 const DRAFT: HandoffDraft = {
   open: "Confirm the cancellation and why removed inboxes still show.",
   title: "Customer wants their workspace cancelled before renewal",
@@ -419,9 +420,8 @@ test("a long pasted log and model text starting with a heading still fit, with t
     description.indexOf("\n\nThe conversation, the verified")
   );
   assert.ok(report.length <= 4000, String(report.length));
-  assert.ok(report.includes(" open word"));
+  assert.match(report, WANTS_THEN_OPEN);
   assert.ok(report.includes("Foreman told the customer: -$20 told word"));
-  assert.ok(report.includes("**What we want:** wants word"));
   assert.ok(report.includes("- What the customer wrote last:\n\n> x\n> x"));
   assertLinked(writes[0]);
 });
