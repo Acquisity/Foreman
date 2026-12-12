@@ -37,6 +37,13 @@ const DUPLICATE_PERSONAL_ONLY = [
 ];
 
 /**
+ * A clause giving the 5 MB or 600 KB text attachment limit to each file
+ * rather than the whole text, with no word of a total (ENG-24349).
+ */
+const TEXT_LIMIT_PER_FILE =
+  /(?:^|[.;])(?![^.;\n]*\b(?:total|combined|altogether|together)\b)[^.;\n]*?(?:\b(?:5 ?MB|600 ?KB)\b[^.;\n]*?\b(?:each|apiece|per (?:file|image|attachment))\b|\beach (?:other )?(?:image|file|attachment)s?\b[^.;\n]*?\b(?:5 ?MB|600 ?KB)\b)/imu;
+
+/**
  * Corrections for the Help Centre facts Foreman#518's reviews found dropped or
  * garbled and the guide on main still lacks (ENG-23227). Each has a note, and
  * a check only where one can catch the missing label or wrong claim alone.
@@ -189,9 +196,10 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    note: 'In a workspace with personal templates, "Duplicate" (makes your own personal copy) shows on every template, team and personal, and "Share with team" only on personal templates you can edit. The page\'s "show only when your workspace has personal templates" is about the workspace, not the template: without personal templates every template is a team template and neither option shows. Never say "Duplicate" is only on personal templates or that a team template can\'t be duplicated.',
+    note: 'In a workspace with personal templates, "Duplicate" (makes your own personal copy) shows on every template, team and personal, and "Share with team" only on personal templates you can edit. The page\'s "show only when your workspace has personal templates" is about the workspace, not the template: without personal templates every template is a team template and neither option shows. Never say "Duplicate" is only on personal templates or that a team template can\'t be duplicated. A text template takes up to 10 files, with images up to 5 MB in total and other files up to 600 KB in total: the limits are for the whole text, never each file.',
     reject: [
       ...DUPLICATE_PERSONAL_ONLY,
+      TEXT_LIMIT_PER_FILE,
       /(?:^|[.;])(?=[^.;\n]*\bteam\b)(?![^.;\n]*\b(?:but|without|workspace)\b)[^.;\n]*?(?:\b(?:can(?:no|['’])?t|not|never) (?:be )?duplicat\w*|\bduplicate\b\W+(?:is not|isn['’]t|doesn['’]t show|never shows?)\b)/imu,
     ],
     slugs: ["workspace-settings/messaging"],
