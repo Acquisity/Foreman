@@ -24,6 +24,7 @@ const LOCAL_LEADS = "cold-email-agent/campaigns/local-business-leads";
 const SEVERAL = "crm/calling-several-people-at-once";
 const BREAKDOWN =
   "cold-email-agent/faq/lead-search/what-does-the-local-search-breakdown-card-mean";
+const MESSAGING = "workspace-settings/messaging";
 
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
@@ -43,8 +44,9 @@ test("each article has at most one correction, so none silently replaces another
 // things, and its breakdown card and second-person sections two more
 // (ENG-24312); every other section these corrections cover passes their
 // rejects, so a regeneration isn't stopped by a too-strict check (ENG-21344).
-// A regeneration that fixes those five leaves none failing.
-test("main's sections pass these corrections' rejects, except the five still wrong", () => {
+// Its Messaging section says the same wrong thing as Foreman#518 (ENG-24326).
+// A regeneration that fixes those six leaves none failing.
+test("main's sections pass these corrections' rejects, except the six still wrong", () => {
   const sections = splitGuideSections(PRODUCT_GUIDE);
   const failing = REVIEW_CORRECTIONS.flatMap((c) => c.slugs).filter(
     (slug) => claims(slug, sections.get(slug) ?? "").length
@@ -56,7 +58,8 @@ test("main's sections pass these corrections' rejects, except the five still wro
         slug !== ONBOARDING &&
         slug !== BUYING &&
         slug !== BREAKDOWN &&
-        slug !== SEVERAL
+        slug !== SEVERAL &&
+        slug !== MESSAGING
     ),
     []
   );
@@ -384,6 +387,65 @@ test("a search that stopped early is free only when it found no emails", () => {
         BREAKDOWN,
         "- Stopped before it found any emails: nothing added or charged.",
         '- Out of lead credits partway: the leads added so far cost 2 credits each; top up, then "Add the rest".'
+      )
+    ),
+    []
+  );
+});
+
+// ENG-24326: wrong lines are Foreman#518's at 97f7dd7e (guide lines 1614 and
+// 5582), main's 4820, or the same claim reworded. Right lines are the Help
+// Centre's own, at Acquisity b63b6ecf8da3 (messaging.mdx:62-69).
+test("Duplicate shows on every template, team and personal", () => {
+  const wrong = [
+    `- "Duplicate" and "Share with team" for templates are available only with personal templates. {${MESSAGING}}`,
+    `- "Duplicate" is only on personal templates. {${MESSAGING}}`,
+    `- "Duplicate" and "Share with team" show only on personal templates. {${MESSAGING}}`,
+    `- Only personal templates can be duplicated. {${MESSAGING}}`,
+    `- You can only duplicate personal templates. {${MESSAGING}}`,
+    `- Duplicating is limited to personal templates. {${MESSAGING}}`,
+    `- You can duplicate only personal templates. {${MESSAGING}}`,
+    `- Only your personal templates can be duplicated. {${MESSAGING}}`,
+    `- "Duplicate" is restricted to personal templates. {${MESSAGING}}`,
+    `- "Duplicate" and "Share with team" appear just on personal templates. {${MESSAGING}}`,
+    `- You can't duplicate a team template. {${MESSAGING}}`,
+    `- Team templates can't be duplicated. {${MESSAGING}}`,
+  ];
+  const right = [
+    `- "Duplicate" makes your own personal copy; it shows on every template, team and personal. {${MESSAGING}}`,
+    `- "Share with team" moves a personal template to "Team"; it shows only on personal templates you can edit. {${MESSAGING}}`,
+    `- "Duplicate" and "Share with team" show only when your workspace has personal templates. {${MESSAGING}}`,
+    `- Without personal templates, every template is a team template and neither "Duplicate" nor "Share with team" shows. {${MESSAGING}}`,
+    `- "Duplicate" (on every template) and "Share with team" (only on personal templates you can edit) need a workspace with personal templates. {${MESSAGING}}`,
+    `- You can't share a team template, but you can duplicate it. {${MESSAGING}}`,
+    `- "Duplicate" makes your own personal copy, and "Share with team" shows only on personal templates you can edit. {${MESSAGING}}`,
+    `- "Duplicate" saves a personal template only you and admins can see. {${MESSAGING}}`,
+    `- "Duplicate" makes a personal copy, while sharing is only for personal templates you can edit. {${MESSAGING}}`,
+    `- "Duplicate" makes your own personal copy, and "Share with team" options are only on personal templates you can edit. {${MESSAGING}}`,
+    `- Members can duplicate team templates to edit them, and share with team only on personal templates. {${MESSAGING}}`,
+    `- "Duplicate" makes a copy, while sharing is restricted to personal templates. {${MESSAGING}}`,
+    `- Both template types support Duplicate, while Share with team is only on personal templates you can edit. {${MESSAGING}}`,
+    `- Only personal templates you can edit can be shared with team, while team templates can be duplicated. {${MESSAGING}}`,
+    `- "⋯": "Edit", "Duplicate" (personal copy), "Share with team" (only on personal templates you can edit), "Delete". {${MESSAGING}}`,
+  ];
+  assert.deepEqual(refuseSummaryLines({ cannot: wrong, who: right }), {
+    kept: { cannot: [], who: right },
+    refused: wrong,
+  });
+  for (const line of [
+    '- "Personal" (you, Admins)/"Team" sections show with personal templates. "⋯": "Edit", "Duplicate" (personal copy), "Share with team" (those two only with personal), "Delete" (sent messages keep text), "Delete selected".',
+    '- "⋯": "Edit", "Duplicate", "Share with team" (the last two only with personal templates), "Delete".',
+  ]) {
+    assert.notDeepEqual(claims(MESSAGING, section(MESSAGING, line)), []);
+  }
+  assert.deepEqual(
+    claims(
+      MESSAGING,
+      section(
+        MESSAGING,
+        '- "Personal" (you, Admins)/"Team" sections show with personal templates. "⋯": "Edit", "Duplicate" (personal copy, any template), "Share with team" (your personal templates you can edit), "Delete" (sent messages keep text), "Delete selected".',
+        '- "Duplicate" and "Share with team" show only when the workspace has personal templates.',
+        '- "Duplicate" makes your own personal copy, and "Share with team" shows only on personal templates you can edit.'
       )
     ),
     []
