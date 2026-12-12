@@ -296,17 +296,6 @@ const HUNDRED_MINIMUM_UNSCOPED =
 const SEQUENCE_WAITS_FOR_START =
   /^(?![^{\n]*\b(?:by itself|on its own|automatically|events?|by hand|manually|book\w*|meetings?|payments?|unless|except)\b)[^{\n]*(?:\b(?:nothing|no (?:emails?|messages?|steps?))\b[^.;{\n]*\buntil\b[^.;{\n]*\b(?:press\w*|click\w*|starts?)\b|\bonly (?:sends|starts)\b[^.;{\n]*\b(?:press|click))/iu;
 
-/**
- * The second-person message given to admins in a line with no word of owners
- * (ENG-22960).
- */
-const SECOND_PERSON_ADMINS_ONLY = new RegExp(
-  String.raw`^(?![^{\n]*\bowners?\b)[^\n]*?${CLAUSE}` +
-    IN_CLAUSE("Message when a second person answers") +
-    IN_CLAUSE(String.raw`\badmins?\b`),
-  "imu"
-);
-
 const NOT = String.raw`\b(?:not|no|never|cannot|can[’']?t|don[’']?t|doesn[’']?t|aren[’']?t|isn[’']?t|won[’']?t)\b`;
 
 /**
@@ -872,11 +861,6 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     rejectSummary: [SEQUENCE_WAITS_FOR_START, WINDOW_WITHOUT_MEETING_CONDITION],
     require: [/"Opt-out line on the first text"/u, REMINDER_EXCEPTION],
     slugs: ["crm/sequences"],
-  },
-  {
-    note: 'Owners and admins both see and change "Message when a second person answers", so tell anyone else to ask an owner or an admin. Never say only admins have it.',
-    reject: [SECOND_PERSON_ADMINS_ONLY],
-    slugs: ["crm/calling-several-people-at-once"],
   },
   {
     note: '"Calls booked" leaves out imported appointments, not imported leads: a booking from a lead imported into a campaign counts. Say "imported appointments", never "imported leads".',

@@ -20,6 +20,10 @@ const MINE = "crm/conversations-mine";
 const LOCAL =
   "cold-email-agent/faq/lead-search/why-did-my-local-search-find-fewer-businesses-than-the-preview";
 const BUYING = "cold-email-agent/email-accounts/buying-inboxes";
+const LOCAL_LEADS = "cold-email-agent/campaigns/local-business-leads";
+const SEVERAL = "crm/calling-several-people-at-once";
+const BREAKDOWN =
+  "cold-email-agent/faq/lead-search/what-does-the-local-search-breakdown-card-mean";
 
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
@@ -36,17 +40,23 @@ test("each article has at most one correction, so none silently replaces another
 });
 
 // Main's guide at 37e81f4e (Acquisity 99d1a7abf50a) still says three wrong
-// things; every other section these corrections cover passes their rejects,
-// so a regeneration isn't stopped by a too-strict check (ENG-21344). A
-// regeneration that fixes those three leaves none failing.
-test("main's sections pass these corrections' rejects, except the three still wrong", () => {
+// things, and its breakdown card and second-person sections two more
+// (ENG-24312); every other section these corrections cover passes their
+// rejects, so a regeneration isn't stopped by a too-strict check (ENG-21344).
+// A regeneration that fixes those five leaves none failing.
+test("main's sections pass these corrections' rejects, except the five still wrong", () => {
   const sections = splitGuideSections(PRODUCT_GUIDE);
   const failing = REVIEW_CORRECTIONS.flatMap((c) => c.slugs).filter(
     (slug) => claims(slug, sections.get(slug) ?? "").length
   );
   assert.deepEqual(
     failing.filter(
-      (slug) => slug !== FIRST && slug !== ONBOARDING && slug !== BUYING
+      (slug) =>
+        slug !== FIRST &&
+        slug !== ONBOARDING &&
+        slug !== BUYING &&
+        slug !== BREAKDOWN &&
+        slug !== SEVERAL
     ),
     []
   );
@@ -310,6 +320,72 @@ test("the onboarding section keeps the activation fallback", () => {
       ONBOARDING,
       splitGuideSections(PRODUCT_GUIDE).get(ONBOARDING) ?? ""
     ).filter((c) => c.kind === "missing"),
+    []
+  );
+});
+
+// ENG-24312: wrong lines are Foreman#518's at 34b9e8bb (guide lines 952, 1426
+// and 3930) or the same claims reworded. Right lines are main's 914 and the
+// Help Centre's own, at Acquisity 6ca3950397fb.
+test("Local Business Leads keeps the partner's choice to hide it", () => {
+  const wrong = [
+    `- Local Business Leads is available in every workspace except those of a white-label partner, where it is hidden. {${LOCAL_LEADS}}`,
+    `- Local Business Leads is hidden on white-label partner workspaces. {${LOCAL_LEADS}}`,
+  ];
+  const right = [
+    `- Local Business Leads is available in every workspace, unless a white-label partner hides it. {${LOCAL_LEADS}}`,
+    `- Every workspace has it, unless a white-label partner hides it. There is nothing to turn on. {${LOCAL_LEADS}}`,
+    `- A white-label partner can hide Local Business Leads from its workspaces. {${LOCAL_LEADS}}`,
+  ];
+  assert.deepEqual(refuseSummaryLines({ cannot: wrong, who: right }), {
+    kept: { cannot: [], who: right },
+    refused: wrong,
+  });
+  assert.notDeepEqual(
+    claims(
+      LOCAL_LEADS,
+      section(
+        LOCAL_LEADS,
+        "- Every workspace except those of a white-label partner, where it is hidden."
+      )
+    ),
+    []
+  );
+});
+
+test("a search that stopped early is free only when it found no emails", () => {
+  const wrong = [
+    `- A local search that stops early adds nothing and charges nothing. {${BREAKDOWN}}`,
+    `- If a local search stopped early, you weren't charged. {${BREAKDOWN}}`,
+  ];
+  const right = [
+    `- A local search that stopped before it found any emails adds nothing and charges nothing. {${BREAKDOWN}}`,
+    `- If a search finished and nothing was added, the title says "No new leads added", and you weren't charged. {${BREAKDOWN}}`,
+    `- "verified leads added" cost 2 credits each; "found but not added" is free. {${BREAKDOWN}}`,
+    `- If a search stopped early for a reason you can fix, such as running out of lead credits, a yellow note says what to do. {${BREAKDOWN}}`,
+    `- A search that stopped partway (out of lead credits) kept the leads it added at 2 credits each; leads still waiting are not charged until you click "Add the rest". {${BREAKDOWN}}`,
+    `- Stopped partway, such as running out of lead credits: added leads cost 2 credits each; there is no charge for the leads waiting. {${BREAKDOWN}}`,
+  ];
+  assert.deepEqual(refuseSummaryLines({ cannot: wrong, who: right }), {
+    kept: { cannot: [], who: right },
+    refused: wrong,
+  });
+  assert.notDeepEqual(
+    claims(
+      BREAKDOWN,
+      section(BREAKDOWN, "- Stopped early: nothing added or charged.")
+    ),
+    []
+  );
+  assert.deepEqual(
+    claims(
+      BREAKDOWN,
+      section(
+        BREAKDOWN,
+        "- Stopped before it found any emails: nothing added or charged.",
+        '- Out of lead credits partway: the leads added so far cost 2 credits each; top up, then "Add the rest".'
+      )
+    ),
     []
   );
 });
