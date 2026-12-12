@@ -690,8 +690,16 @@ describe("capability report", () => {
         .get(lane)
         ?.rows.find((row) => row.kind === "tool" && row.source === "tools/")
         ?.entries ?? 0;
-    assert.equal(slack.catalogChars, 71_632);
-    assert.equal(repository.catalogChars, 97_215);
+    // The linear-issue skill's description is Acquisity's, copied by the daily
+    // sync, whose PR may change only agent/skills/linear-issue. The pins leave
+    // it out so that sync can pass; the ceiling below still counts it
+    // (ENG-24313).
+    const syncedDescription = manifest.skills.find(
+      (skill) => skill.sourceId === "skills/linear-issue/SKILL.md"
+    )?.description.length;
+    assert.ok(syncedDescription, "the synced linear-issue skill is measured");
+    assert.equal(slack.catalogChars - syncedDescription, 70_995);
+    assert.equal(repository.catalogChars - syncedDescription, 96_578);
     assert.equal(slack.catalogChars, intake.catalogChars);
     assert.ok(repository.catalogChars > slack.catalogChars);
 
