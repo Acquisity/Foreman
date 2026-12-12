@@ -81,18 +81,16 @@ export const ticketDescription = (
   url: string
 ): string => {
   const { name, review, source } = GENERATED_PR_KINDS[kind];
+  const pr = `[Foreman#${prNumber(url)}](<${url}>)`;
   return [
-    `${source} changed, so its generator opened a ${name} PR that needs a review before it reaches Foreman.`,
-    `**Now:** [Foreman#${prNumber(url)}](<${url}>) is open and unmerged. Its body names the Acquisity commit it came from.`,
-    "**After:** the PR is reviewed and merged, or closed with the reason. Later updates to the same PR land on this ticket while it is open.",
+    `**Background:** ${source} changed, so its generator opened ${pr}, a ${name} PR. Its body names the Acquisity commit it came from. Later updates to the same PR land on this ticket while it is open.`,
+    "**What we want:** The PR is reviewed and merged, or closed with a comment saying why.",
+    `**Why:** Until it merges, Foreman works from the ${name} made before ${source} changed.`,
     [
-      "**Done when**",
-      `- [ ] Review passes: ${review}`,
-      "- [ ] The review-bot loop has cleared on the PR's latest commit",
-      "- [ ] The PR is merged, or closed with a comment saying why",
-    ].join("\n"),
-    "**Not doing:** editing the generated files by hand. A wrong line is fixed at its source, and the next run regenerates the PR.",
-    `**Example** (paraphrased): "The ${name} PR from last night is still open. Is it safe to merge?"`,
+      "**How it should work:**",
+      `### ${pr} — Review passes: ${review}. The review-bot loop has cleared on its latest commit.`,
+      "### The generated files — Nobody edits them by hand. A wrong line is fixed at its source, and the next run regenerates the PR.",
+    ].join("\n\n"),
   ].join("\n\n");
 };
 

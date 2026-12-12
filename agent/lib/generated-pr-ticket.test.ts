@@ -151,10 +151,10 @@ test("a new PR files one fixy ticket with the PR attached before the label start
     title: "Review and merge the generated widget guide PR (Foreman#274)",
   });
   for (const section of [
-    "**Now:**",
-    "**After:**",
-    "**Done when**",
-    "**Example**",
+    "**Background:**",
+    "**What we want:**",
+    "**Why:**",
+    "**How it should work:**",
   ]) {
     assert.ok(String(description).includes(section), section);
   }

@@ -399,19 +399,19 @@ test("What we know so far lists sources that found something, then folds the res
   );
   assert.ok(
     body.startsWith(
-      "A customer reported a problem from the support chat.\n\n**Now:** The customer's words are in the Example below.\n**After:** It works the way the customer expects.\n\n**Done when**\n- [ ] "
+      "**Background:** Customers report problems from the in-app support chat, and Foreman, the support bot, files them here. They reported it from the in-app support chat.\n\n**What's happening:** In the customer's words, from the linked support chat:\n\n> I found a bug"
     ),
     body
   );
   assert.ok(
     body.includes(
-      "**Example** (the customer's words, in the linked support chat):\n\n> I found a bug"
+      "**What should happen:** It works the way the customer expects.\n\n**Who it hits and how bad:** One owner in their workspace, from the support chat on 4 November 2026 at 10:30 UTC. The workspace and its id are in the Support report.\n\n**How to see it:**"
     ),
     body
   );
   assert.ok(
-    body.includes(
-      "- Who it hits: One owner in their workspace, from the support chat on 4 November 2026 at 10:30 UTC. The workspace and its id are in the Support report."
+    body.endsWith(
+      "**What we know so far:** Not reproduced yet. Foreman's lookups found something in Sentry; the Support report has what they found."
     ),
     body
   );
@@ -469,12 +469,8 @@ test("an unstated expectation says it should work as the customer expects, and H
   });
   assert.ok(!body.includes("Not stated."));
   assert.ok(
-    body.includes("+++ For whoever builds it\n\n- Who it hits: "),
-    body
-  );
-  assert.ok(
     body.includes(
-      "- How to see it:\n1. The page the customer was on is unknown.\n2. Do what the customer describes in the Example.\n3. The recordings, screenshots and what Foreman's lookups found are in the Support report.\n- Not reproduced yet.\n\n+++\n\n**Example**"
+      "**How to see it:**\n1. The page the customer was on is unknown.\n2. Do what the customer describes under What's happening.\n3. The recordings, screenshots and what Foreman's lookups found are in the Support report.\n\n**What we know so far:** Not reproduced yet."
     ),
     body
   );
@@ -486,14 +482,12 @@ test("an unstated expectation says it should work as the customer expects, and H
   );
 });
 
-test("a drafted ticket reads in the guide's shape, with the expectation as After and a paraphrased Example", () => {
-  const { body, description } = rendered({
+test("a drafted ticket reads in the guide's Bug template, with the expectation as What should happen", () => {
+  const { body } = rendered({
     draft: {
-      example:
-        "I set my campaign live yesterday and it still says Scheduling. None of my emails have gone out.",
+      background:
+        "A campaign starts sending once it is set live and its schedule begins.",
       impact: "None of their emails go out.",
-      summary:
-        "A customer's campaign never starts sending, so their outreach is stalled.",
       title: "My campaign stays on Scheduling and never sends",
       whatShouldHappen: "The campaign starts sending.",
       whatsHappening: "The campaign stays on Scheduling.",
@@ -505,26 +499,16 @@ test("a drafted ticket reads in the guide's shape, with the expectation as After
   });
   assert.ok(
     body.startsWith(
-      "A customer's campaign never starts sending, so their outreach is stalled.\n\n**Now:** The campaign stays on Scheduling.\n**After:** The campaign starts sending.\n\n**Done when**\n"
-    ),
-    body
-  );
-  assert.ok(
-    body.endsWith(
-      '**Example** (paraphrased): "I set my campaign live yesterday and it still says Scheduling. None of my emails have gone out."'
+      "**Background:** A campaign starts sending once it is set live and its schedule begins. They reported it from the in-app support chat.\n\n**What's happening:** The campaign stays on Scheduling.\n\n**What should happen:** The campaign starts sending.\n\n**Who it hits and how bad:** "
     ),
     body
   );
   assert.ok(
     body.includes(
-      "10:30 UTC. The workspace and its id are in the Support report. None of their emails go out."
+      "10:30 UTC. The workspace and its id are in the Support report. None of their emails go out.\n\n**How to see it:**"
     )
   );
-  assert.ok(
-    description.includes(
-      "- [ ] If it's a bug: the campaign starts sending on the customer's workspace"
-    )
-  );
+  assert.ok(!body.includes("+++"), body);
 });
 
 const withEnv = (t: TestContext, key: string, value: string | undefined) => {
@@ -634,7 +618,7 @@ test("with no browser capture, the page comes from the last PostHog page view an
   });
   assert.ok(
     description.includes(
-      "1. Open /dashboard/acme/crm/tasks, the page the customer was on (their last page view).\n2. Do what the customer describes in the Example.\n3. The recordings, screenshots and what Foreman's lookups found are in the Support report."
+      "1. Open /dashboard/acme/crm/tasks, the page the customer was on (their last page view).\n2. Do what the customer describes under What's happening.\n3. The recordings, screenshots and what Foreman's lookups found are in the Support report."
     ),
     description
   );

@@ -191,7 +191,6 @@ const assertLinked = (write: {
 };
 
 const DRAFT: HandoffDraft = {
-  example: "I need my workspace cancelled before it renews tomorrow.",
   open: "Confirm the cancellation and why removed inboxes still show.",
   title: "Customer wants their workspace cancelled before renewal",
   told: "Foreman gave the steps to cancel from Billing.",
@@ -224,14 +223,11 @@ test("a front-door ticket is titled and written by the drafter, reads as a plain
   assert.deepEqual(calls, [{ facts, ms: undefined }]);
   const [{ description, title }] = writes;
   assert.equal(title, DRAFT.title);
-  assert.ok(description.startsWith(`${DRAFT.wants}\n\n**Now:** `));
+  assert.ok(description.startsWith("**Background:** Customers ask for help"));
   for (const section of [
-    `**Now:** Foreman told the customer: ${DRAFT.told}\n**After:** ${DRAFT.open}`,
-    "\n\n**Done when**\n- [ ] The customer gets an answer in the support chat\n",
-    "\n\n+++ For whoever builds it\n\n- Who it hits: ",
-    "The customer asked for a person.",
-    `- What the customer wrote last:\n\n> ${latest}`,
-    `\n\n+++\n\n**Example** (paraphrased): "${DRAFT.example}"`,
+    `Foreman told the customer: ${DRAFT.told}\n\n**What we want:** ${DRAFT.wants} ${DRAFT.open}\n\n**Why:** One owner in their workspace`,
+    "The customer asked for a person.\n\n**How it should work:**\n\n### Support chat — The customer gets an answer here",
+    `\n\n+++ For whoever builds it\n\n- What the customer wrote last:\n\n> ${latest}\n\n+++`,
   ]) {
     assert.ok(description.includes(section), section);
   }
@@ -294,7 +290,7 @@ test("a handoff after earlier advice says what Foreman told the customer, and th
   );
   assert.ok(
     description.includes(
-      "Foreman told the customer:\n\n> Reconnect it from Settings, then Inboxes.\n\n**After:** "
+      "Foreman told the customer:\n\n> Reconnect it from Settings, then Inboxes.\n\n**What we want:** "
     )
   );
   assert.ok(description.includes("> Can I talk to a person?"));
@@ -391,9 +387,8 @@ test("the draft runs only when the deadline leaves the filing its room, and a co
   const [{ description, title }] = writes;
   assert.equal(title, "My inbox stopped sending yesterday.");
   for (const section of [
-    "**Example** (the customer's words, in the linked support chat):\n\n> Still broken.\n\nEarlier they wrote:\n\n> My inbox stopped sending yesterday.",
-    "**Now:** Foreman told the customer:\n\n> I've passed this on again.",
-    "**After:** The customer asked for a person.",
+    "**Background:** Customers ask for help in the in-app support chat. Foreman, the support bot, answers first and passes the team what it can't settle. Foreman told the customer:\n\n> I've passed this on again.",
+    "**What we want:** A customer in the support chat needs the team. In their words:\n\n> Still broken.\n\nEarlier they wrote:\n\n> My inbox stopped sending yesterday.\n\nThe customer asked for a person.\n\n**Why:** ",
   ]) {
     assert.ok(description.includes(section), section);
   }
@@ -412,7 +407,6 @@ test("a long pasted log and model text starting with a heading still fit, with t
     file,
     () =>
       Promise.resolve({
-        example: long("## example"),
         open: long("## open"),
         title: "Customer pasted an error log",
         told: long("-$20 told"),
@@ -425,12 +419,10 @@ test("a long pasted log and model text starting with a heading still fit, with t
     description.indexOf("\n\nThe conversation, the verified")
   );
   assert.ok(report.length <= 4000, String(report.length));
-  assert.ok(report.includes("**After:** open word"));
-  assert.ok(
-    report.includes("**Now:** Foreman told the customer: -$20 told word")
-  );
+  assert.ok(report.includes(" open word"));
+  assert.ok(report.includes("Foreman told the customer: -$20 told word"));
+  assert.ok(report.includes("**What we want:** wants word"));
   assert.ok(report.includes("- What the customer wrote last:\n\n> x\n> x"));
-  assert.ok(report.includes('**Example** (paraphrased): "example word'));
   assertLinked(writes[0]);
 });
 
@@ -452,7 +444,7 @@ test("a fallback quotes the latest message first, keeps an indented log out of c
   const [{ description }] = writes;
   assert.ok(
     description.includes(
-      "**Example** (the customer's words, in the linked support chat):\n\n> Please refund last month's charge.\n\nEarlier they wrote:\n\n> Log:\n> \n> ERROR 500"
+      "**What we want:** A customer in the support chat needs the team. In their words:\n\n> Please refund last month's charge.\n\nEarlier they wrote:\n\n> Log:\n> \n> ERROR 500"
     )
   );
   assertLinked(writes[0]);

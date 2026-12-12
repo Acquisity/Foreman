@@ -216,8 +216,7 @@ export async function receiveProblemReport(
       scope,
       {
         body: handoffTicketBody(draft, facts, scope, deps.now(), [
-          "The reply the customer reported is checked against the product",
-          "If it was wrong, what Foreman says next time is fixed",
+          "### Support chat reply — The reply the customer reported is checked against the product. If it was wrong, what Foreman says next time is fixed.",
         ]),
         entry: "problem",
         feedback: {
