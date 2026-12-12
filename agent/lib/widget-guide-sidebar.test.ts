@@ -205,11 +205,41 @@ test("a reshaped catalog fails instead of shipping a guide without a sidebar", (
   );
 });
 
+const UNREAD_KEY = /sidebar parse could not read the key of an entry/u;
+const LEADS_ENTRY = /\n {2}\{\n {4}key: 'cold-email-leads',[\s\S]*?\n {2}\},/u;
+const LINE_BREAK = /\n\s*/gu;
+const LEADING_SPACE = /^ /u;
+
 test("a catalog page the reader can't place fails instead of being dropped", () => {
   const unreadable = CATALOG.replace("label: 'Sites',", "label: SITES_LABEL,");
   assert.throws(() => parseGuideSidebar(unreadable, FEATURES), {
     message: "sidebar parse could not read the label or group of sites",
   });
+  const keyedByConstant = CATALOG.replace("key: 'sites',", "key: SITES_KEY,");
+  assert.throws(() => parseGuideSidebar(keyedByConstant, FEATURES), {
+    message: UNREAD_KEY,
+  });
+});
+
+test("a catalog page written in another layout is still listed", () => {
+  const leads = (catalog: string) =>
+    parseGuideSidebar(catalog, FEATURES).lines.split("\n")[1];
+  const expected =
+    '- Under the "Cold Email" heading: "Campaigns", "Leads" (only where turned on), "AI Inbox", "Email accounts", "Deliverability"';
+  assert.equal(
+    leads(
+      CATALOG.replace(
+        "  {\n    key: 'cold-email-leads',",
+        "  { key: 'cold-email-leads',"
+      )
+    ),
+    expected
+  );
+  const oneLine = CATALOG.replace(LEADS_ENTRY, (entry) =>
+    entry.replace(LINE_BREAK, " ").replace(LEADING_SPACE, "\n  ")
+  );
+  assert.ok(oneLine.includes("  { key: 'cold-email-leads', insertAfter"));
+  assert.equal(leads(oneLine), expected);
 });
 
 test("a sidebar path that opens at a retired label starts again at its first sidebar page", () => {
