@@ -1,4 +1,4 @@
-<!-- Synced from Acquisity/Acquisity .agents/skills/linear-issue at 520428edc9f06526d18bc87925d45b153e8964dc. Do not edit here: change Acquisity's skill, and the daily linear-issue-skill workflow opens the sync PR (scripts/sync-linear-issue-skill.ts). -->
+<!-- Synced from Acquisity/Acquisity .agents/skills/linear-issue at 6ca3950397fbcbd7edd1bc985ecaa8b453e382fe. Do not edit here: change Acquisity's skill, and the daily linear-issue-skill workflow opens the sync PR (scripts/sync-linear-issue-skill.ts). -->
 
 # Plan first: `/ticket`
 
@@ -52,12 +52,12 @@ Follow `SKILL.md` section 4, with these differences:
 3. **Project:** the one whose area owns the change. When two fit, pick the one where recent issues touching the same code sit. `Foreman` for the Foreman repo; `Fixy McFixerson` for Fixy's own repo.
 4. **Create it** in `ENG` with every field from `SKILL.md`: `Todo`, priority `3` unless the work says otherwise, the project's lead as assignee (`SKILL.md` section 4, Fields), the label and the project. If the create call times out, errors or returns no issue, search for the exact title before any retry, so no duplicate gets filed.
 5. **Attach the plan** as a native, issue-scoped Linear document titled `Handoff: <short title>`, never a file upload. It takes the place of `AI context.md` for this ticket: don't create both. To revise it later, send the full new content.
-6. **File each Needs a human step** as its own sub-issue (`parentId`), labelled `Needs Ticket Owner` and left unassigned until the hand-over (`SKILL.md` section 4), saying what to set, where, the value or where to get it (never a secret's value), which issue needs it and how to check it worked. Check the existing sub-issues first, so a step is filed once.
+6. **File each Needs a human step** as its own sub-issue (`parentId`), titled `Needs ticket owner: ` followed by the action, labelled `Chore` and left unassigned until the hand-over (`SKILL.md` section 4), saying what to set, where, the value or where to get it (never a secret's value), which issue needs it and how to check it worked. Check the existing sub-issues first, so a step is filed once.
 7. **Read it back** (`SKILL.md` section 5): label, status, assignee, priority, project, description, the Handoff document and the sub-issues. Fix anything that didn't land before you report.
 
 ## 4. Report
 
-Reply where the request came from. Lead with the ticket link, then the Handoff link. Then 3 to 5 bullets: what the plan touches, the self-healing loop you suggested (or that none fits, and why), the Needs Ticket Owner sub-issues you filed, and any default the owner might want changed, phrased so the answer is yes or no. Nothing else.
+Reply where the request came from. Lead with the ticket link, then the Handoff link. Then 3 to 5 bullets: what the plan touches, the self-healing loop you suggested (or that none fits, and why), the `Needs ticket owner: ` sub-issues you filed, and any default the owner might want changed, phrased so the answer is yes or no. Nothing else.
 
 ## Examples
 
