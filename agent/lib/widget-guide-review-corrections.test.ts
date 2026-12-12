@@ -401,6 +401,9 @@ test("Duplicate shows on every template, team and personal", () => {
     `- "Duplicate" and "Share with team" for templates are available only with personal templates. {${MESSAGING}}`,
     `- "Duplicate" is only on personal templates. {${MESSAGING}}`,
     `- "Duplicate" and "Share with team" show only on personal templates. {${MESSAGING}}`,
+    `- Only personal templates can be duplicated. {${MESSAGING}}`,
+    `- You can only duplicate personal templates. {${MESSAGING}}`,
+    `- Duplicating is limited to personal templates. {${MESSAGING}}`,
     `- You can't duplicate a team template. {${MESSAGING}}`,
     `- Team templates can't be duplicated. {${MESSAGING}}`,
   ];
@@ -412,6 +415,8 @@ test("Duplicate shows on every template, team and personal", () => {
     `- "Duplicate" (on every template) and "Share with team" (only on personal templates you can edit) need a workspace with personal templates. {${MESSAGING}}`,
     `- You can't share a team template, but you can duplicate it. {${MESSAGING}}`,
     `- "Duplicate" makes your own personal copy, and "Share with team" shows only on personal templates you can edit. {${MESSAGING}}`,
+    `- "Duplicate" saves a personal template only you and admins can see. {${MESSAGING}}`,
+    `- "⋯": "Edit", "Duplicate" (personal copy), "Share with team" (only on personal templates you can edit), "Delete". {${MESSAGING}}`,
   ];
   assert.deepEqual(refuseSummaryLines({ cannot: wrong, who: right }), {
     kept: { cannot: [], who: right },
