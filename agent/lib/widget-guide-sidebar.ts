@@ -11,11 +11,12 @@ const GROUP_ID = /(\w+): '([^']+)'/gu;
 const GROUP = /id: SIDEBAR_GROUP_IDS\.(\w+),\s*label: '([^']*)'/gu;
 const CRM_LABEL = /label: '([^']+)'/u;
 const CRM_ENTRY = /\n {2}\{/u;
-const PAGE_ENTRY = /\n {2}\{[\s\S]*?\n {2}\},/gu;
-const PAGE_KEY = /\n {4}key: '([^']+)'/u;
-const PAGE_LABEL = /\n {4}label: '([^']+)'/u;
-const PAGE_GROUP = /\n {4}defaultGroupId: SIDEBAR_GROUP_IDS\.(\w+)/u;
-const PAGE_AFTER = /\n {4}insertAfter: '([^']+)'/u;
+const PAGE_KEY = /\bkey:\s*'([^']+)'/u;
+const PAGE_KEYS = new RegExp(PAGE_KEY.source, "gu");
+const HAS_KEY = /\bkey:/u;
+const PAGE_LABEL = /\blabel:\s*'([^']+)'/u;
+const PAGE_GROUP = /\bdefaultGroupId:\s*SIDEBAR_GROUP_IDS\.(\w+)/u;
+const PAGE_AFTER = /\binsertAfter:\s*'([^']+)'/u;
 /**
  * Home (Dashboard for Client users), whose label comes from home-nav.ts: the
  * guide describes it as an entry point (ENTRY_POINTS in
@@ -93,6 +94,25 @@ interface SidebarGroup {
   pages: string[];
 }
 
+/** Each top-level `{ ... }` in the pages array, however it is laid out. */
+function topLevelEntries(block: string) {
+  const entries: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let at = 0; at < block.length; at += 1) {
+    if (block[at] === "{") {
+      start = depth === 0 ? at : start;
+      depth += 1;
+    } else if (block[at] === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        entries.push(block.slice(start, at + 1));
+      }
+    }
+  }
+  return entries;
+}
+
 /**
  * One catalog page's key, label and group, or nothing for a page the sidebar
  * never lists. A new entry shape must fail here, not drop its page from the
@@ -104,7 +124,15 @@ function readPage(
   groupIds: Record<string, string>
 ) {
   const key = PAGE_KEY.exec(entry)?.[1];
-  if (!key || ENTRY_POINT_KEYS.has(key) || NEVER_SHOWN.test(entry)) {
+  if (!key) {
+    if (HAS_KEY.test(entry)) {
+      throw new Error(
+        `sidebar parse could not read the key of an entry: ${entry.slice(0, 80)}`
+      );
+    }
+    return;
+  }
+  if (ENTRY_POINT_KEYS.has(key) || NEVER_SHOWN.test(entry)) {
     return;
   }
   const label = PAGE_LABEL.exec(entry)?.[1];
@@ -117,6 +145,19 @@ function readPage(
     );
   }
   return { group, key, label };
+}
+
+/**
+ * Every key in the pages array, found apart from the entry reader, is the key
+ * of an entry it reads, so a page in a layout the reader misses fails here.
+ */
+function checkEveryKeyRead(block: string, entries: readonly string[]) {
+  const read = new Set(entries.map((entry) => PAGE_KEY.exec(entry)?.[1]));
+  for (const [, key] of block.matchAll(PAGE_KEYS)) {
+    if (!read.has(key)) {
+      throw new Error(`sidebar parse could not read the catalog page ${key}`);
+    }
+  }
 }
 
 /** A line goes right after its `insertAfter` page, as the app places it (resolve.ts). */
@@ -161,9 +202,10 @@ export function parseGuideSidebar(
     }
   }
   const labelOfKey = new Map<string, string>();
-  for (const [entry] of (source.match(PAGES_BLOCK)?.[1] ?? "").matchAll(
-    PAGE_ENTRY
-  )) {
+  const pagesBlock = source.match(PAGES_BLOCK)?.[1] ?? "";
+  const entries = topLevelEntries(pagesBlock);
+  checkEveryKeyRead(pagesBlock, entries);
+  for (const entry of entries) {
     const page = readPage(entry, groups, groupIds);
     if (!page) {
       continue;
