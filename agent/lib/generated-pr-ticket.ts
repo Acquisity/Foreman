@@ -121,8 +121,9 @@ const addFixyLabel = (linear: LinearRequest, id: string, labelId: string) =>
     { id, label: labelId }
   );
 
-// The ticket is found by the PR attachment, so a ticket a person moved, relabelled or retitled is still reused. A
-// reused ticket without `fixy` gets it, so a label write that failed after the attachment is retried by the next run.
+// The ticket is found by the PR attachment and its review title, so a ticket a person moved or relabelled is still
+// reused, and a retitled one isn't. A reused ticket without `fixy` gets it, so a label write that failed after the
+// attachment is retried by the next run.
 export const fileOrReuseTicket = async (
   linear: LinearRequest,
   kind: GeneratedPrKind,

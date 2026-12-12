@@ -285,7 +285,7 @@ test("another open ticket with the PR attached is not taken for its review ticke
   linear.issues.push({
     id: "id-bug",
     identifier: "ENG-23539",
-    labels: ["label-fixy"],
+    labels: [],
     state: { type: "started" },
     title:
       "Foreman's support widget still tells customers pre-warmed domains can't be forwarded",
@@ -302,4 +302,5 @@ test("another open ticket with the PR attached is not taken for its review ticke
     identifier: "ENG-901",
     reused: true,
   });
+  assert.deepEqual(linear.issues[0]?.labels, []);
 });
