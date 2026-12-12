@@ -240,3 +240,88 @@ test("the call-booked section no longer needs Turn off AI SDR again", () => {
     assert.deepEqual(sectionProblems(BOOKED, `${today}\n${line}`), []);
   }
 });
+
+const SUPPORT = "support";
+const NO_BUBBLE = "support/faq/i-cant-see-the-support-chat-widget";
+
+// Wrong lines are main's guide at Acquisity 2cbd7fee8a01 and Foreman#573's at
+// Acquisity 14e7e23fe84e (ENG-22187).
+test("a support summary line saying only the bubble sends bug reports needs the support chat", () => {
+  const wrong = [
+    `- Only the "I found a bug" flow in the chat bubble files a bug report; describing a bug any other way does not file one. {${SUPPORT}}`,
+    `- Only the "I found a bug" flow in the chat bubble files a bug report. {${SUPPORT}}`,
+  ];
+  const right = [
+    `- In the support chat, only "I found a bug" sends a bug report; a bug typed into the chat gets an answer but no report. {${SUPPORT}}`,
+    `- Only "I found a bug" files a bug report from the support chat. {${SUPPORT}}`,
+    `- Owners and admins who tap "I'd like a refund" send date, amount and purpose in one message; other roles are asked which charge. {${SUPPORT}}`,
+  ];
+  assert.deepEqual(refusedLines([...wrong, ...right]), wrong);
+});
+
+test("the support section can't put Feedback in the sidebar or make asking for a person a must", () => {
+  for (const line of [
+    `- Clients don't see "Feedback" in the sidebar. {${SUPPORT}}`,
+    "- Chat: describe the problem. The AI answers, so ask for a person.",
+    "- You must ask for a person to get help.",
+  ]) {
+    assert.notDeepEqual(
+      sectionProblems(SUPPORT, section(SUPPORT, line)),
+      [],
+      line
+    );
+  }
+  assert.deepEqual(
+    refusedLines([
+      `- Clients don't see "Feedback" in the account menu. {${SUPPORT}}`,
+    ]),
+    []
+  );
+});
+
+test("the support section keeps the back arrow, its slow-page verbs and the bug report's scope", () => {
+  const thin = section(
+    SUPPORT,
+    'Get here: Click your name at sidebar bottom, then "Feedback", or chat bubble. Clients don\'t see "Feedback".',
+    '- Bug: bubble, "I found a bug", "Record my screen", paste screenshot, or "I can\'t record right now". Only this files a bug report.',
+    "- Slow: refresh, check internet, close tabs/extensions, other browser."
+  );
+  assert.equal(sectionProblems(SUPPORT, thin).length, 3);
+  const full = section(
+    SUPPORT,
+    'Get here: Click your name at the bottom of the sidebar, then "Feedback", or the chat bubble (lower right). Clients don\'t see "Feedback".',
+    "- Chat: describe the problem. The support chat answers; to reach a person, ask for one.",
+    '- Bug: bubble, "I found a bug" (back arrow first if a chat is open), then "Record my screen", paste a screenshot, or "I can\'t record right now". In the support chat only this sends a bug report.',
+    "- Slow: refresh, check internet, close tabs, disable extensions, try another browser."
+  );
+  assert.deepEqual(sectionProblems(SUPPORT, full), []);
+  assert.deepEqual(
+    sectionProblems(
+      SUPPORT,
+      full.replace(
+        "close tabs, disable",
+        "close extra browser tabs, turn off browser"
+      )
+    ),
+    []
+  );
+});
+
+test("Clients don't get the support chat at all, never only maybe", () => {
+  const wrong = `- Clients may not see the support chat bubble; if it doesn't show, ask your owner or admin. {${NO_BUBBLE}}`;
+  const right = [
+    `- Clients don't get the support chat: neither the bubble nor "Feedback" shows. {${NO_BUBBLE}}`,
+    `- The support bubble is hidden on purpose on some builder, import and record detail pages. {${NO_BUBBLE}}`,
+  ];
+  assert.deepEqual(refusedLines([wrong, ...right]), [wrong]);
+  assert.deepEqual(
+    sectionProblems(
+      NO_BUBBLE,
+      section(
+        NO_BUBBLE,
+        "- If neither shows, chat isn't available for your workspace or role (Clients); ask your owner or admin."
+      )
+    ),
+    []
+  );
+});
