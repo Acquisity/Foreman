@@ -15,6 +15,20 @@ const HIGH_VOLUME = String.raw`(?:it|this|the add-on|"?High-volume calling"?)(?!
 const ONLY_THEY_USE = String.raw`(?:\bonly\s+(?:workspace\s+)?${OWNERS_ADMINS}|${OWNERS_ADMINS}\s+only)\s+(?:can\s+)?use\s+${HIGH_VOLUME}`;
 
 /**
+ * A clause letting "Include leads already emailed in previous campaigns" bring
+ * back leads still in another campaign: those must be deleted from it first,
+ * and the box covers only leads already emailed (ENG-24343). A clause saying
+ * the box brings back only emailed leads ("only", but not "only if" or "can
+ * only be"), says what it does not do (with no "unless"), or that they must be
+ * deleted (not deleted or ticked) states both rules rightly.
+ */
+const BOX_RIGHT_SCOPE = String.raw`\bonly\b(?! (?:be|if|when|after|by|with)\b)|\bis for\b|\beven with\b|\b(?:not|never|doesn['’]?t|won['’]?t)\b(?![^.;\n]*\bunless\b)|\bdelet\w*(?![^.;\n]*\bor (?:tick|check|turn on|select)\b)`;
+const BOX_COVERS_OTHER_CAMPAIGN = new RegExp(
+  String.raw`(?:^|[.;])(?=[^.;\n]*\b(?:an)?other (?:\w+ )?campaigns?\b)(?![^.;\n]*(?:${BOX_RIGHT_SCOPE}))[^.;\n]*Include leads already emailed`,
+  "imu"
+);
+
+/**
  * The Acquisity Brain parts that sit in the page's acquisity_agent gate, off
  * for most workspaces (ENG-23163). Elsewhere every role opens the Brain and
  * saves changes, so a role line naming one of them must keep its condition.
@@ -52,8 +66,8 @@ const CAMPAIGN_BRIEF_FACTS = [
 
 /**
  * Corrections for the Help Centre facts the guide reviews from 29 Nov to
- * 4 Dec 2026 found dropped or garbled (ENG-23810's sub-issues). Each has a
- * note, and a check only where one can catch the wrong claim alone.
+ * 4 Dec 2026 (ENG-23810's sub-issues) and later ones found dropped or garbled.
+ * Each has a note, and a check only where one can catch the wrong claim alone.
  */
 export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   {
@@ -190,13 +204,16 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["crm/calling-from-your-own-number"],
   },
   {
-    note: 'A Do not contact entry is a real opt-out: leave the contact on the list unless you added them by mistake, and only then remove them. Setting "Meeting booked" works on a thread you took over while the AI SDR is off for it: there is no need to turn the AI SDR back on first, and never say to click "Turn off AI SDR" again afterwards (Acquisity ENG-23811, ENG-24348).',
-    reject: [
-      /\bTurn off AI SDR"? again\b/iu,
-      /\bgr[ae]yed\b[^.;\n]*\bTurn AI SDR back on\b/iu,
-    ],
+    note: 'A Do not contact entry is a real opt-out: leave the contact on the list unless you added them by mistake, and only then remove them. Setting the stage works while the AI SDR is off for the thread, so there is no need to turn the AI SDR back on first and no step to click "Turn off AI SDR" again afterwards: never add either.',
     require: [/\bmistake\b/iu],
     slugs: ["ai-sdr/faq/inbox-replies/how-do-i-manually-mark-a-call-as-booked"],
+  },
+  {
+    note: 'The article\'s two rules are separate. Leads still in another existing campaign (any status) are skipped until you delete them from that campaign\'s "Leads" tab; no box brings them back. "Include leads already emailed in previous campaigns" brings back only leads already emailed. Never say the box lets you re-upload leads that are in another campaign: keep the two rules in separate sentences.',
+    rejectSummary: [BOX_COVERS_OTHER_CAMPAIGN],
+    slugs: [
+      "cold-email-agent/faq/lead-search/why-cant-i-re-upload-leads-that-were-in-a-deleted-campaign",
+    ],
   },
   {
     note: 'Members can connect too: only copying the address from "API Keys" is for Owners and Admins, so a Member gets it from one of them. At sign-in you choose one workspace or "All my workspaces".',
