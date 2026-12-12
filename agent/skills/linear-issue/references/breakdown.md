@@ -1,4 +1,4 @@
-<!-- Synced from Acquisity/Acquisity .agents/skills/linear-issue at 56deb95716b969276559d2bfb2296d7d97205694. Do not edit here: change Acquisity's skill, and the daily linear-issue-skill workflow opens the sync PR (scripts/sync-linear-issue-skill.ts). -->
+<!-- Synced from Acquisity/Acquisity .agents/skills/linear-issue at 6ca3950397fbcbd7edd1bc985ecaa8b453e382fe. Do not edit here: change Acquisity's skill, and the daily linear-issue-skill workflow opens the sync PR (scripts/sync-linear-issue-skill.ts). -->
 
 # Splitting work into several tickets
 
@@ -54,7 +54,7 @@ Create the milestone first, then the master, then the sub-issues with blockers f
 
 ### Example 2: a master whose sub-issues read as the plan
 **Input:** "Break down the campaign agent page work: one page from Campaigns, preview what an ask changes, set every action at once, chat with the agent (needs the page first), approve and decline through the API, and stop the daily repeat of red warning emails."
-**Good output:** master "Show clients what the cold email agent does and let them steer it" (why clients switch the agent off, Now, After, Done when with the 14-day answered-asks number, the design link, AI context and the Example), with six sub-issues:
+**Good output:** master "Show clients what the cold email agent does and let them steer it" (What we want: clients see what the agent does and steer it; Why: clients switch the agent off because they can't see what it does, with the 14-day answered-asks number; How it should work; Done when; the design link and AI context), with six sub-issues:
 
 ```markdown
 1. Add a Campaign agent page, opened from Campaigns        Priority: High    Blocked by: None
@@ -78,8 +78,6 @@ Milestone: Improve AI SDR meeting booked rate
 
 More interested replies turn into booked meetings, because each lost reply is a lost sales call.
 Today: 10.1% (369 booked of 3,670 interested replies, 11 Oct to 9 Nov 2026). Target: 15%, 4 weeks after the last fix ships (a recommendation). The AI SDR owner posts the weekly number here.
-
-**Example** (paraphrased): "Plenty of people say yes to a call, but only one in ten ends up on my calendar."
 ```
 
 with four masters, each with a short list of sub-issues: "Find out why interested replies don't get booked", "Book meetings on the right person's calendar", "Offer times the prospect can actually make", "Stop booked meetings falling through afterwards".
