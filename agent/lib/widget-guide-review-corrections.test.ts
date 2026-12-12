@@ -29,6 +29,12 @@ const BREAKDOWN =
   "cold-email-agent/faq/lead-search/what-does-the-local-search-breakdown-card-mean";
 const MESSAGING = "workspace-settings/messaging";
 
+/** Main's sections the ENG-24353 corrections refuse until the next rebuild. */
+const STILL_WRONG_ON_MAIN = [
+  "crm/keeping-your-numbers-healthy",
+  "ai-consultant/acquisity-agent/automations",
+];
+
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
 const claims = (slug: string, text: string) =>
@@ -48,8 +54,9 @@ test("each article has at most one correction, so none silently replaces another
 // (ENG-24312); every other section these corrections cover passes their
 // rejects, so a regeneration isn't stopped by a too-strict check (ENG-21344).
 // Its Messaging section says the same wrong thing as Foreman#518 (ENG-24326).
-// A regeneration that fixes those six leaves none failing.
-test("main's sections pass these corrections' rejects, except the six still wrong", () => {
+// A regeneration that fixes those six and STILL_WRONG_ON_MAIN leaves none
+// failing.
+test("main's sections pass these corrections' rejects, except the ones still wrong", () => {
   const sections = splitGuideSections(PRODUCT_GUIDE);
   const failing = REVIEW_CORRECTIONS.flatMap((c) => c.slugs).filter(
     (slug) => claims(slug, sections.get(slug) ?? "").length
@@ -62,7 +69,8 @@ test("main's sections pass these corrections' rejects, except the six still wron
         slug !== BUYING &&
         slug !== BREAKDOWN &&
         slug !== SEVERAL &&
-        slug !== MESSAGING
+        slug !== MESSAGING &&
+        !STILL_WRONG_ON_MAIN.includes(slug)
     ),
     []
   );

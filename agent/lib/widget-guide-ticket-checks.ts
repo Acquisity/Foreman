@@ -46,3 +46,14 @@ export const CANT_CALL_NOW_SKIPPED =
 
 export const BRIEF_TAB_CONDITION =
   /\b(?:unless|until|only)\b[^\n]*\bcampaign briefs?\b[^\n]*\bturned (?:off|on)\b/iu;
+
+/**
+ * A section line opening with the summary's own heading. A note asking for a
+ * "What Acquisity cannot do" line reaches the article call too, which copied
+ * the heading into three sections as a label (ENG-24353).
+ */
+export const SUMMARY_HEADING_IN_SECTION =
+  /^\s*(?:[-*]\s+)?\**What Acquisity cannot do\b/imu;
+
+export const SUMMARY_HEADING_NOTE =
+  'Never start a line of the section with "What Acquisity cannot do": that is the summary\'s heading, so in the section write the limit as a plain line.';

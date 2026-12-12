@@ -57,7 +57,10 @@ export const TEXT_LIMIT_PER_FILE =
  */
 export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   {
-    note: "Without the Acquisity Agent it can't read your campaigns, CRM or call recordings: say to paste the exact campaign numbers, email copy, call notes or lead-list context in.",
+    note: "Without the Acquisity Agent it can't read your campaigns, CRM or call recordings: say to paste the exact campaign numbers, email copy, call notes or lead-list context in. It reads who you sell to, what you sell and your website from Acquisity Brain only on workspaces with the Cold Email Agent: say with the Cold Email Agent on every line naming the Brain (ENG-24353).",
+    rejectSummary: [
+      /^(?![^\n]*(?:\bCold Email Agent\b|\bwhere (?:it (?:is|has been) |it['’]s )?turned on\b))[^\n]*\bAcquisity Brain\b/iu,
+    ],
     require: [/\bcall notes\b/iu],
     slugs: ["ai-consultant"],
   },
@@ -177,7 +180,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: ["crm/contact-hours-and-calling-settings"],
   },
   {
-    note: 'Keep both banners whole: "Provisioning failed" means setup stopped and isn\'t being retried automatically, so click "Retry". "We\'ve refunded your order" says how the money came back where we can confirm it: to your card (banks usually take 5-10 business days to show it), as account credit, or as a new credit in place of a discount you used. Say the refund rule in full: "Domains aren\'t refundable once registered." A past run cut it to "domains aren\'t once registered", which says nothing.',
+    note: 'Keep both banners whole: "Provisioning failed" means setup stopped and isn\'t being retried automatically, so click "Retry". "We\'ve refunded your order" says how the money came back where we can confirm it: to your card (banks usually take 5-10 business days to show it), as account credit, or as a new credit in place of a discount you used. Say the refund rule in full: "Domains aren\'t refundable once registered." A past run cut it to "domains aren\'t once registered", which says nothing. The Acquisity Agent, and your own tools through an API key, buy pre-warmed domains and inboxes only: say "pre-warmed" on the lines about buying from the agent or API (ENG-24353).',
     reject: [/\b(?:aren['’]?t|are not) once registered\b/iu],
     require: [/\bretried automatically\b/iu, /\bbusiness days\b/iu],
     slugs: ["cold-email-agent/email-accounts/buying-inboxes"],
@@ -204,11 +207,16 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    note: 'In a workspace with personal templates, "Duplicate" (makes your own personal copy) shows on every template, team and personal, and "Share with team" only on personal templates you can edit. The page\'s "show only when your workspace has personal templates" is about the workspace, not the template: without personal templates every template is a team template and neither option shows. Never say "Duplicate" is only on personal templates or that a team template can\'t be duplicated. A text template takes up to 10 files, with images up to 5 MB in total and other files up to 600 KB in total: the limits are for the whole text, never each file.',
+    note: 'In a workspace with personal templates, "Duplicate" (makes your own personal copy) shows on every template, team and personal, and "Share with team" only on personal templates you can edit. The page\'s "show only when your workspace has personal templates" is about the workspace, not the template: without personal templates every template is a team template and neither option shows. Never say "Duplicate" is only on personal templates or that a team template can\'t be duplicated. A text template takes up to 10 files, with images up to 5 MB in total and other files up to 600 KB in total: the limits are for the whole text, never each file. Say "Duplicate" makes your own personal copy, and "Delete" leaves the text of messages already sent unchanged. Say "Duplicate" and "Share with team" show only when the workspace has personal templates, never that they need personal templates. Only an agent can\'t add an email template once the workspace has 1,000 of them: say "an agent". The email limit, 20 files and 20 MB in total, is for email template attachments: say "template" on that line (ENG-24353).',
     reject: [
       ...DUPLICATE_PERSONAL_ONLY,
+      /\bDuplicate\b[^.;\n]*\bneeds? (?:your )?personal templates?\b/iu,
       TEXT_LIMIT_PER_FILE,
       /(?:^|[.;])(?=[^.;\n]*\bteam\b)(?![^.;\n]*\b(?:but|without|workspace)\b)[^.;\n]*?(?:\b(?:can(?:no|['’])?t|not|never) (?:be )?duplicat\w*|\bduplicate\b\W+(?:is not|isn['’]t|doesn['’]t show|never shows?)\b)/imu,
+    ],
+    rejectSummary: [
+      /^(?![^\n]*(?:\btemplates?\b|Attach files))[^\n]*\b20 files\b/iu,
+      /^(?![^\n]*\bagents?\b)[^\n]*\b1,000\b/iu,
     ],
     slugs: ["workspace-settings/messaging"],
   },
@@ -234,5 +242,36 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     keepWords: 60,
     note: 'Keep the "What Each Status Means" labels with what each means: "Talking", "Ringing" (with how many people when more than one), "Writing notes", "Paused" and "Between calls". Keep the "If something goes wrong" rows: a dash where the numbers should be means Floor Command isn\'t set up for that person, so ask an owner or admin to set it up; a rep shows on the board only while they have the Power Dialer open (ENG-24348).',
     slugs: ["crm/watching-calls-live"],
+  },
+  {
+    note: 'The 100MB and 20,000-row cap is for each campaign CSV upload. A CRM import takes up to 50 MB and 100,000 rows. Say "campaign" on every line giving the 100MB cap (ENG-24353).',
+    reject: [/^(?![^\n]*\b(?:campaign|File too large)\b)[^\n]*\b100 ?MB\b/imu],
+    slugs: [
+      "workspace-settings/faq/billing-subscriptions/is-there-a-limit-on-how-many-leads-i-can-upload-or-store",
+    ],
+  },
+  {
+    note: 'The article is for reps too. Only "Phone & dialling", where the "Numbers" tab and its health words are, is for owners and admins, so a rep asks an owner or admin to check a number\'s health word. Never say the article or the health words are for owners and admins only without naming "Phone & dialling" (ENG-24353).',
+    reject: [
+      /^(?![^\n]*Phone & dialling)(?:[^\n]*\b(?:article|page|Keeping Your Numbers Healthy|health words?)\b[^.;\n]*\b(?:(?:is|are) for owners?(?:\/| and | or )admins? only|only for owners? (?:and|or) admins?)\b|\s*(?:-\s+)?Owners?(?:\/| and | or )admins? only\.)/imu,
+    ],
+    slugs: ["crm/keeping-your-numbers-healthy"],
+  },
+  {
+    note: 'The article says "Small differences can still happen" after you compare on "All time". Never put "Small gaps can remain" in quotes as if the page said it (ENG-24353).',
+    reject: [/"Small gaps can remain"/u],
+    slugs: ["dashboard/faq/why-dont-dashboard-and-per-campaign-totals-match"],
+  },
+  {
+    note: 'Opening the Power Dialer in a second tab or on another computer does not stop the first one: the new tab shows a card with "Resume session". The session moves only when you click "Resume session" in the tab you keep. Never say the other tab stops on its own (ENG-24353).',
+    rejectSummary: [/^(?![^\n]*Resume session)[^\n]*\bother tab stops\b/iu],
+    slugs: ["crm/faq/why-does-the-power-dialer-show-take-over-here"],
+  },
+  {
+    note: 'Who the step runs as depends on how it runs: from a schedule or a trigger, with the access of the person who published the live version; when someone presses "Run", as them. Say both on the "Runs as" line (ENG-24353).',
+    reject: [
+      /^(?![^\n]*(?:\bschedul|\btrigger|\bon its own\b|\bpress))[^\n]*\bruns? as (?:the )?publisher\b/imu,
+    ],
+    slugs: ["ai-consultant/acquisity-agent/automations"],
   },
 ];
