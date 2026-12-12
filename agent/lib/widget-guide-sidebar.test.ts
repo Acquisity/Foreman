@@ -56,6 +56,11 @@ const CRM_V2_PAGE_SPECS: readonly CrmPageSpec[] = [
 
 export const SIDEBAR_CATALOG_PAGES: SidebarCatalogPage[] = [
 ${[
+  `  {
+    key: 'dashboard',
+    ...DASHBOARD_NAV,
+    defaultGroupId: SIDEBAR_GROUP_IDS.main,
+  },`,
   page("crm", "CRM", "main", "\n    isVisible: () => false,"),
   `  {
     key: 'old-inbox',
@@ -68,6 +73,16 @@ ${[
   page("cold-email-ai-inbox", "AI Inbox", "coldEmail"),
   page("cold-email-email-accounts", "Email accounts", "coldEmail"),
   page("cold-email-deliverability-v2", "Deliverability", "coldEmail"),
+  // Shaped like Acquisity#12400: insertAfter sits between key and label.
+  `  {
+    key: 'cold-email-leads',
+    insertAfter: 'cold-email-campaigns',
+    label: 'Leads',
+    icon: UserRoundSearch,
+    defaultGroupId: SIDEBAR_GROUP_IDS.coldEmail,
+    buildHref: (ctx) => \`\${ctx.basePath}/cold-email/leads\`,
+    isVisible: (ctx) => notClient(ctx) && ctx.canViewLeads === true,
+  },`,
   page(
     "workflows",
     "Workflows",
@@ -115,7 +130,7 @@ test("the guide's sidebar lists no page the app never shows", () => {
     sidebar.lines,
     [
       '- Under the "CRM" heading: "My Day" (only where turned on), "Deals", "People", "Companies", "Meetings", "Tasks", "Notes"',
-      '- Under the "Cold Email" heading: "Campaigns", "AI Inbox", "Email accounts", "Deliverability"',
+      '- Under the "Cold Email" heading: "Campaigns", "Leads" (only where turned on), "AI Inbox", "Email accounts", "Deliverability"',
       '- Under the "Build" heading: "Workflows" (only where turned on), "Sites", "Growth Plan Creator", "Market Researcher", "Offer Creator"',
     ].join("\n")
   );
@@ -188,6 +203,13 @@ test("a reshaped catalog fails instead of shipping a guide without a sidebar", (
       ),
     { message: "features parse found no FEATURES block" }
   );
+});
+
+test("a catalog page the reader can't place fails instead of being dropped", () => {
+  const unreadable = CATALOG.replace("label: 'Sites',", "label: SITES_LABEL,");
+  assert.throws(() => parseGuideSidebar(unreadable, FEATURES), {
+    message: "sidebar parse could not read the label or group of sites",
+  });
 });
 
 test("a sidebar path that opens at a retired label starts again at its first sidebar page", () => {
