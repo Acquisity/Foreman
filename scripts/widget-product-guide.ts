@@ -195,7 +195,7 @@ const ENTRY_POINTS: { starts: string[]; text: string }[] = [
   },
   {
     starts: ["Chat"],
-    text: 'AI Consultant: the "Chat" side of the Home/Chat toggle at the top of the left sidebar. It gives strategy advice (pricing, positioning, offer structure, niche selection, go-to-market), feedback on campaign results or copy you paste in, help troubleshooting performance, and market research in its Market Researcher mode; its Jacob AI mode helps with ad copy, campaign angles and offer messaging. It does not see your campaigns, CRM or calls. {slug: ai-consultant}',
+    text: 'AI Consultant: the "Chat" side of the Home/Chat toggle at the top of the left sidebar. It gives strategy advice (pricing, positioning, offer structure, niche selection, go-to-market), feedback on campaign results or copy you paste in, and help troubleshooting performance. On a workspace with the Acquisity Agent, Chat is the Agent: it also reads your campaigns and account itself and makes changes when you ask, with no modes to pick. Without the Agent, it has modes, such as Market Researcher for market research and Jacob AI for ad copy, campaign angles and offer messaging, and it does not see your campaigns, CRM or calls. {slug: ai-consultant}',
   },
 ];
 const SIDEBAR_ENTRIES = new Set(ENTRY_POINTS.flatMap((entry) => entry.starts));
