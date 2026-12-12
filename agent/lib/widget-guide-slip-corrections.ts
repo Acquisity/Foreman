@@ -15,6 +15,14 @@ const HIGH_VOLUME = String.raw`(?:it|this|the add-on|"?High-volume calling"?)(?!
 const ONLY_THEY_USE = String.raw`(?:\bonly\s+(?:workspace\s+)?${OWNERS_ADMINS}|${OWNERS_ADMINS}\s+only)\s+(?:can\s+)?use\s+${HIGH_VOLUME}`;
 
 /**
+ * A clause letting "Include leads already emailed in previous campaigns" bring
+ * back leads still in another campaign: those must be deleted from it first,
+ * and the box covers only leads already emailed (ENG-24343).
+ */
+const BOX_COVERS_OTHER_CAMPAIGN =
+  /(?:^|[.;])(?=[^.;\n]*\b(?:an)?other (?:\w+ )?campaigns?\b)(?![^.;\n]*(?:\bdelet|\b(?:not|never|doesn['’]?t|does not|won['’]?t) (?:bring \w+ |cover \w+ )?(?:leads? )?(?:still )?in (?:an)?other\b|\beven with\b))[^.;\n]*Include leads already emailed/imu;
+
+/**
  * The Acquisity Brain parts that sit in the page's acquisity_agent gate, off
  * for most workspaces (ENG-23163). Elsewhere every role opens the Brain and
  * saves changes, so a role line naming one of them must keep its condition.
@@ -190,9 +198,17 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["crm/calling-from-your-own-number"],
   },
   {
-    note: 'A Do not contact entry is a real opt-out: leave the contact on the list unless you added them by mistake, and only then remove them. After setting "Meeting booked" on a greyed stage, click "Turn off AI SDR" again to keep handling the thread yourself.',
-    require: [/\bmistake\b/iu, /Turn off AI SDR/u],
+    note: 'A Do not contact entry is a real opt-out: leave the contact on the list unless you added them by mistake, and only then remove them. Setting the stage works while the AI SDR is off for the thread, so there is no step to click "Turn off AI SDR" again afterwards: never add one.',
+    reject: [/\bTurn off AI SDR\b[^.;\n]*\bagain\b/iu],
+    require: [/\bmistake\b/iu],
     slugs: ["ai-sdr/faq/inbox-replies/how-do-i-manually-mark-a-call-as-booked"],
+  },
+  {
+    note: 'The article\'s two rules are separate. Leads still in another existing campaign (any status) are skipped until you delete them from that campaign\'s "Leads" tab; no box brings them back. "Include leads already emailed in previous campaigns" brings back only leads already emailed. Never say the box lets you re-upload leads that are in another campaign: keep the two rules in separate sentences.',
+    rejectSummary: [BOX_COVERS_OTHER_CAMPAIGN],
+    slugs: [
+      "cold-email-agent/faq/lead-search/why-cant-i-re-upload-leads-that-were-in-a-deleted-campaign",
+    ],
   },
   {
     note: 'Members can connect too: only copying the address from "API Keys" is for Owners and Admins, so a Member gets it from one of them. At sign-in you choose one workspace or "All my workspaces".',

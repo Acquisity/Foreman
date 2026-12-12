@@ -17,7 +17,8 @@ const SEVERAL = "crm/calling-several-people-at-once";
 const HIGH_VOLUME = "crm/high-volume-calling";
 const REUPLOAD =
   "cold-email-agent/faq/lead-search/why-cant-i-re-upload-leads-that-were-in-a-deleted-campaign";
-const BOOKED = "ai-sdr/faq/inbox-replies/how-do-i-manually-mark-a-call-as-booked";
+const BOOKED =
+  "ai-sdr/faq/inbox-replies/how-do-i-manually-mark-a-call-as-booked";
 
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
@@ -182,9 +183,9 @@ test("the High-volume Calling section says who sees and adds it, and every block
   }
 });
 
-// The wrong line is Foreman#518's at 69d317b3 (guide line 1437) and main's at
-// 275a4c2d, word for word; the rest reword it. Right lines follow the article
-// at Acquisity a31316a51702, whose two rules are separate sections (ENG-24343).
+// The wrong line is Foreman#518's at 69d317b3 (guide line 1437); the rest
+// reword it. Right lines follow the article at Acquisity a31316a51702, whose
+// two rules are separate sections (ENG-24343).
 test("a summary line tying the re-upload box to leads in another campaign is refused", () => {
   const wrong = [
     `- Leads can't be re-uploaded if they are in any other existing campaign or already emailed, unless "Include leads already emailed in previous campaigns" is ticked; that option is not shown for AI Agent approval uploads. {${REUPLOAD}}`,
