@@ -38,8 +38,7 @@ const DUPLICATE_PERSONAL_ONLY = [
 
 /**
  * The "On shift" switch is on a member's row inside a team, never on the team's
- * own row (crm/contact-hours-and-calling-settings, ENG-24348). A clause that
- * denies the team row is right, so it passes.
+ * own row (crm/contact-hours-and-calling-settings, ENG-24348).
  */
 const ON_SHIFT_TEAM_ROW =
   /\bOn shift\b(?:(?!\b(?:not|never|isn['’]?t)\b)[^.;\n])*\bteam(?:['’]s)? rows?\b/iu;
