@@ -368,3 +368,25 @@ test("a chat's rename and delete needing no confirmation passes, tying them to c
     `- Deleting a chat requires confirmation from its starter. {${CHATS}}`,
   ]);
 });
+
+// ENG-24348: since Acquisity ENG-23811 the stage can be set while the AI SDR is
+// off for a thread. Wrong lines are Foreman#518's (eb9a8674e913) and main's at
+// 47483a16; right lines are #518's others and the article's own.
+test("the booked FAQ no longer turns the AI SDR off again or back on first", () => {
+  const MARK =
+    "ai-sdr/faq/inbox-replies/how-do-i-manually-mark-a-call-as-booked";
+  const claimsIn = (text: string) =>
+    failedChecks(MARK, section(MARK, text)).filter((c) => c.kind === "claim");
+  for (const wrong of [
+    '- After setting "Meeting booked" on a greyed stage, click "Turn off AI SDR" again to keep handling the thread yourself.',
+    '- "Stage" greyed: "Turn AI SDR back on" first. "Do not contact": "More actions" > "Remove from Do not contact". Paused: ask support chat.',
+  ]) {
+    assert.notDeepEqual(claimsIn(wrong), [], wrong);
+  }
+  for (const right of [
+    "- This works on a thread you took over too, while the AI SDR is off for it. You don't need to turn the AI SDR back on first.",
+    '- Lead is on your "Do not contact" list: the list blocks stage changes and the AI SDR button isn\'t shown. Leave the contact on the list unless you added them by mistake.',
+  ]) {
+    assert.deepEqual(claimsIn(right), [], right);
+  }
+});

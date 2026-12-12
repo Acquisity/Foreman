@@ -145,7 +145,7 @@ const BATCH_CHARS = 30_000;
  * organization-layout-shell.tsx on Acquisity main, checked 2026-12-12.
  */
 const CLIENT_PAGES =
-  'Client users see "Client Portal", "Dashboard" (team members have "Home" instead), the CRM pages unless the CRM is off, and their own Personal settings. They see campaigns and the inbox only when their white-label partner has turned those on for clients, and even then not the setup, new campaign or email accounts pages. On workspaces with the Acquisity Agent turned on they also get the Home/Chat toggle, where "Chat" opens a read-only Agent. They never see the other tools, workspace settings, "Members" or "Billing".';
+  'Client users see "Client Portal", "Dashboard" (team members have "Home" instead), the CRM pages unless the CRM is off, and their own Personal settings. They see campaigns and the inbox only when their white-label partner has turned those on for clients, and even then not the setup, new campaign or email accounts pages. On workspaces with the Acquisity Agent turned on they also get the Home/Chat toggle, where "Chat" opens a read-only Agent, or the AI Consultant on a white-label partner workspace whose partner has no Agent set up. They never see the other tools, workspace settings, "Members" or "Billing".';
 
 /**
  * What the app shows depends on the workspace: most features can be switched

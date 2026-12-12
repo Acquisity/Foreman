@@ -190,8 +190,12 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["crm/calling-from-your-own-number"],
   },
   {
-    note: 'A Do not contact entry is a real opt-out: leave the contact on the list unless you added them by mistake, and only then remove them. After setting "Meeting booked" on a greyed stage, click "Turn off AI SDR" again to keep handling the thread yourself.',
-    require: [/\bmistake\b/iu, /Turn off AI SDR/u],
+    note: 'A Do not contact entry is a real opt-out: leave the contact on the list unless you added them by mistake, and only then remove them. Setting "Meeting booked" works on a thread you took over while the AI SDR is off for it: there is no need to turn the AI SDR back on first, and never say to click "Turn off AI SDR" again afterwards (Acquisity ENG-23811, ENG-24348).',
+    reject: [
+      /\bTurn off AI SDR"? again\b/iu,
+      /\bgr[ae]yed\b[^.;\n]*\bTurn AI SDR back on\b/iu,
+    ],
+    require: [/\bmistake\b/iu],
     slugs: ["ai-sdr/faq/inbox-replies/how-do-i-manually-mark-a-call-as-booked"],
   },
   {
