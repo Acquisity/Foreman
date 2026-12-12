@@ -59,9 +59,9 @@ const fakeLinear = (failLabelWrites = 0, dropLabelsOnCreate = false) => {
     if (op === "issueCreate") {
       created.push({ ...input });
       const issue = {
+        attachments: [] as { title: string; url: string }[],
         id: `id-${issues.length + 1}`,
         identifier: `ENG-${900 + issues.length}`,
-        attachments: [] as { title: string; url: string }[],
         labels: [] as string[],
         state: { type: "triage" },
         title: input?.title ?? "",
@@ -106,7 +106,10 @@ const fakeLinear = (failLabelWrites = 0, dropLabelsOnCreate = false) => {
     if (op === "attachmentCreate") {
       issues
         .find((i) => i.id === input?.issueId)
-        ?.attachments.push({ title: input?.title ?? "", url: input?.url ?? "" });
+        ?.attachments.push({
+          title: input?.title ?? "",
+          url: input?.url ?? "",
+        });
       return Promise.resolve({ attachmentCreate: { success: true } });
     }
     if (op === "issueAddLabel") {

@@ -72,8 +72,10 @@ const prNumber = (url: string): string => {
   return number;
 };
 
+const attachmentTitle = (url: string): string => `Foreman#${prNumber(url)}`;
+
 export const ticketTitle = (kind: GeneratedPrKind, url: string): string =>
-  `Review and merge the generated ${GENERATED_PR_KINDS[kind].name} PR (Foreman#${prNumber(url)})`;
+  `Review and merge the generated ${GENERATED_PR_KINDS[kind].name} PR (${attachmentTitle(url)})`;
 
 export const ticketDescription = (
   kind: GeneratedPrKind,
@@ -120,8 +122,9 @@ const addFixyLabel = (linear: LinearRequest, id: string, labelId: string) =>
     { id, label: labelId }
   );
 
-// The ticket is found by the PR attachment, so a ticket a person moved, relabelled or retitled is still reused. A
-// reused ticket without `fixy` gets it, so a label write that failed after the attachment is retried by the next run.
+// The ticket is found by the PR attachment this file writes, so a ticket a person moved, relabelled or retitled is still
+// reused, and a ticket a person linked the PR to is not (ENG-24309). A reused ticket without `fixy` gets it, so a label
+// write that failed after the attachment is retried by the next run.
 export const fileOrReuseTicket = async (
   linear: LinearRequest,
   kind: GeneratedPrKind,
@@ -129,7 +132,9 @@ export const fileOrReuseTicket = async (
 ): Promise<{ identifier: string; reused: boolean; addedLabel: boolean }> => {
   const title = ticketTitle(kind, url);
   const found = await linear<{
-    attachmentsForURL: { nodes: { issue: OpenTicket | null }[] };
+    attachmentsForURL: {
+      nodes: { issue: OpenTicket | null; title: string }[];
+    };
     teams: { nodes: { id: string }[] };
     issueLabels: {
       nodes: { id: string; name: string; team: { id: string } | null }[];
@@ -137,7 +142,7 @@ export const fileOrReuseTicket = async (
     users: { nodes: { id: string }[] };
     workflowStates: { nodes: { id: string }[] };
   }>(
-    'query($url:String!,$team:String!,$labels:[String!]!,$owner:String!){attachmentsForURL(url:$url){nodes{issue{id identifier state{type} labels{nodes{id}}}}} teams(filter:{key:{eq:$team}}){nodes{id}} issueLabels(filter:{name:{in:$labels}}){nodes{id name team{id}}} users(filter:{name:{eq:$owner}}){nodes{id}} workflowStates(filter:{team:{key:{eq:$team}},name:{eq:"Todo"}}){nodes{id}}}',
+    'query($url:String!,$team:String!,$labels:[String!]!,$owner:String!){attachmentsForURL(url:$url){nodes{title issue{id identifier state{type} labels{nodes{id}}}}} teams(filter:{key:{eq:$team}}){nodes{id}} issueLabels(filter:{name:{in:$labels}}){nodes{id name team{id}}} users(filter:{name:{eq:$owner}}){nodes{id}} workflowStates(filter:{team:{key:{eq:$team}},name:{eq:"Todo"}}){nodes{id}}}',
     {
       labels: [FIXY_LABEL, TYPE_LABEL],
       owner: SUPPORT_OWNER,
@@ -161,6 +166,7 @@ export const fileOrReuseTicket = async (
   const typeLabelId = label(TYPE_LABEL);
 
   const open = found.attachmentsForURL.nodes
+    .filter((node) => node.title === attachmentTitle(url))
     .map((node) => node.issue)
     .find((ticket) => ticket && !CLOSED_STATES.has(ticket.state.type));
   if (open) {
@@ -210,7 +216,7 @@ export const fileOrReuseTicket = async (
     {
       input: {
         issueId: issue.id,
-        title: `Foreman#${prNumber(url)}`,
+        title: attachmentTitle(url),
         url,
       },
     }
