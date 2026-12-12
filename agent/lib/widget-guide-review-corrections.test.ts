@@ -21,6 +21,7 @@ const LOCAL =
   "cold-email-agent/faq/lead-search/why-did-my-local-search-find-fewer-businesses-than-the-preview";
 const BUYING = "cold-email-agent/email-accounts/buying-inboxes";
 const LOCAL_LEADS = "cold-email-agent/campaigns/local-business-leads";
+const SEVERAL = "crm/calling-several-people-at-once";
 const BREAKDOWN =
   "cold-email-agent/faq/lead-search/what-does-the-local-search-breakdown-card-mean";
 
@@ -39,11 +40,11 @@ test("each article has at most one correction, so none silently replaces another
 });
 
 // Main's guide at 37e81f4e (Acquisity 99d1a7abf50a) still says three wrong
-// things, and its breakdown card section a fourth (ENG-24312); every other
-// section these corrections cover passes their rejects, so a regeneration
-// isn't stopped by a too-strict check (ENG-21344). A regeneration that fixes
-// those four leaves none failing.
-test("main's sections pass these corrections' rejects, except the four still wrong", () => {
+// things, and its breakdown card and second-person sections two more
+// (ENG-24312); every other section these corrections cover passes their
+// rejects, so a regeneration isn't stopped by a too-strict check (ENG-21344).
+// A regeneration that fixes those five leaves none failing.
+test("main's sections pass these corrections' rejects, except the five still wrong", () => {
   const sections = splitGuideSections(PRODUCT_GUIDE);
   const failing = REVIEW_CORRECTIONS.flatMap((c) => c.slugs).filter(
     (slug) => claims(slug, sections.get(slug) ?? "").length
@@ -54,7 +55,8 @@ test("main's sections pass these corrections' rejects, except the four still wro
         slug !== FIRST &&
         slug !== ONBOARDING &&
         slug !== BUYING &&
-        slug !== BREAKDOWN
+        slug !== BREAKDOWN &&
+        slug !== SEVERAL
     ),
     []
   );
@@ -361,6 +363,8 @@ test("a search that stopped early is free only when it found no emails", () => {
     `- If a search finished and nothing was added, the title says "No new leads added", and you weren't charged. {${BREAKDOWN}}`,
     `- "verified leads added" cost 2 credits each; "found but not added" is free. {${BREAKDOWN}}`,
     `- If a search stopped early for a reason you can fix, such as running out of lead credits, a yellow note says what to do. {${BREAKDOWN}}`,
+    `- A search that stopped partway (out of lead credits) kept the leads it added at 2 credits each; leads still waiting are not charged until you click "Add the rest". {${BREAKDOWN}}`,
+    `- Stopped partway, such as running out of lead credits: added leads cost 2 credits each; there is no charge for the leads waiting. {${BREAKDOWN}}`,
   ];
   assert.deepEqual(refuseSummaryLines({ cannot: wrong, who: right }), {
     kept: { cannot: [], who: right },

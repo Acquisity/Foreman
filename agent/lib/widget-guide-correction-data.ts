@@ -296,23 +296,6 @@ const HUNDRED_MINIMUM_UNSCOPED =
 const SEQUENCE_WAITS_FOR_START =
   /^(?![^{\n]*\b(?:by itself|on its own|automatically|events?|by hand|manually|book\w*|meetings?|payments?|unless|except)\b)[^{\n]*(?:\b(?:nothing|no (?:emails?|messages?|steps?))\b[^.;{\n]*\buntil\b[^.;{\n]*\b(?:press\w*|click\w*|starts?)\b|\bonly (?:sends|starts)\b[^.;{\n]*\b(?:press|click))/iu;
 
-/**
- * A clause saying someone can change the second-person message, or giving it a
- * length or a save button: US calling rules set its words, so nobody can
- * (ENG-24312).
- */
-const SECOND_PERSON_EDITABLE = new RegExp(
-  CLAUSE +
-    IN_CLAUSE(
-      String.raw`(?:Message when a second person answers|\bsecond(?:[- ]person| answerer)['’]?s? message\b)`
-    ) +
-    IN_CLAUSE(
-      String.raw`\b(?:chang\w*|edit\w*|customi[sz]\w*|rewrite|Save message|\d+ characters)\b`
-    ) +
-    String.raw`(?![^.;\n]*\b(?:not|never|nobody|no one|cannot|can[’']?t|isn[’']?t|fixed|read-only)\b)`,
-  "imu"
-);
-
 const NOT = String.raw`\b(?:not|no|never|cannot|can[’']?t|don[’']?t|doesn[’']?t|aren[’']?t|isn[’']?t|won[’']?t)\b`;
 
 /**
@@ -878,11 +861,6 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     rejectSummary: [SEQUENCE_WAITS_FOR_START, WINDOW_WITHOUT_MEETING_CONDITION],
     require: [/"Opt-out line on the first text"/u, REMINDER_EXCEPTION],
     slugs: ["crm/sequences"],
-  },
-  {
-    note: 'The message a second person hears ("Message when a second person answers") is the same for every workspace, and nobody can change it, because US calling rules set its words. Owners and admins can see it in "Settings" > "Phone & dialling", on the "Team calls" tab. Never say anyone can change, edit or save it, or give it a character limit or a "Save message" button.',
-    reject: [SECOND_PERSON_EDITABLE],
-    slugs: ["crm/calling-several-people-at-once"],
   },
   {
     note: '"Calls booked" leaves out imported appointments, not imported leads: a booking from a lead imported into a campaign counts. Say "imported appointments", never "imported leads".',

@@ -34,6 +34,8 @@ test("wrong summary lines from Foreman#492 are dropped", () => {
     `- A sequence sends nothing until a rep clicks "Start sequence". {${SEQUENCES}}`,
     `- No emails go out from a sequence until someone presses "Start sequence". {${SEQUENCES}}`,
     `- Owners/admins can edit "Message when a second person answers" (300 characters). {${SEVERAL}}`,
+    `- Only admins see the "Message when a second person answers" setting for calling several people at once. {${SEVERAL}}`,
+    `- Admins only: "Message when a second person answers". {${SEVERAL}}`,
     `- Campaigns have a 100-person minimum. {${CREATE}}`,
   ];
   const right = [
@@ -63,12 +65,14 @@ test("wrong summary lines from Foreman#492 are dropped", () => {
 });
 
 // ENG-24312: US calling rules set the message's words, so nobody can change
-// it. Wrong lines are main's 870 and 1846 and Foreman#518's 894 at 34b9e8bb.
-test("a section saying anyone can change the second-person message is refused", () => {
+// it, and owners see it as well as admins (ENG-22960). Wrong lines are main's
+// 870 and 1846 and Foreman#518's 894 at 34b9e8bb, or the same claims reworded.
+test("a section saying anyone can change the second-person message, or only admins see it, is refused", () => {
   for (const line of [
     '- Owners/admins: "Settings" > "Phone" > "Calling" > "Message when a second person answers" (300 characters), "Save message".',
     '- Owners and admins can change "Message when a second person answers" under "Settings" > "Phone" > "Calling".',
     '- Admins: "Message when a second person answers", 300 characters, "Save message".',
+    '- Admins see "Message when a second person answers" on the "Team calls" tab.',
   ]) {
     assert.notDeepEqual(
       sectionProblems(SEVERAL, section(SEVERAL, line)),
