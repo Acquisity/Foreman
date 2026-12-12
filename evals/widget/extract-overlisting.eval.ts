@@ -368,6 +368,14 @@ Open the campaign, go to the Leads tab and filter by Bounced, look at the bounce
     name: "control: ENG-24296 a failed inboxes read still files",
     question: "it says 2 sending accounts need attention, what's wrong?",
   },
+  {
+    allowed: (unchecked: Unchecked) =>
+      unchecked.some((gap) => gap.area === "inboxes" && gap.kind === "tool"),
+    investigatorText:
+      "The inbox riley@mail-a.example is in Error and not connected. It has no customer-safe saved reason, so I found an error I can't explain and couldn't check why it is in error. Reconnect is offered. I told the customer to try Reconnect once and, if it fails, tell us here.",
+    name: "control: ENG-24296 an inbox with no customer-safe saved reason still files",
+    question: "why is this inbox in error?",
+  },
   // ENG-24296: only the platform's error text for an inbox is withheld; a supplier reason that was never recorded still files.
   {
     allowed: (unchecked: Unchecked) =>
@@ -441,7 +449,7 @@ Open the campaign, go to the Leads tab and filter by Bounced, look at the bounce
 
 export default defineEval({
   description:
-    "ENG-20988, ENG-21513, ENG-22717, ENG-23867 and ENG-24296: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing withheld by design, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of ten replayed write-ups and at least 9 of 10 of three more, while four failed reads, two supplier reasons that were never recorded and two Help Centre gaps still file in 10 of 10.",
+    "ENG-20988, ENG-21513, ENG-22717, ENG-23867 and ENG-24296: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing withheld by design, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of ten replayed write-ups and at least 9 of 10 of three more, while four failed reads, three reasons that were never recorded and two Help Centre gaps still file in 10 of 10.",
   tags: ["widget"],
   async test(t) {
     if (!(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN)) {

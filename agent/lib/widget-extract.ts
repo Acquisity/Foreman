@@ -118,6 +118,9 @@ const UNCHECKED_REASONS = [
 // stored date, so only "whether" counts); with the reasons alone, 2 of 60 replays still filed
 // "whether domain renewals will go through" (ENG-21513). A needed read that failed is always kept.
 const FUTURE_FACT = /\bwhether\b.*\b(will|going to)\b/iu;
+// platform_error_text only drops when the write-up gave the inbox's saved reason: the model also picked it for an
+// inbox whose saved reason is unknown in 18 of 20 runs, which is a real gap (ENG-24296).
+const SAVED_PLATFORM_ERROR = /\bsending platform (error|refused|reported)/iu;
 const droppedFor = (kinds: string[]) =>
   new Set<string>(
     UNCHECKED_REASONS.filter((r) => "drop" in r && kinds.includes(r.drop)).map(
@@ -146,8 +149,10 @@ const uncheckedKind = z.enum(["docs", "tool"]).catch("tool");
 
 /** Each unchecked fact the answer needed that the extractor did not put on the customer, the future or a person, and every such Help Centre gap; replyGaps decides what may be filed. */
 function uncheckedFacts(
-  raw: LenientFindings["unchecked"]
+  raw: LenientFindings["unchecked"],
+  investigatorText: string
 ): Pick<WidgetFindings, "unchecked"> {
+  const savedPlatformError = SAVED_PLATFORM_ERROR.test(investigatorText);
   const unchecked = (raw ?? [])
     .map((item) => ({
       area: uncheckedArea.parse(item.area),
@@ -162,7 +167,10 @@ function uncheckedFacts(
       if (!(needed || (kind === "docs" && reason === "docs_missing"))) {
         return false;
       }
-      if (reason === "read_failed") {
+      if (
+        reason === "read_failed" ||
+        (reason === "platform_error_text" && !savedPlatformError)
+      ) {
         return true;
       }
       if (kind === "docs") {
@@ -179,7 +187,8 @@ function uncheckedFacts(
 /** Build the strict WidgetFindings from the lenient model output, filling required fields. */
 function normalize(
   raw: LenientFindings,
-  question: string
+  question: string,
+  investigatorText: string
 ): WidgetFindings | null {
   const facts = (Array.isArray(raw.facts) ? raw.facts : [])
     .map((f: LenientFinding) => ({
@@ -232,7 +241,7 @@ function normalize(
     typeof raw.ticketUrl === "string"
       ? { ticket: { id: raw.ticketId, url: raw.ticketUrl.slice(0, 500) } }
       : {}),
-    ...uncheckedFacts(raw.unchecked),
+    ...uncheckedFacts(raw.unchecked, investigatorText),
   };
   return parseFindings(candidate);
 }
@@ -306,7 +315,7 @@ export async function extractWidgetFindings(
       ...input,
       investigatorText: input.investigatorText.replace(FILED_TICKET, "").trim(),
     })) as LenientFindings;
-    const extracted = normalize(raw, input.question);
+    const extracted = normalize(raw, input.question, input.investigatorText);
     // The model pass is asked for the ticket too, but a filed ticket is never left
     // to it: ENG-14067 was filed, the write-up said only "ticket filed", and the
     // customer was told it could not be opened.

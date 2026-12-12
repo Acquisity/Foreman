@@ -412,27 +412,44 @@ test("an item the reply never needed is dropped whatever its kind, one it never 
   ]);
 });
 
-test("why an inbox is in error beyond its saved reason is withheld by design and files nothing, while a failed inboxes read still files", async () => {
+test("the platform's error text beyond an inbox's saved reason files nothing, while a failed inboxes read and an unknown saved reason still file", async () => {
   // ENG-24296: ENG-23362 and ENG-24281 each filed the sending platform's own error text, which Acquisity withholds on purpose.
-  const out = await extractWidgetFindings(input, {
-    generate: () =>
-      Promise.resolve({
-        ...lenient,
-        unchecked: [
-          {
-            area: "inboxes",
-            fact: "why the two inboxes are in error beyond the recorded reason",
-            reason: "platform_error_text",
-          },
-          {
-            area: "inboxes",
-            fact: "which sending accounts are in error",
-            reason: "read_failed",
-          },
-        ],
-      }),
-  });
-  assert.deepEqual(out?.unchecked, [
+  const unchecked = [
+    {
+      area: "inboxes",
+      fact: "why the inbox is in error beyond the recorded reason",
+      reason: "platform_error_text",
+    },
+    {
+      area: "inboxes",
+      fact: "which sending accounts are in error",
+      reason: "read_failed",
+    },
+  ];
+  const extract = (investigatorText: string) =>
+    extractWidgetFindings(
+      { ...input, investigatorText },
+      { generate: () => Promise.resolve({ ...lenient, unchecked }) }
+    );
+  const saved = await extract(
+    "The inbox is in Error. The saved reason is a sending platform error, and no further detail was recorded."
+  );
+  assert.deepEqual(saved?.unchecked, [
+    {
+      area: "inboxes",
+      fact: "which sending accounts are in error",
+      kind: "tool",
+    },
+  ]);
+  const unknown = await extract(
+    "The inbox is in Error with no customer-safe reason recorded, so I found an error I can't explain."
+  );
+  assert.deepEqual(unknown?.unchecked, [
+    {
+      area: "inboxes",
+      fact: "why the inbox is in error beyond the recorded reason",
+      kind: "tool",
+    },
     {
       area: "inboxes",
       fact: "which sending accounts are in error",
