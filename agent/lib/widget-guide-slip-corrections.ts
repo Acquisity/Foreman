@@ -60,8 +60,8 @@ const CAMPAIGN_BRIEF_FACTS = [
 
 /**
  * Corrections for the Help Centre facts the guide reviews from 29 Nov to
- * 4 Dec 2026 found dropped or garbled (ENG-23810's sub-issues). Each has a
- * note, and a check only where one can catch the wrong claim alone.
+ * 4 Dec 2026 (ENG-23810's sub-issues) and later ones found dropped or garbled.
+ * Each has a note, and a check only where one can catch the wrong claim alone.
  */
 export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   {
