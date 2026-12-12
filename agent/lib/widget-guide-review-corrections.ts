@@ -12,26 +12,26 @@ const SECOND_PERSON_EDITABLE =
   /(?:^|[.;])(?=[^.;\n]*(?:Message when a second person answers|\bsecond(?:[- ]person| answerer)['’]?s? message\b))(?=[^.;\n]*\b(?:chang\w*|edit\w*|customi[sz]\w*|rewrite|Save message|\d+ characters)\b)(?![^.;\n]*\b(?:not|never|nobody|no one|cannot|can[’']?t|isn[’']?t|fixed|read-only)\b)/imu;
 
 /**
- * A clause limiting "Duplicate" to personal templates, where the limit follows
- * it before any "Share with team", or covers both ("Duplicate and Share with
- * team", "those two"); a
- * limit on "Share with team" alone is right, and so is one naming every
- * template or the workspace. Also "only personal templates can be
- * duplicated" and its rewordings (ENG-24326).
+ * A clause limiting "Duplicate" to personal templates: the limit follows it
+ * before any word of sharing, or covers both ("Duplicate and Share with team",
+ * "those two"), or says only personal templates can be duplicated. A limit on
+ * sharing alone is right, and so is one naming every template or the
+ * workspace (ENG-24326).
  */
-const PERSONAL_ONLY = String.raw`(?:\bonly (?:with|on|for|in|to) (?:your (?:own )?)?personal\b|\bpersonal(?: templates?)? only\b(?! +\w)|\bpersonal-only\b)`;
+const PERSONAL_ONLY = String.raw`(?:\b(?:only|just) (?:with|on|for|in|to) (?:your (?:own )?)?personal\b|\bpersonal(?: templates?)? only\b(?! +\w)|\bpersonal-only\b)`;
 const DUPLICATE_CLAUSE = String.raw`(?:^|[.;])(?![^.;\n]*\b(?:every|any|all|workspace|team and personal)\b)`;
+const NO_SHARING = String.raw`(?:(?!\bshar\w*)[^.;\n])*?`;
 const DUPLICATE_PERSONAL_ONLY = [
   new RegExp(
-    String.raw`${DUPLICATE_CLAUSE}[^.;\n]*?\bduplicat\w*(?:(?!\bshare\b)[^.;\n])*?${PERSONAL_ONLY}`,
+    String.raw`${DUPLICATE_CLAUSE}[^.;\n]*?\bduplicat\w*${NO_SHARING}(?:${PERSONAL_ONLY}|\b(?:limited|restricted) to personal\b|\bonly (?:your )?personal\b)`,
     "imu"
   ),
   new RegExp(
-    String.raw`${DUPLICATE_CLAUSE}(?=[^.;\n]*\bduplicate\b)(?=[^.;\n]*(?:\b(?:both|those|these|last two|are|they|them)\b|\bduplicate\b\W+(?:and|or)\W+share\b))[^.;\n]*?${PERSONAL_ONLY}`,
+    String.raw`${DUPLICATE_CLAUSE}(?=[^.;\n]*\bduplicate\b)(?=[^.;\n]*(?:\b(?:both|those|these|last two)\b|\bduplicate\b\W+(?:and|or)\W+share\b))[^.;\n]*?${PERSONAL_ONLY}`,
     "imu"
   ),
   new RegExp(
-    String.raw`${DUPLICATE_CLAUSE}[^.;\n]*?(?:\bonly personal templates?\b[^.;\n]*\bduplicat|\bonly (?:duplicate|copy) (?:your )?personal\b|\bduplicat\w*[^.;\n]*\blimited to personal\b)`,
+    String.raw`${DUPLICATE_CLAUSE}[^.;\n]*?(?:\bonly (?:your )?personal templates?\b[^.;\n]*\bduplicat|\bonly (?:duplicate|copy) (?:your )?personal\b)`,
     "imu"
   ),
 ];
