@@ -1,12 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { splitGuideSections } from "./widget-guide-cache.js";
 import {
-  failedChecks,
   refuseSummaryLines,
   sectionProblems,
 } from "./widget-guide-corrections.js";
-import { PRODUCT_GUIDE } from "./widget-product-guide.js";
 
 const CHATS = "ai-consultant/acquisity-agent/chats";
 const IMPORTING = "crm/importing";
@@ -192,6 +189,7 @@ test("a summary line tying the re-upload box to leads in another campaign is ref
     `- Leads in another campaign or already emailed are skipped unless you tick "Include leads already emailed in previous campaigns". {${REUPLOAD}}`,
     `- To re-upload leads still in another campaign, tick "Include leads already emailed in previous campaigns". {${REUPLOAD}}`,
     `- Leads in other campaigns are not re-uploaded unless "Include leads already emailed in previous campaigns" is ticked. {${REUPLOAD}}`,
+    `- Leads in another campaign are skipped unless you delete them from it or tick "Include leads already emailed in previous campaigns". {${REUPLOAD}}`,
   ];
   const right = [
     `- Leads in any other existing campaign are skipped until you delete them from that campaign; "Include leads already emailed in previous campaigns" brings back only leads already emailed. {${REUPLOAD}}`,
@@ -199,21 +197,25 @@ test("a summary line tying the re-upload box to leads in another campaign is ref
     `- Already-emailed leads are skipped unless "Include leads already emailed in previous campaigns" is ticked; the option is not shown for AI Agent approval uploads. {${REUPLOAD}}`,
     `- "Include leads already emailed in previous campaigns" does not bring back leads still in another campaign. {${REUPLOAD}}`,
     `- Leads in another active campaign are skipped when reusing an exported list. {${REUPLOAD}}`,
+    `- Leads in another existing campaign are always skipped, and "Include leads already emailed in previous campaigns" only restores already-emailed leads. {${REUPLOAD}}`,
+    `- Leads still in another campaign are skipped, and "Include leads already emailed in previous campaigns" brings back only already-emailed ones. {${REUPLOAD}}`,
+    `- Leads in other campaigns must be deleted from them first, and "Include leads already emailed in previous campaigns" is for leads already emailed. {${REUPLOAD}}`,
   ];
   assert.deepEqual(refusedLines([...wrong, ...right]), wrong);
 });
 
-test("the guide's re-upload sections pass, on main and on Foreman#518", () => {
-  const pr518 = section(
-    REUPLOAD,
-    "- Leads are skipped if in any other existing campaign (paused, draft, completed too) or already emailed. The message says which.",
-    '- Other campaign: open its "Leads" tab, select leads, "Delete Selected", re-upload. Don\'t delete the campaign. If it already emailed them, they\'re skipped as already emailed.',
-    '- Already emailed: on "Confirm import" tick "Include leads already emailed in previous campaigns", then "Start import". Unticked each time; not shown for AI Agent approval uploads.'
-  );
-  const main = splitGuideSections(PRODUCT_GUIDE).get(REUPLOAD) ?? "";
-  assert.ok(main);
-  assert.deepEqual(failedChecks(REUPLOAD, pr518), []);
-  assert.deepEqual(failedChecks(REUPLOAD, main), []);
+// Foreman#518's re-upload section lines and the article's own sentences at
+// Acquisity a31316a51702, each cited as a summary line: none is refused.
+test("the re-upload article's own lines pass as summary lines", () => {
+  const lines = [
+    "Leads are skipped if in any other existing campaign (paused, draft, completed too) or already emailed. The message says which.",
+    'Other campaign: open its "Leads" tab, select leads, "Delete Selected", re-upload. Don\'t delete the campaign. If it already emailed them, they\'re skipped as already emailed.',
+    'Already emailed: on "Confirm import" tick "Include leads already emailed in previous campaigns", then "Start import". Unticked each time; not shown for AI Agent approval uploads.',
+    "A lead is flagged as a duplicate if it's in any other campaign that still exists in your workspace, whatever that campaign's status.",
+    "To re-upload them, open the other campaign, go to its Leads tab, select the leads, and click Delete Selected. Then re-upload.",
+    "To add them anyway, upload your CSV as usual. On the Confirm import step, tick Include leads already emailed in previous campaigns, then click Start import.",
+  ].map((line) => `- ${line} {${REUPLOAD}}`);
+  assert.deepEqual(refusedLines(lines), []);
 });
 
 // ENG-23811 let people set the stage while the AI SDR is off, and the article
@@ -226,6 +228,13 @@ test("the call-booked section no longer needs Turn off AI SDR again, and refuses
     '- Lead is on your "Do not contact" list: leave the contact on the list unless you added them by mistake (it\'s a real opt-out).'
   );
   assert.deepEqual(sectionProblems(BOOKED, today), []);
+  assert.deepEqual(
+    sectionProblems(
+      BOOKED,
+      `${today}\n- You do not need to click "Turn off AI SDR" again after setting "Meeting booked".\n- No need to click "Turn off AI SDR" again.`
+    ),
+    []
+  );
   assert.notDeepEqual(
     sectionProblems(
       BOOKED,

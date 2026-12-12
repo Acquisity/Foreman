@@ -17,10 +17,15 @@ const ONLY_THEY_USE = String.raw`(?:\bonly\s+(?:workspace\s+)?${OWNERS_ADMINS}|$
 /**
  * A clause letting "Include leads already emailed in previous campaigns" bring
  * back leads still in another campaign: those must be deleted from it first,
- * and the box covers only leads already emailed (ENG-24343).
+ * and the box covers only leads already emailed (ENG-24343). A clause saying
+ * the box is only for emailed leads, doesn't cover the other campaign's, or
+ * that they must be deleted (not deleted or ticked) states both rules rightly.
  */
-const BOX_COVERS_OTHER_CAMPAIGN =
-  /(?:^|[.;])(?=[^.;\n]*\b(?:an)?other (?:\w+ )?campaigns?\b)(?![^.;\n]*(?:\bdelet|\b(?:not|never|doesn['’]?t|does not|won['’]?t) (?:bring \w+ |cover \w+ )?(?:leads? )?(?:still )?in (?:an)?other\b|\beven with\b))[^.;\n]*Include leads already emailed/imu;
+const BOX_RIGHT_SCOPE = String.raw`\bonly (?:restores?|brings? back|re-?adds?|covers?|applies to|for|(?:already[- ])?emailed)\b|\bis for\b|\beven with\b|\b(?:not|never|doesn['’]?t|does not|won['’]?t) (?:bring \w+ |cover \w+ )?(?:leads? )?(?:still )?in (?:an)?other\b|\bdelet\w*(?![^.;\n]*\bor (?:tick|check|turn on|select)\b)`;
+const BOX_COVERS_OTHER_CAMPAIGN = new RegExp(
+  String.raw`(?:^|[.;])(?=[^.;\n]*\b(?:an)?other (?:\w+ )?campaigns?\b)(?![^.;\n]*(?:${BOX_RIGHT_SCOPE}))[^.;\n]*Include leads already emailed`,
+  "imu"
+);
 
 /**
  * The Acquisity Brain parts that sit in the page's acquisity_agent gate, off
@@ -199,7 +204,9 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   },
   {
     note: 'A Do not contact entry is a real opt-out: leave the contact on the list unless you added them by mistake, and only then remove them. Setting the stage works while the AI SDR is off for the thread, so there is no step to click "Turn off AI SDR" again afterwards: never add one.',
-    reject: [/\bTurn off AI SDR\b[^.;\n]*\bagain\b/iu],
+    reject: [
+      /^(?![^\n]*\b(?:no need|not|never|don['’]?t|do not|needn['’]?t)\b)[^\n]*\bTurn off AI SDR\b[^.;\n]*\bagain\b/imu,
+    ],
     require: [/\bmistake\b/iu],
     slugs: ["ai-sdr/faq/inbox-replies/how-do-i-manually-mark-a-call-as-booked"],
   },
