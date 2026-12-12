@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { splitGuideSections } from "./widget-guide-cache.js";
 import {
+  failedChecks,
   refuseSummaryLines,
   sectionProblems,
 } from "./widget-guide-corrections.js";
+import { PRODUCT_GUIDE } from "./widget-product-guide.js";
 
 const CHATS = "ai-consultant/acquisity-agent/chats";
 const IMPORTING = "crm/importing";
@@ -255,6 +258,8 @@ test("a support summary line saying only the bubble sends bug reports needs the 
     `- In the support chat, only "I found a bug" sends a bug report; a bug typed into the chat gets an answer but no report. {${SUPPORT}}`,
     `- Only "I found a bug" files a bug report from the support chat. {${SUPPORT}}`,
     `- Owners and admins who tap "I'd like a refund" send date, amount and purpose in one message; other roles are asked which charge. {${SUPPORT}}`,
+    `- Only owners and admins can ask for a refund; anyone can send a bug report with "I found a bug". {${SUPPORT}}`,
+    `- You can type a message instead; the chat answers it as usual, but in the support chat only "I found a bug" sends it to the team as a bug report. {${SUPPORT}}`,
   ];
   assert.deepEqual(refusedLines([...wrong, ...right]), wrong);
 });
@@ -267,6 +272,21 @@ test("the support section can't put Feedback in the sidebar or make asking for a
   ]) {
     assert.notDeepEqual(
       sectionProblems(SUPPORT, section(SUPPORT, line)),
+      [],
+      line
+    );
+  }
+  for (const line of [
+    "- The support chat answers; you don't need to ask for a person.",
+    "- You don't have to ask for a person, but you can.",
+    "- No need to ask for a person; the support chat answers.",
+    "- To reach a person, you need to ask for a person in the chat.",
+    "- The support chat answers. To reach a person, ask for one.",
+  ]) {
+    assert.deepEqual(
+      failedChecks(SUPPORT, section(SUPPORT, line)).filter(
+        (check) => check.kind === "claim"
+      ),
       [],
       line
     );
@@ -320,6 +340,38 @@ test("Clients don't get the support chat at all, never only maybe", () => {
       section(
         NO_BUBBLE,
         "- If neither shows, chat isn't available for your workspace or role (Clients); ask your owner or admin."
+      )
+    ),
+    []
+  );
+});
+
+test("main's support sections and the Help Centre's wording pass every hard check", () => {
+  const sections = splitGuideSections(PRODUCT_GUIDE);
+  for (const slug of [SUPPORT, NO_BUBBLE]) {
+    const committed = sections.get(slug);
+    assert.ok(committed, slug);
+    assert.deepEqual(
+      failedChecks(slug, committed).filter((check) => check.kind === "claim"),
+      [],
+      slug
+    );
+  }
+  const article = section(
+    SUPPORT,
+    "The fastest way to reach the team is the in-app support chat. In the app, click **Feedback** in your account menu (click your name at the bottom of the sidebar). Clients don't see **Feedback**.",
+    "4. The support chat answers. To reach a person, ask for one in the chat."
+  );
+  assert.deepEqual(
+    failedChecks(SUPPORT, article).filter((check) => check.kind === "claim"),
+    []
+  );
+  assert.deepEqual(
+    failedChecks(
+      NO_BUBBLE,
+      section(
+        NO_BUBBLE,
+        "If neither the bubble nor **Feedback** appears, the support chat is not available for your workspace or your role (clients don't see it). Ask your workspace owner or admin for help."
       )
     ),
     []

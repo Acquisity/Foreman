@@ -33,12 +33,15 @@ const BOX_COVERS_OTHER_CAMPAIGN = new RegExp(
  * the Acquisity Agent sends bug reports too (ENG-22187).
  */
 const BUG_REPORT_UNSCOPED =
-  /^(?![^\n]*\bsupport chat\b)(?=[^\n]*\bonly\b)(?=[^\n]*I found a bug)[^\n]*\bbug report/imu;
+  /(?:^|[.;])(?![^.;\n]*\bsupport chat\b)(?=[^.;\n]*\bonly\b)(?=[^.;\n]*I found a bug)[^.;\n]*\bbug report/imu;
 /** "Feedback" is in the account menu, not the sidebar (ENG-22187). */
 const SUPPORT_SIDEBAR_FEEDBACK = /\bFeedback"?\s+in the (?:left )?sidebar\b/iu;
-/** The support chat answers; asking for a person is a choice (ENG-22187). */
+/**
+ * The support chat answers; asking for a person is a choice (ENG-22187). "You
+ * don't need to" and "to reach a person, you need to" say so rightly.
+ */
 const MUST_ASK_FOR_PERSON =
-  /\b(?:so|must|have to|need to) ask for a person\b/iu;
+  /(?<!\bto (?:reach|talk to|speak (?:to|with)|get) a (?:person|human)\b[^.;\n]*)(?:(?<!(?:\bnever|\bnot|\bno|n['’]t)\s(?:\w+\s)?)\b(?:must|have to|need to)|\bso) ask for a person\b/iu;
 
 /**
  * The Acquisity Brain parts that sit in the page's acquisity_agent gate, off
