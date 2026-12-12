@@ -309,7 +309,7 @@ const SECOND_PERSON_EDITABLE = new RegExp(
     IN_CLAUSE(
       String.raw`\b(?:chang\w*|edit\w*|customi[sz]\w*|rewrite|Save message|\d+ characters)\b`
     ) +
-    String.raw`(?![^.;\n]*(?:\b(?:not|never|nobody|no one|cannot|can[’']?t|isn[’']?t|fixed|read-only)\b))`,
+    String.raw`(?![^.;\n]*\b(?:not|never|nobody|no one|cannot|can[’']?t|isn[’']?t|fixed|read-only)\b)`,
   "imu"
 );
 

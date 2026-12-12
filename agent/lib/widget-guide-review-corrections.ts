@@ -133,14 +133,14 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: ["cold-email-agent/email-accounts/buying-inboxes"],
   },
   {
-    note: 'Every workspace has Local business leads, with nothing to turn on, unless a white-label partner hides it from its workspaces. Never say it is hidden, off or unavailable on white-label partner workspaces without "unless a partner hides it" (ENG-24312).',
+    note: 'Every workspace has Local business leads, with nothing to turn on, unless a white-label partner hides it from its workspaces. Never say it is hidden, off or unavailable on white-label partner workspaces without "unless a partner hides it".',
     reject: [
       /^(?![^\n]*(?:\b(?:unless|if|when|whether|can|may|chooses?|decides?|hides|has hidden|have hidden)\b|\bhidden by\b))(?=[^\n]*\bwhite-label\b)[^\n]*\b(?:hidden|not (?:available|shown)|unavailable|off)\b/imu,
     ],
     slugs: ["cold-email-agent/campaigns/local-business-leads"],
   },
   {
-    note: 'Only a local search that stopped before it found any emails added and charged nothing. A search that stopped partway, such as running out of lead credits, kept the leads it had added and charged 2 credits for each; the card says how many leads are waiting, and "Add the rest" adds them after a top-up. Never say a search that stopped early charged nothing without "before it found any emails" (ENG-24312).',
+    note: 'Only a local search that stopped before it found any emails added and charged nothing. A search that stopped partway, such as running out of lead credits, kept the leads it had added and charged 2 credits for each; the card says how many leads are waiting, and "Add the rest" adds them after a top-up. Never say a search that stopped early charged nothing without "before it found any emails".',
     reject: [
       /^(?![^\n]*(?:\bbefore\b[^\n]*\bemails?\b|\b(?:no|any) emails?\b|\b(?:if|when|and) nothing (?:was |is )?added\b))(?=[^\n]*(?:\bstop(?:s|ped)? (?:early|partway|short)\b|\bdid(?:n['’]?t| not) finish\b))[^\n]*\b(?:nothing|not|no|weren['’]?t|wasn['’]?t)\b[^\n]*\b(?:charg\w*|paid|pay|cost\w*)\b/imu,
     ],
