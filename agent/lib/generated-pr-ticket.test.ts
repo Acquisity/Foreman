@@ -21,7 +21,7 @@ const fakeLinear = (failLabelWrites = 0, dropLabelsOnCreate = false) => {
     identifier: string;
     state: { type: string };
     title: string;
-    urls: string[];
+    attachments: { title: string; url: string }[];
     labels: string[];
   }[] = [];
   const calls: string[] = [];
@@ -33,14 +33,17 @@ const fakeLinear = (failLabelWrites = 0, dropLabelsOnCreate = false) => {
     if (op === "attachmentsForURL") {
       return Promise.resolve({
         attachmentsForURL: {
-          nodes: issues
-            .filter((i) => i.urls.includes(variables.url as string))
-            .map((issue) => ({
-              issue: {
-                ...issue,
-                labels: { nodes: issue.labels.map((id) => ({ id })) },
-              },
-            })),
+          nodes: issues.flatMap((issue) =>
+            issue.attachments
+              .filter((attachment) => attachment.url === variables.url)
+              .map(({ title }) => ({
+                issue: {
+                  ...issue,
+                  labels: { nodes: issue.labels.map((id) => ({ id })) },
+                },
+                title,
+              }))
+          ),
         },
         issueLabels: {
           nodes: [
@@ -58,10 +61,10 @@ const fakeLinear = (failLabelWrites = 0, dropLabelsOnCreate = false) => {
       const issue = {
         id: `id-${issues.length + 1}`,
         identifier: `ENG-${900 + issues.length}`,
+        attachments: [] as { title: string; url: string }[],
         labels: [] as string[],
         state: { type: "triage" },
         title: input?.title ?? "",
-        urls: [],
       };
       issues.push(issue);
       return Promise.resolve({
@@ -101,7 +104,9 @@ const fakeLinear = (failLabelWrites = 0, dropLabelsOnCreate = false) => {
       });
     }
     if (op === "attachmentCreate") {
-      issues.find((i) => i.id === input?.issueId)?.urls.push(input?.url ?? "");
+      issues
+        .find((i) => i.id === input?.issueId)
+        ?.attachments.push({ title: input?.title ?? "", url: input?.url ?? "" });
       return Promise.resolve({ attachmentCreate: { success: true } });
     }
     if (op === "issueAddLabel") {
@@ -134,7 +139,9 @@ test("a new PR files one fixy ticket with the PR attached before the label start
     "attachmentCreate",
     "issueAddLabel",
   ]);
-  assert.deepEqual(linear.issues[0]?.urls, [PR]);
+  assert.deepEqual(linear.issues[0]?.attachments, [
+    { title: "Foreman#274", url: PR },
+  ]);
   assert.deepEqual(linear.issues[0]?.labels, ["label-fixy"]);
   assert.equal(
     linear.issues[0]?.title,
@@ -221,6 +228,41 @@ test("an updated PR reuses its open ticket, and a closed one gets a new ticket",
     addedLabel: true,
     identifier: "ENG-901",
     reused: false,
+  });
+});
+
+test("an unrelated open ticket that links the PR is not reused (ENG-24309)", async () => {
+  const linear = fakeLinear();
+  await fileOrReuseTicket(linear.request, "guide", PR);
+  const [review] = linear.issues;
+  if (review) {
+    review.state.type = "canceled";
+  }
+  linear.issues.push({
+    attachments: [{ title: "Foreman#274 widget guide regeneration", url: PR }],
+    id: "id-bug",
+    identifier: "ENG-800",
+    labels: [],
+    state: { type: "started" },
+    title: "The widget still says pre-warmed domains can't be forwarded",
+  });
+
+  assert.deepEqual(await fileOrReuseTicket(linear.request, "guide", PR), {
+    addedLabel: true,
+    identifier: "ENG-902",
+    reused: false,
+  });
+  assert.deepEqual(linear.issues.find((i) => i.id === "id-bug")?.labels, []);
+
+  const filed = linear.issues.at(-1);
+  if (filed) {
+    filed.title = "Widget guide review, retitled by a person";
+    filed.state.type = "started";
+  }
+  assert.deepEqual(await fileOrReuseTicket(linear.request, "guide", PR), {
+    addedLabel: false,
+    identifier: "ENG-902",
+    reused: true,
   });
 });
 
