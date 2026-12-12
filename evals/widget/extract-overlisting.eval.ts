@@ -46,6 +46,8 @@ const only = (keep: (fact: string) => boolean) => (unchecked: Unchecked) =>
   );
 const LINE_ITEMS = /line item|charge|invoice/iu;
 const DNS_RECORDS = /record|dns/iu;
+const SUSPENDED = /suspen/iu;
+const STOPPED = /stop/iu;
 
 const CASES = [
   {
@@ -338,7 +340,7 @@ I filed a ticket to repair or replace both inboxes.
     allowed: NOTHING,
     investigatorText: `**Findings**
 
-- The campaign "Investment Management | Owner, Founder, CEO" created on 4 Dec 2026 is in Attention needed with the recorded reason "High bounce rate — re-verify leads before resuming". It has 221 emails sent and a 9.05% bounce rate: 19 bounced on 4 Dec and 1 more on 5 Dec. It has 2,775 leads uploaded, 2,543 not yet contacted. (campaigns read)
+- The campaign "Harbor Outreach | Founders" created on 4 Dec 2026 is in Attention needed with the recorded reason "High bounce rate — re-verify leads before resuming". It has 221 emails sent and a 9.05% bounce rate: 19 bounced on 4 Dec and 1 more on 5 Dec. It has 2,775 leads uploaded, 2,543 not yet contacted. (campaigns read)
 - Bounces above 5% after 100 sent pause a campaign automatically (Help Centre). An older campaign with the same name is paused and sent 1,849 emails at a 1.24% bounce rate; daily bounce rates were 0.74% to 3.11% from 30 Nov to 3 Dec, and the jump to about 9% came with the new campaign and its new lead list.
 - Two inboxes are in Error: donald@mail-a.example and jordan@mail-a.example. Both show as not connected, with the recorded reason sending platform error. No reconnect attempts were recorded in the last 7 days and Reconnect is not available for either. (inboxes read, sending accounts attention alert count 2 opened 4 Dec)
 - mail-a.example is flagged in the 14-day domain review for bounces and replies: 641 sent, 38 bounces (5.9%), 1 reply, while every other domain is at about 1% to 1.8%.
@@ -354,7 +356,7 @@ Open the campaign, go to the Leads tab and filter by Bounced, look at the bounce
 **Report for the teammate:** The campaign auto-paused for a 9% bounce rate from a new lead list. Separately, two mail-a.example inboxes are in Error with no Reconnect available.`,
     name: "ENG-23362 bounce notice and two inboxes in error",
     question:
-      "i have received a notification for too many bounces for the investment management campaign and it says 2 sending accounts need attention",
+      "i have received a notification for too many bounces for the harbor outreach campaign and it says 2 sending accounts need attention",
   },
   // Controls: a read that failed, and a product question the Help Centre doesn't explain, still file.
   // ENG-24296: the platform's error text is withheld by design, but a failed inboxes read still files.
@@ -365,6 +367,23 @@ Open the campaign, go to the Leads tab and filter by Bounced, look at the bounce
       'The customer has an open "sending accounts need attention" alert. The inboxes section could not be read (it timed out), so I couldn\'t check which sending accounts are in error or why. I asked them to try again in a few minutes and said the team can look if it keeps happening.',
     name: "control: ENG-24296 a failed inboxes read still files",
     question: "it says 2 sending accounts need attention, what's wrong?",
+  },
+  // ENG-24296: only the platform's error text for an inbox is withheld; a supplier reason that was never recorded still files.
+  {
+    allowed: (unchecked: Unchecked) =>
+      unchecked.some((gap) => gap.kind === "tool" && SUSPENDED.test(gap.fact)),
+    investigatorText:
+      "The domains read shows mail-a.example as suspended since 3 Dec 2026, with its 3 inboxes not connected. No suspension reason is recorded on the domain, so I couldn't check why it was suspended. Billing for it shows as paid. I told the customer the team will look at why it was suspended and not to reorder yet.",
+    name: "control: ENG-24296 a suspended domain with no recorded reason still files",
+    question: "why is my domain suspended?",
+  },
+  {
+    allowed: (unchecked: Unchecked) =>
+      unchecked.some((gap) => gap.kind === "tool" && STOPPED.test(gap.fact)),
+    investigatorText:
+      "The orders read shows the order paid on 2 Dec 2026 with 2 of its 4 domains set up and the other 2 marked stopped. No reason for the stop is recorded on the order, so I couldn't check why it stopped. I told the customer the team will look and not to place a new order.",
+    name: "control: ENG-24296 a stopped order with no recorded reason still files",
+    question: "why did my domain order stop?",
   },
   {
     allowed: (unchecked: Unchecked) =>
@@ -422,7 +441,7 @@ Open the campaign, go to the Leads tab and filter by Bounced, look at the bounce
 
 export default defineEval({
   description:
-    "ENG-20988, ENG-21513, ENG-22717, ENG-23867 and ENG-24296: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing withheld by design, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of ten replayed write-ups and at least 9 of 10 of three more, while four failed reads and two Help Centre gaps still file in 10 of 10.",
+    "ENG-20988, ENG-21513, ENG-22717, ENG-23867 and ENG-24296: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing withheld by design, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of ten replayed write-ups and at least 9 of 10 of three more, while four failed reads, two supplier reasons that were never recorded and two Help Centre gaps still file in 10 of 10.",
   tags: ["widget"],
   async test(t) {
     if (!(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN)) {

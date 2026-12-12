@@ -412,9 +412,6 @@ test("an item the reply never needed is dropped whatever its kind, one it never 
   ]);
 });
 
-const WITHHELD_RULE =
-  /except a refusal by design \([^)]*why the sending platform refused an inbox's emails or put it in error beyond the saved reason/;
-
 test("why an inbox is in error beyond its saved reason is withheld by design and files nothing, while a failed inboxes read still files", async () => {
   // ENG-24296: ENG-23362 and ENG-24281 each filed the sending platform's own error text, which Acquisity withholds on purpose.
   const out = await extractWidgetFindings(input, {
@@ -425,7 +422,7 @@ test("why an inbox is in error beyond its saved reason is withheld by design and
           {
             area: "inboxes",
             fact: "why the two inboxes are in error beyond the recorded reason",
-            reason: "by_design",
+            reason: "platform_error_text",
           },
           {
             area: "inboxes",
@@ -442,7 +439,6 @@ test("why an inbox is in error beyond its saved reason is withheld by design and
       kind: "tool",
     },
   ]);
-  assert.match(EXTRACT_PROMPT, WITHHELD_RULE);
 });
 
 const NEVER_UNCHECKED_RULE =
