@@ -230,4 +230,9 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     note: 'In the people search, "Business type" has six options: Marketing or creative agency, Software (SaaS), IT services, Consulting, Staffing and recruiting, and Manufacturer. List all six, or say "such as" when you list fewer (ENG-24348).',
     slugs: ["cold-email-agent/campaigns/lead-search-filters"],
   },
+  {
+    keepWords: 60,
+    note: 'Keep the "What Each Status Means" labels with what each means: "Talking", "Ringing" (with how many people when more than one), "Writing notes", "Paused" and "Between calls". Keep the "If something goes wrong" rows: a dash where the numbers should be means Floor Command isn\'t set up for that person, so ask an owner or admin to set it up; a rep shows on the board only while they have the Power Dialer open (ENG-24348).',
+    slugs: ["crm/watching-calls-live"],
+  },
 ];
