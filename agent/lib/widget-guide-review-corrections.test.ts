@@ -340,7 +340,13 @@ test("Local Business Leads keeps the partner's choice to hide it", () => {
     refused: wrong,
   });
   assert.notDeepEqual(
-    claims(LOCAL_LEADS, section(LOCAL_LEADS, wrong[0].replace(/ \{.*$/u, ""))),
+    claims(
+      LOCAL_LEADS,
+      section(
+        LOCAL_LEADS,
+        "- Every workspace except those of a white-label partner, where it is hidden."
+      )
+    ),
     []
   );
 });

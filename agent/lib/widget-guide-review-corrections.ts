@@ -133,6 +133,22 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: ["cold-email-agent/email-accounts/buying-inboxes"],
   },
   {
+    note: 'Every workspace has Local business leads, with nothing to turn on, unless a white-label partner hides it from its workspaces. Never say it is hidden, off or unavailable on white-label partner workspaces without "unless a partner hides it" (ENG-24312).',
+    reject: [
+      /^(?![^\n]*(?:\b(?:unless|if|when|whether|can|may|chooses?|decides?|hides|has hidden|have hidden)\b|\bhidden by\b))(?=[^\n]*\bwhite-label\b)[^\n]*\b(?:hidden|not (?:available|shown)|unavailable|off)\b/imu,
+    ],
+    slugs: ["cold-email-agent/campaigns/local-business-leads"],
+  },
+  {
+    note: 'Only a local search that stopped before it found any emails added and charged nothing. A search that stopped partway, such as running out of lead credits, kept the leads it had added and charged 2 credits for each; the card says how many leads are waiting, and "Add the rest" adds them after a top-up. Never say a search that stopped early charged nothing without "before it found any emails" (ENG-24312).',
+    reject: [
+      /^(?![^\n]*(?:\bbefore\b[^\n]*\bemails?\b|\b(?:no|any) emails?\b|\b(?:if|when|and) nothing (?:was |is )?added\b))(?=[^\n]*(?:\bstop(?:s|ped)? (?:early|partway|short)\b|\bdid(?:n['’]?t| not) finish\b))[^\n]*\b(?:nothing|not|no|weren['’]?t|wasn['’]?t)\b[^\n]*\b(?:charg\w*|paid|pay|cost\w*)\b/imu,
+    ],
+    slugs: [
+      "cold-email-agent/faq/lead-search/what-does-the-local-search-breakdown-card-mean",
+    ],
+  },
+  {
     keepWords: 60,
     note: 'Put the skip reasons under the article\'s "Who gets skipped" heading, by name. Keep that people you can\'t call right now are skipped. Keep: "Save any changes first" to the saved view before "Power dialler"; on the start screen, check the Caller ID and the ring time before "Start calling". In another browser tab the next call waits until you come back, unless you turn on "Keep calling when I switch tabs", your own setting, off to begin with; typing, an open pop-up or an open text still hold it (ENG-22_370).',
     require: [
