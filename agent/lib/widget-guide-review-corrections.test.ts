@@ -44,8 +44,9 @@ test("each article has at most one correction, so none silently replaces another
 // things, and its breakdown card and second-person sections two more
 // (ENG-24312); every other section these corrections cover passes their
 // rejects, so a regeneration isn't stopped by a too-strict check (ENG-21344).
-// A regeneration that fixes those five leaves none failing.
-test("main's sections pass these corrections' rejects, except the five still wrong", () => {
+// Its Messaging section says the same wrong thing as Foreman#518 (ENG-24326).
+// A regeneration that fixes those six leaves none failing.
+test("main's sections pass these corrections' rejects, except the six still wrong", () => {
   const sections = splitGuideSections(PRODUCT_GUIDE);
   const failing = REVIEW_CORRECTIONS.flatMap((c) => c.slugs).filter(
     (slug) => claims(slug, sections.get(slug) ?? "").length
@@ -57,7 +58,8 @@ test("main's sections pass these corrections' rejects, except the five still wro
         slug !== ONBOARDING &&
         slug !== BUYING &&
         slug !== BREAKDOWN &&
-        slug !== SEVERAL
+        slug !== SEVERAL &&
+        slug !== MESSAGING
     ),
     []
   );
