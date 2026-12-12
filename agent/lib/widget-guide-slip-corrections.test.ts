@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { splitGuideSections } from "./widget-guide-cache.js";
 import {
+  failedChecks,
   refuseSummaryLines,
   sectionProblems,
 } from "./widget-guide-corrections.js";
+import { PRODUCT_GUIDE } from "./widget-product-guide.js";
 
 const CHATS = "ai-consultant/acquisity-agent/chats";
 const IMPORTING = "crm/importing";
@@ -12,6 +15,9 @@ const NUMBERS = "crm/phone-numbers";
 const OWN_NUMBER = "crm/calling-from-your-own-number";
 const SEVERAL = "crm/calling-several-people-at-once";
 const HIGH_VOLUME = "crm/high-volume-calling";
+const REUPLOAD =
+  "cold-email-agent/faq/lead-search/why-cant-i-re-upload-leads-that-were-in-a-deleted-campaign";
+const BOOKED = "ai-sdr/faq/inbox-replies/how-do-i-manually-mark-a-call-as-booked";
 
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
@@ -174,4 +180,56 @@ test("the High-volume Calling section says who sees and adds it, and every block
   for (const line of wrong) {
     assert.notDeepEqual(sectionProblems(HIGH_VOLUME, `${full}\n${line}`), []);
   }
+});
+
+// The wrong line is Foreman#518's at 69d317b3 (guide line 1437) and main's at
+// 275a4c2d, word for word; the rest reword it. Right lines follow the article
+// at Acquisity a31316a51702, whose two rules are separate sections (ENG-24343).
+test("a summary line tying the re-upload box to leads in another campaign is refused", () => {
+  const wrong = [
+    `- Leads can't be re-uploaded if they are in any other existing campaign or already emailed, unless "Include leads already emailed in previous campaigns" is ticked; that option is not shown for AI Agent approval uploads. {${REUPLOAD}}`,
+    `- Leads in another campaign or already emailed are skipped unless you tick "Include leads already emailed in previous campaigns". {${REUPLOAD}}`,
+    `- To re-upload leads still in another campaign, tick "Include leads already emailed in previous campaigns". {${REUPLOAD}}`,
+    `- Leads in other campaigns are not re-uploaded unless "Include leads already emailed in previous campaigns" is ticked. {${REUPLOAD}}`,
+  ];
+  const right = [
+    `- Leads in any other existing campaign are skipped until you delete them from that campaign; "Include leads already emailed in previous campaigns" brings back only leads already emailed. {${REUPLOAD}}`,
+    `- Leads in another campaign must be deleted from it before a re-upload, even with "Include leads already emailed in previous campaigns" ticked. {${REUPLOAD}}`,
+    `- Already-emailed leads are skipped unless "Include leads already emailed in previous campaigns" is ticked; the option is not shown for AI Agent approval uploads. {${REUPLOAD}}`,
+    `- "Include leads already emailed in previous campaigns" does not bring back leads still in another campaign. {${REUPLOAD}}`,
+    `- Leads in another active campaign are skipped when reusing an exported list. {${REUPLOAD}}`,
+  ];
+  assert.deepEqual(refusedLines([...wrong, ...right]), wrong);
+});
+
+test("the guide's re-upload sections pass, on main and on Foreman#518", () => {
+  const pr518 = section(
+    REUPLOAD,
+    "- Leads are skipped if in any other existing campaign (paused, draft, completed too) or already emailed. The message says which.",
+    '- Other campaign: open its "Leads" tab, select leads, "Delete Selected", re-upload. Don\'t delete the campaign. If it already emailed them, they\'re skipped as already emailed.',
+    '- Already emailed: on "Confirm import" tick "Include leads already emailed in previous campaigns", then "Start import". Unticked each time; not shown for AI Agent approval uploads.'
+  );
+  const main = splitGuideSections(PRODUCT_GUIDE).get(REUPLOAD) ?? "";
+  assert.ok(main);
+  assert.deepEqual(failedChecks(REUPLOAD, pr518), []);
+  assert.deepEqual(failedChecks(REUPLOAD, main), []);
+});
+
+// ENG-23811 let people set the stage while the AI SDR is off, and the article
+// at Acquisity a31316a51702 dropped the "Turn off AI SDR" again step; this
+// correction had kept requiring it (Foreman#518's guide line 4561).
+test("the call-booked section no longer needs Turn off AI SDR again, and refuses it", () => {
+  const today = section(
+    BOOKED,
+    "- Works on a thread you took over too, while the AI SDR is off for it. You don't need to turn the AI SDR back on first.",
+    '- Lead is on your "Do not contact" list: leave the contact on the list unless you added them by mistake (it\'s a real opt-out).'
+  );
+  assert.deepEqual(sectionProblems(BOOKED, today), []);
+  assert.notDeepEqual(
+    sectionProblems(
+      BOOKED,
+      `${today}\n- After setting "Meeting booked" on a greyed stage, click "Turn off AI SDR" again to keep handling the thread yourself.`
+    ),
+    []
+  );
 });
