@@ -8,7 +8,10 @@ import {
   sectionProblems,
   summaryOutcome,
 } from "./widget-guide-corrections.js";
-import { REVIEW_CORRECTIONS } from "./widget-guide-review-corrections.js";
+import {
+  REVIEW_CORRECTIONS,
+  TEXT_LIMIT_PER_FILE,
+} from "./widget-guide-review-corrections.js";
 import { PRODUCT_GUIDE } from "./widget-product-guide.js";
 
 const MERGE = "crm/merging-records";
@@ -482,8 +485,8 @@ test("the 5 MB and 600 KB text attachment limits are totals, not per file", () =
   const mainSection = splitGuideSections(PRODUCT_GUIDE).get(MESSAGING) ?? "";
   assert.ok(mainSection.includes("600 KB"));
   assert.deepEqual(
-    claims(MESSAGING, mainSection).filter((c) =>
-      c.pattern.source.includes("600 ?KB")
+    claims(MESSAGING, mainSection).filter(
+      (c) => c.pattern === TEXT_LIMIT_PER_FILE
     ),
     []
   );

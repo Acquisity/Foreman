@@ -40,7 +40,7 @@ const DUPLICATE_PERSONAL_ONLY = [
  * A clause giving the 5 MB or 600 KB text attachment limit to each file
  * rather than the whole text, with no word of a total (ENG-24349).
  */
-const TEXT_LIMIT_PER_FILE =
+export const TEXT_LIMIT_PER_FILE =
   /(?:^|[.;])(?![^.;\n]*\b(?:total|combined|altogether|together)\b)[^.;\n]*?(?:\b(?:5 ?MB|600 ?KB)\b[^.;\n]*?\b(?:each|apiece|per (?:file|image|attachment))\b|\beach (?:other )?(?:image|file|attachment)s?\b[^.;\n]*?\b(?:5 ?MB|600 ?KB)\b)/imu;
 
 /**
