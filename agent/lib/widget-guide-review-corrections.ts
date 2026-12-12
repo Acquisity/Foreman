@@ -37,6 +37,13 @@ const DUPLICATE_PERSONAL_ONLY = [
 ];
 
 /**
+ * The "On shift" switch is on a member's row inside a team, never on the team's
+ * own row (crm/contact-hours-and-calling-settings, ENG-24348).
+ */
+const ON_SHIFT_TEAM_ROW =
+  /\bOn shift\b(?:(?!\b(?:not|never|isn['’]?t)\b)[^.;\n])*\bteam(?:['’]s)? rows?\b/iu;
+
+/**
  * A clause giving the 5 MB or 600 KB text attachment limit to each file
  * rather than the whole text, with no word of a total (ENG-24349).
  */
@@ -153,7 +160,8 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 80,
-    note: 'On the "Calling" page, "Queues" and "Outcomes" both show only when the Power Dialer is on. Texts you send by hand still go out outside contact hours. Keep the per-team settings: the "Team" picker at the top of "Calling" chooses the whole workspace or one team; "Change for this team only" (on "Inbound", "Confirmation" and each calling list under "Queues") gives that team its own settings, and "Go back to workspace settings" undoes it. A team is also reached from "Settings" > "Phone & dialling" > "Team calls" > "Edit". Say "Queues" and "Outcomes" in one phrase. Keep: team ringing ("Ring available teammates") works for teams of up to 11 people; the four "Confirmation" settings ("Text people to confirm their booked call", "Send the text", "Call people who haven\'t replied by", "The text"); texts sent by a Sequence follow the text hours in Sequences settings (ENG-22370).',
+    note: 'On the "Calling" page, "Queues" and "Outcomes" both show only when the Power Dialer is on. Texts you send by hand still go out outside contact hours. Keep the per-team settings: the "Team" picker at the top of "Calling" chooses the whole workspace or one team; "Change for this team only" (on "Inbound", "Confirmation" and each calling list under "Queues") gives that team its own settings, and "Go back to workspace settings" undoes it. A team is also reached from "Settings" > "Phone & dialling" > "Team calls" > "Edit". Say "Queues" and "Outcomes" in one phrase. Keep: team ringing ("Ring available teammates") works for teams of up to 11 people; the four "Confirmation" settings ("Text people to confirm their booked call", "Send the text", "Call people who haven\'t replied by", "The text"); texts sent by a Sequence follow the text hours in Sequences settings (ENG-22370). Owners and admins turn a teammate off shift with the "On shift" switch on that member\'s row inside a team ("Settings" > "Teams", then pick the team) (ENG-24348).',
+    rejectSummary: [ON_SHIFT_TEAM_ROW],
     require: [
       /Change for this team only/iu,
       /\bQueues"? and "?Outcomes\b[^\n]*\bPower Dialer\b/iu,
@@ -217,5 +225,14 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
       /\btab\b[^\n]*\bwaits?\b|\bwaits?\b[^\n]*\btab\b/iu,
     ],
     slugs: ["crm/calling-a-list"],
+  },
+  {
+    note: 'In the people search, "Business type" has six options: Marketing or creative agency, Software (SaaS), IT services, Consulting, Staffing and recruiting, and Manufacturer. List all six, or say "such as" when you list fewer (ENG-24348).',
+    slugs: ["cold-email-agent/campaigns/lead-search-filters"],
+  },
+  {
+    keepWords: 60,
+    note: 'Keep the "What Each Status Means" labels with what each means: "Talking", "Ringing" (with how many people when more than one), "Writing notes", "Paused" and "Between calls". Keep the "If something goes wrong" rows: a dash where the numbers should be means Floor Command isn\'t set up for that person, so ask an owner or admin to set it up; a rep shows on the board only while they have the Power Dialer open (ENG-24348).',
+    slugs: ["crm/watching-calls-live"],
   },
 ];

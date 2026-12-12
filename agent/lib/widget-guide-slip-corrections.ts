@@ -204,7 +204,7 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["crm/calling-from-your-own-number"],
   },
   {
-    note: 'A Do not contact entry is a real opt-out: leave the contact on the list unless you added them by mistake, and only then remove them. Setting the stage works while the AI SDR is off for the thread, so there is no step to click "Turn off AI SDR" again afterwards: never add one.',
+    note: 'A Do not contact entry is a real opt-out: leave the contact on the list unless you added them by mistake, and only then remove them. Setting the stage works while the AI SDR is off for the thread, so there is no need to turn the AI SDR back on first and no step to click "Turn off AI SDR" again afterwards: never add either.',
     require: [/\bmistake\b/iu],
     slugs: ["ai-sdr/faq/inbox-replies/how-do-i-manually-mark-a-call-as-booked"],
   },

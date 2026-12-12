@@ -455,6 +455,26 @@ test("Duplicate shows on every template, team and personal", () => {
   );
 });
 
+// ENG-24348: Foreman#518 (Acquisity eb9a8674e913) put the "On shift" switch on
+// a team row; crm/contact-hours-and-calling-settings puts it on a member's row
+// inside a team. The kept lines are #518's own section line, the article's,
+// and a line that denies the team row (review round 1).
+test("a summary line putting the On shift switch on a team row is refused", () => {
+  const HOURS = "crm/contact-hours-and-calling-settings";
+  const wrong = `- Settings for "Ring available teammates" and per-team phone settings can be changed by owners and admins; in "Settings" > "Teams", owners and admins turn the "On shift" switch on a team row. {${HOURS}}`;
+  const right = [
+    `- Owners/admins: "Settings" > "Teams" > pick team > "On shift" switch on a row. {${HOURS}}`,
+    `- Owners and admins: open Settings, then Teams, pick a team, and use the On shift switch on a member's row. {${HOURS}}`,
+    `- Owners and admins use the On shift switch on a member's row, never on a team row. {${HOURS}}`,
+  ];
+  const { kept, refused } = refuseSummaryLines({
+    cannot: [],
+    who: [wrong, ...right],
+  });
+  assert.deepEqual(refused, [wrong]);
+  assert.deepEqual(kept.who, right);
+});
+
 // ENG-24349: the first wrong line is Foreman#518's at 70ef9793 (guide line
 // 1618); the rest reword it. Right lines are the Help Centre's at Acquisity
 // eb9a8674e913 (messaging.mdx:81), the app's own (template-attachments-
