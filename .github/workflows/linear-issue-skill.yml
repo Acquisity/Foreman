@@ -58,9 +58,18 @@ jobs:
             scripts/generated-pr.sh close bot/linear-issue-skill "Foreman's copy matches Acquisity's skill at $commit again, so this sync is no longer wanted ([run]($RUN_URL)). Its Fixy ticket can be closed with no merge."
             exit 0
           fi
+          # A merged sync leaves its branch behind, and publish's
+          # --force-with-lease refuses to push over a branch this job never
+          # fetched, so fetch it whenever it exists (ENG-23994).
+          status=0
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' ls-remote --exit-code --heads origin refs/heads/bot/linear-issue-skill > /dev/null || status=$?
+          if [[ "$status" == 0 ]]; then
+            git -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch --no-tags origin refs/heads/bot/linear-issue-skill:refs/remotes/origin/bot/linear-issue-skill
+          elif [[ "$status" != 2 ]]; then
+            exit "$status"
+          fi
           open_pr=$(scripts/generated-pr.sh open bot/linear-issue-skill)
           if [[ -n "$open_pr" ]]; then
-            git -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch --no-tags origin refs/heads/bot/linear-issue-skill:refs/remotes/origin/bot/linear-issue-skill
             # restore, unlike checkout, also removes files the other tree lacks,
             # so a pending PR that deletes a file compares as it is.
             git restore --source=origin/bot/linear-issue-skill --staged --worktree -- "$dir"
