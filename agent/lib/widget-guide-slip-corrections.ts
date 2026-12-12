@@ -29,6 +29,20 @@ const BOX_COVERS_OTHER_CAMPAIGN = new RegExp(
 );
 
 /**
+ * "Only I found a bug sends a bug report" without its scope, the support chat:
+ * the Acquisity Agent sends bug reports too (ENG-22187).
+ */
+const BUG_REPORT_UNSCOPED =
+  /(?:^|[.;])(?![^.;\n]*\bsupport chat\b)(?=[^.;\n]*\bonly\b)(?=[^.;\n]*I found a bug)[^.;\n]*\bbug report/imu;
+/** "Feedback" is in the account menu, not the sidebar (ENG-22187). */
+const SUPPORT_SIDEBAR_FEEDBACK = /\bFeedback"?\s+in the (?:left )?sidebar\b/iu;
+/**
+ * "The AI answers, so ask for a person" reads as a must (ENG-22187). Only that
+ * wording is refused: true lines say "need to ask for a person" in many ways.
+ */
+const SO_ASK_FOR_PERSON = /\banswers?,? so ask for a person\b/iu;
+
+/**
  * The Acquisity Brain parts that sit in the page's acquisity_agent gate, off
  * for most workspaces (ENG-23163). Elsewhere every role opens the Brain and
  * saves changes, so a role line naming one of them must keep its condition.
@@ -276,5 +290,23 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
       /\bSigned calls\b/iu,
     ],
     slugs: ["crm/high-volume-calling"],
+  },
+  {
+    keepWords: 30,
+    note: 'Within the support chat, only "I found a bug" sends a bug report; a bug typed into the chat gets an answer but no report. Say "in the support chat" on every line about it, in the section and the summary: workspaces with the Acquisity Agent can also send a bug report from the agent. Keep the step "if a chat is already open, tap the back arrow at the top left first". Keep the slow-page steps with their verbs: refresh, check your internet, close extra browser tabs, turn off browser extensions, try another browser. The support chat answers; to reach a person, ask for one, but never say you must. "Feedback" is in the account menu (click your name at the bottom of the sidebar), never "in the sidebar", and Clients don\'t see it. Only real limits are "What Acquisity cannot do" lines, never a step or what "Feedback" opens (ENG-22187).',
+    reject: [SUPPORT_SIDEBAR_FEEDBACK, SO_ASK_FOR_PERSON],
+    rejectSummary: [BUG_REPORT_UNSCOPED],
+    require: [
+      /\bsupport chat\b[^\n]*\bbug report\b|\bbug report\b[^\n]*\bsupport chat\b/iu,
+      /\bback arrow\b/iu,
+      /\bclose\b[^.;,\n]{0,20}\btabs\b/iu,
+      /\b(?:turn off|disable)\b[^.;,\n]{0,25}\bextensions\b/iu,
+    ],
+    slugs: ["support"],
+  },
+  {
+    note: 'Clients don\'t get the support chat at all: neither the bubble nor "Feedback" shows for them. Never say Clients "may not" see it. When neither shows for anyone else, the support chat isn\'t on for their workspace or role, so they ask their workspace owner or admin (ENG-22187).',
+    reject: [/\bClients?\b[^.;\n]*\bmay not see\b/iu],
+    slugs: ["support/faq/i-cant-see-the-support-chat-widget"],
   },
 ];
