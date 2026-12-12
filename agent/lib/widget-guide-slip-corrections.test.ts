@@ -190,6 +190,7 @@ test("a summary line tying the re-upload box to leads in another campaign is ref
     `- To re-upload leads still in another campaign, tick "Include leads already emailed in previous campaigns". {${REUPLOAD}}`,
     `- Leads in other campaigns are not re-uploaded unless "Include leads already emailed in previous campaigns" is ticked. {${REUPLOAD}}`,
     `- Leads in another campaign are skipped unless you delete them from it or tick "Include leads already emailed in previous campaigns". {${REUPLOAD}}`,
+    `- Leads in another campaign can only be re-uploaded if you tick "Include leads already emailed in previous campaigns". {${REUPLOAD}}`,
   ];
   const right = [
     `- Leads in any other existing campaign are skipped until you delete them from that campaign; "Include leads already emailed in previous campaigns" brings back only leads already emailed. {${REUPLOAD}}`,
@@ -200,6 +201,7 @@ test("a summary line tying the re-upload box to leads in another campaign is ref
     `- Leads in another existing campaign are always skipped, and "Include leads already emailed in previous campaigns" only restores already-emailed leads. {${REUPLOAD}}`,
     `- Leads still in another campaign are skipped, and "Include leads already emailed in previous campaigns" brings back only already-emailed ones. {${REUPLOAD}}`,
     `- Leads in other campaigns must be deleted from them first, and "Include leads already emailed in previous campaigns" is for leads already emailed. {${REUPLOAD}}`,
+    `- Leads still in another campaign are skipped, and "Include leads already emailed in previous campaigns" brings back only leads already emailed. {${REUPLOAD}}`,
   ];
   assert.deepEqual(refusedLines([...wrong, ...right]), wrong);
 });
@@ -220,26 +222,20 @@ test("the re-upload article's own lines pass as summary lines", () => {
 
 // ENG-23811 let people set the stage while the AI SDR is off, and the article
 // at Acquisity a31316a51702 dropped the "Turn off AI SDR" again step; this
-// correction had kept requiring it (Foreman#518's guide line 4561).
-test("the call-booked section no longer needs Turn off AI SDR again, and refuses it", () => {
+// correction had kept requiring it (Foreman#518's guide line 4561). It now
+// says so in its note only: a reject also refused right lines such as "without
+// clicking Turn off AI SDR again", which would stop a regeneration.
+test("the call-booked section no longer needs Turn off AI SDR again", () => {
   const today = section(
     BOOKED,
     "- Works on a thread you took over too, while the AI SDR is off for it. You don't need to turn the AI SDR back on first.",
     '- Lead is on your "Do not contact" list: leave the contact on the list unless you added them by mistake (it\'s a real opt-out).'
   );
   assert.deepEqual(sectionProblems(BOOKED, today), []);
-  assert.deepEqual(
-    sectionProblems(
-      BOOKED,
-      `${today}\n- You do not need to click "Turn off AI SDR" again after setting "Meeting booked".\n- No need to click "Turn off AI SDR" again.`
-    ),
-    []
-  );
-  assert.notDeepEqual(
-    sectionProblems(
-      BOOKED,
-      `${today}\n- After setting "Meeting booked" on a greyed stage, click "Turn off AI SDR" again to keep handling the thread yourself.`
-    ),
-    []
-  );
+  for (const line of [
+    '- You do not need to click "Turn off AI SDR" again after setting "Meeting booked".',
+    '- Set "Meeting booked" without clicking "Turn off AI SDR" again.',
+  ]) {
+    assert.deepEqual(sectionProblems(BOOKED, `${today}\n${line}`), []);
+  }
 });
