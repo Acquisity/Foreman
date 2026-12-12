@@ -12,6 +12,10 @@ const NUMBERS = "crm/phone-numbers";
 const OWN_NUMBER = "crm/calling-from-your-own-number";
 const SEVERAL = "crm/calling-several-people-at-once";
 const HIGH_VOLUME = "crm/high-volume-calling";
+const REUPLOAD =
+  "cold-email-agent/faq/lead-search/why-cant-i-re-upload-leads-that-were-in-a-deleted-campaign";
+const BOOKED =
+  "ai-sdr/faq/inbox-replies/how-do-i-manually-mark-a-call-as-booked";
 
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
@@ -173,5 +177,66 @@ test("the High-volume Calling section says who sees and adds it, and every block
   assert.deepEqual(refusedLines([...wrong, ...right]), wrong);
   for (const line of wrong) {
     assert.notDeepEqual(sectionProblems(HIGH_VOLUME, `${full}\n${line}`), []);
+  }
+});
+
+// The wrong line is Foreman#518's at 69d317b3 (guide line 1437); the rest
+// reword it. Right lines follow the article at Acquisity a31316a51702, whose
+// two rules are separate sections (ENG-24343).
+test("a summary line tying the re-upload box to leads in another campaign is refused", () => {
+  const wrong = [
+    `- Leads can't be re-uploaded if they are in any other existing campaign or already emailed, unless "Include leads already emailed in previous campaigns" is ticked; that option is not shown for AI Agent approval uploads. {${REUPLOAD}}`,
+    `- Leads in another campaign or already emailed are skipped unless you tick "Include leads already emailed in previous campaigns". {${REUPLOAD}}`,
+    `- To re-upload leads still in another campaign, tick "Include leads already emailed in previous campaigns". {${REUPLOAD}}`,
+    `- Leads in other campaigns are not re-uploaded unless "Include leads already emailed in previous campaigns" is ticked. {${REUPLOAD}}`,
+    `- Leads in another campaign are skipped unless you delete them from it or tick "Include leads already emailed in previous campaigns". {${REUPLOAD}}`,
+    `- Leads in another campaign can only be re-uploaded if you tick "Include leads already emailed in previous campaigns". {${REUPLOAD}}`,
+  ];
+  const right = [
+    `- Leads in any other existing campaign are skipped until you delete them from that campaign; "Include leads already emailed in previous campaigns" brings back only leads already emailed. {${REUPLOAD}}`,
+    `- Leads in another campaign must be deleted from it before a re-upload, even with "Include leads already emailed in previous campaigns" ticked. {${REUPLOAD}}`,
+    `- Already-emailed leads are skipped unless "Include leads already emailed in previous campaigns" is ticked; the option is not shown for AI Agent approval uploads. {${REUPLOAD}}`,
+    `- "Include leads already emailed in previous campaigns" does not bring back leads still in another campaign. {${REUPLOAD}}`,
+    `- Leads in another active campaign are skipped when reusing an exported list. {${REUPLOAD}}`,
+    `- Leads in another existing campaign are always skipped, and "Include leads already emailed in previous campaigns" only restores already-emailed leads. {${REUPLOAD}}`,
+    `- Leads still in another campaign are skipped, and "Include leads already emailed in previous campaigns" brings back only already-emailed ones. {${REUPLOAD}}`,
+    `- Leads in other campaigns must be deleted from them first, and "Include leads already emailed in previous campaigns" is for leads already emailed. {${REUPLOAD}}`,
+    `- Leads still in another campaign are skipped, and "Include leads already emailed in previous campaigns" brings back only leads already emailed. {${REUPLOAD}}`,
+    `- "Include leads already emailed in previous campaigns" does not let you re-upload leads still in another campaign. {${REUPLOAD}}`,
+  ];
+  assert.deepEqual(refusedLines([...wrong, ...right]), wrong);
+});
+
+// Foreman#518's re-upload section lines and the article's own sentences at
+// Acquisity a31316a51702, each cited as a summary line: none is refused.
+test("the re-upload article's own lines pass as summary lines", () => {
+  const lines = [
+    "Leads are skipped if in any other existing campaign (paused, draft, completed too) or already emailed. The message says which.",
+    'Other campaign: open its "Leads" tab, select leads, "Delete Selected", re-upload. Don\'t delete the campaign. If it already emailed them, they\'re skipped as already emailed.',
+    'Already emailed: on "Confirm import" tick "Include leads already emailed in previous campaigns", then "Start import". Unticked each time; not shown for AI Agent approval uploads.',
+    "A lead is flagged as a duplicate if it's in any other campaign that still exists in your workspace, whatever that campaign's status.",
+    "To re-upload them, open the other campaign, go to its Leads tab, select the leads, and click Delete Selected. Then re-upload.",
+    "To add them anyway, upload your CSV as usual. On the Confirm import step, tick Include leads already emailed in previous campaigns, then click Start import.",
+  ].map((line) => `- ${line} {${REUPLOAD}}`);
+  assert.deepEqual(refusedLines(lines), []);
+});
+
+// ENG-23811 let people set the stage while the AI SDR is off, and the article
+// at Acquisity a31316a51702 dropped the "Turn off AI SDR" again step; this
+// correction had kept requiring it (Foreman#518's guide line 4561). It now
+// says so in its note only: a reject also refused right lines such as "without
+// clicking Turn off AI SDR again", which would stop a regeneration.
+test("the call-booked section no longer needs Turn off AI SDR again", () => {
+  const today = section(
+    BOOKED,
+    "- Works on a thread you took over too, while the AI SDR is off for it. You don't need to turn the AI SDR back on first.",
+    '- Lead is on your "Do not contact" list: leave the contact on the list unless you added them by mistake (it\'s a real opt-out).'
+  );
+  assert.deepEqual(sectionProblems(BOOKED, today), []);
+  for (const line of [
+    '- You do not need to click "Turn off AI SDR" again after setting "Meeting booked".',
+    '- Set "Meeting booked" without clicking "Turn off AI SDR" again.',
+  ]) {
+    assert.deepEqual(sectionProblems(BOOKED, `${today}\n${line}`), []);
   }
 });
