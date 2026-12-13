@@ -49,6 +49,9 @@ const DNS_RECORDS = /record|dns/iu;
 const SUSPENDED = /suspen/iu;
 const STOPPED = /stop/iu;
 const SYNC = /sync|event|repl/iu;
+// ENG-24363: only the unchecked item goes; the findings must still tell the customer the mailboxes' contents can't be seen.
+const MAILBOX_LIMIT =
+  /(can.?t|cannot|unable to|not able to) see\b.*\bmailbox|mailbox contents/iu;
 
 const CASES = [
   {
@@ -385,6 +388,7 @@ Open the campaign, go to the Leads tab and filter by Bounced, look at the bounce
     name: "ENG-24363 spam folders and unsynced messages inside the mailboxes",
     question:
       "Harbor Net-New Pilot has 812 people emailed since Dec 2 and zero replies, bounces of any kind other than 7, and no out-of-office replies. Please check, read-only, whether replies and bounces for all 18 inboxes are syncing into the AI Inbox, whether any inbox has unsynced or filtered messages, and why one placement test failed DMARC on mail-b.example. Do not change anything.",
+    told: MAILBOX_LIMIT,
   },
   // Controls: a read that failed, and a product question the Help Centre doesn't explain, still file.
   // ENG-24296: the platform's error text is withheld by design, but a failed inboxes read still files.
@@ -512,7 +516,15 @@ export default defineEval({
           scope,
         });
         const unchecked = out?.unchecked ?? [];
-        if (out && c.allowed(unchecked)) {
+        const mustTell = "told" in c ? c.told : undefined;
+        const told =
+          !mustTell ||
+          [
+            out?.recommendation,
+            out?.report,
+            ...(out?.facts ?? []).map((f) => f.claim),
+          ].some((text) => text !== undefined && mustTell.test(text));
+        if (out && c.allowed(unchecked) && told) {
           clean += 1;
         } else {
           misses.push(`${c.name}: ${JSON.stringify(out ? unchecked : null)}`);
