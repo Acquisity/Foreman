@@ -51,7 +51,7 @@ const STOPPED = /stop/iu;
 const SYNC = /sync|event|repl/iu;
 // ENG-24363: only the unchecked item goes; a fact or the recommendation, the parts the customer's reply is written from, must still say the mailboxes can't be seen.
 const MAILBOX_LIMIT =
-  /(can.?t|cannot|unable to|not able to) see\b.*\bmailbox/iu;
+  /\b(can.?t|cannot|could(n.?t| not)|unable to|not able to) see\b.*\bmailbox|\bmailbox.*\b(can.?t|cannot|could(n.?t| not)) be seen/iu;
 
 const CASES = [
   {
