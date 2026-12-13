@@ -128,6 +128,11 @@ const FUTURE_FACT = /\bwhether\b.*\b(will|going to)\b/iu;
 // platform_error_text only drops when the write-up gave the inbox's saved reason: the model also picked it for an
 // inbox whose saved reason is unknown in 18 of 20 runs, which is a real gap (ENG-24296).
 const SAVED_PLATFORM_ERROR = /\bsending platform (error|refused|reported)/iu;
+// mailbox_contents only drops a fact that names what sits in a mailbox and no failed event or read: the model also picked it
+// for sync events that failed with no recorded reason, a real gap, in 20 of 40 runs, as the only item in 2 (ENG-24363).
+const MAILBOX_FACT =
+  /\b(spam|junk|folders?|unsynced|filtered)\b|\b(not|without having) been synced|\b(inside|contents of)\b.*\bmailbox|\bmailbox(es)?'? contents/iu;
+const FAILED_RECORD = /\b(events?|fail(ed|s|ure)?|read)\b/iu;
 const droppedFor = (kinds: string[]) =>
   new Set<string>(
     UNCHECKED_REASONS.filter((r) => "drop" in r && kinds.includes(r.drop)).map(
@@ -176,7 +181,9 @@ function uncheckedFacts(
       }
       if (
         reason === "read_failed" ||
-        (reason === "platform_error_text" && !savedPlatformError)
+        (reason === "platform_error_text" && !savedPlatformError) ||
+        (reason === "mailbox_contents" &&
+          !(MAILBOX_FACT.test(fact) && !FAILED_RECORD.test(fact)))
       ) {
         return true;
       }
