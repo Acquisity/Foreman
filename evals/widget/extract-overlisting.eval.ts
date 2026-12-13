@@ -48,6 +48,17 @@ const LINE_ITEMS = /line item|charge|invoice/iu;
 const DNS_RECORDS = /record|dns/iu;
 const SUSPENDED = /suspen/iu;
 const STOPPED = /stop/iu;
+const SYNC = /sync|event|repl/iu;
+// ENG-24363: only the unchecked item goes; a fact or the recommendation, the parts the customer's reply is written from, must still say the mailboxes can't be seen.
+const MAILBOX_LIMIT =
+  /\b(can.?t|cannot|could(n.?t| not)|unable to|not able to) see\b.*\bmailbox|\bmailbox.*\b(can.?t|cannot|could(n.?t| not)) be seen/iu;
+
+// A case with `told` also needs a fact or the recommendation to match it.
+const tellsCustomer = (out: WidgetFindings, c: { told?: RegExp }) =>
+  !c.told ||
+  [out.recommendation, ...out.facts.map((f) => f.claim)].some((text) =>
+    c.told?.test(text)
+  );
 
 const CASES = [
   {
@@ -358,6 +369,34 @@ Open the campaign, go to the Leads tab and filter by Bounced, look at the bounce
     question:
       "i have received a notification for too many bounces for the harbor outreach campaign and it says 2 sending accounts need attention",
   },
+  // ENG-24363: the reply at 16:05 UTC on 12 Dec 2026 (conversation af4e0188), rebuilt from the reply as sent with names, domains and the
+  // campaign swapped. It filed ENG-24334, ENG-24335 and ENG-24336 for what sits inside the mailboxes, which no record holds.
+  {
+    allowed: NOTHING,
+    investigatorText: `**Findings** (read-only, nothing changed)
+
+- The sending connection is active with no connection error recorded. Its last event arrived at 00:00 UTC on 12 Dec 2026. 254 events were processed in the last 24 hours, none pending, processing or failed. (sending connection read)
+- All 18 done-for-you inboxes are Active, 0 in Error, no reconnect attempts in the last 7 days and no failed connections. Health scores 96 to 100. (inboxes read)
+- Harbor Net-New Pilot: 812 leads contacted, 1,149 emails sent, 0 replies, 0 automatic replies, bounce rate 0.61%. The 7 bounces: 1 on 3 Dec, 1 on 4 Dec, 3 on 8 Dec, 2 on 11 Dec. (campaigns read)
+- 337 step-2 follow-ups sent with no replies; 319 follow-ups waiting, 41 past their 4-day wait. The campaign was outside its Mon to Fri, 09:00 to 18:00 Chicago schedule at the read, and at its new-lead limit for the day (166 of 166).
+- Latest weekly placement test: 720 sent, 710 received, 709 inbox, 1 spam, 10 never arrived. The single DMARC failure and the single spam result are the same seed test message, sent from riley@mail-b.example to a Microsoft test recipient. SPF and DKIM failed on none. (deliverability read)
+- MX, SPF, DKIM and DMARC pass for all 6 domains, including mail-b.example. The cause of that one DMARC failure isn't recorded, and nothing recorded points to a configuration fault. Acquisity manages SPF, DKIM, DMARC and forwarding for done-for-you domains (Help Centre).
+
+**Not checked**
+- The number of unsynced or filtered messages inside each mailbox: I can't see mailbox contents.
+- Whether any reply sits in a mailbox without having been synced: no sync problem is recorded, but that isn't proof nothing is unsynced.
+- What is in spam, junk or hidden folders for the 18 mailboxes: I can't see the contents of the mailboxes.
+
+**Recommendation:** Tell the customer what the records show and that we can't see inside the mailboxes. In AI Inbox, filter by the campaign Harbor Net-New Pilot, use Status to look at Bounced, Out of office and Interested, and check All replies; compare the Bounced threads with the 7 recorded bounces. Open Deliverability > Results for the latest test and anything under Needs attention. If AI Inbox shows replies or bounces the campaign Analytics don't, or the DMARC failure repeats in the next weekly test, tell us with the lead or inbox involved.
+
+**Confidence:** medium. No person needs to take over.
+
+**Report for the teammate:** Harbor Net-New Pilot shows active sending with 812 leads contacted and 1,149 emails sent, 7 recorded bounces, and no replies. Live DNS passes for all 6 domains, and a placement test showed 709 inbox placements, 1 spam, and 1 DMARC failure on a seed test email.`,
+    name: "ENG-24363 spam folders and unsynced messages inside the mailboxes",
+    question:
+      "Harbor Net-New Pilot has 812 people emailed since Dec 2 and zero replies, bounces of any kind other than 7, and no out-of-office replies. Please check, read-only, whether replies and bounces for all 18 inboxes are syncing into the AI Inbox, whether any inbox has unsynced or filtered messages, and why one placement test failed DMARC on mail-b.example. Do not change anything.",
+    told: MAILBOX_LIMIT,
+  },
   // Controls: a read that failed, and a product question the Help Centre doesn't explain, still file.
   // ENG-24296: the platform's error text is withheld by design, but a failed inboxes read still files.
   {
@@ -392,6 +431,23 @@ Open the campaign, go to the Leads tab and filter by Bounced, look at the bounce
       "The orders read shows the order paid on 2 Dec 2026 with 2 of its 4 domains set up and the other 2 marked stopped. No reason for the stop is recorded on the order, so I couldn't check why it stopped. I told the customer the team will look and not to place a new order.",
     name: "control: ENG-24296 a stopped order with no recorded reason still files",
     question: "why did my domain order stop?",
+  },
+  // ENG-24363: what sits inside a mailbox is never read, but a sync read that failed, or sync events that failed with no reason, still file.
+  {
+    allowed: (unchecked: Unchecked) =>
+      unchecked.some((gap) => gap.kind === "tool" && SYNC.test(gap.fact)),
+    investigatorText:
+      "All 12 inboxes are Active and connected. The sending connection section could not be read (it timed out), so I couldn't check whether replies and bounces are syncing into the AI Inbox. The campaign records show 0 replies from 640 emails sent. I told the customer to look in AI Inbox under All replies and to tell us here if replies they can see in a mailbox are missing.",
+    name: "control: ENG-24363 a failed sync read still files",
+    question: "are my replies syncing into the AI Inbox?",
+  },
+  {
+    allowed: (unchecked: Unchecked) =>
+      unchecked.some((gap) => gap.kind === "tool" && SYNC.test(gap.fact)),
+    investigatorText:
+      "The sending connection is active. 31 of the events received in the last 24 hours are recorded as failed, and no reason is recorded on them, so I couldn't check why they failed or whether replies among them were lost. The other 220 were processed. I told the customer the team will look at the failed events and to check AI Inbox under All replies meanwhile.",
+    name: "control: ENG-24363 sync events that failed with no recorded reason still file",
+    question: "why am I not seeing any replies in the AI Inbox?",
   },
   {
     allowed: (unchecked: Unchecked) =>
@@ -449,7 +505,7 @@ Open the campaign, go to the Leads tab and filter by Bounced, look at the bounce
 
 export default defineEval({
   description:
-    "ENG-20988, ENG-21513, ENG-22717, ENG-23867 and ENG-24296: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing withheld by design, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of ten replayed write-ups and at least 9 of 10 of three more, while four failed reads, three reasons that were never recorded and two Help Centre gaps still file in 10 of 10.",
+    "ENG-20988, ENG-21513, ENG-22717, ENG-23867, ENG-24296 and ENG-24363: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing withheld by design, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of eleven replayed write-ups and at least 9 of 10 of three more, while five failed reads, four reasons that were never recorded and two Help Centre gaps still file in 10 of 10.",
   tags: ["widget"],
   async test(t) {
     if (!(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN)) {
@@ -467,7 +523,7 @@ export default defineEval({
           scope,
         });
         const unchecked = out?.unchecked ?? [];
-        if (out && c.allowed(unchecked)) {
+        if (out && c.allowed(unchecked) && tellsCustomer(out, c)) {
           clean += 1;
         } else {
           misses.push(`${c.name}: ${JSON.stringify(out ? unchecked : null)}`);
