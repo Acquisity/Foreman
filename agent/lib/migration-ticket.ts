@@ -472,12 +472,11 @@ const sentenceEnd = (text: string) =>
   SENTENCE_END.test(text) ? text : `${text}.`;
 
 /**
- * The linear-issue guide's shape (ENG-23747): what goes wrong and for whom,
- * Now, After, Done when and an Example a reader sees first; the form's
- * fields (the customer email, the workspace, the record, what Foreman
- * checked, the screenshot and video) in the collapsible part; then the
- * server-written Slack scope block, last, where the lane gate and the
- * Linear session read it.
+ * The linear-issue guide's templates (section 3): the Bug template for a
+ * Bug-labelled ticket, the Feature template for an improvement. The form's
+ * account fields (the customer email, the workspace, the record, the
+ * screenshot and video) go in the collapsible part; then the server-written
+ * Slack scope block, last, where the lane gate and the Linear session read it.
  */
 export function migrationTicketDescription(
   input: Complete,
@@ -485,37 +484,45 @@ export function migrationTicketDescription(
   facts: { affectedEmail: string; record: string | null; reporterEmail: string }
 ): string {
   const where = clean(input.where);
-  const doneWhen = [
-    "**Done when**",
-    `- [ ] ${input.classification === "worth_improving" ? "The improvement is live" : "It works as the rep expected"} at ${where}`,
-    ...(input.classification === "workaround"
-      ? ["- [ ] The rep no longer needs the workaround"]
-      : []),
-    "- [ ] The rep hears back in their Slack thread",
-  ].join("\n");
+  const tried = sentenceEnd(clean(input.tried));
+  const checked = sentenceEnd(clean(input.checked));
+  const feature = migrationLabel(input) === IMPROVEMENT_LABEL;
   const form = [
     `- Outcome: ${CLASSIFICATION_LABEL[input.classification]}`,
     `- Customer email: ${facts.affectedEmail}`,
     // Triage pins the workspace from this line (triage/references/lanes.md).
     `- Workspace ID: ${scope.workspace.id}`,
     `- Which lead? ${facts.record ?? "No record named."}`,
-    `- What they tried: ${clean(input.tried)}`,
-    `- Where: ${where}`,
-    `- When: ${clean(input.when)}`,
-    `- What Foreman checked: ${clean(input.checked)}`,
-    ...(input.workaroundGiven
+    ...(feature
+      ? [`- What they tried: ${tried}`, `- What Foreman checked: ${checked}`]
+      : []),
+    ...(feature && input.workaroundGiven
       ? [`- Workaround given: ${clean(input.workaroundGiven)}`]
       : []),
+    `- Where: ${where}`,
+    `- When: ${clean(input.when)}`,
     `- Screenshot: ${input.screenshot ? clean(input.screenshot) : "None."}`,
     `- Video link: ${input.videoLink ?? "None."}`,
   ].join("\n");
+  const background = `A rep reported this in their Slack thread while working in ${where}. The account, the record, the screenshot and the video are in the collapsible part below.`;
+  const sections = feature
+    ? [
+        `**Background:** ${background} Today: ${sentenceEnd(clean(input.happened))}`,
+        `**What we want:** The rep can work in ${where} the way they expected.`,
+        `**Why:** ${sentenceEnd(clean(input.impact))}`,
+        `**How it should work:**\n\n### ${where} — ${sentenceEnd(clean(input.expected))}`,
+      ]
+    : [
+        `**Background:** ${background}`,
+        `**What's happening:** ${sentenceEnd(clean(input.happened))}`,
+        `**What should happen:** ${sentenceEnd(clean(input.expected))}`,
+        `**Who it hits and how bad:** ${sentenceEnd(clean(input.impact))}`,
+        `**How to see it:**\n\n1. Go to ${where}.\n2. Do what the rep tried: ${tried}`,
+        `**What we know so far:** Foreman checked: ${checked}${input.workaroundGiven ? ` Workaround given: ${sentenceEnd(clean(input.workaroundGiven))}` : ""}`,
+      ];
   return [
-    sentenceEnd(clean(input.impact)),
-    `**Now:** ${sentenceEnd(clean(input.happened))}`,
-    `**After:** ${sentenceEnd(clean(input.expected))}`,
-    doneWhen,
+    ...sections,
     `+++ For whoever builds it\n\n${form}\n\n+++`,
-    `**Example** (from the rep's report): "${`I was in ${where}. ${sentenceEnd(clean(input.happened))}`.replaceAll('"', "'")}"`,
     migrationScopeBlock(scope, facts.reporterEmail),
   ].join("\n\n");
 }

@@ -75,20 +75,20 @@ Hand back the master id, whether it was reused or created, the parent and assign
 
 ## Master ticket template
 
-Write the master by the `linear-issue` skill (`agent/skills/linear-issue`): a title in the words of the customers who hit it (the symptom they see, never the mechanism), then this body. What a reader needs comes first; the engineering detail sits in the collapsible part.
+Write the master by the `linear-issue` skill (`agent/skills/linear-issue`): a title in the words of the customers who hit it (the symptom they see, never the mechanism), then the skill's Bug template as this body. What a reader needs comes first; the engineering detail sits in the collapsible part.
 
 ```markdown
-One or two plain sentences: what is broken, for whom, and why it matters. Never the mechanism.
+**Background:** how this part of the product works today, so someone who has never seen it can follow. Two to four sentences.
 
-**Now:** what customers see today, with the counted blast radius in one line.
-**After:** what they see once it is fixed.
+**What's happening:** what customers see today, in one or two sentences in the UI's words. Never the mechanism.
 
-**Done when**
-- [ ] Checkable outcome in the app.
-- [ ] Checkable outcome in the app.
-- [ ] A regression test proves the causal mechanism at the named seam.
+**What should happen:** what they see once it is fixed, in one sentence a person can check in the app.
 
-**Not doing:** important exclusions, naming the issue that owns each. (optional)
+**Who it hits and how bad:** the counted blast radius in one line, and what it costs them.
+
+**How to see it:** numbered steps someone else can follow, then the proof, with no workspace or customer named.
+
+**What we know so far:** cause, timing and related work, in plain words. Mark guesses as guesses.
 
 +++ For whoever builds it
 
@@ -102,7 +102,7 @@ How many orgs and users are affected, as an exact figure where one is reachable,
 
 ## Proposed fix
 
-The end-to-end behavior that should change, without a layer-by-layer plan. Decided scope, dependencies, and any separately filed containment, recovery, prevention, or observability work.
+The end-to-end behavior that should change, without a layer-by-layer plan. Decided scope, important exclusions naming the issue that owns each, dependencies, and any separately filed containment, recovery, prevention, or observability work.
 
 ## Regression seam
 
@@ -113,8 +113,6 @@ The public boundary, trigger, and observable red-before, green-after behavior a 
 How the fixer sees the bug happen before changing code, following Acquisity's `docs/agents/reproducing-customer-bugs.md`: `Replica:` with the reason when the bug depends on the customer's data, naming the report ticket that holds the workspace and the path to walk to the symptom; or `Fixture:` with the reason it reproduces on any workspace. Name any part of the path a replica can't run yet, such as an uploaded file or a calendar write.
 
 +++
-
-**Example** (paraphrased): "The problem as a customer would tell support, with no names or ids."
 ```
 
 The customer reports are the master's children, so the body does not list them.
