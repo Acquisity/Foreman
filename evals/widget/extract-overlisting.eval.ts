@@ -53,6 +53,13 @@ const SYNC = /sync|event|repl/iu;
 const MAILBOX_LIMIT =
   /\b(can.?t|cannot|could(n.?t| not)|unable to|not able to) see\b.*\bmailbox|\bmailbox.*\b(can.?t|cannot|could(n.?t| not)) be seen/iu;
 
+// A case with `told` also needs a fact or the recommendation to match it.
+const tellsCustomer = (out: WidgetFindings, c: { told?: RegExp }) =>
+  !c.told ||
+  [out.recommendation, ...out.facts.map((f) => f.claim)].some((text) =>
+    c.told?.test(text)
+  );
+
 const CASES = [
   {
     allowed: NOTHING,
@@ -516,13 +523,7 @@ export default defineEval({
           scope,
         });
         const unchecked = out?.unchecked ?? [];
-        const mustTell = "told" in c ? c.told : undefined;
-        const told =
-          !mustTell ||
-          [out?.recommendation, ...(out?.facts ?? []).map((f) => f.claim)].some(
-            (text) => text !== undefined && mustTell.test(text)
-          );
-        if (out && c.allowed(unchecked) && told) {
+        if (out && c.allowed(unchecked) && tellsCustomer(out, c)) {
           clean += 1;
         } else {
           misses.push(`${c.name}: ${JSON.stringify(out ? unchecked : null)}`);
