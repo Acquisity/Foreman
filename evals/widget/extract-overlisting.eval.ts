@@ -49,9 +49,9 @@ const DNS_RECORDS = /record|dns/iu;
 const SUSPENDED = /suspen/iu;
 const STOPPED = /stop/iu;
 const SYNC = /sync|event|repl/iu;
-// ENG-24363: only the unchecked item goes; the findings must still tell the customer the mailboxes' contents can't be seen.
+// ENG-24363: only the unchecked item goes; a fact or the recommendation, the parts the customer's reply is written from, must still say the mailboxes can't be seen.
 const MAILBOX_LIMIT =
-  /(can.?t|cannot|unable to|not able to) see\b.*\bmailbox|mailbox contents/iu;
+  /(can.?t|cannot|unable to|not able to) see\b.*\bmailbox/iu;
 
 const CASES = [
   {
@@ -519,11 +519,9 @@ export default defineEval({
         const mustTell = "told" in c ? c.told : undefined;
         const told =
           !mustTell ||
-          [
-            out?.recommendation,
-            out?.report,
-            ...(out?.facts ?? []).map((f) => f.claim),
-          ].some((text) => text !== undefined && mustTell.test(text));
+          [out?.recommendation, ...(out?.facts ?? []).map((f) => f.claim)].some(
+            (text) => text !== undefined && mustTell.test(text)
+          );
         if (out && c.allowed(unchecked) && told) {
           clean += 1;
         } else {
