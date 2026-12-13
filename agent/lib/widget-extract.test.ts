@@ -468,7 +468,7 @@ test("what is inside a customer's mailboxes files nothing, while a failed sync r
           {
             area: "inboxes",
             fact: "what is in spam, junk or hidden folders for the mailboxes",
-            reason: "no_read",
+            reason: "read_failed",
           },
           {
             area: "inboxes",

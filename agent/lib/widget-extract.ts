@@ -122,7 +122,7 @@ const FUTURE_FACT = /\bwhether\b.*\b(will|going to)\b/iu;
 // inbox whose saved reason is unknown in 18 of 20 runs, which is a real gap (ENG-24296).
 const SAVED_PLATFORM_ERROR = /\bsending platform (error|refused|reported)/iu;
 // What sits inside a customer's mailboxes (spam or junk folders, messages the sending platform hasn't synced) is never read
-// by Acquisity, so a fact naming it files nothing unless a read failed; one naming a failed event or read is a real gap.
+// by Acquisity, so a tool fact naming it files nothing, even tagged read_failed (1 of 10 replays); one naming a failed event or read is a real gap.
 // Matched in code, because adding it to the prompt made the model over-list other items in four replays (ENG-24363).
 const MAILBOX_CONTENTS =
   /\bmailbox.*\b(spam|junk|folders?|unsynced|filtered|inside|contents|been synced)\b|\b(spam|junk|folders?|unsynced|filtered|inside|contents|been synced)\b.*\bmailbox/iu;
@@ -175,6 +175,9 @@ function uncheckedFacts(
       if (!(needed || (kind === "docs" && reason === "docs_missing"))) {
         return false;
       }
+      if (kind === "tool" && mailboxContents(fact)) {
+        return false;
+      }
       if (
         reason === "read_failed" ||
         (reason === "platform_error_text" && !savedPlatformError)
@@ -184,11 +187,7 @@ function uncheckedFacts(
       if (kind === "docs") {
         return !DROPPED_DOCS.has(reason);
       }
-      return !(
-        DROPPED_TOOL.has(reason) ||
-        FUTURE_FACT.test(fact) ||
-        mailboxContents(fact)
-      );
+      return !(DROPPED_TOOL.has(reason) || FUTURE_FACT.test(fact));
     })
     .map(({ needed: _needed, reason: _reason, ...item }) => item)
     .filter((item) => item.fact.length >= 3)
