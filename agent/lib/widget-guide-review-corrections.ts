@@ -12,13 +12,55 @@ const SECOND_PERSON_EDITABLE =
   /(?:^|[.;])(?=[^.;\n]*(?:Message when a second person answers|\bsecond(?:[- ]person| answerer)['’]?s? message\b))(?=[^.;\n]*\b(?:chang\w*|edit\w*|customi[sz]\w*|rewrite|Save message|\d+ characters)\b)(?![^.;\n]*\b(?:not|never|nobody|no one|cannot|can[’']?t|isn[’']?t|fixed|read-only)\b)/imu;
 
 /**
+ * A clause limiting "Duplicate" to personal templates: the limit follows it
+ * before any word of sharing, or covers both ("Duplicate and Share with team",
+ * "those two"), or says only personal templates can be duplicated. A limit on
+ * sharing alone is right, and so is one naming every template or the
+ * workspace (ENG-24326).
+ */
+const PERSONAL_ONLY = String.raw`(?:\b(?:only|just) (?:with|on|for|in|to) (?:your (?:own )?)?personal\b|\bpersonal(?: templates?)? only\b(?! +\w)|\bpersonal-only\b)`;
+const DUPLICATE_CLAUSE = String.raw`(?:^|[.;])(?![^.;\n]*\b(?:every|any|all|workspace|team and personal)\b)`;
+const NO_SHARING = String.raw`(?:(?!\bshar\w*)[^.;\n])*?`;
+const DUPLICATE_PERSONAL_ONLY = [
+  new RegExp(
+    String.raw`${DUPLICATE_CLAUSE}[^.;\n]*?\bduplicat\w*${NO_SHARING}(?:${PERSONAL_ONLY}|\b(?:limited|restricted) to personal\b|\bonly (?:your )?personal\b)`,
+    "imu"
+  ),
+  new RegExp(
+    String.raw`${DUPLICATE_CLAUSE}(?=[^.;\n]*\bduplicate\b)(?=[^.;\n]*(?:\b(?:those two|these two|last two|both options)\b|\bduplicate\b\W+(?:and|or)\W+share\b))[^.;\n]*?${PERSONAL_ONLY}`,
+    "imu"
+  ),
+  new RegExp(
+    String.raw`${DUPLICATE_CLAUSE}[^.;\n]*?(?:\bonly (?:your )?personal templates?\b${NO_SHARING}\bduplicat|\bonly (?:duplicate|copy) (?:your )?personal\b)`,
+    "imu"
+  ),
+];
+
+/**
+ * The "On shift" switch is on a member's row inside a team, never on the team's
+ * own row (crm/contact-hours-and-calling-settings, ENG-24348).
+ */
+const ON_SHIFT_TEAM_ROW =
+  /\bOn shift\b(?:(?!\b(?:not|never|isn['’]?t)\b)[^.;\n])*\bteam(?:['’]s)? rows?\b/iu;
+
+/**
+ * A clause giving the 5 MB or 600 KB text attachment limit to each file
+ * rather than the whole text, with no word of a total (ENG-24349).
+ */
+export const TEXT_LIMIT_PER_FILE =
+  /(?:^|[.;])(?![^.;\n]*\b(?:total|combined|altogether|together)\b)[^.;\n]*?(?:\b(?:5 ?MB|600 ?KB)\b[^.;\n]*?\b(?:each|apiece|per (?:file|image|attachment))\b|\beach (?:other )?(?:image|file|attachment)s?\b[^.;\n]*?\b(?:5 ?MB|600 ?KB)\b)/imu;
+
+/**
  * Corrections for the Help Centre facts Foreman#518's reviews found dropped or
  * garbled and the guide on main still lacks (ENG-23227). Each has a note, and
  * a check only where one can catch the missing label or wrong claim alone.
  */
 export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   {
-    note: "Without the Acquisity Agent it can't read your campaigns, CRM or call recordings: say to paste the exact campaign numbers, email copy, call notes or lead-list context in.",
+    note: "Without the Acquisity Agent it can't read your campaigns, CRM or call recordings: say to paste the exact campaign numbers, email copy, call notes or lead-list context in. It reads who you sell to, what you sell and your website from Acquisity Brain only on workspaces with the Cold Email Agent: say with the Cold Email Agent on every line naming the Brain (ENG-24353).",
+    rejectSummary: [
+      /^(?![^\n]*(?:\bCold Email Agent\b|\bwhere (?:it (?:is|has been) |it['’]s )?turned on\b))[^\n]*\bAcquisity Brain\b/iu,
+    ],
     require: [/\bcall notes\b/iu],
     slugs: ["ai-consultant"],
   },
@@ -121,7 +163,8 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 80,
-    note: 'On the "Calling" page, "Queues" and "Outcomes" both show only when the Power Dialer is on. Texts you send by hand still go out outside contact hours. Keep the per-team settings: the "Team" picker at the top of "Calling" chooses the whole workspace or one team; "Change for this team only" (on "Inbound", "Confirmation" and each calling list under "Queues") gives that team its own settings, and "Go back to workspace settings" undoes it. A team is also reached from "Settings" > "Phone & dialling" > "Team calls" > "Edit". Say "Queues" and "Outcomes" in one phrase. Keep: team ringing ("Ring available teammates") works for teams of up to 11 people; the four "Confirmation" settings ("Text people to confirm their booked call", "Send the text", "Call people who haven\'t replied by", "The text"); texts sent by a Sequence follow the text hours in Sequences settings (ENG-22370).',
+    note: 'On the "Calling" page, "Queues" and "Outcomes" both show only when the Power Dialer is on. Texts you send by hand still go out outside contact hours. Keep the per-team settings: the "Team" picker at the top of "Calling" chooses the whole workspace or one team; "Change for this team only" (on "Inbound", "Confirmation" and each calling list under "Queues") gives that team its own settings, and "Go back to workspace settings" undoes it. A team is also reached from "Settings" > "Phone & dialling" > "Team calls" > "Edit". Say "Queues" and "Outcomes" in one phrase. Keep: team ringing ("Ring available teammates") works for teams of up to 11 people; the four "Confirmation" settings ("Text people to confirm their booked call", "Send the text", "Call people who haven\'t replied by", "The text"); texts sent by a Sequence follow the text hours in Sequences settings (ENG-22370). Owners and admins turn a teammate off shift with the "On shift" switch on that member\'s row inside a team ("Settings" > "Teams", then pick the team) (ENG-24348).',
+    rejectSummary: [ON_SHIFT_TEAM_ROW],
     require: [
       /Change for this team only/iu,
       /\bQueues"? and "?Outcomes\b[^\n]*\bPower Dialer\b/iu,
@@ -137,7 +180,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: ["crm/contact-hours-and-calling-settings"],
   },
   {
-    note: 'Keep both banners whole: "Provisioning failed" means setup stopped and isn\'t being retried automatically, so click "Retry". "We\'ve refunded your order" says how the money came back where we can confirm it: to your card (banks usually take 5-10 business days to show it), as account credit, or as a new credit in place of a discount you used. Say the refund rule in full: "Domains aren\'t refundable once registered." A past run cut it to "domains aren\'t once registered", which says nothing.',
+    note: 'Keep both banners whole: "Provisioning failed" means setup stopped and isn\'t being retried automatically, so click "Retry". "We\'ve refunded your order" says how the money came back where we can confirm it: to your card (banks usually take 5-10 business days to show it), as account credit, or as a new credit in place of a discount you used. Say the refund rule in full: "Domains aren\'t refundable once registered." A past run cut it to "domains aren\'t once registered", which says nothing. The Acquisity Agent, and your own tools through an API key, buy pre-warmed domains and inboxes only: say "pre-warmed" on the lines about buying from the agent or API (ENG-24353).',
     reject: [/\b(?:aren['’]?t|are not) once registered\b/iu],
     require: [/\bretried automatically\b/iu, /\bbusiness days\b/iu],
     slugs: ["cold-email-agent/email-accounts/buying-inboxes"],
@@ -164,6 +207,20 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
+    note: 'In a workspace with personal templates, "Duplicate" (makes your own personal copy) shows on every template, team and personal, and "Share with team" only on personal templates you can edit. The page\'s "show only when your workspace has personal templates" is about the workspace, not the template: without personal templates every template is a team template and neither option shows. Never say "Duplicate" is only on personal templates or that a team template can\'t be duplicated. A text template takes up to 10 files, with images up to 5 MB in total and other files up to 600 KB in total: the limits are for the whole text, never each file. Say "Duplicate" makes your own personal copy, and "Delete" leaves the text of messages already sent unchanged. Say "Duplicate" and "Share with team" show only when the workspace has personal templates, never that they need personal templates. Only an agent can\'t add an email template once the workspace has 1,000 of them: say "an agent". The email limit, 20 files and 20 MB in total, is for email template attachments: say "template" on that line (ENG-24353).',
+    reject: [
+      ...DUPLICATE_PERSONAL_ONLY,
+      /\bDuplicate\b[^.;\n]*\bneeds? (?:your )?personal templates?\b/iu,
+      TEXT_LIMIT_PER_FILE,
+      /(?:^|[.;])(?=[^.;\n]*\bteam\b)(?![^.;\n]*\b(?:but|without|workspace)\b)[^.;\n]*?(?:\b(?:can(?:no|['’])?t|not|never) (?:be )?duplicat\w*|\bduplicate\b\W+(?:is not|isn['’]t|doesn['’]t show|never shows?)\b)/imu,
+    ],
+    rejectSummary: [
+      /^(?![^\n]*(?:\btemplates?\b|Attach files))[^\n]*\b20 files\b/iu,
+      /^(?![^\n]*\bagents?\b)[^\n]*\b1,000\b/iu,
+    ],
+    slugs: ["workspace-settings/messaging"],
+  },
+  {
     keepWords: 60,
     note: 'Put the skip reasons under the article\'s "Who gets skipped" heading, by name. Keep that people you can\'t call right now are skipped. Keep: "Save any changes first" to the saved view before "Power dialler"; on the start screen, check the Caller ID and the ring time before "Start calling". In another browser tab the next call waits until you come back, unless you turn on "Keep calling when I switch tabs", your own setting, off to begin with; typing, an open pop-up or an open text still hold it (ENG-22_370).',
     require: [
@@ -176,5 +233,45 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
       /\btab\b[^\n]*\bwaits?\b|\bwaits?\b[^\n]*\btab\b/iu,
     ],
     slugs: ["crm/calling-a-list"],
+  },
+  {
+    note: 'In the people search, "Business type" has six options: Marketing or creative agency, Software (SaaS), IT services, Consulting, Staffing and recruiting, and Manufacturer. List all six, or say "such as" when you list fewer (ENG-24348).',
+    slugs: ["cold-email-agent/campaigns/lead-search-filters"],
+  },
+  {
+    keepWords: 60,
+    note: 'Keep the "What Each Status Means" labels with what each means: "Talking", "Ringing" (with how many people when more than one), "Writing notes", "Paused" and "Between calls". Keep the "If something goes wrong" rows: a dash where the numbers should be means Floor Command isn\'t set up for that person, so ask an owner or admin to set it up; a rep shows on the board only while they have the Power Dialer open (ENG-24348).',
+    slugs: ["crm/watching-calls-live"],
+  },
+  {
+    note: 'The 100MB and 20,000-row cap is for each campaign CSV upload. A CRM import takes up to 50 MB and 100,000 rows. Say "campaign" on every line giving the 100MB cap (ENG-24353).',
+    reject: [/^(?![^\n]*\b(?:campaign|File too large)\b)[^\n]*\b100 ?MB\b/imu],
+    slugs: [
+      "workspace-settings/faq/billing-subscriptions/is-there-a-limit-on-how-many-leads-i-can-upload-or-store",
+    ],
+  },
+  {
+    note: 'The article is for reps too. Only "Phone & dialling", where the "Numbers" tab and its health words are, is for owners and admins, so a rep asks an owner or admin to check a number\'s health word. Never say the article or the health words are for owners and admins only without naming "Phone & dialling" (ENG-24353).',
+    reject: [
+      /^(?![^\n]*Phone & dialling)(?:[^\n]*\b(?:article|page|Keeping Your Numbers Healthy|health words?)\b[^.;\n]*\b(?:(?:is|are) for owners?(?:\/| and | or )admins? only|only for owners? (?:and|or) admins?)\b|\s*(?:-\s+)?Owners?(?:\/| and | or )admins? only\.)/imu,
+    ],
+    slugs: ["crm/keeping-your-numbers-healthy"],
+  },
+  {
+    note: 'The article says "Small differences can still happen" after you compare on "All time". Never put "Small gaps can remain" in quotes as if the page said it (ENG-24353).',
+    reject: [/"Small gaps can remain"/u],
+    slugs: ["dashboard/faq/why-dont-dashboard-and-per-campaign-totals-match"],
+  },
+  {
+    note: 'Opening the Power Dialer in a second tab or on another computer does not stop the first one: the new tab shows a card with "Resume session". The session moves only when you click "Resume session" in the tab you keep. Never say the other tab stops on its own (ENG-24353).',
+    rejectSummary: [/^(?![^\n]*Resume session)[^\n]*\bother tab stops\b/iu],
+    slugs: ["crm/faq/why-does-the-power-dialer-show-take-over-here"],
+  },
+  {
+    note: 'Who the step runs as depends on how it runs: from a schedule or a trigger, with the access of the person who published the live version; when someone presses "Run", as them. Say both on the "Runs as" line (ENG-24353).',
+    reject: [
+      /^(?![^\n]*(?:\bschedul|\btrigger|\bon its own\b|\bpress))[^\n]*\bruns? as (?:the )?publisher\b/imu,
+    ],
+    slugs: ["ai-consultant/acquisity-agent/automations"],
   },
 ];

@@ -8,7 +8,10 @@ import {
   sectionProblems,
   summaryOutcome,
 } from "./widget-guide-corrections.js";
-import { REVIEW_CORRECTIONS } from "./widget-guide-review-corrections.js";
+import {
+  REVIEW_CORRECTIONS,
+  TEXT_LIMIT_PER_FILE,
+} from "./widget-guide-review-corrections.js";
 import { PRODUCT_GUIDE } from "./widget-product-guide.js";
 
 const MERGE = "crm/merging-records";
@@ -24,6 +27,13 @@ const LOCAL_LEADS = "cold-email-agent/campaigns/local-business-leads";
 const SEVERAL = "crm/calling-several-people-at-once";
 const BREAKDOWN =
   "cold-email-agent/faq/lead-search/what-does-the-local-search-breakdown-card-mean";
+const MESSAGING = "workspace-settings/messaging";
+
+/** Main's sections the ENG-24353 corrections refuse until the next rebuild. */
+const STILL_WRONG_ON_MAIN = [
+  "crm/keeping-your-numbers-healthy",
+  "ai-consultant/acquisity-agent/automations",
+];
 
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
@@ -43,8 +53,10 @@ test("each article has at most one correction, so none silently replaces another
 // things, and its breakdown card and second-person sections two more
 // (ENG-24312); every other section these corrections cover passes their
 // rejects, so a regeneration isn't stopped by a too-strict check (ENG-21344).
-// A regeneration that fixes those five leaves none failing.
-test("main's sections pass these corrections' rejects, except the five still wrong", () => {
+// Its Messaging section says the same wrong thing as Foreman#518 (ENG-24326).
+// A regeneration that fixes those six and STILL_WRONG_ON_MAIN leaves none
+// failing.
+test("main's sections pass these corrections' rejects, except the ones still wrong", () => {
   const sections = splitGuideSections(PRODUCT_GUIDE);
   const failing = REVIEW_CORRECTIONS.flatMap((c) => c.slugs).filter(
     (slug) => claims(slug, sections.get(slug) ?? "").length
@@ -56,7 +68,9 @@ test("main's sections pass these corrections' rejects, except the five still wro
         slug !== ONBOARDING &&
         slug !== BUYING &&
         slug !== BREAKDOWN &&
-        slug !== SEVERAL
+        slug !== SEVERAL &&
+        slug !== MESSAGING &&
+        !STILL_WRONG_ON_MAIN.includes(slug)
     ),
     []
   );
@@ -385,6 +399,122 @@ test("a search that stopped early is free only when it found no emails", () => {
         "- Stopped before it found any emails: nothing added or charged.",
         '- Out of lead credits partway: the leads added so far cost 2 credits each; top up, then "Add the rest".'
       )
+    ),
+    []
+  );
+});
+
+// ENG-24326: wrong lines are Foreman#518's at 97f7dd7e (guide lines 1614 and
+// 5582), main's 4820, or the same claim reworded. Right lines are the Help
+// Centre's own, at Acquisity b63b6ecf8da3 (messaging.mdx:62-69).
+test("Duplicate shows on every template, team and personal", () => {
+  const wrong = [
+    `- "Duplicate" and "Share with team" for templates are available only with personal templates. {${MESSAGING}}`,
+    `- "Duplicate" is only on personal templates. {${MESSAGING}}`,
+    `- "Duplicate" and "Share with team" show only on personal templates. {${MESSAGING}}`,
+    `- Only personal templates can be duplicated. {${MESSAGING}}`,
+    `- You can only duplicate personal templates. {${MESSAGING}}`,
+    `- Duplicating is limited to personal templates. {${MESSAGING}}`,
+    `- You can duplicate only personal templates. {${MESSAGING}}`,
+    `- Only your personal templates can be duplicated. {${MESSAGING}}`,
+    `- "Duplicate" is restricted to personal templates. {${MESSAGING}}`,
+    `- "Duplicate" and "Share with team" appear just on personal templates. {${MESSAGING}}`,
+    `- You can't duplicate a team template. {${MESSAGING}}`,
+    `- Team templates can't be duplicated. {${MESSAGING}}`,
+  ];
+  const right = [
+    `- "Duplicate" makes your own personal copy; it shows on every template, team and personal. {${MESSAGING}}`,
+    `- "Share with team" moves a personal template to "Team"; it shows only on personal templates you can edit. {${MESSAGING}}`,
+    `- "Duplicate" and "Share with team" show only when your workspace has personal templates. {${MESSAGING}}`,
+    `- Without personal templates, every template is a team template and neither "Duplicate" nor "Share with team" shows. {${MESSAGING}}`,
+    `- "Duplicate" (on every template) and "Share with team" (only on personal templates you can edit) need a workspace with personal templates. {${MESSAGING}}`,
+    `- You can't share a team template, but you can duplicate it. {${MESSAGING}}`,
+    `- "Duplicate" makes your own personal copy, and "Share with team" shows only on personal templates you can edit. {${MESSAGING}}`,
+    `- "Duplicate" saves a personal template only you and admins can see. {${MESSAGING}}`,
+    `- "Duplicate" makes a personal copy, while sharing is only for personal templates you can edit. {${MESSAGING}}`,
+    `- "Duplicate" makes your own personal copy, and "Share with team" options are only on personal templates you can edit. {${MESSAGING}}`,
+    `- Members can duplicate team templates to edit them, and share with team only on personal templates. {${MESSAGING}}`,
+    `- "Duplicate" makes a copy, while sharing is restricted to personal templates. {${MESSAGING}}`,
+    `- Both template types support Duplicate, while Share with team is only on personal templates you can edit. {${MESSAGING}}`,
+    `- Only personal templates you can edit can be shared with team, while team templates can be duplicated. {${MESSAGING}}`,
+    `- "⋯": "Edit", "Duplicate" (personal copy), "Share with team" (only on personal templates you can edit), "Delete". {${MESSAGING}}`,
+  ];
+  assert.deepEqual(refuseSummaryLines({ cannot: wrong, who: right }), {
+    kept: { cannot: [], who: right },
+    refused: wrong,
+  });
+  for (const line of [
+    '- "Personal" (you, Admins)/"Team" sections show with personal templates. "⋯": "Edit", "Duplicate" (personal copy), "Share with team" (those two only with personal), "Delete" (sent messages keep text), "Delete selected".',
+    '- "⋯": "Edit", "Duplicate", "Share with team" (the last two only with personal templates), "Delete".',
+  ]) {
+    assert.notDeepEqual(claims(MESSAGING, section(MESSAGING, line)), []);
+  }
+  assert.deepEqual(
+    claims(
+      MESSAGING,
+      section(
+        MESSAGING,
+        '- "Personal" (you, Admins)/"Team" sections show with personal templates. "⋯": "Edit", "Duplicate" (personal copy, any template), "Share with team" (your personal templates you can edit), "Delete" (sent messages keep text), "Delete selected".',
+        '- "Duplicate" and "Share with team" show only when the workspace has personal templates.',
+        '- "Duplicate" makes your own personal copy, and "Share with team" shows only on personal templates you can edit.'
+      )
+    ),
+    []
+  );
+});
+
+// ENG-24348: Foreman#518 (Acquisity eb9a8674e913) put the "On shift" switch on
+// a team row; crm/contact-hours-and-calling-settings puts it on a member's row
+// inside a team. The kept lines are #518's own section line, the article's,
+// and a line that denies the team row (review round 1).
+test("a summary line putting the On shift switch on a team row is refused", () => {
+  const HOURS = "crm/contact-hours-and-calling-settings";
+  const wrong = `- Settings for "Ring available teammates" and per-team phone settings can be changed by owners and admins; in "Settings" > "Teams", owners and admins turn the "On shift" switch on a team row. {${HOURS}}`;
+  const right = [
+    `- Owners/admins: "Settings" > "Teams" > pick team > "On shift" switch on a row. {${HOURS}}`,
+    `- Owners and admins: open Settings, then Teams, pick a team, and use the On shift switch on a member's row. {${HOURS}}`,
+    `- Owners and admins use the On shift switch on a member's row, never on a team row. {${HOURS}}`,
+  ];
+  const { kept, refused } = refuseSummaryLines({
+    cannot: [],
+    who: [wrong, ...right],
+  });
+  assert.deepEqual(refused, [wrong]);
+  assert.deepEqual(kept.who, right);
+});
+
+// ENG-24349: the first wrong line is Foreman#518's at 70ef9793 (guide line
+// 1618); the rest reword it. Right lines are the Help Centre's at Acquisity
+// eb9a8674e913 (messaging.mdx:81), the app's own (template-attachments-
+// editor.tsx:229), #518's line 5645 and main's 4821.
+test("the 5 MB and 600 KB text attachment limits are totals, not per file", () => {
+  const wrong = [
+    `- Text attachments are limited to 10 files, with images up to 5 MB and other files up to 600 KB each. {${MESSAGING}}`,
+    `- Text templates take up to 10 files: images up to 5 MB each, other files up to 600 KB each. {${MESSAGING}}`,
+    `- Each image on a text can be up to 5 MB, and each other file up to 600 KB. {${MESSAGING}}`,
+    `- Texts allow 10 files, 5 MB per image and 600 KB per file. {${MESSAGING}}`,
+    `- A text can carry 10 attachments of up to 600KB apiece. {${MESSAGING}}`,
+  ];
+  const right = [
+    `- Text templates: up to 10 files. Images up to 5 MB in total, other files up to 600 KB in total. {${MESSAGING}}`,
+    `- Text attachments: up to 10 files. Images up to 5 MB total; other files up to 600 KB total. {${MESSAGING}}`,
+    `- A text can carry up to 10 files, with images up to 5 MB combined and other files up to 600 KB combined. {${MESSAGING}}`,
+    `- "Attach files": email 20 files/20 MB; text 10 files, images 5 MB, others 600 KB. Scheduled texts: no files. Sequences: no attachments. {${MESSAGING}}`,
+    `- Each text template can carry up to 10 files, with images up to 5 MB and other files up to 600 KB in total. {${MESSAGING}}`,
+    `- Email templates take up to 20 files, 20 MB in total, and each file shows under the message. {${MESSAGING}}`,
+  ];
+  assert.deepEqual(refuseSummaryLines({ cannot: wrong, who: right }), {
+    kept: { cannot: [], who: right },
+    refused: wrong,
+  });
+  assert.notDeepEqual(claims(MESSAGING, section(MESSAGING, wrong[0])), []);
+  assert.deepEqual(claims(MESSAGING, section(MESSAGING, ...right)), []);
+  // Main's Messaging section fails only its Duplicate checks (ENG-24326).
+  const mainSection = splitGuideSections(PRODUCT_GUIDE).get(MESSAGING) ?? "";
+  assert.ok(mainSection.includes("600 KB"));
+  assert.deepEqual(
+    claims(MESSAGING, mainSection).filter(
+      (c) => c.pattern === TEXT_LIMIT_PER_FILE
     ),
     []
   );

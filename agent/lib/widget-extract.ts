@@ -121,6 +121,14 @@ const FUTURE_FACT = /\bwhether\b.*\b(will|going to)\b/iu;
 // platform_error_text only drops when the write-up gave the inbox's saved reason: the model also picked it for an
 // inbox whose saved reason is unknown in 18 of 20 runs, which is a real gap (ENG-24296).
 const SAVED_PLATFORM_ERROR = /\bsending platform (error|refused|reported)/iu;
+// What sits inside a customer's mailboxes (spam or junk folders, messages the sending platform hasn't synced) is never read
+// by Acquisity, so a tool fact naming it files nothing, even tagged read_failed (1 of 10 replays); one naming a failed event or read is a real gap.
+// Matched in code, because adding it to the prompt made the model over-list other items in four replays (ENG-24363).
+const MAILBOX_CONTENTS =
+  /\bmailbox.*\b(spam|junk|folders?|unsynced|filtered|inside|contents|been synced)\b|\b(spam|junk|folders?|unsynced|filtered|inside|contents|been synced)\b.*\bmailbox/iu;
+const FAILED_RECORD = /\b(events?|fail(ed|s|ure)?|read)\b/iu;
+const mailboxContents = (fact: string) =>
+  MAILBOX_CONTENTS.test(fact) && !FAILED_RECORD.test(fact);
 const droppedFor = (kinds: string[]) =>
   new Set<string>(
     UNCHECKED_REASONS.filter((r) => "drop" in r && kinds.includes(r.drop)).map(
@@ -165,6 +173,9 @@ function uncheckedFacts(
       // The flag and the not_needed reason ask the same thing on purpose: each alone missed a replayed case (ENG-22717).
       // A Help Centre gap the investigator named keeps filing when the flag alone says unneeded: it dropped a real one in 4 of 100 runs.
       if (!(needed || (kind === "docs" && reason === "docs_missing"))) {
+        return false;
+      }
+      if (kind === "tool" && mailboxContents(fact)) {
         return false;
       }
       if (

@@ -31,6 +31,7 @@ const ACCESS = [
   "- It only sees the workspace you're in, and only what your role can see.",
   "- A Member sees only the CRM records, tasks and notes the CRM screens show them.",
   "- Each reply uses AI credits.",
+  '- Open it with "Ask Acquisity" in the top bar, or Ctrl+J (Cmd+J on a Mac).',
 ];
 
 test("the Acquisity Agent section keeps who can chat and what it sees", () => {
@@ -40,13 +41,14 @@ test("the Acquisity Agent section keeps who can chat and what it sees", () => {
     "- One assistant that reads your campaigns, leads, replies and CRM records, makes changes when asked, and shows how to use Acquisity. Replaces AI Consultant modes.",
     "- Acquisity team turns it on. Each reply uses AI credits."
   );
-  assert.equal(sectionProblems(AGENT, thin).length, 4);
+  assert.equal(sectionProblems(AGENT, thin).length, 5);
   assert.deepEqual(sectionProblems(AGENT, section(AGENT, ...ACCESS)), []);
   const terse = section(
     AGENT,
     "- Acquisity team enables it; all members chat; Clients see only own chats, even when sharing is on.",
     "- Sees only your workspace and role. Replies use AI credits.",
-    "- Members see only the CRM records the CRM screens show them."
+    "- Members see only the CRM records the CRM screens show them.",
+    '- "Ask Acquisity" (Ctrl+J) opens a panel.'
   );
   assert.deepEqual(sectionProblems(AGENT, terse), []);
 });
@@ -467,7 +469,7 @@ test('"cannot skip asking" and "old-lead clearing" pass, and their opposites are
       PERMISSIONS,
       section(
         PERMISSIONS,
-        '- What Acquisity cannot do: skip asking, on any preset, before guest meetings, own-mailbox email, bug reports, answers to AI SDR lead questions; new webhook waits for "Create webhook".',
+        '- It always asks, on any preset, before guest meetings, own-mailbox email, bug reports, answers to AI SDR lead questions; new webhook waits for "Create webhook".',
         withRole
       )
     ),
