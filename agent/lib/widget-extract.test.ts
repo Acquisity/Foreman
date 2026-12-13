@@ -458,7 +458,7 @@ test("the platform's error text beyond an inbox's saved reason files nothing, wh
   ]);
 });
 
-test("what is inside a customer's mailboxes files nothing, while a failed sync read or failed events tagged as mailbox contents still file", async () => {
+test("what is inside a customer's mailboxes files nothing, while a failed sync read and failed events still file", async () => {
   // ENG-24363: one reply filed ENG-24334, ENG-24335 and ENG-24336 for spam folders and unsynced messages, which no record holds.
   const out = await extractWidgetFindings(input, {
     generate: () =>
@@ -468,7 +468,12 @@ test("what is inside a customer's mailboxes files nothing, while a failed sync r
           {
             area: "inboxes",
             fact: "what is in spam, junk or hidden folders for the mailboxes",
-            reason: "mailbox_contents",
+            reason: "no_read",
+          },
+          {
+            area: "inboxes",
+            fact: "whether any reply sits in a mailbox without having been synced",
+            reason: "no_read",
           },
           {
             area: "inboxes",
@@ -478,7 +483,7 @@ test("what is inside a customer's mailboxes files nothing, while a failed sync r
           {
             area: "inboxes",
             fact: "whether replies among the failed events were lost",
-            reason: "mailbox_contents",
+            reason: "no_read",
           },
         ],
       }),
