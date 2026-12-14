@@ -306,15 +306,6 @@ const DFY_KEPT_OUT = [
 ];
 
 /**
- * Pausing the inbox itself, which stops its warmup, where the Help Centre says
- * to pause it from campaigns and leave warmup running (ENG-22613).
- */
-const PAUSE_INBOX_ITSELF = [
-  /(?<!(?:\bnot|\bnever|n[’']t)\s)\bpause (?:the |this |that |those |these |your )?(?:inbox(?:es)?|it|them)\b(?!\s+(?:\w+\s+){0,2}(?:from|in)\s+(?:all\s+|every\s+|its\s+|their\s+|the\s+)?campaigns?\b)/iu,
-  /(?<!(?:\bnot|\bnever|n[’']t)\s)\bpause\b(?!\s+(?:\w+\s+){0,3}(?:from|in)\s+(?:all\s+|every\s+|its\s+|their\s+|the\s+)?campaigns?\b|\s+(?:campaigns?|sending|sends)\b)[^.;{\n]*\b(?:keep|leave)\b[^.;{\n]*\bwarm-?up\b/iu,
-];
-
-/**
  * A summary line giving a campaign the 100-person minimum without saying it is
  * for lists found by search: an uploaded list has none (ENG-22960).
  */
@@ -767,11 +758,6 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["cold-email-agent/email-accounts/dfy-warmup-and-reconnect-errors"],
   },
   { reject: DFY_KEPT_OUT, slugs: ["cold-email-agent/faq/email-accounts"] },
-  {
-    note: "When the warm-up score drops, pause the inbox from all campaigns and leave warmup running. Never say to pause the inbox itself: a paused inbox stops warmup too.",
-    reject: PAUSE_INBOX_ITSELF,
-    slugs: ["cold-email-agent/email-accounts/warmup"],
-  },
   {
     note: 'Quote the alert levels as the article does, "Poor" and "Good". Only an alert that names inboxes has a "Pause" button. Say plainly that there\'s no screen to set up pause rules yet; never cite "the guide" as a source. Replies and bounces count only once a domain has sent 300 emails, but an inbox with a warm-up score under 98 is flagged whatever the sends. Only workspace owners and admins can pause, and only they see a flagged domain\'s "Pause" button; say so as a "Who can do what" line. The domain "Pause" button hides when every domain bounces over 2% or every domain replies under 1% (check the lead list and emails first), and while the numbers are out of date. The "Domains" tab never pauses anything on its own: say "on its own" wherever you say it never pauses.',
     reject: [
