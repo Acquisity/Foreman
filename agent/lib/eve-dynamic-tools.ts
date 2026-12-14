@@ -138,6 +138,17 @@ type CompiledModuleMap = z.infer<typeof compiledModuleMapSchema>;
  */
 const authoredModuleMaps = new Map<string, Promise<CompiledModuleMap>>();
 
+/**
+ * Replaces `file` with `contents` in one rename, so a reader in another
+ * process (test files load the same map in parallel) opens either the old file
+ * or the new one, never one halfway through being written.
+ */
+export const publishFile = (file: string, contents: string) => {
+  const partial = `${file}.${process.pid}.tmp`;
+  writeFileSync(partial, contents);
+  renameSync(partial, file);
+};
+
 const loadAuthoredModuleMapOnce = async (
   appRoot: string
 ): Promise<CompiledModuleMap> => {
@@ -172,11 +183,7 @@ const loadAuthoredModuleMapOnce = async (
   const directory = join(appRoot, AUTHORED_MODULE_CACHE_PATH);
   const file = join(directory, `eve-dynamic-tools-${hash}.mjs`);
   mkdirSync(directory, { recursive: true });
-  // Test files load the same map in parallel processes; a rename is atomic,
-  // so none of them imports the file while another is halfway through writing it.
-  const partial = `${file}.${process.pid}.tmp`;
-  writeFileSync(partial, moduleMapCode);
-  renameSync(partial, file);
+  publishFile(file, moduleMapCode);
   const loaded: unknown = await import(`${pathToFileURL(file).href}?v=${hash}`);
   return compiledModuleMapSchema.parse(
     z.object({ moduleMap: z.unknown() }).parse(loaded).moduleMap

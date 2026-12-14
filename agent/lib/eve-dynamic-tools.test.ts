@@ -1,5 +1,15 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { defineTool } from "eve/tools";
@@ -16,6 +26,7 @@ const {
   admitDynamicTools,
   dynamicToolCacheKey,
   loadCompiledDynamicToolResolvers,
+  publishFile,
 } = await import("./eve-dynamic-tools.js");
 const {
   laneAuth,
@@ -147,5 +158,26 @@ describe("eve dynamic tool adapter", () => {
         session("slack").id
       )
     );
+  });
+
+  it("replaces a published file without changing what an open reader sees", () => {
+    const directory = mkdtempSync(join(tmpdir(), "eve-publish-"));
+    try {
+      const file = join(directory, "module-map.mjs");
+      writeFileSync(file, "export const moduleMap = 1;");
+      const reader = openSync(file, "r");
+      try {
+        publishFile(file, "export const moduleMap = 2;");
+        assert.equal(
+          readFileSync(reader, "utf8"),
+          "export const moduleMap = 1;"
+        );
+      } finally {
+        closeSync(reader);
+      }
+      assert.equal(readFileSync(file, "utf8"), "export const moduleMap = 2;");
+    } finally {
+      rmSync(directory, { force: true, recursive: true });
+    }
   });
 });
