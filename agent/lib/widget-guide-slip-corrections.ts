@@ -7,6 +7,11 @@ import {
 
 const CHAT_OWNER_ONLY =
   /\bOwners?(?: and | or |\/)Admins?\b[^.;\n]*\b(?:can['’]?t|cannot|don['’]?t|do not)\b[^.;\n]*\bopen\b/iu;
+/** Owners and Admins said to set "Backup call host" once it is on, not to switch it on (ENG-24404). */
+const BACKUP_HOST_SET_WHEN_ON =
+  /\b(?:with|when|if|once|while) "?Backup call host"? (?:is |turned |switched )?on\b[^.;\n]*\b(?:Owners?|Admins?)\b[^.;\n]*\b(?:set|change|pick|choose|manage|configure)s?\b/iu;
+const OWNERS_ADMINS_SWITCH_BACKUP_HOST_ON =
+  /\bOwners?\b[^.;\n]*\bAdmins?\b[^.;\n]*\b(?:switch|turn)(?:es|s)? (?:"?Backup call host"? |it )?on\b[^.;\n]*\bAI SDR Agent\b/iu;
 const AUTOMATIC_NUMBERS_US_ONLY =
   /\bAutomatic numbers\b(?:(?!\b(?:buy|bought|purchas|spare|reuse))[^.;,\n])*\b(?:are|is|works?)\s+(?:only\s+)?(?:(?:available|limited)\s+(?:in|to)\s+|in\s+)?(?:the\s+)?(?:US|United States)\b/iu;
 const ADMINS_ONLY_ASSIGN =
@@ -340,11 +345,13 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 40,
-    note: 'Keep every step of "To fix this", including "Confirm the correct Google or Outlook account is connected". Say what makes the AI SDR pick paused threads back up on its own: the person taking the calls connects a calendar or adds a meeting link, for threads paused for that reason in the last 30 days, with nobody answering since and the lead replying in the last 7 days; "Resume AI SDR" returns any other waiting thread (ENG-24397).',
+    note: 'Keep every step of "To fix this", including "Confirm the correct Google or Outlook account is connected". Say what makes the AI SDR pick paused threads back up on its own: the person taking the calls connects a calendar or adds a meeting link, for threads paused for that reason in the last 30 days, with nobody answering since and the lead replying in the last 7 days; "Resume AI SDR" returns any other waiting thread (ENG-24397). Owners and Admins switch "Backup call host" on in "Settings" > "AI SDR Agent": say that in "Who can do what", never that they set it once it is on (ENG-24404).',
+    rejectSummary: [BACKUP_HOST_SET_WHEN_ON],
     require: [
       /\bGoogle or Outlook\b/iu,
       /\bconnect\w*\b[^.;\n]*\bcalendar\b[^.;\n]*\bmeeting link\b/iu,
     ],
+    requireSummary: { who: [OWNERS_ADMINS_SWITCH_BACKUP_HOST_ON] },
     slugs: [
       "ai-sdr/faq/scheduling-calendar/why-is-the-ai-sdr-booking-meetings-on-the-wrong-calendaremail",
     ],
