@@ -15,6 +15,7 @@ const RESULTS = "ai-consultant/acquisity-agent/results-and-charts";
 const UPLOAD = /Upload a list instead/u;
 const ON_ITS_OWN = /on its own/u;
 const NOBODY_CAN_CHANGE = /\bnobody can change\b/iu;
+const LAUNCH_STEP = /Launch step\b/u;
 
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
@@ -135,6 +136,59 @@ test("each corrected article tells the model the rule it misread", () => {
   assert.match(correctionNotes(CREATE)[0], UPLOAD);
   assert.match(correctionNotes(SEQUENCES)[0], ON_ITS_OWN);
   assert.match(correctionNotes(SEVERAL)[0], NOBODY_CAN_CHANGE);
+});
+
+// ENG-24426: with no sending address it is the Launch step's main button that
+// stays greyed out, never "New campaign". The first wrong line is Foreman#580's
+// at its limits list; the rest are the same claim reworded. Right lines are
+// main's at 9bf9cc2d and the Help Centre at Acquisity fe5715753d7d.
+test('a line saying "New campaign" is greyed out without a sending address is refused', () => {
+  const wrong = [
+    `- You cannot finish a campaign without at least one sending address; with none, the "New campaign" button is greyed out. {${CREATE}}`,
+    `- "New campaign" stays greyed out until you add a sending address. {${CREATE}}`,
+    `- With no sending addresses, the New campaign button is disabled. {${STEPS_FAQ}}`,
+    `- Without a sending address you can't click "New campaign". {${CREATE}}`,
+    `- You can't create a campaign without a sending address. {${CREATE}}`,
+    `- With no inbox connected you cannot start a new campaign. {${STEPS_FAQ}}`,
+  ];
+  const right = [
+    `- You need at least one sending address to finish a campaign; with none, the button is greyed out. {${CREATE}}`,
+    `- With no sending addresses, the Launch step's main button stays greyed out: click "Add sending addresses". {${CREATE}}`,
+    `- You can't launch a campaign without a sending address. {${CREATE}}`,
+    `- "New campaign" opens the flow even with no sending address; you need one only to finish. {${CREATE}}`,
+    `- If sending isn't set up for the workspace, you can't add people until it's fixed. {${CREATE}}`,
+    `- "New campaign" is never greyed out for this; the Launch step's button is. {${CREATE}}`,
+    `- "New campaign" is not disabled without a sending address; only the Launch step's button is greyed out. {${CREATE}}`,
+    `- You cannot open a campaign's emails from your inbox. {${CREATE}}`,
+    `- You can't make a campaign's test email go to someone else's inbox. {${CREATE}}`,
+  ];
+  assert.deepEqual(refuseSummaryLines({ cannot: wrong, who: right }), {
+    kept: { cannot: [], who: right },
+    refused: wrong,
+  });
+  assert.notDeepEqual(
+    sectionProblems(
+      CREATE,
+      section(
+        CREATE,
+        '- Needs a sending address. With none, "New campaign" is greyed out: click "Add sending addresses".'
+      )
+    ),
+    []
+  );
+  assert.deepEqual(
+    sectionProblems(
+      CREATE,
+      section(
+        CREATE,
+        'Get here: In the left sidebar, click "Campaigns", then click "New campaign" at the top right.',
+        '- Needs at least one sending address; new done-for-you ones still warming up can send at once. With none, the button is greyed out: click "Add sending addresses".',
+        '- "New campaign" is never greyed out for this: with no sending addresses, the Launch step\'s main button is.'
+      )
+    ),
+    []
+  );
+  assert.match(correctionNotes(CREATE)[0], LAUNCH_STEP);
 });
 
 // Wrong lines are Foreman#384's (ENG-21427) and main's at 37e81f4e: the
