@@ -295,6 +295,18 @@ const HUNDRED_MINIMUM_UNSCOPED =
   /^(?![^{\n]*\b(?:search\w*|filters?|Find people|Add N people|match\w*|describ\w*|no (?:100[- ](?:person |people )?)?minimum)\b)[^{\n]*(?:\b(?:at least|minimum(?: of)?|smallest[^.;{\n]*?(?:is|of)) 100\b|\b100(?:[- ](?:person|people|leads?))?[- ]minimum\b|\b(?:can[’']?t|cannot|not|no)\b[^.;{\n]*\b(?:fewer|less) than 100\b)/iu;
 
 /**
+ * A line saying "New campaign" is greyed out, or a campaign can't be started,
+ * with no sending address: the greyed-out button is the Launch step's main
+ * button, and "New campaign" still opens the flow (ENG-24426).
+ */
+const NEW_CAMPAIGN_GREYED = [
+  /\bNew campaign["”]?(?:\s+button)?\s+(?:is|stays|remains|will be|appears|becomes|goes)\s+(?:\w+\s+)?(?:gr[ae]yed|disabled|inactive|unavailable|unclickable|locked)\b/iu,
+  /\b(?:gr[ae]yed[- ]out|disabled|inactive)\s+(?:the\s+)?["“]?New campaign\b/iu,
+  /\b(?:can[’']?t|cannot|can not|unable to)\s+(?:click|press|tap|use|open)\s+(?:the\s+)?["“]?New campaign\b/iu,
+  /\b(?:can[’']?t|cannot|can not|unable to)\s+(?:start|create|begin|make|set up|open)\s+(?:a\s+|any\s+|the\s+)?(?:new\s+)?campaigns?\b(?=[^.;{\n]*\b(?:sending address|inbox))|\b(?:sending address|inbox)[^.;{\n]*\b(?:can[’']?t|cannot|can not|unable to)\s+(?:start|create|begin|make|set up|open)\s+(?:a\s+|any\s+|the\s+)?(?:new\s+)?campaigns?\b/iu,
+];
+
+/**
  * A summary line saying a sequence sends nothing until someone presses
  * "Start sequence", without the starts it takes on its own (ENG-22960).
  */
@@ -861,7 +873,8 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["ai-consultant/acquisity-agent/permissions"],
   },
   {
-    note: 'The 100-person minimum is only for people found by search ("Add N people"). A list added with "Upload a list instead" (CSV) has no minimum. Never say a campaign or list needs at least 100 people without saying it is for lists found by search. Before launch, read every email and change anything that doesn\'t sound like you, especially the first line of the first email.',
+    note: 'The 100-person minimum is only for people found by search ("Add N people"). A list added with "Upload a list instead" (CSV) has no minimum. Never say a campaign or list needs at least 100 people without saying it is for lists found by search. Before launch, read every email and change anything that doesn\'t sound like you, especially the first line of the first email. With no sending addresses at all, the button that stays greyed out is the Launch step\'s main button ("You have no sending addresses that can send yet.", then "Add sending addresses"). "New campaign" is never greyed out for this: it opens the flow, and a sending address is needed only to finish at the Launch step. Never say "New campaign" is greyed out or that a campaign can\'t be started without a sending address; say the Launch step\'s button is greyed out.',
+    reject: NEW_CAMPAIGN_GREYED,
     rejectSummary: [HUNDRED_MINIMUM_UNSCOPED],
     slugs: [
       "cold-email-agent/campaigns/create-a-campaign",
