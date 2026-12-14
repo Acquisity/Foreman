@@ -157,6 +157,10 @@ test('a line saying "New campaign" is greyed out without a sending address is re
     `- You can't launch a campaign without a sending address. {${CREATE}}`,
     `- "New campaign" opens the flow even with no sending address; you need one only to finish. {${CREATE}}`,
     `- If sending isn't set up for the workspace, you can't add people until it's fixed. {${CREATE}}`,
+    `- "New campaign" is never greyed out for this; the Launch step's button is. {${CREATE}}`,
+    `- "New campaign" is not disabled without a sending address; only the Launch step's button is greyed out. {${CREATE}}`,
+    `- You cannot open a campaign's emails from your inbox. {${CREATE}}`,
+    `- You can't make a campaign's test email go to someone else's inbox. {${CREATE}}`,
   ];
   assert.deepEqual(refuseSummaryLines({ cannot: wrong, who: right }), {
     kept: { cannot: [], who: right },
@@ -178,7 +182,8 @@ test('a line saying "New campaign" is greyed out without a sending address is re
       section(
         CREATE,
         'Get here: In the left sidebar, click "Campaigns", then click "New campaign" at the top right.',
-        '- Needs at least one sending address; new done-for-you ones still warming up can send at once. With none, the button is greyed out: click "Add sending addresses".'
+        '- Needs at least one sending address; new done-for-you ones still warming up can send at once. With none, the button is greyed out: click "Add sending addresses".',
+        '- "New campaign" is never greyed out for this: with no sending addresses, the Launch step\'s main button is.'
       )
     ),
     []

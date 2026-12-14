@@ -294,16 +294,22 @@ const PAUSE_INBOX_ITSELF = [
 const HUNDRED_MINIMUM_UNSCOPED =
   /^(?![^{\n]*\b(?:search\w*|filters?|Find people|Add N people|match\w*|describ\w*|no (?:100[- ](?:person |people )?)?minimum)\b)[^{\n]*(?:\b(?:at least|minimum(?: of)?|smallest[^.;{\n]*?(?:is|of)) 100\b|\b100(?:[- ](?:person|people|leads?))?[- ]minimum\b|\b(?:can[’']?t|cannot|not|no)\b[^.;{\n]*\b(?:fewer|less) than 100\b)/iu;
 
+const CANT_START_CAMPAIGN = String.raw`\b(?:can['’]?t|cannot|can not|unable to)\s+(?:start|create|begin|set up)\s+(?:a\s+|any\s+|the\s+)?(?:new\s+)?campaigns?\b`;
+const WITHOUT_ADDRESS = String.raw`\b(?:without|no|until)\b[^.;{\n]*\b(?:sending address|inbox)`;
+
 /**
  * A line saying "New campaign" is greyed out, or a campaign can't be started,
  * with no sending address: the greyed-out button is the Launch step's main
  * button, and "New campaign" still opens the flow (ENG-24426).
  */
 const NEW_CAMPAIGN_GREYED = [
-  /\bNew campaign["”]?(?:\s+button)?\s+(?:is|stays|remains|will be|appears|becomes|goes)\s+(?:\w+\s+)?(?:gr[ae]yed|disabled|inactive|unavailable|unclickable|locked)\b/iu,
+  /\bNew campaign["”]?(?:\s+button)?\s+(?:is|stays|remains|will be|appears|becomes|goes)\s+(?:(?!not\b|never\b)\w+\s+)?(?:gr[ae]yed|disabled|inactive|unavailable|unclickable|locked)\b/iu,
   /\b(?:gr[ae]yed[- ]out|disabled|inactive)\s+(?:the\s+)?["“]?New campaign\b/iu,
   /\b(?:can[’']?t|cannot|can not|unable to)\s+(?:click|press|tap|use|open)\s+(?:the\s+)?["“]?New campaign\b/iu,
-  /\b(?:can[’']?t|cannot|can not|unable to)\s+(?:start|create|begin|make|set up|open)\s+(?:a\s+|any\s+|the\s+)?(?:new\s+)?campaigns?\b(?=[^.;{\n]*\b(?:sending address|inbox))|\b(?:sending address|inbox)[^.;{\n]*\b(?:can[’']?t|cannot|can not|unable to)\s+(?:start|create|begin|make|set up|open)\s+(?:a\s+|any\s+|the\s+)?(?:new\s+)?campaigns?\b/iu,
+  new RegExp(
+    String.raw`${CANT_START_CAMPAIGN}(?=[^.;{\n]*${WITHOUT_ADDRESS})|${WITHOUT_ADDRESS}[^.;{\n]*${CANT_START_CAMPAIGN}`,
+    "iu"
+  ),
 ];
 
 /**
