@@ -235,6 +235,9 @@ const CLEAR_OUT_AND_LOCKED = new RegExp(
     IN_CLAUSE(String.raw`\b(?:wait|except)`),
   "imu"
 );
+/** Keep going never acting while the Cold Email Agent asks first, isn't changing yet or is off (ENG-24397). */
+const NEVER_ACTS_WHILE_COLD_EMAIL_AGENT_WAITS =
+  /\bbefore every change\b[^\n]*\bmaking changes yet\b[^\n]*\b(?:switched|turned) off\b/iu;
 /**
  * A line saying Keep going goes ahead, naming none of its exceptions on that
  * line or the next, where a section may put them (Help Centre permissions.mdx).
@@ -655,8 +658,11 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     ],
   },
   {
-    note: '"US numbers only" is said of the phone line search, not of iMessage lines. Do not contact status and the do-not-contact list block calls and texts; only a STOP reply leaves calls unaffected. Caller ID is the assigned number or a verified personal phone, and an owner or admin verifies it on "My phone"; say both options. Keep the workspace recording default ("Record outgoing calls by default" on the "Calling" tab, owners and admins) and that "Dialling speed" is for owners and admins (ENG-21319). Say in its own "What Acquisity cannot do" line: when Contact hours is on, the Power Dialer only calls inside them, in the person\'s own time zone (ENG-22370).',
+    note:
+      '"US numbers only" is said of the phone line search, not of iMessage lines. Do not contact status and the do-not-contact list block calls and texts; only a STOP reply leaves calls unaffected. Caller ID is the assigned number or a verified personal phone, and an owner or admin verifies it on "My phone"; say both options. Keep the workspace recording default ("Record outgoing calls by default" on the "Calling" tab, owners and admins) and that "Dialling speed" is for owners and admins (ENG-21319). Say in its own "What Acquisity cannot do" line: when Contact hours is on, the Power Dialer only calls inside them, in the person\'s own time zone (ENG-22370). ' +
+      SUMMARY_HEADING_NOTE,
     reject: [
+      SUMMARY_HEADING_IN_SECTION,
       /iMessage lines?"?[\s.(:]*(?:are\s+)?US[- ](?:numbers\s+)?only/iu,
       /US[- ]only iMessage/iu,
       /\bUS (?:numbers?|only)[^.;\n]{0,30}\bfor iMessage/iu,
@@ -817,8 +823,8 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["ai-consultant/acquisity-agent"],
   },
   {
-    keepWords: 76,
-    note: `No preset skips everything: on every setting, "Ask me first", "Co-pilot" and "Autopilot" alike, the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a question a lead asked the AI SDR, and a new webhook waits for "Create webhook". Never write that Autopilot never asks. Keep that list, in the section and as a "What Acquisity cannot do" line. "Keep going if I'm busy" (Owners and Admins change it): the Acquisity Agent goes ahead after a day only when a background job asked to pause a campaign, switch off one email in a campaign, or lower a campaign's daily sending limits, all three in one sentence, and every other ask still waits, such as raising limits set by hand; never say pausing is the only one, and never say only hand-set limits are lowered: any lowering goes ahead; the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait; it never acts on an ask older than 7 days, or when you're set to "Ask every time". Say these exceptions on any line about "Keep going if I'm busy" going ahead. Also keep what each Acquisity Agent preset does ("Ask me first" asks before any change; "Co-pilot" asks before spending credits or deleting for good; "Autopilot" does everything else straight away), the page's tabs, one for each agent the workspace has ("All agents"; "Acquisity Agent", whose setting is yours alone, as its "Only you" row on "All agents" says, though everyone who opens the page sees the tab; "Cold Email Agent", only Owners and Admins see it; "AI SDR"), and that Client users don't see "Agent permissions". ${SUMMARY_HEADING_NOTE}`,
+    keepWords: 96,
+    note: `No preset skips everything: on every setting, "Ask me first", "Co-pilot" and "Autopilot" alike, the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a question a lead asked the AI SDR, and a new webhook waits for "Create webhook". Never write that Autopilot never asks. Keep that list, in the section and as a "What Acquisity cannot do" line. "Keep going if I'm busy" (Owners and Admins change it): the Acquisity Agent goes ahead after a day only when a background job asked to pause a campaign, switch off one email in a campaign, or lower a campaign's daily sending limits, all three in one sentence, and every other ask still waits, such as raising limits set by hand; never say pausing is the only one, and never say only hand-set limits are lowered: any lowering goes ahead; the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait; it never acts on an ask older than 7 days, when you're set to "Ask every time", while the Cold Email Agent asks before every change, isn't making changes yet or is switched off, or when the campaign's agent settings say "Never" for that change: list every one of these on the line saying when it never acts (ENG-24397). Say these exceptions on any line about "Keep going if I'm busy" going ahead. Also keep what each Acquisity Agent preset does ("Ask me first" asks before any change; "Co-pilot" asks before spending credits or deleting for good; "Autopilot" does everything else straight away), the page's tabs, one for each agent the workspace has ("All agents"; "Acquisity Agent", whose setting is yours alone, as its "Only you" row on "All agents" says, though everyone who opens the page sees the tab; "Cold Email Agent", only Owners and Admins see it; "AI SDR"), and that Client users don't see "Agent permissions". ${SUMMARY_HEADING_NOTE}`,
     reject: [
       SUMMARY_HEADING_IN_SECTION,
       AUTOPILOT_NEVER_ASKS,
@@ -835,6 +841,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
       CLEAR_OUT_AND_LOCKED,
       /\b(?:7|seven) days\b/iu,
       /Ask every time/u,
+      NEVER_ACTS_WHILE_COLD_EMAIL_AGENT_WAITS,
       /Keep going[^\n]*\b(?:Owners?|Admins?)\b|\b(?:Owners?|Admins?)\b[^\n]*Keep going/iu,
     ],
     requireSummary: {

@@ -126,10 +126,11 @@ export const refusedSections = (
 
 /**
  * A summary line that cites the guide itself, which a customer can't open,
- * rather than restating its article (Foreman#518, ENG-22655).
+ * rather than restating its article (Foreman#518, ENG-22655), such as "the
+ * only places the guide names for these totals" (ENG-24397).
  */
 const CITES_THE_GUIDE =
-  /\bthe guide(?:['’]s\b|\s+(?:says|states|advises|recommends|suggests|notes|does(?:n['’]t| not) (?:say|state|name|list|mention|specify)|gives no|mentions no)\b)/iu;
+  /\bthe guide(?:['’]s\b|\s+(?:says|states|advises|recommends|suggests|notes|names|lists|mentions|gives|does(?:n['’]t| not) (?:say|state|name|list|mention|specify))\b)/iu;
 
 /**
  * A summary line that asks a question: the model's own deliberation ("...the

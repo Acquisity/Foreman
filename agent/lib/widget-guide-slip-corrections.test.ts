@@ -307,13 +307,14 @@ test("the support section keeps the back arrow, its slow-page verbs and the bug 
     '- Bug: bubble, "I found a bug", "Record my screen", paste screenshot, or "I can\'t record right now". Only this files a bug report.',
     "- Slow: refresh, check internet, close tabs/extensions, other browser."
   );
-  assert.equal(sectionProblems(SUPPORT, thin).length, 3);
+  assert.equal(sectionProblems(SUPPORT, thin).length, 5);
   const full = section(
     SUPPORT,
     'Get here: Click your name at the bottom of the sidebar, then "Feedback", or the chat bubble (lower right). Clients don\'t see "Feedback".',
     "- Chat: describe the problem. The support chat answers; to reach a person, ask for one.",
     '- Bug: bubble, "I found a bug" (back arrow first if a chat is open), then "Record my screen", paste a screenshot, or "I can\'t record right now". In the support chat only this sends a bug report.',
-    "- Slow: refresh, check internet, close tabs, disable extensions, try another browser."
+    "- Slow: refresh, check internet, close tabs, disable extensions, try another browser.",
+    "- Broken screen: hard refresh (Cmd+Shift+R / Ctrl+Shift+R), zoom 100%."
   );
   assert.deepEqual(sectionProblems(SUPPORT, full), []);
   assert.deepEqual(
