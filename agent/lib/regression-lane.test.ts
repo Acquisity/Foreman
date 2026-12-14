@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import {
   at,
@@ -23,6 +24,7 @@ import {
   type CheckInput,
   ensureHistory,
   listCandidates,
+  quote,
   runCheckRegression,
   sinceIso,
 } from "./regression-lane.js";
@@ -45,6 +47,23 @@ const AFTER_FAILURE = /dated after the failure time/u;
 const SHALLOW_LIST = /shallow list/u;
 
 after(removeSandbox);
+
+/**
+ * Forces git's auto gc on in the clone and records, through its
+ * `pre-auto-gc` hook, whether any command started it. Git 2.56's detached
+ * maintenance after a fetch repacks and rewrites the shallow list, which
+ * killed the next deepen with "shallow file has changed since we read it".
+ */
+const recordAutoGc = (worktree: string) => {
+  git(worktree, ["config", "gc.auto", "1"]);
+  git(worktree, ["config", "gc.autoPackLimit", "1"]);
+  git(worktree, ["config", "gc.autoDetach", "false"]);
+  const marker = join(worktree, ".git", "auto-gc-ran");
+  const hook = join(worktree, ".git", "hooks", "pre-auto-gc");
+  writeFileSync(hook, `#!/bin/sh\ntouch ${quote(marker)}\nexit 1\n`);
+  chmodSync(hook, 0o755);
+  return () => existsSync(marker);
+};
 
 const fixedChain = (fixDaysAgo = 5) => {
   const origin = new Origin();
@@ -579,6 +598,7 @@ describe("history", () => {
     const head = origin.bulk(80, 20, 4);
     const worktree = origin.clone(50);
     assert.throws(() => git(worktree, ["cat-file", "-e", `${bug}^{commit}`]));
+    const autoGcRan = recordAutoGc(worktree);
     const result = await runCheckRegression(
       deps(worktree, origin),
       input({ readCommit: head })
@@ -588,6 +608,7 @@ describe("history", () => {
       result.candidates.map((candidate) => candidate.sha),
       [bug]
     );
+    assert.equal(autoGcRan(), false, "a history fetch started auto gc");
   });
 
   it("reports unchecked, never none, when the history cannot be fetched", async () => {

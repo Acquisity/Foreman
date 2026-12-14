@@ -4,6 +4,7 @@ import { REVIEW_CORRECTIONS } from "./widget-guide-review-corrections.js";
 import { HELP_CENTRE_SLIP_CORRECTIONS } from "./widget-guide-slip-corrections.js";
 import {
   CALLING_SUMMARY_LIMITS,
+  MULTI_START_GATED,
   PHONE_BILLING_FIRST,
   REMINDER_EXCEPTION,
   SUMMARY_HEADING_IN_SECTION,
@@ -305,15 +306,6 @@ const DFY_KEPT_OUT = [
 ];
 
 /**
- * Pausing the inbox itself, which stops its warmup, where the Help Centre says
- * to pause it from campaigns and leave warmup running (ENG-22613).
- */
-const PAUSE_INBOX_ITSELF = [
-  /(?<!(?:\bnot|\bnever|n[’']t)\s)\bpause (?:the |this |that |those |these |your )?(?:inbox(?:es)?|it|them)\b(?!\s+(?:\w+\s+){0,2}(?:from|in)\s+(?:all\s+|every\s+|its\s+|their\s+|the\s+)?campaigns?\b)/iu,
-  /(?<!(?:\bnot|\bnever|n[’']t)\s)\bpause\b(?!\s+(?:\w+\s+){0,3}(?:from|in)\s+(?:all\s+|every\s+|its\s+|their\s+|the\s+)?campaigns?\b|\s+(?:campaigns?|sending|sends)\b)[^.;{\n]*\b(?:keep|leave)\b[^.;{\n]*\bwarm-?up\b/iu,
-];
-
-/**
  * A summary line giving a campaign the 100-person minimum without saying it is
  * for lists found by search: an uploaded list has none (ENG-22960).
  */
@@ -411,6 +403,22 @@ const CHATS_NOT_SHARED = new RegExp(
     String.raw`(?![^.;\n]*\b(?:support|Feedback|unless|until|Owners?|Admins?|Shared with your team|turns? on|turned on|by default)\b)` +
     IN_CLAUSE(
       String.raw`(?:\bchats?\b[^.;\n]*\b(?:not|never|aren[’']?t|isn[’']?t|can[’']?t be|cannot be|no)\b[^.;\n]*\bshar|\bno (?:chat )?sharing\b)`
+    ),
+  "imu"
+);
+
+/**
+ * The "Chat sharing" setting, or chats shared with the team, which shows only
+ * on workspaces with the Acquisity Agent (ENG-24525). The support team is the
+ * callout's own fact, so it isn't a team here.
+ */
+const CHAT_SHARING_SETTING = new RegExp(
+  String.raw`\bchat sharing\b|\bshared with your team\b|` +
+    CLAUSE +
+    IN_CLAUSE(String.raw`\bshar\w*`) +
+    IN_CLAUSE(String.raw`\bchats?\b`) +
+    IN_CLAUSE(
+      String.raw`(?<!\bsupport )\b(?:team\w*|workspace|everyone|colleagues)\b`
     ),
   "imu"
 );
@@ -751,11 +759,6 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   },
   { reject: DFY_KEPT_OUT, slugs: ["cold-email-agent/faq/email-accounts"] },
   {
-    note: "When the warm-up score drops, pause the inbox from all campaigns and leave warmup running. Never say to pause the inbox itself: a paused inbox stops warmup too.",
-    reject: PAUSE_INBOX_ITSELF,
-    slugs: ["cold-email-agent/email-accounts/warmup"],
-  },
-  {
     note: 'Quote the alert levels as the article does, "Poor" and "Good". Only an alert that names inboxes has a "Pause" button. Say plainly that there\'s no screen to set up pause rules yet; never cite "the guide" as a source. Replies and bounces count only once a domain has sent 300 emails, but an inbox with a warm-up score under 98 is flagged whatever the sends. Only workspace owners and admins can pause, and only they see a flagged domain\'s "Pause" button; say so as a "Who can do what" line. The domain "Pause" button hides when every domain bounces over 2% or every domain replies under 1% (check the lead list and emails first), and while the numbers are out of date. The "Domains" tab never pauses anything on its own: say "on its own" wherever you say it never pauses.',
     reject: [
       /\bthe guide says\b/iu,
@@ -917,7 +920,8 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     ],
   },
   {
-    note: 'Pressing "Start sequence" is how people you put on a sequence by hand start. A sequence can also start on its own from an event picked under "What starts this sequence", such as "When someone books a meeting", "When someone misses their meeting" or "When a payment link is sent". Never write a summary line saying nothing sends until someone presses "Start sequence". Quote the switch as "Opt-out line on the first text". Wherever you say a step outside the sending windows waits for the next window, say in the same line that a reminder timed before a meeting keeps its exact time when waiting would make it arrive at or after the meeting.',
+    note: 'Pressing "Start sequence" is how people you put on a sequence by hand start. A sequence can also start on its own from an event picked under "What starts this sequence", such as "When someone books a meeting", "When someone misses their meeting" or "When a payment link is sent". Never write a summary line saying nothing sends until someone presses "Start sequence". Quote the switch as "Opt-out line on the first text". "More starts and checks" (more than one start, and "And only if" checks) is on every workspace, for anyone who can set what starts a team sequence: never tie it to a workspace setting. Wherever you say a step outside the sending windows waits for the next window, say in the same line that a reminder timed before a meeting keeps its exact time when waiting would make it arrive at or after the meeting.',
+    reject: [MULTI_START_GATED],
     rejectSummary: [SEQUENCE_WAITS_FOR_START, WINDOW_WITHOUT_MEETING_CONDITION],
     require: [/"Opt-out line on the first text"/u, REMINDER_EXCEPTION],
     slugs: ["crm/sequences"],
@@ -987,8 +991,8 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["ai-sdr/knowledge-base"],
   },
   {
-    note: 'The callout means only that support and the AI Consultant don\'t see each other\'s chats. Chats can be shared with the team: an Owner or Admin switches "Chat sharing" to "Shared with your team". Never write that chats aren\'t shared.',
-    reject: [CHATS_NOT_SHARED],
+    note: "The callout means only that support and the AI Consultant don't see each other's chats. Never write that chats aren't shared. Never write about sharing chats with the team or \"Chat sharing\": this page doesn't, and the setting shows only on workspaces with the Acquisity Agent (ENG-24525).",
+    reject: [CHATS_NOT_SHARED, CHAT_SHARING_SETTING],
     slugs: [
       "ai-consultant/faq/what-can-the-ai-consultant-do-vs-what-should-i-ask-support",
     ],

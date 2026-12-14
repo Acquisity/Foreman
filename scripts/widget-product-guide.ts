@@ -318,7 +318,9 @@ function stripMdx(source: string): {
   const front = source.match(FRONTMATTER);
   const field = (name: string) => frontmatterField(front?.[1] ?? "", name);
   const body = spellOutOptInGates(
-    source.slice(front?.[0].length ?? 0),
+    source
+      .slice(front?.[0].length ?? 0)
+      .replace(/<Accordion\s+title="([^"]*)"[^>]*>/gu, "\n#### $1\n"),
     GUIDE_SIDEBAR.optInFeatures
   )
     .replace(/^(import|export) .*$/gmu, "")
@@ -330,7 +332,6 @@ function stripMdx(source: string): {
       (_, title, href, summary) =>
         `- ${title} (${href})${summary ? `: ${summary}` : ""}`
     )
-    .replace(/<Accordion\s+title="([^"]*)"[^>]*>/gu, "\n#### $1\n")
     .replace(/<Tab\s+value="([^"]*)"[^>]*>/gu, "\n$1:\n")
     .replace(/<Callout(?:\s+[^>]*)?>/gu, "\nNote: ")
     .replace(/<\/?[A-Z][A-Za-z.]*[^>]*>/gu, "")

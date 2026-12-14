@@ -97,6 +97,17 @@ const CAMPAIGN_BRIEF_FACTS = [
   /"On phone calls"[^\n]*\b(?:ask|stress)\b/iu,
 ];
 
+/** The settings page's labels a regeneration dropped (ENG-24518). */
+const SETTINGS_LABELS = [
+  /Your guarantee/u,
+  /Other customers you can name/u,
+  /\bBlocked\b/u,
+  /\bOriginal\b/u,
+  /Keep edits and refresh version/u,
+  /Discard edits/u,
+  /Waiting for you/u,
+];
+
 /**
  * Corrections for the Help Centre facts the guide reviews from 29 Nov to
  * 4 Dec 2026 (ENG-23810's sub-issues) and later ones found dropped or garbled.
@@ -146,12 +157,16 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["workspace-settings/acquisity-brain"],
   },
   {
-    note: '"Agent mode" is also on "Settings" > "Agent permissions", on its "Cold Email Agent" tab; its "All agents" tab sets one preset for the Cold Email Agent and the Acquisity Agent together. Keep these as "What Acquisity cannot do" lines: "Email sending" shows only for workspaces that send through, or can connect, their own sending account; only custom thresholds and "What goes in your emails" need "Save changes"; "Sending schedule" keeps at least one day and needs the end time after the start; with "Agent mode", "Kind of campaign" keeps one kind on. A workspace on the newer agent sees "Agent mode" instead of "Agent automation" and "Approvals". "How your emails sign off" (job title, company and extra lines under the inbox\'s name) shows only when some inboxes are new rather than pre-warmed, and applies only to new campaigns: emails already written keep their sign-off. "Kind of campaign", and an agent-built campaign starting only once the AI SDR knows it, are only on the Agent mode version of the page: say "Agent mode" on every line about either.',
+    keepWords: 40,
+    note: '"Agent mode" is also on "Settings" > "Agent permissions", on its "Cold Email Agent" tab; its "All agents" tab sets one preset for the Cold Email Agent and the Acquisity Agent together. Keep these as "What Acquisity cannot do" lines: "Email sending" shows only for workspaces that send through, or can connect, their own sending account; only custom thresholds and "What goes in your emails" need "Save changes"; "Sending schedule" keeps at least one day and needs the end time after the start; with "Agent mode", "Kind of campaign" keeps one kind on. A workspace on the newer agent sees "Agent mode" instead of "Agent automation" and "Approvals". "How your emails sign off" (job title, company and extra lines under the inbox\'s name) shows only when some inboxes are new rather than pre-warmed, and applies only to new campaigns: emails already written keep their sign-off. "Kind of campaign", and an agent-built campaign starting only once the AI SDR knows it, are only on the Agent mode version of the page: say "Agent mode" on every line about either. Keep these labels by name: "Your guarantee", "Other customers you can name", "Blocked", "Original", "Keep edits and refresh version", "Discard edits" and "Waiting for you". "Ask first" is the recommended choice for each of the other three actions, "Add more leads", "Start new campaigns" and "Pause underperforming campaigns", not only the last: say "others Ask first". Custom thresholds save with "Save changes" or by pressing Enter in either box (ENG-24518).',
     rejectSummary: [AGENT_MODE_ONLY],
     require: [
       /\bCold Email Agent[*"' ]{0,4}tab\b/iu,
       /\bAll agents\b/iu,
       /How your emails sign off/u,
+      ...SETTINGS_LABELS,
+      /\bAsk first\b[^.;\n]*\b(?:other three|others|all three|the rest)\b|\b(?:other three|others|all three|the rest)\b[^.;\n]*\bAsk first\b/iu,
+      /\b(?:press(?:ing)?|hit(?:ting)?) Enter\b[^.;\n]*\b(?:save|apply)|\b(?:save|apply)\w*\b[^.;\n]*\b(?:press(?:ing)?|hit(?:ting)?) Enter\b|\bEnter\b[^.;\n]*\b(?:saves|applies)\b/iu,
     ],
     requireSummary: { cannot: [/\bEmail sending\b/iu] },
     slugs: ["cold-email-agent/settings"],
