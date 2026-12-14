@@ -16,8 +16,18 @@ const ALWAYS_ASKS = /always asks/u;
 const NOT_HEADED = /does not start/u;
 const WHITESPACE = /\s+/u;
 
+/**
+ * The Cold Email Agent cases Keep going never acts in, required since
+ * ENG-24397: the runs these fixtures copy predate it, so each section gets it.
+ */
+const NEVER_ACTS_WHILE =
+  "- It never acts while the Cold Email Agent asks before every change, isn't making changes yet or is switched off.";
 const section = (slug: string, ...lines: string[]) =>
-  [`### Title {slug: ${slug}}`, ...lines].join("\n");
+  [
+    `### Title {slug: ${slug}}`,
+    ...lines,
+    ...(slug === PERMISSIONS ? [NEVER_ACTS_WHILE] : []),
+  ].join("\n");
 const summary = (who: string[], cannot: string[]) =>
   ["## Who can do what", ...who, "## What Acquisity cannot do", ...cannot].join(
     "\n"
@@ -442,13 +452,13 @@ test("Agent Permissions is asked for room for main's facts and the correction's"
     slug: PERMISSIONS,
     text: Array.from({ length: 31 }, (_, i) => `**Label ${i}**`).join(" "),
   };
-  assert.equal(articleWords(page), 138);
-  assert.equal(articleWords(page, 54), 138);
-  assert.equal(articleWords(page, 80), 156);
+  assert.equal(articleWords(page), 158);
+  assert.equal(articleWords(page, 54), 158);
+  assert.equal(articleWords(page, 80), 176);
   assert.ok(articleWords(page) >= words, `${words} words`);
   const other = { ...page, slug: "crm/deals" };
   assert.equal(articleWords(other), 62);
-  assert.equal(batchWords([page, other]), 200);
+  assert.equal(batchWords([page, other]), 220);
   assert.equal(batchWords([{ slug: "crm/deals", text: "x" }]), 60);
 });
 

@@ -108,7 +108,10 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["ai-consultant/acquisity-agent/memories"],
   },
   {
-    note: 'A draft whose words and numbers aren\'t in its source isn\'t saved, except a "Tone of voice" draft, which may reword its source: only its numbers and any currency beside them must be there. A summary line about drafts and their source says that exception. A draft campaign made through the public API needs only who you sell to and what you sell, not your job title: say so next to the job-title rule. AI SDR replies never sign with your job title; the owner\'s title is used only to name them as the host of a call. Never call that an exception to signing. Only the three tabs, "Waiting for you", "Let your own AI fill this in", memories and drafts belong to the Acquisity Agent layout; "Proof and how you sound" and "How it books calls" are each turned on separately, so never put them under the Acquisity Agent layout. Most workspaces don\'t have that layout, and there Owners, Admins and Members all open the Brain and save changes, so start every role line about one of its parts (the tabs, "Your business", "Just you", "Waiting for you", "Let your own AI fill this in", the connected AI, the AI SDR\'s unanswered questions, mailbox drafts, the older-setup draft) with "Where turned on", and when you say everyone sees and edits the same Brain, say in the same line that with the Acquisity Agent layout only "Your business" is limited to Owners and Admins: never suggest Members lose the right to edit the Brain on workspaces with the Acquisity Agent, since Owners, Admins and Members all open it and save changes (ENG-24353). The older-setup draft runs only if the workspace finished the older cold email setup and its Brain is still empty. The AI SDR\'s unanswered questions also show in "Teach Acquisity about your business", not only when you ask the Acquisity Agent. What you paste from your own AI waits as suggestions, but what a connected AI saves goes into "Your business" right away. Only the AI SDR knowledge base parts copied in are knowledge, not rules; a memory written as a rule, such as "Never offer discounts", is a rule to the AI SDR, and a "Use when" line makes a memory a rule only when it tells an agent what to do.',
+    note: 'A draft whose words and numbers aren\'t in its source isn\'t saved, except a "Tone of voice" draft, which may reword its source: only its numbers and any currency beside them must be there. A summary line about drafts and their source says that exception. A draft campaign made through the public API needs only who you sell to and what you sell, not your job title: say so next to the job-title rule. AI SDR replies never sign with your job title; the owner\'s title is used only to name them as the host of a call. Never call that an exception to signing. Only the three tabs, "Waiting for you", "Let your own AI fill this in", memories and drafts belong to the Acquisity Agent layout; "Proof and how you sound" and "How it books calls" are each turned on separately, so never put them under the Acquisity Agent layout. Most workspaces don\'t have that layout, and there Owners, Admins and Members all open the Brain and save changes, so start every role line about one of its parts (the tabs, "Your business", "Just you", "Waiting for you", "Let your own AI fill this in", the connected AI, the AI SDR\'s unanswered questions, mailbox drafts, the older-setup draft) with "Where turned on", and when you say everyone sees and edits the same Brain, say in the same line that with the Acquisity Agent layout only "Your business" is limited to Owners and Admins: never suggest Members lose the right to edit the Brain on workspaces with the Acquisity Agent, since Owners, Admins and Members all open it and save changes (ENG-24353). The older-setup draft runs only if the workspace finished the older cold email setup and its Brain is still empty. The AI SDR\'s unanswered questions also show in "Teach Acquisity about your business", not only when you ask the Acquisity Agent. What you paste from your own AI waits as suggestions, but what a connected AI saves goes into "Your business" right away. The AI SDR knowledge base parts copied in are knowledge, not rules, even when one says "never"; a memory written as a rule, such as "Never offer discounts", is a rule to the AI SDR, and a "Use when" line makes a memory a rule only when it tells an agent what to do. Never write that only the copied parts are knowledge (ENG-24397).',
+    reject: [
+      /\bonly (?:these|the|copied|AI SDR)\b[^.;\n]*\bknowledge,? not rules\b/iu,
+    ],
     rejectSummary: [
       /^(?![^\n]*\bTone of voice\b)[^\n]*\bwords and numbers\b[^\n]*\b(?:isn['’]?t|is not|not|never) saved\b/iu,
       /\bdon['’]?t sign with\b[^\n]*\bexcept(?:ion)?\b/iu,
@@ -225,6 +228,7 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   },
   {
     note: 'Owners and admins both give reps numbers on the "Numbers" tab: "Assign member", "Reassign member" when the number already has a member, or "Hand over" when that member has left. Never say only admins do.',
+    path: 'Click your workspace name in the top-left corner, then "Settings", then "Phone & dialling" under "CRM", then the "Numbers" tab.',
     reject: [ADMINS_ONLY_ASSIGN],
     rejectSummary: [ADMINS_ONLY_ASSIGN],
     require: [/Reassign member/u, /Hand over/u],
@@ -305,8 +309,8 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["crm/high-volume-calling"],
   },
   {
-    keepWords: 30,
-    note: 'Within the support chat, only "I found a bug" sends a bug report; a bug typed into the chat gets an answer but no report. Say "in the support chat" on every line about it, in the section and the summary: workspaces with the Acquisity Agent can also send a bug report from the agent. Keep the step "if a chat is already open, tap the back arrow at the top left first". Keep the slow-page steps with their verbs: refresh, check your internet, close extra browser tabs, turn off browser extensions, try another browser. The support chat answers; to reach a person, ask for one, but never say you must. "Feedback" is in the account menu (click your name at the bottom of the sidebar), never "in the sidebar", and Clients don\'t see it. Only real limits are "What Acquisity cannot do" lines, never a step or what "Feedback" opens (ENG-22187).',
+    keepWords: 36,
+    note: 'Within the support chat, only "I found a bug" sends a bug report; a bug typed into the chat gets an answer but no report. Say "in the support chat" on every line about it, in the section and the summary: workspaces with the Acquisity Agent can also send a bug report from the agent. Keep the step "if a chat is already open, tap the back arrow at the top left first". Keep the slow-page steps with their verbs: refresh, check your internet, close extra browser tabs, turn off browser extensions, try another browser. The support chat answers; to reach a person, ask for one, but never say you must. "Feedback" is in the account menu (click your name at the bottom of the sidebar), never "in the sidebar", and Clients don\'t see it. Only real limits are "What Acquisity cannot do" lines, never a step or what "Feedback" opens (ENG-22187). Keep the hard refresh shortcut on the broken screen line: Cmd+Shift+R on Mac, Ctrl+Shift+R on Windows (ENG-24397).',
     reject: [SUPPORT_SIDEBAR_FEEDBACK, SO_ASK_FOR_PERSON],
     rejectSummary: [BUG_REPORT_UNSCOPED],
     require: [
@@ -314,6 +318,8 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
       /\bback arrow\b/iu,
       /\bclose\b[^.;,\n]{0,20}\btabs\b/iu,
       /\b(?:turn off|disable)\b[^.;,\n]{0,25}\bextensions\b/iu,
+      /Cmd\+Shift\+R/u,
+      /Ctrl\+Shift\+R/u,
     ],
     slugs: ["support"],
   },
@@ -321,5 +327,44 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     note: 'Clients don\'t get the support chat at all: neither the bubble nor "Feedback" shows for them. Never say Clients "may not" see it. When neither shows for anyone else, the support chat isn\'t on for their workspace or role, so they ask their workspace owner or admin (ENG-22187).',
     reject: [/\bClients?\b[^.;\n]*\bmay not see\b/iu],
     slugs: ["support/faq/i-cant-see-the-support-chat-widget"],
+  },
+  {
+    note: 'Answer the question on the first line: pausing a campaign stops its sending but doesn\'t stop or change your billing, and only cancelling stops charges. Never write "stops billing for nothing" (ENG-24397).',
+    reject: [/\bstops? billing for nothing\b/iu],
+    require: [
+      /^### [^\n]*\n(?:Get here:[^\n]*\n)?(?=[^\n]*\bcampaign\b)[^\n]*\b(?:doesn['’]?t|does not|won['’]?t|never)\b[^\n]*\b(?:bill|billing|charges?)\b/iu,
+    ],
+    slugs: [
+      "cold-email-agent/faq/campaigns/pausing-a-campaign-vs-pausing-my-subscription",
+    ],
+  },
+  {
+    keepWords: 40,
+    note: 'Keep every step of "To fix this", including "Confirm the correct Google or Outlook account is connected". Say what makes the AI SDR pick paused threads back up on its own: the person taking the calls connects a calendar or adds a meeting link, for threads paused for that reason in the last 30 days, with nobody answering since and the lead replying in the last 7 days; "Resume AI SDR" returns any other waiting thread (ENG-24397).',
+    require: [
+      /\bGoogle or Outlook\b/iu,
+      /\bconnect\w*\b[^.;\n]*\bcalendar\b[^.;\n]*\bmeeting link\b/iu,
+    ],
+    slugs: [
+      "ai-sdr/faq/scheduling-calendar/why-is-the-ai-sdr-booking-meetings-on-the-wrong-calendaremail",
+    ],
+  },
+  {
+    note: 'Your plan in another workspace doesn\'t cover a workspace you create yourself with "New workspace": that one picks its own plan on "Pick your plan". The workspaces your plan includes are set up by our team, so a customer asks for a person in the support chat to add them. Say "a workspace you create yourself" on every line about a workspace having its own plan (ENG-24397).',
+    reject: [
+      /^(?![^\n]*\bcreat)[^\n]*\b(?:each|every) workspace (?:has|gets|needs) its own plan\b/imu,
+    ],
+    slugs: [
+      "workspace-switcher/faq/why-am-i-being-asked-to-pay-for-workspaces-included-in-my-plan",
+    ],
+  },
+  {
+    note: "Nothing reads the Offer Creator results: not the Cold Email Agent, the AI SDR or Growth Plan Creator. Only the Cold Email Agent and the AI SDR read your offer from the Acquisity Brain: never write that Growth Plan Creator reads it (ENG-24397).",
+    reject: [
+      /\bGrowth Plan Creator\b[^.\n]*;\s*(?:they|all|each|these|both)\b[^.;\n]*\bBrain\b|\bGrowth Plan Creator\b[^.;\n]*?(?<!\b(?:not|never)\s|n['’]t\s)\bread\w*\b[^.;\n]*\bBrain\b/iu,
+    ],
+    slugs: [
+      "offer-creator/faq/how-does-my-offer-connect-to-email-campaigns-and-the-ai",
+    ],
   },
 ];
