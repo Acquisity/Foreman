@@ -83,6 +83,41 @@ describe("laneFindings", () => {
     ]);
   });
 
+  it("lists what the app offers when no name is close", () => {
+    const findings = laneFindings(ROOT, root, {
+      ...HEALTHY_ROOT,
+      "foreman-stripe-api": { tools: ["x.alpha", "y.beta"] },
+    });
+    assert.deepEqual(lines(findings), [
+      "- `foreman` lane, binding `stripe.customers.get`: calls `foreman-stripe-api.customers.readCustomer`, which `foreman-stripe-api` no longer has. No similar name; it offers `x.alpha`, `y.beta` (of 2 tools).",
+    ]);
+  });
+
+  it("says a missing or unbound tool fails, and only infers it for a refused listing", () => {
+    const description = (findings: Finding[]) =>
+      ticketDescription(findings, NOW)
+        .split("\n")
+        .find((line) => line.startsWith("**Who it hits"));
+    assert.ok(
+      description([{ kind: "unbound", operation: "x" }])?.includes(
+        "A call to a missing or unbound tool fails every time"
+      )
+    );
+    const refused = description([
+      {
+        app: "a",
+        code: "account_reconnect",
+        kind: "app",
+        lane: ROOT,
+        paths: [],
+      },
+    ]);
+    assert.ok(
+      refused?.includes("inferred from the listing, not from a failed call")
+    );
+    assert.ok(!refused?.includes("fails every time"));
+  });
+
   it("asks for a reconnect naming the tools Foreman calls there, as sentry-foreman needed", () => {
     const findings = laneFindings(ROOT, root, {
       ...HEALTHY_ROOT,
@@ -195,7 +230,7 @@ describe("checkLanes", () => {
     });
     assert.deepEqual(new Set(read), new Set([ROOT, SUPPORT]));
     assert.deepEqual(findings, [
-      { code: "operation_bindings_missing", kind: "lane", lane: ROOT },
+      { code: "operation_bindings_missing", kind: "bindings" },
       { code: "OAuthReconnectRequired", kind: "lane", lane: SUPPORT },
     ]);
   });
@@ -225,6 +260,7 @@ describe("reportFindings", () => {
       team: string;
       title: string;
       type: string;
+      labels: string[];
     }[] = [];
     const calls: { name: string; variables: Record<string, unknown> }[] = [];
     const request = (<T>(
@@ -247,7 +283,11 @@ describe("reportFindings", () => {
         return Promise.resolve({
           issueLabels: { nodes: LABELS },
           issues: {
-            nodes: open.map(({ id, identifier }) => ({ id, identifier })),
+            nodes: open.map(({ id, identifier, labels }) => ({
+              id,
+              identifier,
+              labels: { nodes: labels.map((label) => ({ id: label })) },
+            })),
           },
           teams: { nodes: [{ id: `team-${variables.team}` }] },
           users: { nodes: [{ id: "aaron" }] },
@@ -265,6 +305,7 @@ describe("reportFindings", () => {
           description: String(input.description),
           id: `id-${issues.length + 1}`,
           identifier: `ENG-${issues.length + 1}`,
+          labels: input.labelIds.filter((id) => id !== options.dropLabel),
           team: String(input.teamId).replace("team-", ""),
           title: String(input.title),
           type: "unstarted",
@@ -275,11 +316,7 @@ describe("reportFindings", () => {
             issue: {
               ...issue,
               assignee: { id: input.assigneeId },
-              labels: {
-                nodes: input.labelIds
-                  .filter((id) => id !== options.dropLabel)
-                  .map((id) => ({ id })),
-              },
+              labels: { nodes: issue.labels.map((id) => ({ id })) },
               priority: input.priority,
               project: input.projectId ? { id: input.projectId } : null,
               state: { id: input.stateId },
@@ -289,8 +326,13 @@ describe("reportFindings", () => {
       }
       if (name === "ExecutorToolCheckUpdate") {
         const issue = issues.find(({ id }) => id === variables.id);
+        const input = variables.input as {
+          addedLabelIds?: string[];
+          description: string;
+        };
         if (issue) {
-          issue.description = String(variables.description);
+          issue.description = input.description;
+          issue.labels.push(...(input.addedLabelIds ?? []));
         }
         return Promise.resolve({
           issueUpdate: { success: Boolean(issue) },
@@ -367,6 +409,12 @@ describe("reportFindings", () => {
       id: "id-1",
       input: { addedLabelIds: ["label-fixy"] },
     });
+    assert.deepEqual(linear.issues[0]?.labels, ["label-bug"]);
+    assert.deepEqual(
+      await reportFindings([finding], signal, { request: linear.request }),
+      { filed: false, identifier: "ENG-1" }
+    );
+    assert.deepEqual(linear.issues[0]?.labels, ["label-bug", "label-fixy"]);
   });
 
   it("throws when Linear doesn't confirm the create", async () => {

@@ -73,12 +73,29 @@ export const appToolNames = async (
   return names;
 };
 
+const userAccountsSchema = z.array(
+  z.object({ signIn: z.object({ state: z.string().regex(ERROR_CODE) }) })
+);
+
+/** The first sign-in state other than `saved` among the bot's own accounts on an app, as `account_<state>`. */
+const lapsedAccount = async (
+  read: (path: string) => Promise<unknown>,
+  appId: string
+): Promise<string | undefined> => {
+  const accounts = userAccountsSchema.parse(
+    await read(`/apps/${encodeURIComponent(appId)}/accounts/user`)
+  );
+  const lapsed = accounts.find(({ signIn }) => signIn.state !== "saved");
+  return lapsed && `account_${lapsed.signIn.state}`;
+};
+
 export type AppTools = Record<string, { tools: string[] } | { error: string }>;
 
 /**
- * Each app the token's owner reaches, with its tool names or the code its
- * tools refused with. Executor's own app is visible to every member and is
- * never called, so it is left out.
+ * Each app the token's owner reaches, with its tool names, or the code its
+ * tools refused with, or `account_<state>` when one of the owner's own
+ * accounts on it isn't signed in. Executor's own app is visible to every
+ * member and is never called, so it is left out.
  */
 export const inventoryTools = async (
   token: string,
@@ -92,7 +109,9 @@ export const inventoryTools = async (
       .filter(({ slug }) => slug !== "executor")
       .map(async ({ id, slug }) => {
         try {
-          return [slug, { tools: await appToolNames(read, id) }] as const;
+          const tools = await appToolNames(read, id);
+          const lapsed = await lapsedAccount(read, id);
+          return [slug, lapsed ? { error: lapsed } : { tools }] as const;
         } catch (error) {
           if (!(error instanceof ExecutorError)) {
             throw error;

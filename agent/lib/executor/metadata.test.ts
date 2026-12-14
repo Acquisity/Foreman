@@ -1,14 +1,21 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
+import { executorOrigin } from "./endpoint.js";
 import { inventoryTools } from "./metadata.js";
 
 // Shapes as Executor answered the lane bots on the QA preview, 14 Dec 2026.
 const RESPONSES: Record<string, { status: number; body: unknown }> = {
+  "/apps/app_lapsed/accounts/user": {
+    body: [{ signIn: { state: "reconnect" } }],
+    status: 200,
+  },
+  "/apps/app_lapsed/tools": { body: { items: [{ name: "a" }] }, status: 200 },
   "/apps/app_loop/tools": { body: { items: [], next: "same" }, status: 200 },
   "/apps/app_loop/tools?cursor=same": {
     body: { items: [], next: "same" },
     status: 200,
   },
+  "/apps/app_ps/accounts/user": { body: [], status: 200 },
   "/apps/app_ps/tools": {
     body: { items: [{ name: "execute_read_query" }], next: "p2" },
     status: 200,
@@ -31,6 +38,7 @@ const RESPONSES: Record<string, { status: number; body: unknown }> = {
         { id: "app_ps", slug: "planetscale-org" },
         { id: "app_sentry", slug: "sentry-foreman" },
         { id: "app_loop", slug: "looping" },
+        { id: "app_lapsed", slug: "lapsed" },
       ],
     },
     status: 200,
@@ -41,7 +49,7 @@ it("lists every app the bot reaches but Executor's own, pages tools, and keeps a
   const asked: string[] = [];
   t.mock.method(globalThis, "fetch", (input: string, init: RequestInit) => {
     const path = String(input).replace(
-      "https://executor.acquisity.ai/api/organizations/org",
+      `${executorOrigin()}/api/organizations/org`,
       ""
     );
     asked.push(path);
@@ -59,6 +67,7 @@ it("lists every app the bot reaches but Executor's own, pages tools, and keeps a
   assert.deepEqual(
     await inventoryTools("bot-token", new AbortController().signal, "org"),
     {
+      lapsed: { error: "account_reconnect" },
       looping: { error: "repeated_cursor" },
       "planetscale-org": { tools: ["execute_read_query", "get_database"] },
       "sentry-foreman": { error: "OAuthReconnectRequired" },

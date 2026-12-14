@@ -39,6 +39,7 @@ export const TICKET_TITLE =
 const FOREMAN_PROJECT_ID = "81ad1d9c-7568-4479-9f9f-ee5fba106efc";
 const HIGH = 2;
 const SIMILAR_NAMES = 3;
+const OFFERED_NAMES = 10;
 
 /** A fixed path Foreman calls, and what calls it, for the ticket's line. */
 export interface Expected {
@@ -48,6 +49,7 @@ export interface Expected {
 
 export type Finding =
   | { kind: "lane"; lane: ExecutorToolkit; code: string }
+  | { kind: "bindings"; code: string }
   | { kind: "unbound"; operation: string }
   | {
       kind: "app";
@@ -63,6 +65,7 @@ export type Finding =
       tool: string;
       source: string;
       similar: string[];
+      offered: string[];
       installed: number;
     };
 
@@ -162,6 +165,7 @@ export const laneFindings = (
           installed: listed.tools.length,
           kind: "tool",
           lane,
+          offered: listed.tools.slice(0, OFFERED_NAMES),
           similar: similarNames(tool, listed.tools),
           source,
           tool,
@@ -174,13 +178,18 @@ export const laneFindings = (
 
 const code = (text: string) => `\`${text}\``;
 
+const RECONNECT =
+  "its account's sign-in has lapsed and needs reconnecting in Executor (same account, same method)";
 const APP_PROBLEMS: Record<string, string> = {
+  account_reconnect: RECONNECT,
   app_missing: "the lane's bot can't reach this app any more",
-  OAuthReconnectRequired:
-    "its account's sign-in has lapsed and needs reconnecting in Executor (same account, same method)",
+  OAuthReconnectRequired: RECONNECT,
 };
 
 const findingLine = (finding: Finding): string => {
+  if (finding.kind === "bindings") {
+    return `- \`EXECUTOR_OPERATION_BINDINGS\` couldn't be read (${code(finding.code)}), so no helper binding was checked and every helper call fails.`;
+  }
   if (finding.kind === "unbound") {
     return `- ${code(finding.operation)} has no deployed binding in \`EXECUTOR_OPERATION_BINDINGS\`, though Foreman's code calls it.`;
   }
@@ -199,14 +208,18 @@ const findingLine = (finding: Finding): string => {
   }
   const now = finding.similar.length
     ? `Closest names it offers now: ${finding.similar.map(code).join(", ")}`
-    : "No similar name";
+    : `No similar name; it offers ${finding.offered.map(code).join(", ")}`;
   return `- ${lane}, ${finding.source}: calls ${code(`${finding.app}.${finding.tool}`)}, which ${code(finding.app)} no longer has. ${now} (of ${finding.installed} tools).`;
 };
 
 const impact = (findings: Finding[]) =>
   [
-    findings.some(({ kind }) => kind !== "lane") &&
-      "Every Foreman call to a tool or app listed above fails, and the answer that needed it goes out without that data, in AIA triage, partner Slack channels or the support widget. PlanetScale's rename on 7 Dec 2026 went unnoticed for 7 days this way (ENG-24457).",
+    findings.some(({ kind }) =>
+      ["tool", "unbound", "bindings"].includes(kind)
+    ) &&
+      "A call to a missing or unbound tool fails every time, and the Foreman answer that needed it goes out without that data, in AIA triage, partner Slack channels or the support widget. PlanetScale's rename on 7 Dec 2026 went unnoticed for 7 days this way (ENG-24457).",
+    findings.some(({ kind }) => kind === "app") &&
+      "An app whose tools won't list, or whose account needs reconnecting, is likely to refuse Foreman's calls the same way; that's inferred from the listing, not from a failed call.",
     findings.some(({ kind }) => kind === "lane") &&
       "A lane that couldn't be read wasn't checked, so whether its calls fail is unknown.",
   ]
@@ -248,8 +261,7 @@ export const checkLanes = async (
   } catch (error) {
     findings.push({
       code: error instanceof ExecutorError ? error.code : "bindings_unreadable",
-      kind: "lane",
-      lane: FOREMAN_TOOLKIT_SLUG,
+      kind: "bindings",
     });
   }
   const expected = expectedPaths(bindings);
@@ -287,7 +299,7 @@ const PRODUCTION_TARGET: TicketTarget = {
 };
 
 const FIND = `query ExecutorToolCheckFind($team: String!, $title: String!, $labels: [String!]!, $owner: String!) {
-  issues(first: 1, filter: { team: { key: { eq: $team } }, title: { eqIgnoreCase: $title }, state: { type: { nin: ["completed", "canceled", "duplicate"] } } }) { nodes { id identifier } }
+  issues(first: 1, filter: { team: { key: { eq: $team } }, title: { eqIgnoreCase: $title }, state: { type: { nin: ["completed", "canceled", "duplicate"] } } }) { nodes { id identifier labels { nodes { id } } } }
   teams(filter: { key: { eq: $team } }) { nodes { id } }
   issueLabels(first: 20, filter: { name: { in: $labels }, or: [{ team: { key: { eq: $team } } }, { team: { null: true } }] }) { nodes { id name } }
   users(filter: { name: { eq: $owner } }) { nodes { id } }
@@ -295,13 +307,19 @@ const FIND = `query ExecutorToolCheckFind($team: String!, $title: String!, $labe
 }`;
 interface Found {
   issueLabels: { nodes: { id: string; name: string }[] };
-  issues: { nodes: { id: string; identifier: string }[] };
+  issues: {
+    nodes: {
+      id: string;
+      identifier: string;
+      labels: { nodes: { id: string }[] };
+    }[];
+  };
   teams: { nodes: { id: string }[] };
   users: { nodes: { id: string }[] };
   workflowStates: { nodes: { id: string }[] };
 }
-const UPDATE = `mutation ExecutorToolCheckUpdate($id: String!, $description: String!) {
-  issueUpdate(id: $id, input: { description: $description }) { success }
+const UPDATE = `mutation ExecutorToolCheckUpdate($id: String!, $input: IssueUpdateInput!) {
+  issueUpdate(id: $id, input: $input) { success }
 }`;
 const CREATE = `mutation ExecutorToolCheckCreate($input: IssueCreateInput!) {
   issueCreate(input: $input) { issue { id identifier ${SAVED_FIELDS} } }
@@ -338,12 +356,26 @@ export const reportFindings = async (
     },
     signal
   );
+  const labelIds = target.labels.flatMap(
+    (name) =>
+      found.issueLabels.nodes.find((label) => label.name === name)?.id ?? []
+  );
   const [open] = found.issues.nodes;
   if (open) {
+    // A create whose label repair failed left the ticket without fixy, so a
+    // reuse adds any missing label back, as generated-pr-ticket.ts does.
+    const has = new Set(open.labels.nodes.map(({ id }) => id));
+    const addedLabelIds = labelIds.filter((id) => !has.has(id));
     const updated = await request<{ issueUpdate: { success: boolean } }>(
       "ExecutorToolCheckUpdate",
       UPDATE,
-      { description, id: open.id },
+      {
+        id: open.id,
+        input: {
+          description,
+          ...(addedLabelIds.length ? { addedLabelIds } : {}),
+        },
+      },
       signal
     );
     if (!updated.issueUpdate.success) {
@@ -353,10 +385,6 @@ export const reportFindings = async (
     }
     return { filed: false, identifier: open.identifier };
   }
-  const labelIds = target.labels.flatMap(
-    (name) =>
-      found.issueLabels.nodes.find((label) => label.name === name)?.id ?? []
-  );
   const teamId = found.teams.nodes[0]?.id;
   const assigneeId = found.users.nodes[0]?.id;
   const stateId = found.workflowStates.nodes[0]?.id;
