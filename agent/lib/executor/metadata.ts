@@ -89,6 +89,16 @@ const lapsedAccount = async (
 };
 
 /** An app's tool names and, when one of the bot's own accounts on it isn't signed in, that state; or the code its tools refused with. */
+/** Executor's tag, or the error's name (`TimeoutError`, `ZodError`), never its message. */
+const failureCode = (error: unknown) => {
+  if (error instanceof ExecutorError) {
+    return error.code;
+  }
+  return error instanceof Error && ERROR_CODE.test(error.name)
+    ? error.name
+    : "read_failed";
+};
+
 export type AppTools = Record<
   string,
   { tools: string[]; account?: string } | { error: string }
@@ -119,10 +129,8 @@ export const inventoryTools = async (
             lapsed ? { account: lapsed, tools } : { tools },
           ] as const;
         } catch (error) {
-          if (!(error instanceof ExecutorError)) {
-            throw error;
-          }
-          return [slug, { error: error.code }] as const;
+          // One slow or malformed app is that app's finding, never the lane's.
+          return [slug, { error: failureCode(error) }] as const;
         }
       })
   );

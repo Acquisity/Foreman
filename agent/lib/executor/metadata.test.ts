@@ -15,6 +15,7 @@ const RESPONSES: Record<string, { status: number; body: unknown }> = {
     body: { items: [], next: "same" },
     status: 200,
   },
+  "/apps/app_odd/tools": { body: { items: "not a list" }, status: 200 },
   "/apps/app_ps/accounts/user": { body: [], status: 200 },
   "/apps/app_ps/tools": {
     body: { items: [{ name: "execute_read_query" }], next: "p2" },
@@ -39,6 +40,7 @@ const RESPONSES: Record<string, { status: number; body: unknown }> = {
         { id: "app_sentry", slug: "sentry-foreman" },
         { id: "app_loop", slug: "looping" },
         { id: "app_lapsed", slug: "lapsed" },
+        { id: "app_odd", slug: "odd" },
       ],
     },
     status: 200,
@@ -69,6 +71,7 @@ it("lists every app the bot reaches but Executor's own, pages tools, and keeps a
     {
       lapsed: { account: "account_reconnect", tools: ["a"] },
       looping: { error: "repeated_cursor" },
+      odd: { error: "ZodError" },
       "planetscale-org": { tools: ["execute_read_query", "get_database"] },
       "sentry-foreman": { error: "OAuthReconnectRequired" },
     }
