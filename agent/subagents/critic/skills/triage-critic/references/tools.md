@@ -43,7 +43,7 @@ Every source a triage investigation can cite, and how the critic reaches it. Aut
 - Sentry: `get_issue_details` returns the stacktrace for one issue id; the natural-language search tools can be unavailable while the rest works.
 - Axiom: `queryDataset` takes APL (`Dataset | where ... | summarize ...`); call `listDatasets` and `getDatasetFields` first for real names. Metrics go through `queryMetrics`, not APL.
 - PostHog: discover individual operations such as `persons-list`, `query-trends`, and `execute-sql`, then inspect the selected schema. Resolve a person before reading recordings.
-- Resend: discover snake_case operations such as `list_emails`, `get_email`, and `list_logs`.
+- Resend: discover kebab-case operations such as `list-emails`, `get-email`, and `list-logs`.
 - Jam: only useful when the ticket carries a Jam link; `getConsoleLogs` and `getNetworkRequests` beat the video.
 - Vercel: query around the time the claim names; discover `getDeployments` for a deployment just before the reported window.
 - Neon: only when the code path actually uses a Neon database. Never customer data, never memory.
