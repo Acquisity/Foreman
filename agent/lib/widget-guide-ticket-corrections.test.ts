@@ -61,9 +61,10 @@ test("the Start calling a list section keeps switching tabs, saving first and th
     '- Open a saved view in "People" or "Deals". Save any changes first.',
     '- Click "Power dialler". On the start screen, check the Caller ID and the ring time, then click "Start calling".',
     '- In another browser tab the next call waits, unless you turn on "Keep calling when I switch tabs" (your own setting, off to begin with).',
-    '- Who gets skipped: "Already a customer", "Called recently", people you can\'t call right now.'
+    '- Who gets skipped: "Already a customer", "Called recently", people you can\'t call right now.',
+    '- Owners and admins pick a team in the "Team" menu, or "Whole workspace".'
   );
-  assert.equal(sectionProblems(LIST, wrong).length, 7);
+  assert.equal(sectionProblems(LIST, wrong).length, 8);
   assert.deepEqual(sectionProblems(LIST, right), []);
 });
 
@@ -309,7 +310,8 @@ test("the calling sections keep the can't-call-now skip, every Confirmation sett
   const list = section(
     LIST,
     '- Save any changes first. Check the Caller ID and ring time. In another tab the next call waits unless "Keep calling when I switch tabs" is on.',
-    '- Who gets skipped: "Already a customer", "Called recently".'
+    '- Who gets skipped: "Already a customer", "Called recently".',
+    '- Owners and admins pick a team in the "Team" menu, or "Whole workspace".'
   );
   assert.equal(sectionProblems(LIST, list).length, 1);
   assert.deepEqual(

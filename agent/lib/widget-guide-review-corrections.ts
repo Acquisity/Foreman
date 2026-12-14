@@ -280,8 +280,11 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: ["workspace-settings/messaging"],
   },
   {
-    keepWords: 60,
-    note: 'Put the skip reasons under the article\'s "Who gets skipped" heading, by name. Keep that people you can\'t call right now are skipped. Keep: "Save any changes first" to the saved view before "Power dialler"; on the start screen, check the Caller ID and the ring time before "Start calling". In another browser tab the next call waits until you come back, unless you turn on "Keep calling when I switch tabs", your own setting, off to begin with; typing, an open pop-up or an open text still hold it (ENG-22_370).',
+    keepWords: 70,
+    note: 'Put the skip reasons under the article\'s "Who gets skipped" heading, by name. Keep that people you can\'t call right now are skipped. Keep: "Save any changes first" to the saved view before "Power dialler"; on the start screen, check the Caller ID and the ring time before "Start calling". In another browser tab the next call waits until you come back, unless you turn on "Keep calling when I switch tabs", your own setting, off to begin with; typing, an open pop-up or an open text still hold it (ENG-22_370). For owners and admins, name the controls as the app shows them: "Settings" > "Calling", the "Team" menu at the top of that page, and its "Whole workspace" choice. The article\'s bold "Which outcomes a calling list shows" and "Which team you are editing" start its list items and are not labels in the app, so never quote them (ENG-24534).',
+    reject: [
+      /"Which (?:outcomes a calling list shows|team you are editing)"/iu,
+    ],
     require: [
       /Who gets skipped/iu,
       /\bsave (?:any |your )?changes first\b/iu,
@@ -290,6 +293,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
       /Keep calling when I switch tabs/u,
       CANT_CALL_NOW_SKIPPED,
       /\btab\b[^\n]*\bwaits?\b|\bwaits?\b[^\n]*\btab\b/iu,
+      /"Whole workspace"/u,
     ],
     slugs: ["crm/calling-a-list"],
   },
