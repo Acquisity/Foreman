@@ -182,6 +182,32 @@ const ALWAYS_ASKS = new RegExp(
     ).join(""),
   "imu"
 );
+/**
+ * The Acquisity Agent's setting said to be shared with your team in one
+ * clause: only the Cold Email Agent's is (ENG-24404). A clause that turns to
+ * another subject with "while", "but" or ", and" first is kept.
+ */
+const ACQUISITY_AGENT_SHARED =
+  /\bAcquisity Agent\b(?:(?!\b(?:while|but|whereas|unlike)\b|,\s*and\b)[^.;\n])*(?<!\b(?:not|never)\s|n['’]t\s)\bshared\b/iu;
+const OWN = String.raw`\b(?:yours alone|your own|personal|(?:each|every) (?:person|member|user)['’]s own|their own|only you)\b`;
+/** The Acquisity Agent's setting said to be each person's own, in either order (ENG-24404). */
+const ACQUISITY_AGENT_OWN = new RegExp(
+  String.raw`\bAcquisity Agent\b[^.;\n]*${OWN}|${OWN}[^.;\n]*\bAcquisity Agent\b`,
+  "iu"
+);
+const OWNERS_AND_ADMINS = String.raw`\b(?:Owners?(?:,| and| or| &|\/)\s*Admins?|Admins?(?:,| and| or| &|\/)\s*Owners?)\b`;
+/** The Cold Email Agent's setting said to be shared with your team (ENG-24404). */
+const COLD_EMAIL_AGENT_SHARED =
+  /\bCold Email Agent\b[^.;\n]*\bshared\b|\bshared\b[^.;\n]*\bCold Email Agent\b/iu;
+const ONLY_OWNERS_AND_ADMINS = String.raw`(?:\bonly\s+(?:by\s+)?${OWNERS_AND_ADMINS}|${OWNERS_AND_ADMINS}\s+only\b)`;
+const NO_OTHER_ROLE = String.raw`(?:(?!\b(?:Members?|Clients?|everyone|anyone)\b)[^.;\n])*`;
+/** A change to the setting itself, not to a quoted switch such as "Keep going if I'm busy". */
+const CHANGES = String.raw`\b(?:chang|edit)\w*\b(?!\s+")`;
+/** Only Owners and Admins said to change the Cold Email Agent's setting, in one clause (ENG-24404). */
+const COLD_EMAIL_AGENT_CHANGED_BY_OWNERS = new RegExp(
+  String.raw`^(?=[^\n]*\bCold Email Agent\b)[^\n]*(?:${ONLY_OWNERS_AND_ADMINS}${NO_OTHER_ROLE}${CHANGES}|${CHANGES}${NO_OTHER_ROLE}${ONLY_OWNERS_AND_ADMINS})`,
+  "imu"
+);
 /** The "Acquisity Agent" tab said to be seen by you alone: its setting is (ENG-22702). */
 const ACQUISITY_TAB_ONLY_YOU =
   /"Acquisity Agent" tab\b(?![^.;\n]*\b(?:settings?|rows?|presets?)\b)[^.;\n]*\b(?:only you|for you only|you only|visible to you|seen only by you)\b/iu;
@@ -842,7 +868,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   },
   {
     keepWords: 96,
-    note: `No preset skips everything: on every setting, "Ask me first", "Co-pilot" and "Autopilot" alike, the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a question a lead asked the AI SDR, and a new webhook waits for "Create webhook". Never write that Autopilot never asks. Keep that list, in the section and as a "What Acquisity cannot do" line. "Keep going if I'm busy" (Owners and Admins change it): the Acquisity Agent goes ahead after a day only when a background job asked to pause a campaign, switch off one email in a campaign, or lower a campaign's daily sending limits, all three in one sentence, and every other ask still waits, such as raising limits set by hand; never say pausing is the only one, and never say only hand-set limits are lowered: any lowering goes ahead; the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait; it never acts on an ask older than 7 days, when you're set to "Ask every time", while the Cold Email Agent asks before every change, isn't making changes yet or is switched off, or when the campaign's agent settings say "Never" for that change: list every one of these on the line saying when it never acts (ENG-24397). Say these exceptions on any line about "Keep going if I'm busy" going ahead. Also keep what each Acquisity Agent preset does ("Ask me first" asks before any change; "Co-pilot" asks before spending credits or deleting for good; "Autopilot" does everything else straight away), the page's tabs, one for each agent the workspace has ("All agents"; "Acquisity Agent", whose setting is yours alone, as its "Only you" row on "All agents" says, though everyone who opens the page sees the tab; "Cold Email Agent", only Owners and Admins see it; "AI SDR"), and that Client users don't see "Agent permissions". ${SUMMARY_HEADING_NOTE}`,
+    note: `No preset skips everything: on every setting, "Ask me first", "Co-pilot" and "Autopilot" alike, the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a question a lead asked the AI SDR, and a new webhook waits for "Create webhook". Never write that Autopilot never asks. Keep that list, in the section and as a "What Acquisity cannot do" line. "Keep going if I'm busy" (Owners and Admins change it): the Acquisity Agent goes ahead after a day only when a background job asked to pause a campaign, switch off one email in a campaign, or lower a campaign's daily sending limits, all three in one sentence, and every other ask still waits, such as raising limits set by hand; never say pausing is the only one, and never say only hand-set limits are lowered: any lowering goes ahead; the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait; it never acts on an ask older than 7 days, when you're set to "Ask every time", while the Cold Email Agent asks before every change, isn't making changes yet or is switched off, or when the campaign's agent settings say "Never" for that change: list every one of these on the line saying when it never acts (ENG-24397). Say these exceptions on any line about "Keep going if I'm busy" going ahead. Also keep what each Acquisity Agent preset does ("Ask me first" asks before any change; "Co-pilot" asks before spending credits or deleting for good; "Autopilot" does everything else straight away), the page's tabs, one for each agent the workspace has ("All agents"; "Acquisity Agent", whose setting is yours alone, as its "Only you" row on "All agents" says, though everyone who opens the page sees the tab; "Cold Email Agent", only Owners and Admins see it; "AI SDR"), and that Client users don't see "Agent permissions". "Agent is on" is the Cold Email Agent's switch; the Acquisity Agent has none. In "Who can do what", say the Acquisity Agent preset is each person's own, and the Cold Email Agent setting is one setting shared with your team that only Owners and Admins change; never say the Acquisity Agent's setting is shared (ENG-24404). ${SUMMARY_HEADING_NOTE}`,
     reject: [
       SUMMARY_HEADING_IN_SECTION,
       AUTOPILOT_NEVER_ASKS,
@@ -850,7 +876,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
       ONLY_BACKGROUND_PAUSE,
       LOWER_HAND_SET,
     ],
-    rejectSummary: [ACQUISITY_TAB_ONLY_YOU],
+    rejectSummary: [ACQUISITY_TAB_ONLY_YOU, ACQUISITY_AGENT_SHARED],
     require: [
       ALWAYS_ASKS,
       /"Create webhook"/u,
@@ -872,6 +898,9 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
         /Ask every time/u,
       ],
       who: [
+        ACQUISITY_AGENT_OWN,
+        COLD_EMAIL_AGENT_SHARED,
+        COLD_EMAIL_AGENT_CHANGED_BY_OWNERS,
         /"Cold Email Agent"[^\n]*\bOwners?(?:,| and| or| &|\/)\s*Admins?\b/u,
         /\b(?:hidden from|not (?:for|shown to)) Clients?\b|\bClients?\b[^.;\n]*\b(?:don['’]?t|do not|can['’]?t|cannot|never)\s+(?:see|open|access|view)\b/iu,
       ],

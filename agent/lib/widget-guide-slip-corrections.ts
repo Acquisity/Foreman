@@ -13,6 +13,14 @@ const ADMINS_ONLY_ASSIGN =
   /(?<!\bowners? (?:and|or|&) )(?<!\bowners?\/)\bAdmins:?\s+(?:assign|give|hand|"Numbers")/iu;
 
 const OWNERS_ADMINS = String.raw`\b(?:owners?|admins?)(?:\s*(?:and|or|&|\/)\s*(?:owners?|admins?))?`;
+/** Owners and Admins said to set "Backup call host" once it is on, not to switch it on (ENG-24404). */
+const BACKUP_HOST_SET_WHEN_ON = new RegExp(
+  String.raw`\b(?:with|when|if|once|while) "?Backup call host"? (?:is |turned |switched )?on\b[^.;\n]*${OWNERS_ADMINS}\s+(?:can\s+)?(?:set|change|pick|choose|manage|configure)s?\b`,
+  "iu"
+);
+/** Owners and Admins switch "Backup call host" on in "Settings" > "AI SDR Agent", active or passive (ENG-24404). */
+const OWNERS_ADMINS_SWITCH_BACKUP_HOST_ON =
+  /^(?=[^\n]*\bOwners?\b)(?=[^\n]*\bAdmins?\b)(?=[^\n]*"?Backup call host"?)(?=[^\n]*\b(?:switch|turn)(?:es|s|ed)?\s+(?:"?Backup call host"?\s+|it\s+)?on\b)(?=[^\n]*\bSettings"?\s*(?:>|→)\s*"?AI SDR Agent\b)/imu;
 /** High-volume Calling itself, not a switch or button on its tab. */
 const HIGH_VOLUME = String.raw`(?:it|this|the add-on|"?High-volume calling"?)(?![\w-])(?!"?\s*(?:switch|toggle|button|tab|card|section|settings?|page)\b)`;
 /** Only owners and admins using the feature: reps' calls use it too. */
@@ -228,7 +236,7 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   },
   {
     note: 'Owners and admins both give reps numbers on the "Numbers" tab: "Assign member", "Reassign member" when the number already has a member, or "Hand over" when that member has left. Never say only admins do.',
-    path: 'Click your workspace name in the top-left corner, then "Settings", then "Phone & dialling" under "CRM", then the "Numbers" tab.',
+    path: 'Reps see their number by clicking the phone button to open the phone panel. Owners and admins: click your workspace name in the top-left corner, then "Settings", then "Phone & dialling" under "CRM", then the "Numbers" tab.',
     reject: [ADMINS_ONLY_ASSIGN],
     rejectSummary: [ADMINS_ONLY_ASSIGN],
     require: [/Reassign member/u, /Hand over/u],
@@ -340,11 +348,13 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 40,
-    note: 'Keep every step of "To fix this", including "Confirm the correct Google or Outlook account is connected". Say what makes the AI SDR pick paused threads back up on its own: the person taking the calls connects a calendar or adds a meeting link, for threads paused for that reason in the last 30 days, with nobody answering since and the lead replying in the last 7 days; "Resume AI SDR" returns any other waiting thread (ENG-24397).',
+    note: 'Keep every step of "To fix this", including "Confirm the correct Google or Outlook account is connected". Say what makes the AI SDR pick paused threads back up on its own: the person taking the calls connects a calendar or adds a meeting link, for threads paused for that reason in the last 30 days, with nobody answering since and the lead replying in the last 7 days; "Resume AI SDR" returns any other waiting thread (ENG-24397). Owners and Admins switch "Backup call host" on in "Settings" > "AI SDR Agent": say that in "Who can do what", never that they set it once it is on (ENG-24404).',
+    rejectSummary: [BACKUP_HOST_SET_WHEN_ON],
     require: [
       /\bGoogle or Outlook\b/iu,
       /\bconnect\w*\b[^.;\n]*\bcalendar\b[^.;\n]*\bmeeting link\b/iu,
     ],
+    requireSummary: { who: [OWNERS_ADMINS_SWITCH_BACKUP_HOST_ON] },
     slugs: [
       "ai-sdr/faq/scheduling-calendar/why-is-the-ai-sdr-booking-meetings-on-the-wrong-calendaremail",
     ],
