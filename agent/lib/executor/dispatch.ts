@@ -39,7 +39,7 @@ export type ExecutorOutcome = Awaited<
   ReturnType<typeof executorTransport.call>
 >;
 
-const LINEAR_TICKET_PATH = "linear-foreman.save_issue";
+export const LINEAR_TICKET_PATH = "linear-foreman.save_issue";
 const LINEAR_TICKET_MAX_BYTES = 64 * 1024;
 
 /** The Foreman Linear agent: delegating a ticket to it opens Foreman's triage session. */

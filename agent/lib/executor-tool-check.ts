@@ -1,0 +1,502 @@
+// Foreman calls company tools by fixed Executor paths. A supplier renaming a
+// tool, or an account's sign-in lapsing, broke those calls silently for days
+// (ENG-24457, ENG-24462), so once a day each lane's own bot lists the tools of
+// every app it reaches and anything gone files or updates one fixy ticket (ENG-24466).
+import { operationBindings } from "./executor/bindings.js";
+import {
+  missingTools,
+  splitPath,
+  toolsByApp,
+  unboundOperations,
+} from "./executor/catalog-check.js";
+import { LINEAR_TICKET_PATH } from "./executor/dispatch.js";
+import {
+  type ExecutorToolkit,
+  FOREMAN_TOOLKIT_SLUG,
+  SUPPORT_TOOLKIT,
+} from "./executor/endpoint.js";
+import type { AppTools } from "./executor/metadata.js";
+import { ExecutorError } from "./executor/transport.js";
+import {
+  FIX_FIELDS,
+  type FixResult,
+  fieldNames,
+  fieldsToFix,
+  type IssueFields,
+  SAVED_FIELDS,
+  type SavedFields,
+  stillWrong,
+} from "./linear-issue-fields.js";
+import { BUG_LABEL, SUPPORT_OWNER } from "./owner-map.js";
+import { SUPPORT_PATHS } from "./support/catalog.js";
+import { WIDGET_PATHS } from "./widget-catalog.js";
+import { POSTHOG_READ, RECORDING_READS } from "./widget-policy.js";
+import { linearAppRequest } from "./widget-ticket-followup.js";
+
+export const TICKET_TITLE =
+  "Foreman calls Executor tools that are gone or need reconnecting";
+/** The Foreman project; Aaron leads it. */
+const FOREMAN_PROJECT_ID = "81ad1d9c-7568-4479-9f9f-ee5fba106efc";
+const HIGH = 2;
+const SIMILAR_NAMES = 3;
+const OFFERED_NAMES = 10;
+
+/** A fixed path Foreman calls, and what calls it, for the ticket's line. */
+export interface Expected {
+  path: string;
+  source: string;
+}
+
+export type Finding =
+  | { kind: "lane"; lane: ExecutorToolkit; code: string }
+  | { kind: "bindings"; code: string }
+  | { kind: "unbound"; operation: string }
+  | {
+      kind: "app";
+      lane: ExecutorToolkit;
+      app: string;
+      code: string;
+      paths: Expected[];
+    }
+  | {
+      kind: "tool";
+      lane: ExecutorToolkit;
+      app: string;
+      tool: string;
+      source: string;
+      similar: string[];
+      offered: string[];
+      installed: number;
+    };
+
+/**
+ * The paths each lane calls by fixed name: the root lane's deployed helper
+ * bindings and its ticket write; the support lane's catalog and the widget's
+ * bug-report reads, which stay off that catalog. Paths the model only finds by
+ * search aren't fixed, so a rename there needs no ticket.
+ */
+export const expectedPaths = (
+  bindings: Record<string, string>
+): Record<ExecutorToolkit, Expected[]> => ({
+  [FOREMAN_TOOLKIT_SLUG]: [
+    ...Object.entries(bindings).map(([operation, path]) => ({
+      path,
+      source: `binding \`${operation}\``,
+    })),
+    { path: LINEAR_TICKET_PATH, source: "ticket filing" },
+  ],
+  [SUPPORT_TOOLKIT]: [
+    ...[...new Set<string>([...SUPPORT_PATHS, ...WIDGET_PATHS])].map(
+      (path) => ({ path, source: "the support catalog" })
+    ),
+    ...[...Object.values(RECORDING_READS), POSTHOG_READ].map(({ path }) => ({
+      path,
+      source: "the widget's bug report",
+    })),
+  ],
+});
+
+const CAMEL = /([a-z0-9])([A-Z])/gu;
+const SEPARATOR = /[^a-z0-9]+/u;
+const words = (name: string) =>
+  new Set(
+    name.replace(CAMEL, "$1 $2").toLowerCase().split(SEPARATOR).filter(Boolean)
+  );
+
+export const similarNames = (missing: string, installed: string[]) => {
+  const wanted = words(missing);
+  return installed
+    .map((name) => ({
+      name,
+      shared: [...words(name)].filter((word) => wanted.has(word)).length,
+    }))
+    .filter(({ shared }) => shared > 0)
+    .sort((a, b) => b.shared - a.shared || a.name.localeCompare(b.name))
+    .slice(0, SIMILAR_NAMES)
+    .map(({ name }) => name);
+};
+
+/**
+ * Each fixed path that's gone, each fixed app the lane's bot can't reach, and
+ * every reached app whose tools won't list, fixed or not, since a lapsed
+ * sign-in shows up that way.
+ */
+export const laneFindings = (
+  lane: ExecutorToolkit,
+  expected: Expected[],
+  seen: AppTools
+): Finding[] => {
+  const pathsOf = (app: string) =>
+    expected.filter(({ path }) => splitPath(path).app === app);
+  const findings: Finding[] = Object.entries(seen).flatMap(([app, listed]) => {
+    const problem = "error" in listed ? listed.error : listed.account;
+    return problem
+      ? [
+          {
+            app,
+            code: problem,
+            kind: "app" as const,
+            lane,
+            paths: pathsOf(app),
+          },
+        ]
+      : [];
+  });
+  for (const [app, tools] of toolsByApp(expected.map(({ path }) => path))) {
+    const listed = seen[app];
+    if (!listed) {
+      findings.push({
+        app,
+        code: "app_missing",
+        kind: "app",
+        lane,
+        paths: pathsOf(app),
+      });
+      continue;
+    }
+    if ("error" in listed) {
+      continue;
+    }
+    const gone = new Set(missingTools(tools, listed.tools));
+    for (const { path, source } of pathsOf(app)) {
+      const { tool } = splitPath(path);
+      if (gone.has(tool)) {
+        findings.push({
+          app,
+          installed: listed.tools.length,
+          kind: "tool",
+          lane,
+          offered: listed.tools.slice(0, OFFERED_NAMES),
+          similar: similarNames(tool, listed.tools),
+          source,
+          tool,
+        });
+      }
+    }
+  }
+  return findings;
+};
+
+const code = (text: string) => `\`${text}\``;
+
+const RECONNECT =
+  "its account's sign-in has lapsed and needs reconnecting in Executor (same account, same method)";
+const APP_PROBLEMS: Record<string, string> = {
+  account_reconnect: RECONNECT,
+  app_missing: "the lane's bot can't reach this app any more",
+  OAuthReconnectRequired: RECONNECT,
+  TimeoutError:
+    "its tools didn't list within 20 seconds for the lane's bot, so Foreman's calls to it are likely timing out too",
+};
+
+const findingLine = (finding: Finding): string => {
+  if (finding.kind === "bindings") {
+    return `- \`EXECUTOR_OPERATION_BINDINGS\` couldn't be read (${code(finding.code)}), so no helper binding was checked and every helper call fails.`;
+  }
+  if (finding.kind === "unbound") {
+    return `- ${code(finding.operation)} has no deployed binding in \`EXECUTOR_OPERATION_BINDINGS\`, though Foreman's code calls it.`;
+  }
+  const lane = `${code(finding.lane)} lane`;
+  if (finding.kind === "lane") {
+    return `- ${lane}: couldn't read its tools at all (${code(finding.code)}), so nothing in this lane was checked.`;
+  }
+  if (finding.kind === "app") {
+    const what = Object.hasOwn(APP_PROBLEMS, finding.code)
+      ? APP_PROBLEMS[finding.code]
+      : `its tools wouldn't list (${code(finding.code)})`;
+    const used = finding.paths.length
+      ? ` Foreman calls ${finding.paths.map(({ path, source }) => `${code(path)} (${source})`).join(", ")}.`
+      : " Foreman calls none of its tools by fixed name; its model finds them by search.";
+    return `- ${lane}, ${code(finding.app)}: ${what}.${used}`;
+  }
+  const now = finding.similar.length
+    ? `Closest names it offers now: ${finding.similar.map(code).join(", ")}`
+    : `No similar name; it offers ${finding.offered.map(code).join(", ")}`;
+  return `- ${lane}, ${finding.source}: calls ${code(`${finding.app}.${finding.tool}`)}, which ${code(finding.app)} no longer has. ${now} (of ${finding.installed} tools).`;
+};
+
+type ToolFinding = Extract<Finding, { kind: "tool" }>;
+
+/** One supplier rename can take dozens of tools, so an app's missing tools for one caller share a line. */
+const toolGroupLine = (group: ToolFinding[]): string => {
+  const [first] = group as [ToolFinding, ...ToolFinding[]];
+  if (group.length === 1) {
+    return findingLine(first);
+  }
+  const tools = group
+    .map(({ similar, tool }) =>
+      similar.length
+        ? `${code(tool)} (closest: ${similar.map(code).join(", ")})`
+        : `${code(tool)} (no similar name)`
+    )
+    .join(", ");
+  const offered = group.some(({ similar }) => !similar.length)
+    ? ` It offers ${first.offered.map(code).join(", ")}.`
+    : "";
+  return `- ${code(first.lane)} lane, ${first.source}: calls ${group.length} tools ${code(first.app)} no longer has (of its ${first.installed}): ${tools}.${offered}`;
+};
+
+const findingLines = (findings: Finding[]) => {
+  const groups = new Map<string, ToolFinding[]>();
+  const lines: (string | ToolFinding[])[] = [];
+  for (const finding of findings) {
+    if (finding.kind !== "tool") {
+      lines.push(findingLine(finding));
+      continue;
+    }
+    const key = `${finding.lane} ${finding.app} ${finding.source}`;
+    const group = groups.get(key);
+    if (group) {
+      group.push(finding);
+    } else {
+      const fresh = [finding];
+      groups.set(key, fresh);
+      lines.push(fresh);
+    }
+  }
+  return lines.map((line) =>
+    typeof line === "string" ? line : toolGroupLine(line)
+  );
+};
+
+const impact = (findings: Finding[]) =>
+  [
+    findings.some(({ kind }) =>
+      ["tool", "unbound", "bindings"].includes(kind)
+    ) &&
+      "A call to a missing or unbound tool fails every time, and the Foreman answer that needed it goes out without that data, in AIA triage, partner Slack channels or the support widget. PlanetScale's rename on 7 Dec 2026 went unnoticed for 7 days this way (ENG-24457).",
+    findings.some(({ kind }) => kind === "app") &&
+      "An app whose tools won't list, or whose account needs reconnecting, is likely to refuse Foreman's calls the same way; that's inferred from the listing, not from a failed call.",
+    findings.some(({ kind }) => kind === "lane") &&
+      "A lane that couldn't be read wasn't checked, so whether its calls fail is unknown.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+export const ticketDescription = (findings: Finding[], checkedAt: Date) =>
+  [
+    "**Background:** Foreman calls company tools through fixed Executor names: the deployed `EXECUTOR_OPERATION_BINDINGS`, its ticket write, the support lane's catalog and the widget's bug-report reads. Its daily `executor-tool-check` schedule lists, as each lane's own bot, the tools of every app that lane reaches, and compares (ENG-24466).",
+    `**What's happening:** on ${checkedAt.toISOString().slice(0, 10)} the check found:\n\n${findingLines(findings).join("\n")}`,
+    "**What should happen:** every name Foreman calls is installed and bound, and every app each lane's bot reaches lists its tools.",
+    `**Who it hits and how bad:** ${impact(findings)}`,
+    "**How to see it:** open the app's Tools tab in Executor (a lapsed sign-in shows there as a reconnect prompt), or run `pnpm executor:readiness --live` on an operator machine. The schedule logs one line at 06:20 UTC in Foreman's Vercel logs.",
+    "**What we know so far:** found by the daily check; this description is rewritten with each day's findings while the ticket is open.",
+    [
+      "+++ For whoever builds it",
+      "",
+      "* A renamed tool: point its binding at the new name in Vercel's `EXECUTOR_OPERATION_BINDINGS` for Production (and `.github/executor/operation-bindings.json`), or update the path in `agent/lib/support/catalog.ts`, `agent/lib/widget-policy.ts` and the manifests.",
+      "* A lapsed sign-in: reconnect the account in the app's Accounts tab in Executor. Only a person can (a `Needs ticket owner: ` step).",
+      "* Close this ticket once a run finds nothing; the next finding files a new one.",
+      "",
+      "+++",
+    ].join("\n"),
+  ].join("\n\n");
+
+/** Reads every lane as its own bot. A lane that can't be read, or root's missing bindings, is itself a finding. */
+export const checkLanes = async (
+  read: (lane: ExecutorToolkit) => Promise<AppTools>
+): Promise<Finding[]> => {
+  const findings: Finding[] = [];
+  let bindings: Record<string, string> = {};
+  try {
+    bindings = operationBindings();
+    findings.push(
+      ...unboundOperations(bindings).map(
+        (operation): Finding => ({ kind: "unbound", operation })
+      )
+    );
+  } catch (error) {
+    findings.push({
+      code: error instanceof ExecutorError ? error.code : "bindings_unreadable",
+      kind: "bindings",
+    });
+  }
+  const expected = expectedPaths(bindings);
+  const lanes = await Promise.all(
+    (Object.keys(expected) as ExecutorToolkit[]).map(
+      async (lane): Promise<Finding[]> => {
+        try {
+          return laneFindings(lane, expected[lane], await read(lane));
+        } catch (error) {
+          return [
+            {
+              code:
+                error instanceof ExecutorError ? error.code : "lane_unreadable",
+              kind: "lane",
+              lane,
+            },
+          ];
+        }
+      }
+    )
+  );
+  return [...findings, ...lanes.flat()];
+};
+
+/** Where the ticket goes. Production files the real one; tests and the sandbox proof pass their own. */
+export interface TicketTarget {
+  labels: string[];
+  projectId?: string;
+  teamKey: string;
+}
+const PRODUCTION_TARGET: TicketTarget = {
+  labels: [BUG_LABEL, "fixy"],
+  projectId: FOREMAN_PROJECT_ID,
+  teamKey: "ENG",
+};
+
+const FIND = `query ExecutorToolCheckFind($team: String!, $title: String!, $labels: [String!]!, $owner: String!) {
+  issues(first: 1, filter: { team: { key: { eq: $team } }, title: { eqIgnoreCase: $title }, state: { type: { nin: ["completed", "canceled", "duplicate"] } } }) { nodes { id identifier labels { nodes { id } } } }
+  teams(filter: { key: { eq: $team } }) { nodes { id } }
+  issueLabels(first: 20, filter: { name: { in: $labels }, or: [{ team: { key: { eq: $team } } }, { team: { null: true } }] }) { nodes { id name } }
+  users(filter: { name: { eq: $owner } }) { nodes { id } }
+  workflowStates(filter: { team: { key: { eq: $team } }, name: { eq: "Todo" } }) { nodes { id } }
+}`;
+interface Found {
+  issueLabels: { nodes: { id: string; name: string }[] };
+  issues: {
+    nodes: {
+      id: string;
+      identifier: string;
+      labels: { nodes: { id: string }[] };
+    }[];
+  };
+  teams: { nodes: { id: string }[] };
+  users: { nodes: { id: string }[] };
+  workflowStates: { nodes: { id: string }[] };
+}
+const UPDATE = `mutation ExecutorToolCheckUpdate($id: String!, $input: IssueUpdateInput!) {
+  issueUpdate(id: $id, input: $input) { success }
+}`;
+const CREATE = `mutation ExecutorToolCheckCreate($input: IssueCreateInput!) {
+  issueCreate(input: $input) { issue { id identifier ${SAVED_FIELDS} } }
+}`;
+
+/**
+ * Files the ticket with Foreman's own Linear token, never through Executor,
+ * so a broken Executor still reports itself; or rewrites the open one's
+ * description with today's findings. A create is read back, and a field
+ * Linear dropped, the fixy label included, is written again.
+ */
+export const reportFindings = async (
+  findings: Finding[],
+  signal: AbortSignal,
+  {
+    now = new Date(),
+    request = linearAppRequest,
+    target = PRODUCTION_TARGET,
+  }: {
+    now?: Date;
+    request?: typeof linearAppRequest;
+    target?: TicketTarget;
+  } = {}
+): Promise<{ identifier: string; filed: boolean }> => {
+  const description = ticketDescription(findings, now);
+  const found = await request<Found>(
+    "ExecutorToolCheckFind",
+    FIND,
+    {
+      labels: target.labels,
+      owner: SUPPORT_OWNER,
+      team: target.teamKey,
+      title: TICKET_TITLE,
+    },
+    signal
+  );
+  const labelIds = target.labels.flatMap(
+    (name) =>
+      found.issueLabels.nodes.find((label) => label.name === name)?.id ?? []
+  );
+  const [open] = found.issues.nodes;
+  if (open) {
+    // A create whose label repair failed left the ticket without fixy, so a
+    // reuse adds any missing label back, as generated-pr-ticket.ts does.
+    const has = new Set(open.labels.nodes.map(({ id }) => id));
+    const addedLabelIds = labelIds.filter((id) => !has.has(id));
+    const updated = await request<{ issueUpdate: { success: boolean } }>(
+      "ExecutorToolCheckUpdate",
+      UPDATE,
+      {
+        id: open.id,
+        input: {
+          description,
+          ...(addedLabelIds.length ? { addedLabelIds } : {}),
+        },
+      },
+      signal
+    );
+    if (!updated.issueUpdate.success) {
+      throw new Error(
+        `Linear did not confirm the update of ${open.identifier}.`
+      );
+    }
+    return { filed: false, identifier: open.identifier };
+  }
+  const teamId = found.teams.nodes[0]?.id;
+  const assigneeId = found.users.nodes[0]?.id;
+  const stateId = found.workflowStates.nodes[0]?.id;
+  if (
+    !(
+      teamId &&
+      assigneeId &&
+      stateId &&
+      labelIds.length === target.labels.length
+    )
+  ) {
+    throw new Error(
+      `Linear has no ${target.teamKey} team, Todo state, ${SUPPORT_OWNER} or one of ${target.labels.join(", ")}.`
+    );
+  }
+  const fields: IssueFields = {
+    assigneeId,
+    labelIds,
+    priority: HIGH,
+    projectId: target.projectId ?? "",
+    stateId,
+  };
+  const { projectId: _unset, ...withoutProject } = fields;
+  const created = await request<{
+    issueCreate: {
+      issue: ({ id: string; identifier: string } & SavedFields) | null;
+    };
+  }>(
+    "ExecutorToolCheckCreate",
+    CREATE,
+    {
+      input: {
+        ...(target.projectId ? fields : withoutProject),
+        description,
+        teamId,
+        title: TICKET_TITLE,
+      },
+    },
+    signal
+  );
+  const { issue } = created.issueCreate;
+  if (!issue) {
+    throw new Error("Linear did not confirm the ticket's creation.");
+  }
+  // A target with no project has nothing to read back for it.
+  const fix = fieldsToFix(
+    fields,
+    target.projectId ? issue : { ...issue, project: { id: "" } }
+  );
+  const missing =
+    fix &&
+    stillWrong(
+      fields,
+      fix,
+      await request<FixResult>(
+        "ExecutorToolCheckFix",
+        FIX_FIELDS,
+        { id: issue.id, input: fix },
+        signal
+      )
+    );
+  if (missing) {
+    throw new Error(
+      `${issue.identifier} was saved without its ${fieldNames(missing)}.`
+    );
+  }
+  return { filed: true, identifier: issue.identifier };
+};
