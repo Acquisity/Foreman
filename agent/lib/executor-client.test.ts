@@ -269,6 +269,71 @@ test("PlanetScale reads rows from structuredContent when content is empty, and f
   assert.equal(await executorReadQuery(ctx, args), text);
 });
 
+test("the checked-in binding reaches the read tool PlanetScale's app installs today (ENG-24457)", async (t) => {
+  configure(t);
+  const calls: unknown[] = [];
+  const text = '{"success":true,"rows":[{"one":1}]}';
+  // The installed app's tools as listed on 14 Dec 2026: the read tool lost its
+  // planetscale_ prefix, and the old name is gone.
+  const tools = {
+    "planetscale-org": {
+      execute_read_query: (call: unknown) => {
+        calls.push(JSON.parse(JSON.stringify(call)));
+        return { content: [{ text, type: "text" }] };
+      },
+    },
+    search: {
+      describe: () => ({
+        items: [
+          {
+            signature:
+              '(input: { accountId: "acc_planetscale", input: { query: string } }): Promise<unknown>',
+          },
+        ],
+      }),
+    },
+  };
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (_url: unknown, init?: RequestInit) => {
+      const request = JSON.parse(String(init?.body));
+      if (request.method === "notifications/initialized") {
+        return new Response(null, { status: 202 });
+      }
+      if (request.method === "initialize") {
+        return Response.json({
+          id: request.id,
+          jsonrpc: "2.0",
+          result: { protocolVersion: "2025-06-18" },
+        });
+      }
+      const value = await runInNewContext(
+        `(async () => { ${request.params.arguments.code} })()`,
+        { tools }
+      );
+      return Response.json({
+        id: request.id,
+        jsonrpc: "2.0",
+        result: {
+          structuredContent: {
+            execution: { ok: true, value },
+            status: "completed",
+          },
+        },
+      });
+    }
+  );
+  const args = {
+    branch: "main",
+    database: "acquisity",
+    organization: "acquisity",
+    query: "SELECT 1 AS one",
+  };
+  assert.equal(await executorReadQuery(ctx, args), text);
+  assert.deepEqual(calls, [{ accountId: "acc_planetscale", input: args }]);
+});
+
 test("PlanetScale rejects failed and malformed results and preserves rate-limit metadata", async (t) => {
   configure(t);
   const outcomes = [

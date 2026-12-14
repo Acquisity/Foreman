@@ -460,7 +460,7 @@ test("triage preserves every evidence lane and the exact tool catalog", () => {
     "`raw`",
     "organization `acquisity`, database `acquisity`, branch `main`",
     "8eaf95ab-56ac-4490-8253-f6a96793dc40",
-    "no write tool to reach even by accident",
+    "nothing stops a call, so never call either",
   ]) {
     assert.ok(tools.includes(note), note);
   }
