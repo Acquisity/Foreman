@@ -4,6 +4,7 @@ import { REVIEW_CORRECTIONS } from "./widget-guide-review-corrections.js";
 import { HELP_CENTRE_SLIP_CORRECTIONS } from "./widget-guide-slip-corrections.js";
 import {
   CALLING_SUMMARY_LIMITS,
+  MULTI_START_GATED,
   PHONE_BILLING_FIRST,
   REMINDER_EXCEPTION,
   SUMMARY_HEADING_IN_SECTION,
@@ -917,7 +918,8 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     ],
   },
   {
-    note: 'Pressing "Start sequence" is how people you put on a sequence by hand start. A sequence can also start on its own from an event picked under "What starts this sequence", such as "When someone books a meeting", "When someone misses their meeting" or "When a payment link is sent". Never write a summary line saying nothing sends until someone presses "Start sequence". Quote the switch as "Opt-out line on the first text". Wherever you say a step outside the sending windows waits for the next window, say in the same line that a reminder timed before a meeting keeps its exact time when waiting would make it arrive at or after the meeting.',
+    note: 'Pressing "Start sequence" is how people you put on a sequence by hand start. A sequence can also start on its own from an event picked under "What starts this sequence", such as "When someone books a meeting", "When someone misses their meeting" or "When a payment link is sent". Never write a summary line saying nothing sends until someone presses "Start sequence". Quote the switch as "Opt-out line on the first text". "More starts and checks" (more than one start, and "And only if" checks) is on every workspace, for anyone who can set what starts a team sequence: never tie it to a workspace setting. Wherever you say a step outside the sending windows waits for the next window, say in the same line that a reminder timed before a meeting keeps its exact time when waiting would make it arrive at or after the meeting.',
+    reject: [MULTI_START_GATED],
     rejectSummary: [SEQUENCE_WAITS_FOR_START, WINDOW_WITHOUT_MEETING_CONDITION],
     require: [/"Opt-out line on the first text"/u, REMINDER_EXCEPTION],
     slugs: ["crm/sequences"],
