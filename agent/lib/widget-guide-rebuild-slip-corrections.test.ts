@@ -4,6 +4,7 @@ import {
   correctionPath,
   failedChecks,
   refuseSummaryLines,
+  summaryOutcome,
 } from "./widget-guide-corrections.js";
 
 // Wrong lines are main's at b0e952ef (Foreman#518 from Acquisity 2cbd7fee8a01),
@@ -305,4 +306,40 @@ test("ENG-24397 summary lines that cite the guide or widen a scope are refused",
     refuseSummaryLines({ cannot: [...wrong, ...right], who: [] }),
     { kept: { cannot: right, who: [] }, refused: wrong }
   );
+});
+
+// Foreman#577's two muddled role lines, from Acquisity e5e3fbf37165 (ENG-24404).
+test("ENG-24404 role lines that muddle who changes an agent setting are refused", () => {
+  const wrong = [
+    `- The Acquisity Agent and the Cold Email Agent "Agent is on" and related settings are shared with your team, while the Acquisity Agent's own setting is yours alone. {${PERMISSIONS}}`,
+    `- The Acquisity Agent's setting is shared with your team. {${PERMISSIONS}}`,
+    `- With "Backup call host" on, Owners and Admins set it in "Settings" > "AI SDR Agent". {${CALENDAR}}`,
+    `- When "Backup call host" is on, Owners and Admins change it in "Settings" > "AI SDR Agent". {${CALENDAR}}`,
+  ];
+  const right = [
+    `- The "Acquisity Agent" preset is each person's own; the "Cold Email Agent" setting is shared with your team, and only Owners and Admins see its tab and change it. {${PERMISSIONS}}`,
+    `- The Acquisity Agent's setting is yours alone, while the Cold Email Agent's is shared with your team. {${PERMISSIONS}}`,
+    `- Owners and Admins switch "Backup call host" on in "Settings" > "AI SDR Agent". {${CALENDAR}}`,
+  ];
+  assert.deepEqual(
+    refuseSummaryLines({ cannot: [], who: [...wrong, ...right] }),
+    { kept: { cannot: [], who: right }, refused: wrong }
+  );
+});
+
+test("ENG-24404 who lines must say whose each agent setting is and who switches the backup host on", () => {
+  const short = (slug: string, who: string[]) =>
+    summaryOutcome(
+      ["## Who can do what", ...who.map((l) => `${l} {${slug}}`)].join("\n"),
+      [slug]
+    ).missing.filter((gap) => gap.includes('("who")'));
+  const cold =
+    '- The "Cold Email Agent" tab is shared; only Owners and Admins see it. Client users don\'t see "Agent permissions".';
+  const own = "- The Acquisity Agent's setting is yours alone.";
+  assert.deepEqual(short(PERMISSIONS, [cold, own]), []);
+  assert.notDeepEqual(short(PERMISSIONS, [cold]), []);
+  const host =
+    '- Owners and Admins switch "Backup call host" on in "Settings" > "AI SDR Agent".';
+  assert.deepEqual(short(CALENDAR, [host]), []);
+  assert.notDeepEqual(short(CALENDAR, []), []);
 });
