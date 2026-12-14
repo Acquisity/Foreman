@@ -154,6 +154,32 @@ test("the team's schedule reaches the guide writer in the app's note only when t
   );
 });
 
+test("the Google-suspended counts reach the guide writer as a fact with no Reconnect, only when the app read some", () => {
+  const customer = { canInvestigate: true, role: "owner", workspace: "w" };
+  const [note] = chatMessages(
+    { latest: "Google suspended 18 inboxes" },
+    { ...customer, googleSuspended: { domains: 6, inboxes: 18 } }
+  );
+  assert.ok(
+    note.content.includes(
+      "Google suspended the inboxes on 6 of its domains (18 inboxes)"
+    )
+  );
+  assert.ok(note.content.includes("Never tell them to Reconnect"));
+  assert.ok(!note.content.includes("googleSuspended"));
+  const [single] = chatMessages(
+    { latest: "my inbox is in error" },
+    { ...customer, googleSuspended: { domains: 1, inboxes: 0 } }
+  );
+  assert.ok(single.content.includes("on 1 of its domains in a large sweep"));
+  assert.ok(
+    !chatMessages(
+      { latest: "my inbox is in error" },
+      customer
+    )[0].content.includes("Google suspended")
+  );
+});
+
 test("a failed model call is a short ask to send again", async () => {
   const answer = await answerFromGuide(
     "hi",

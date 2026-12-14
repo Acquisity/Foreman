@@ -3796,3 +3796,72 @@ test("what the turn's workspace reads returned reaches the gate to vouch for the
   await finishWidgetRun(run, "widget-session-vouch", outcome, deps);
   assert.deepEqual(passed, [vouched]);
 });
+
+test("an owner's inbox question redrafts with the Google-suspended counts; other turns, members and failed reads keep the plain draft", async (t) => {
+  enabled(t);
+  const found = { domains: 6, inboxes: 18 };
+  const ordinary = {
+    canInvestigate: true,
+    role: scope.role,
+    workspace: scope.organizationName,
+  };
+  const cases = [
+    {
+      expected: [ordinary, { ...ordinary, googleSuspended: found }],
+      question: "Google suspended 18 inboxes",
+      read: () => Promise.resolve(found),
+      reads: 1,
+    },
+    {
+      expected: [ordinary],
+      question: "Why did my campaign stop sending?",
+      read: () => Promise.resolve(found),
+      reads: 0,
+    },
+    {
+      expected: [ordinary],
+      question: "4 of my inboxes aren't working",
+      read: () => Promise.resolve(null),
+      reads: 1,
+    },
+    {
+      expected: [ordinary],
+      question: "4 of my inboxes aren't working",
+      read: () => Promise.reject(new Error("app down")),
+      reads: 1,
+    },
+    {
+      expected: [{ ...ordinary, canInvestigate: false, role: "member" }],
+      question: "Google suspended 18 inboxes",
+      read: () => Promise.resolve(found),
+      reads: 0,
+      role: "member" as const,
+    },
+  ];
+  for (const { expected, question, read, reads, role } of cases) {
+    const { deps } = dependencies();
+    const customers: (KbCustomer | undefined)[] = [];
+    let calls = 0;
+    deps.answerChat = (_ask, _log, customer) => {
+      customers.push(customer && { ...customer });
+      return Promise.resolve(kbAnswer);
+    };
+    deps.googleSuspended = (verified) => {
+      calls += 1;
+      assert.equal(verified.organizationId, scope.organizationId);
+      return read();
+    };
+    deps.route = () => Promise.resolve({ asksForHuman: 0, source: "jev" });
+    // biome-ignore lint/performance/noAwaitInLoops: compare each case's writer inputs independently.
+    const response = await receiveWidgetMessage(
+      request({ ...start, question }),
+      noWork(),
+      200,
+      role ? () => Promise.resolve({ ...scope, role }) : verify,
+      deps
+    );
+    assert.equal(response.status, 200, question);
+    assert.equal(calls, reads, question);
+    assert.deepEqual(customers, expected, question);
+  }
+});

@@ -134,6 +134,11 @@ import {
   serviceSecretRefusal,
   widgetUserToken,
 } from "./widget-service-secret.js";
+import {
+  asksAboutInboxes,
+  type GoogleSuspended,
+  readGoogleSuspended,
+} from "./widget-suspended-inboxes.js";
 import { conversationTicketNote, fileTicketFor } from "./widget-ticket.js";
 import type { TicketNote } from "./widget-ticket-followup.js";
 import {
@@ -599,6 +604,8 @@ export const defaultWidgetDependencies = {
   /** Files the conversation's ticket from code, in place of a handoff. */
   fileTicket: fileTicketFor,
   gate: egressGate,
+  /** Domains Google suspended, for an owner or admin asking about inboxes at the front door. */
+  googleSuspended: readGoogleSuspended,
   handoffEligible,
   history: recentWidgetTurns,
   inboxHistory: recentInboxTurns,
@@ -630,6 +637,7 @@ export type WidgetDependencies = Omit<
   | "draftTicket"
   | "fileGaps"
   | "fileTicket"
+  | "googleSuspended"
   | "inboxHistory"
   | "markRefund"
   | "plan"
@@ -650,6 +658,7 @@ export type WidgetDependencies = Omit<
       | "draftTicket"
       | "fileGaps"
       | "fileTicket"
+      | "googleSuspended"
       | "inboxHistory"
       | "markRefund"
       | "plan"
@@ -1456,6 +1465,42 @@ const whenPersonAnswers = (
   return schedule ? { officeSchedule: schedule } : {};
 };
 
+/** An owner or admin's words about inboxes start the Google-suspension read (ENG-24454). */
+const readSuspensionFor = (
+  scope: WidgetContext,
+  ask: WidgetAsk,
+  signal: AbortSignal,
+  deps: WidgetDependencies
+) =>
+  deps.answerChat && asksAboutInboxes(ask)
+    ? deps.googleSuspended?.(scope, signal).catch(() => null)
+    : undefined;
+
+/**
+ * What a front-door draft is rewritten with, or null when the first draft
+ * stands: only a turn that files and answers gets the notification exception,
+ * and only one answered here in a workspace with Google-suspended domains gets
+ * their counts.
+ */
+async function redraftNote(
+  route: WidgetRoute,
+  why: FrontDoorTicket | null,
+  person: boolean,
+  suspended: Promise<GoogleSuspended | null> | undefined
+): Promise<Pick<KbCustomer, "googleSuspended" | "ticketFiling"> | null> {
+  if (route.refund || route.ticket || (person && !why)) {
+    return null;
+  }
+  const googleSuspended = await suspended;
+  if (!(why || googleSuspended)) {
+    return null;
+  }
+  return {
+    ...(why ? { ticketFiling: true as const } : {}),
+    ...(googleSuspended ? { googleSuspended } : {}),
+  };
+}
+
 interface FrontDoorOptions {
   /** A member or client pressed the magnifying glass, which only an owner or admin can use. */
   needsLook?: boolean;
@@ -1600,6 +1645,9 @@ async function answerFromKnowledgeBase(
   // The guide lane starts writing while the router scores the message, and is
   // dropped when the router sends the message somewhere else.
   const drafting = new AbortController();
+  const suspended = helpCenterOnly
+    ? undefined
+    : readSuspensionFor(scope, ask, signal, deps);
   let draft = deps.answerChat?.(
     { ...ask, recordingOffered: false },
     log,
@@ -1642,10 +1690,10 @@ async function answerFromKnowledgeBase(
       needs === "member" && !deps.fileTicket ? null : needs;
     const logged = async (message: string) =>
       (await feature) ? `${message}\n\n${FEATURE_LOGGED}` : message;
-    if (why && !(route.refund || route.ticket)) {
-      // Only a turn that files and answers gets the notification exception. Every other draft is unchanged.
+    const redraft = await redraftNote(route, why, person, suspended);
+    if (redraft) {
       drafting.abort();
-      Object.assign(customer, { ticketFiling: true });
+      Object.assign(customer, redraft);
       draft = deps.answerChat?.(
         { ...ask, recordingOffered: false },
         log,
