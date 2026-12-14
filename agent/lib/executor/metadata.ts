@@ -89,7 +89,6 @@ const lapsedAccount = async (
   return lapsed && `account_${lapsed.signIn.state}`;
 };
 
-/** An app's tool names and, when one of the bot's own accounts on it isn't signed in, that state; or the code its tools refused with. */
 /** Executor's tag, or the error's name (`TimeoutError`, `ZodError`), never its message. */
 const failureCode = (error: unknown) => {
   if (error instanceof ExecutorError) {
@@ -100,6 +99,7 @@ const failureCode = (error: unknown) => {
     : "read_failed";
 };
 
+/** An app's tool names and, when one of the bot's own accounts on it isn't signed in, that state; or the code its tools refused with. */
 export type AppTools = Record<
   string,
   { tools: string[]; account?: string } | { error: string }
