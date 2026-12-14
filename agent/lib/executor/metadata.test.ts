@@ -67,7 +67,7 @@ it("lists every app the bot reaches but Executor's own, pages tools, and keeps a
   assert.deepEqual(
     await inventoryTools("bot-token", new AbortController().signal, "org"),
     {
-      lapsed: { error: "account_reconnect" },
+      lapsed: { account: "account_reconnect", tools: ["a"] },
       looping: { error: "repeated_cursor" },
       "planetscale-org": { tools: ["execute_read_query", "get_database"] },
       "sentry-foreman": { error: "OAuthReconnectRequired" },

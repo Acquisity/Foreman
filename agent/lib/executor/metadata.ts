@@ -88,7 +88,11 @@ const lapsedAccount = async (
   return lapsed && `account_${lapsed.signIn.state}`;
 };
 
-export type AppTools = Record<string, { tools: string[] } | { error: string }>;
+/** An app's tool names and, when one of the bot's own accounts on it isn't signed in, that state; or the code its tools refused with. */
+export type AppTools = Record<
+  string,
+  { tools: string[]; account?: string } | { error: string }
+>;
 
 /**
  * Each app the token's owner reaches, with its tool names, or the code its
@@ -110,7 +114,10 @@ export const inventoryTools = async (
         try {
           const tools = await appToolNames(read, id);
           const lapsed = await lapsedAccount(read, id);
-          return [slug, lapsed ? { error: lapsed } : { tools }] as const;
+          return [
+            slug,
+            lapsed ? { account: lapsed, tools } : { tools },
+          ] as const;
         } catch (error) {
           if (!(error instanceof ExecutorError)) {
             throw error;

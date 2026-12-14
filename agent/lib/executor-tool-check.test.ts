@@ -83,6 +83,24 @@ describe("laneFindings", () => {
     ]);
   });
 
+  it("reports both a lapsed account and a missing tool on the same app", () => {
+    const findings = laneFindings(ROOT, root, {
+      ...HEALTHY_ROOT,
+      "sentry-foreman": { account: "account_reconnect", tools: ["a"] },
+    });
+    assert.deepEqual(
+      findings.map((finding) => [
+        finding.kind,
+        "app" in finding && finding.app,
+      ]),
+      [
+        ["app", "sentry-foreman"],
+        ["tool", "sentry-foreman"],
+      ]
+    );
+    assert.ok(lines(findings)[1]?.includes("it offers `a`"));
+  });
+
   it("lists what the app offers when no name is close", () => {
     const findings = laneFindings(ROOT, root, {
       ...HEALTHY_ROOT,

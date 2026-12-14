@@ -128,19 +128,20 @@ export const laneFindings = (
 ): Finding[] => {
   const pathsOf = (app: string) =>
     expected.filter(({ path }) => splitPath(path).app === app);
-  const findings: Finding[] = Object.entries(seen).flatMap(([app, listed]) =>
-    "error" in listed
+  const findings: Finding[] = Object.entries(seen).flatMap(([app, listed]) => {
+    const problem = "error" in listed ? listed.error : listed.account;
+    return problem
       ? [
           {
             app,
-            code: listed.error,
+            code: problem,
             kind: "app" as const,
             lane,
             paths: pathsOf(app),
           },
         ]
-      : []
-  );
+      : [];
+  });
   for (const [app, tools] of toolsByApp(expected.map(({ path }) => path))) {
     const listed = seen[app];
     if (!listed) {
