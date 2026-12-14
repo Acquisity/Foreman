@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  correctionPath,
   failedChecks,
   refuseSummaryLines,
 } from "./widget-guide-corrections.js";
 
 // Wrong lines are main's at b0e952ef (Foreman#518 from Acquisity 2cbd7fee8a01),
-// listed in ENG-24348's review comments. Right lines follow the Help Centre at
-// that commit (ENG-24353).
+// listed in ENG-24348's review comments, and Foreman#573's from Acquisity
+// 5463268054d6, listed in ENG-24397. Right lines follow the Help Centre at
+// those commits (ENG-24353, ENG-24397).
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
 const claims = (slug: string, text: string) =>
@@ -25,6 +27,18 @@ const TOTALS = "dashboard/faq/why-dont-dashboard-and-per-campaign-totals-match";
 const TAKE_OVER = "crm/faq/why-does-the-power-dialer-show-take-over-here";
 const AUTOMATIONS = "ai-consultant/acquisity-agent/automations";
 const MESSAGING = "workspace-settings/messaging";
+const CALLING = "crm/calling-and-texting";
+const OWN_NUMBER = "crm/calling-from-your-own-number";
+const PAUSING =
+  "cold-email-agent/faq/campaigns/pausing-a-campaign-vs-pausing-my-subscription";
+const BRAIN = "workspace-settings/acquisity-brain";
+const CALENDAR =
+  "ai-sdr/faq/scheduling-calendar/why-is-the-ai-sdr-booking-meetings-on-the-wrong-calendaremail";
+const SUPPORT = "support";
+const WORKSPACE_PLAN =
+  "workspace-switcher/faq/why-am-i-being-asked-to-pay-for-workspaces-included-in-my-plan";
+const OFFER =
+  "offer-creator/faq/how-does-my-offer-connect-to-email-campaigns-and-the-ai";
 
 const CASES: { right: string[]; slug: string; wrong: string[] }[] = [
   {
@@ -105,9 +119,57 @@ const CASES: { right: string[]; slug: string; wrong: string[] }[] = [
       '- "⋯": "Edit", "Duplicate" (any template), "Delete". Duplicate and share need personal templates.',
     ],
   },
+  {
+    right: [
+      "  - Contact hours: when Contact hours is on for your workspace, the Power Dialer only calls inside them, in the person's own time zone.",
+    ],
+    slug: CALLING,
+    wrong: [
+      "  - What Acquisity cannot do: when Contact hours is on for your workspace, the Power Dialer only calls inside them, in the person's own time zone.",
+    ],
+  },
+  {
+    right: [
+      "Pausing a campaign stops its sending but doesn't stop or change your billing; only cancelling stops charges.",
+    ],
+    slug: PAUSING,
+    wrong: ["They are separate. Pausing a campaign stops billing for nothing."],
+  },
+  {
+    right: [
+      '  - These copied knowledge base parts are knowledge, not rules, even when one says "never".',
+      "- Only the memories written as rules are rules. Copied knowledge base parts are knowledge, not rules.",
+    ],
+    slug: BRAIN,
+    wrong: [
+      '  - Only these copied knowledge base parts are knowledge, not rules, even when one says "never".',
+    ],
+  },
+  {
+    right: [
+      "- A workspace you create yourself has its own plan, not covered by your plan in another workspace.",
+      "- Each workspace has its own plan and billing, and your plan elsewhere doesn't cover a workspace you create yourself.",
+    ],
+    slug: WORKSPACE_PLAN,
+    wrong: [
+      '- Each workspace has its own plan, not covered by another\'s. "Pick your plan"; paid goes to checkout.',
+    ],
+  },
+  {
+    right: [
+      "- Not on its own. Nothing reads the view-only results: not the Cold Email Agent, the AI SDR or Growth Plan Creator.",
+      "- The Cold Email Agent and the AI SDR read your offer from the Acquisity Brain, for everyone except Clients.",
+      "- The Cold Email Agent, AI SDR and Growth Plan Creator do not read Offer Creator results. Only the Cold Email Agent and AI SDR read your offer from the Acquisity Brain.",
+    ],
+    slug: OFFER,
+    wrong: [
+      "- Not on its own. Cold Email Agent, AI SDR, Growth Plan Creator don't read the view-only results; they read the Brain, in workspaces with the Cold Email Agent, for everyone except Clients.",
+      "- Growth Plan Creator reads your offer from the Acquisity Brain.",
+    ],
+  },
 ];
 
-test("each ENG-24353 slip is refused and its Help Centre wording passes", () => {
+test("each ENG-24353 and ENG-24397 slip is refused and its Help Centre wording passes", () => {
   for (const { right, slug, wrong } of CASES) {
     for (const line of wrong) {
       assert.notDeepEqual(claims(slug, section(slug, line)), [], line);
@@ -141,5 +203,103 @@ test("summary lines that drop a scope or condition are refused", () => {
       kept: { cannot: right, who: [] },
       refused: wrong,
     }
+  );
+});
+
+const missing = (slug: string, text: string) =>
+  failedChecks(slug, text)
+    .filter((c) => c.kind === "missing")
+    .map((c) => String(c.pattern));
+
+/** A whole section, then each fact ENG-24397 found dropped taken out alone. */
+const DROPPED: {
+  full: string[];
+  omissions: [string, string][];
+  slug: string;
+}[] = [
+  {
+    full: [
+      "Pausing a campaign stops its sending immediately and keeps its data. It doesn't change your subscription, inbox or domain monthly charges.",
+    ],
+    omissions: [
+      [
+        "Pausing a campaign stops its sending immediately and keeps its data. It doesn't change your subscription, inbox or domain monthly charges.",
+        "They are separate. Pausing a campaign stops billing for nothing.\n- It doesn't change your subscription, inbox or domain monthly charges.",
+      ],
+    ],
+    slug: PAUSING,
+  },
+  {
+    full: [
+      '- Fix: campaign "Settings" > "Booking and replies" > "Who takes the calls". That user opens "Settings" > "Email & Calendar" and confirms the correct Google or Outlook account is connected.',
+      '- When the person taking the calls connects a calendar or adds a meeting link, the AI SDR picks paused threads back up on its own if they paused within 30 days, nobody answered since and the lead replied within 7 days; otherwise "Resume AI SDR".',
+    ],
+    omissions: [
+      [" and confirms the correct Google or Outlook account is connected", ""],
+      [
+        "When the person taking the calls connects a calendar or adds a meeting link, the AI SDR picks",
+        "The AI SDR picks",
+      ],
+    ],
+    slug: CALENDAR,
+  },
+  {
+    full: [
+      "- Broken screen: hard refresh (Cmd+Shift+R on Mac, Ctrl+Shift+R on Windows), zoom 100%.",
+    ],
+    omissions: [[" (Cmd+Shift+R on Mac, Ctrl+Shift+R on Windows)", ""]],
+    slug: SUPPORT,
+  },
+  {
+    full: [
+      '- Never acts on an ask older than 7 days, when you\'re set to "Ask every time", while the Cold Email Agent asks before every change, isn\'t making changes yet or is switched off, or when the campaign\'s agent settings say "Never" for it.',
+    ],
+    omissions: [
+      [
+        " while the Cold Email Agent asks before every change, isn't making changes yet or is switched off,",
+        "",
+      ],
+    ],
+    slug: "ai-consultant/acquisity-agent/permissions",
+  },
+];
+
+test("each fact ENG-24397 found dropped is asked for on its own", () => {
+  for (const { full, omissions, slug } of DROPPED) {
+    const whole = section(slug, ...full);
+    const kept = missing(slug, whole);
+    for (const [fact, replacement] of omissions) {
+      assert.ok(whole.includes(fact), fact);
+      const without = missing(slug, whole.replace(fact, replacement));
+      assert.ok(
+        without.some((p) => !kept.includes(p)),
+        `${slug}: nothing asks for ${fact}`
+      );
+    }
+  }
+});
+
+test("the own-number section's path names CRM and the Numbers tab", () => {
+  assert.equal(
+    correctionPath(OWN_NUMBER),
+    'Click your workspace name in the top-left corner, then "Settings", then "Phone & dialling" under "CRM", then the "Numbers" tab.'
+  );
+});
+
+test("ENG-24397 summary lines that cite the guide or widen a scope are refused", () => {
+  const wrong = [
+    `- Home, My Day and campaign pages are the only places the guide names for these totals, and it gives no role limit for the Home totals FAQ. {${TOTALS}}`,
+    `- Each workspace has its own plan, not covered by another's. {${WORKSPACE_PLAN}}`,
+    `- The Cold Email Agent, AI SDR and Growth Plan Creator don't read the view-only Offer Creator results; they read the Acquisity Brain, for everyone except Clients. {${OFFER}}`,
+    `- Only these copied knowledge base parts are knowledge, not rules, even when one says "never". {${BRAIN}}`,
+  ];
+  const right = [
+    `- Home totals can still differ slightly from per-campaign totals even after you select "All time". {${TOTALS}}`,
+    `- A workspace you create yourself needs its own plan; the ones your plan includes are added by a person from the support chat. {${WORKSPACE_PLAN}}`,
+    `- Only the Cold Email Agent and the AI SDR read your offer from the Acquisity Brain; nothing reads the Offer Creator results. {${OFFER}}`,
+  ];
+  assert.deepEqual(
+    refuseSummaryLines({ cannot: [...wrong, ...right], who: [] }),
+    { kept: { cannot: right, who: [] }, refused: wrong }
   );
 });

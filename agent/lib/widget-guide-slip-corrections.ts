@@ -110,7 +110,7 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   {
     note: 'A draft whose words and numbers aren\'t in its source isn\'t saved, except a "Tone of voice" draft, which may reword its source: only its numbers and any currency beside them must be there. A summary line about drafts and their source says that exception. A draft campaign made through the public API needs only who you sell to and what you sell, not your job title: say so next to the job-title rule. AI SDR replies never sign with your job title; the owner\'s title is used only to name them as the host of a call. Never call that an exception to signing. Only the three tabs, "Waiting for you", "Let your own AI fill this in", memories and drafts belong to the Acquisity Agent layout; "Proof and how you sound" and "How it books calls" are each turned on separately, so never put them under the Acquisity Agent layout. Most workspaces don\'t have that layout, and there Owners, Admins and Members all open the Brain and save changes, so start every role line about one of its parts (the tabs, "Your business", "Just you", "Waiting for you", "Let your own AI fill this in", the connected AI, the AI SDR\'s unanswered questions, mailbox drafts, the older-setup draft) with "Where turned on", and when you say everyone sees and edits the same Brain, say in the same line that with the Acquisity Agent layout only "Your business" is limited to Owners and Admins: never suggest Members lose the right to edit the Brain on workspaces with the Acquisity Agent, since Owners, Admins and Members all open it and save changes (ENG-24353). The older-setup draft runs only if the workspace finished the older cold email setup and its Brain is still empty. The AI SDR\'s unanswered questions also show in "Teach Acquisity about your business", not only when you ask the Acquisity Agent. What you paste from your own AI waits as suggestions, but what a connected AI saves goes into "Your business" right away. The AI SDR knowledge base parts copied in are knowledge, not rules, even when one says "never"; a memory written as a rule, such as "Never offer discounts", is a rule to the AI SDR, and a "Use when" line makes a memory a rule only when it tells an agent what to do. Never write that only the copied parts are knowledge (ENG-24397).',
     reject: [
-      /\bonly (?:these|the|copied|AI SDR)\b[^\n]*\bknowledge,? not rules\b/iu,
+      /\bonly (?:these|the|copied|AI SDR)\b[^.;\n]*\bknowledge,? not rules\b/iu,
     ],
     rejectSummary: [
       /^(?![^\n]*\bTone of voice\b)[^\n]*\bwords and numbers\b[^\n]*\b(?:isn['’]?t|is not|not|never) saved\b/iu,
@@ -332,7 +332,7 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     note: 'Answer the question on the first line: pausing a campaign stops its sending but doesn\'t stop or change your billing, and only cancelling stops charges. Never write "stops billing for nothing" (ENG-24397).',
     reject: [/\bstops? billing for nothing\b/iu],
     require: [
-      /\bpaus\w*\b[^.;\n]*\bcampaign\b[^.;\n]*\b(?:doesn['’]?t|does not|won['’]?t|never)\b[^.;\n]*\b(?:bill|billing|charges?)\b/iu,
+      /^### [^\n]*\n(?:Get here:[^\n]*\n)?(?=[^\n]*\bcampaign\b)[^\n]*\b(?:doesn['’]?t|does not|won['’]?t|never)\b[^\n]*\b(?:bill|billing|charges?)\b/iu,
     ],
     slugs: [
       "cold-email-agent/faq/campaigns/pausing-a-campaign-vs-pausing-my-subscription",
@@ -359,9 +359,9 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    note: "Nothing reads the Offer Creator results: not the Cold Email Agent, the AI SDR or Growth Plan Creator. Only the Cold Email Agent and the AI SDR read your offer from the Acquisity Brain, so keep Growth Plan Creator out of every line about reading the Brain (ENG-24397).",
+    note: "Nothing reads the Offer Creator results: not the Cold Email Agent, the AI SDR or Growth Plan Creator. Only the Cold Email Agent and the AI SDR read your offer from the Acquisity Brain: never write that Growth Plan Creator reads it (ENG-24397).",
     reject: [
-      /\bGrowth Plan Creator\b[^\n]*\bBrain\b|\bBrain\b[^\n]*\bGrowth Plan Creator\b/iu,
+      /\bGrowth Plan Creator\b[^.\n]*;\s*(?:they|all|each|these|both)\b[^.;\n]*\bBrain\b|\bGrowth Plan Creator\b[^.;\n]*\bread\w*\b[^.;\n]*\bBrain\b/iu,
     ],
     slugs: [
       "offer-creator/faq/how-does-my-offer-connect-to-email-campaigns-and-the-ai",
