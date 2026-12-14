@@ -302,8 +302,8 @@ test("true rewordings of the corrected facts pass", () => {
   }
 });
 
-// Foreman#597's lines at 1b8192ee (ENG-24525): the page never names "Chat
-// sharing", which shows only on workspaces with the Acquisity Agent.
+// Foreman#597's two lines at 1b8192ee (ENG-24525), then rewordings: the page
+// never names "Chat sharing", which shows only with the Acquisity Agent.
 const CHAT_SHARING_LINES = [
   '- Chats can be shared with your team: an Owner or Admin switches "Chat sharing" to "Shared with your team".',
   '- Support and the AI Consultant can\'t see each other\'s chats; paste text into support chat. Chats can be shared with your team: an Owner or Admin switches "Chat sharing" to "Shared with your team".',
