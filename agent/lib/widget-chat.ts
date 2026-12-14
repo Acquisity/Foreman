@@ -191,15 +191,13 @@ const inboxCount = (count: number) =>
  * inboxes, which Reconnect can never bring back, and how many other inboxes
  * are in Error now, which it may.
  */
-const RECONNECTED = "unless they say they already reconnected it";
-
 const namedInboxNote = ({ other, suspended }: GoogleSuspended["named"]) => {
   if (other.length === 0) {
     return suspended.length > 0
       ? ` Of what the customer named, ${suspended.join(", ")} is on those domains.`
       : "";
   }
-  const elsewhere = ` Of what the customer named, ${other.join(", ")} is not on those domains, so it was not part of the suspension: give the guide's usual steps for it, ${RECONNECTED}.`;
+  const elsewhere = ` Of what the customer named, ${other.join(", ")} is not on those domains, so it was not part of the suspension: give the guide's usual steps for it, unless they say they already reconnected it.`;
   return suspended.length === 0
     ? `${elsewhere} Mention the suspended ones only in a sentence.`
     : `${elsewhere} ${suspended.join(", ")} is on those domains.`;
