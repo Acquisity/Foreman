@@ -207,11 +207,10 @@ export function googleSuspendedRule({
   const suspended = `the inboxes on ${domains} of its domains${inboxes > 0 ? ` (${inboxCount(inboxes)})` : ""}`;
   const fact = `The app checked this workspace's records, so state this as a fact and put no article slug after it, since no article says it: Google suspended ${suspended} in a sweep that started on 5 December 2026, so Acquisity cancelled those domains, and Reconnect can't bring those inboxes back.`;
   const others =
-    otherErrors && otherErrors > 0
+    otherErrors !== null && otherErrors > 0
       ? ` The workspace also has ${inboxCount(otherErrors)} in Error now on its other domains. Those were not part of the suspension, so give the guide's usual steps for them, unless the customer says they already reconnected them.`
       : "";
-  const namedNote = namedInboxNote(named);
-  return `${fact}${others}${namedNote} When the customer asks about inboxes in Error, inboxes or campaigns that stopped sending, Reconnect, or suspended inboxes, and the inbox they named is not only on their other domains, say plainly first, with the counts, that Google suspended them, it was out of Acquisity's control, Reconnect can't bring them back, and there is nothing to wait for. Never tell them to Reconnect those inboxes or to wait 48 hours for them. Then give the steps the guide gives to buy new pre-warmed inboxes and to put them in their campaigns. They don't need to cancel those domains; never say whether they are still billed. Never say all of their inboxes in Error are on those domains: the app can't confirm that.`;
+  return `${fact}${others}${namedInboxNote(named)} When the customer asks about inboxes in Error, inboxes or campaigns that stopped sending, Reconnect, or suspended inboxes, and the inbox they named is not only on their other domains, say plainly first, with the counts, that Google suspended them, it was out of Acquisity's control, Reconnect can't bring them back, and there is nothing to wait for. Never tell them to Reconnect those inboxes or to wait 48 hours for them. Then give the steps the guide gives to buy new pre-warmed inboxes and to put them in their campaigns. They don't need to cancel those domains; never say whether they are still billed. Never say all of their inboxes in Error are on those domains: the app can't confirm that.`;
 }
 
 /** The customer's guide's role limits, repeated in the note for a customer who is not an owner. */
