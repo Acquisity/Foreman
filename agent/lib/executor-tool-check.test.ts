@@ -116,6 +116,17 @@ describe("laneFindings", () => {
     assert.match(rendered[0] ?? "", GROUPED_LINE);
   });
 
+  it("says plainly when an app's tools didn't list in time", () => {
+    assert.ok(
+      lines(
+        laneFindings(ROOT, root, {
+          ...HEALTHY_ROOT,
+          "stripe-foreman": { error: "TimeoutError" },
+        })
+      )[0]?.includes("its tools didn't list within 20 seconds")
+    );
+  });
+
   it("lists what the app offers when no name is close", () => {
     const findings = laneFindings(ROOT, root, {
       ...HEALTHY_ROOT,
