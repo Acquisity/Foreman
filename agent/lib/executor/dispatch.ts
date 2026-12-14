@@ -198,12 +198,11 @@ const widgetLinearTicketInput = z.union([
   }),
 ]);
 
-type OperationPolicy = ReturnType<typeof widgetOperationPolicy>;
-
 /** The widget lane has its own toolkit; every other session uses the shared toolkit. */
-const operationPolicy = widgetOperationPolicy;
-
-async function connection(ctx: ProviderContext, policy: OperationPolicy) {
+async function connection(
+  ctx: ProviderContext,
+  policy: ReturnType<typeof widgetOperationPolicy>
+) {
   const toolkit = policy?.toolkit;
   // The token comes from this lane's own connector, never the shared one.
   const { token } = await ctx.getToken(
@@ -263,7 +262,7 @@ export async function invokeProvider(
     throw new ExecutorError("triage_replay_closed", 503, { dispatched: false });
   }
   assertLaneOperation(ctx, path, input);
-  const policy = operationPolicy(ctx);
+  const policy = widgetOperationPolicy(ctx);
   policy?.assert(path, input);
   return executorTransport.call(
     await connection(ctx, policy),
@@ -274,7 +273,7 @@ export async function invokeProvider(
 }
 
 export async function describeProvider(ctx: ProviderContext, path: string) {
-  const policy = operationPolicy(ctx);
+  const policy = widgetOperationPolicy(ctx);
   // Describing a dispatcher is permitted; operation arguments are checked only when called.
   policy?.describe(path);
   return executorTransport.describe(await connection(ctx, policy), path);
