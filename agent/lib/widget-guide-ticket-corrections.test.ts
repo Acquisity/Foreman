@@ -138,6 +138,8 @@ test("the Sequences section never says more starts and checks are only on some w
     '- "More starts and checks" is an opt-in feature.',
     "- Several starts are only available once it is enabled.",
     '- "More starts and checks" isn\'t available on every workspace.',
+    '- "More starts and checks" is only where it is turned on.',
+    "- Multi-start sequences and extra checks may not be available on your plan.",
   ];
   const trueLines = [
     '- Click "Change" on the start card (or "More starts and checks" in the team builder) to open "What starts this sequence?":',
@@ -148,6 +150,7 @@ test("the Sequences section never says more starts and checks are only on some w
     '- "Or when something else happens" adds another start, up to 6. Call starts only show on workspaces where phone calling is turned on.',
     '- "More starts and checks" is on every workspace, not only on workspaces where it has been turned on.',
     "- Multiple starts are not limited to some workspaces.",
+    "- More than one start and extra checks do not need to be turned on for your workspace.",
   ];
   for (const claim of claims) {
     assert.equal(
