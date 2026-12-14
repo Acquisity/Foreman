@@ -77,7 +77,6 @@ const userAccountsSchema = z.array(
   z.object({ signIn: z.object({ state: z.string().regex(ERROR_CODE) }) })
 );
 
-/** The first sign-in state other than `saved` among the bot's own accounts on an app, as `account_<state>`. */
 const lapsedAccount = async (
   read: (path: string) => Promise<unknown>,
   appId: string
