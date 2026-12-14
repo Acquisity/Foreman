@@ -135,7 +135,7 @@ export function planReply(
 }
 
 const FIXY_ANSWERS =
-  "Fixy is working this ticket and answers the requester itself. Post nothing to the requester: no Slack reply, no ticket comment. End the session with one short line.";
+  "Fixy is working this ticket and answers the requester in the Slack thread itself. Post nothing to the requester: no Slack reply, no ticket comment. End the session with one short line.";
 
 /** What the tool tells Foreman when Jev says a follow-up needs no message. */
 const SKIP_REASON =
@@ -738,15 +738,19 @@ export async function replyToRequester(
   restateFollowUp = false
 ): Promise<ReplyResult> {
   const credentials = { accessToken };
-  const { fixyOwned, issueId, plan } = await readThread(issue, credentials);
-  // Fixy checks the account and answers in the same thread within minutes, so
-  // a triage note from Foreman ("a person must decide") only contradicts it
-  // (ENG-24459). Once Fixy's part is over, Foreman answers follow-ups again.
-  if (fixyOwned) {
-    return { outcome: "fixy", posted: false, reason: FIXY_ANSWERS };
-  }
+  const { comments, fixyOwned, issueId, plan } = await readThread(
+    issue,
+    credentials
+  );
   if (!plan.ok) {
     throw new Error(plan.error);
+  }
+  // Fixy checks the account and answers in the Slack thread within minutes, so
+  // a triage note from Foreman there ("a person must decide") only contradicts
+  // it (ENG-24459). Support inbox notes never reach Fixy, so Foreman keeps them.
+  const anchor = comments.find((c) => c.id === plan.anchorId);
+  if (fixyOwned && anchor && SLACK_ANCHOR_PATTERN.test(anchor.body.trim())) {
+    return { outcome: "fixy", posted: false, reason: FIXY_ANSWERS };
   }
   // A stamped turn was already judged a bare bump by the channel; judging it
   // again could drop the restatement the turn was dispatched to send. A reply
