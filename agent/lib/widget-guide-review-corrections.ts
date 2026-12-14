@@ -44,6 +44,27 @@ const ON_SHIFT_TEAM_ROW =
   /\bOn shift\b(?:(?!\b(?:not|never|isn['’]?t)\b)[^.;\n])*\bteam(?:['’]s)? rows?\b/iu;
 
 /**
+ * What an agent can do with templates: edit, delete and share them, text ones
+ * only with phone calling, and never attachments, each on an agent's line
+ * (ENG-24518).
+ */
+const AGENT_TEMPLATE_FACTS = [
+  /^(?=[^\n]*\bagents?\b)(?=[^\n]*\bedit)(?=[^\n]*\bdelet)[^\n]*\bshar/imu,
+  /^(?=[^\n]*\bagents?\b)(?=[^\n]*\btext\b)[^\n]*\bphone calling\b/imu,
+  /^(?=[^\n]*\bagents?\b)[^\n]*\b(?:can['’]?t|cannot|can not|never|no)\b[^\n]*\b(?:attachments?|files)\b/imu,
+];
+
+/**
+ * Sending every inbox without "Reconnect" to the support chat, when one from
+ * the customer's own email provider is fixed in that provider (ENG-24518).
+ */
+const OTHERWISE_ASK_SUPPORT =
+  /^(?![^\n]*\bprovider\b)(?=[^\n]*\bReconnect\b)[^\n]*\b(?:otherwise|else|any other|all other|other inboxes)\b[^\n]*\bsupport\b/imu;
+
+const OWN_PROVIDER_FIXED =
+  /\bprovider\b[^.;\n]*\bfix(?:ed)?\b|\bfix(?:ed)?\b[^.;\n]*\bprovider\b/iu;
+
+/**
  * A clause giving the 5 MB or 600 KB text attachment limit to each file
  * rather than the whole text, with no word of a total (ENG-24349).
  */
@@ -207,7 +228,8 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    note: 'In a workspace with personal templates, "Duplicate" (makes your own personal copy) shows on every template, team and personal, and "Share with team" only on personal templates you can edit. The page\'s "show only when your workspace has personal templates" is about the workspace, not the template: without personal templates every template is a team template and neither option shows. Never say "Duplicate" is only on personal templates or that a team template can\'t be duplicated. A text template takes up to 10 files, with images up to 5 MB in total and other files up to 600 KB in total: the limits are for the whole text, never each file. Say "Duplicate" makes your own personal copy, and "Delete" leaves the text of messages already sent unchanged. Say "Duplicate" and "Share with team" show only when the workspace has personal templates, never that they need personal templates. Only an agent can\'t add an email template once the workspace has 1,000 of them: say "an agent". The email limit, 20 files and 20 MB in total, is for email template attachments: say "template" on that line (ENG-24353).',
+    keepWords: 30,
+    note: 'In a workspace with personal templates, "Duplicate" (makes your own personal copy) shows on every template, team and personal, and "Share with team" only on personal templates you can edit. The page\'s "show only when your workspace has personal templates" is about the workspace, not the template: without personal templates every template is a team template and neither option shows. Never say "Duplicate" is only on personal templates or that a team template can\'t be duplicated. A text template takes up to 10 files, with images up to 5 MB in total and other files up to 600 KB in total: the limits are for the whole text, never each file. Say "Duplicate" makes your own personal copy, and "Delete" leaves the text of messages already sent unchanged. Say "Duplicate" and "Share with team" show only when the workspace has personal templates, never that they need personal templates. Only an agent can\'t add an email template once the workspace has 1,000 of them: say "an agent". The email limit, 20 files and 20 MB in total, is for email template attachments: say "template" on that line (ENG-24353). On the agent line say all three: an agent can edit, delete and share email and text templates, it can use text templates only when the workspace has phone calling, and it can\'t add or change attachments (ENG-24518).',
     reject: [
       ...DUPLICATE_PERSONAL_ONLY,
       /\bDuplicate\b[^.;\n]*\bneeds? (?:your )?personal templates?\b/iu,
@@ -218,6 +240,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
       /^(?![^\n]*(?:\btemplates?\b|Attach files))[^\n]*\b20 files\b/iu,
       /^(?![^\n]*\bagents?\b)[^\n]*\b1,000\b/iu,
     ],
+    require: AGENT_TEMPLATE_FACTS,
     slugs: ["workspace-settings/messaging"],
   },
   {
@@ -273,5 +296,12 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
       /^(?![^\n]*(?:\bschedul|\btrigger|\bon its own\b|\bpress))[^\n]*\bruns? as (?:the )?publisher\b/imu,
     ],
     slugs: ["ai-consultant/acquisity-agent/automations"],
+  },
+  {
+    keepWords: 20,
+    note: 'Only a platform-managed inbox in "Error" gets "Reconnect". If one has no "Reconnect", ask for a person in the support chat to repair it. An inbox from your own email provider ("Your own") is fixed in that provider, not by support. Never say to ask the support chat for every other inbox (ENG-24518).',
+    reject: [OTHERWISE_ASK_SUPPORT],
+    require: [OWN_PROVIDER_FIXED],
+    slugs: ["cold-email-agent/email-accounts"],
   },
 ];
