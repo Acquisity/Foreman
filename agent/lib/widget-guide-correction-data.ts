@@ -4,6 +4,7 @@ import { REVIEW_CORRECTIONS } from "./widget-guide-review-corrections.js";
 import { HELP_CENTRE_SLIP_CORRECTIONS } from "./widget-guide-slip-corrections.js";
 import {
   CALLING_SUMMARY_LIMITS,
+  MULTI_START_GATED,
   PHONE_BILLING_FIRST,
   REMINDER_EXCEPTION,
   SUMMARY_HEADING_IN_SECTION,
@@ -344,18 +345,6 @@ const NEW_CAMPAIGN_GREYED = [
  */
 const SEQUENCE_WAITS_FOR_START =
   /^(?![^{\n]*\b(?:by itself|on its own|automatically|events?|by hand|manually|book\w*|meetings?|payments?|unless|except)\b)[^{\n]*(?:\b(?:nothing|no (?:emails?|messages?|steps?))\b[^.;{\n]*\buntil\b[^.;{\n]*\b(?:press\w*|click\w*|starts?)\b|\bonly (?:sends|starts)\b[^.;{\n]*\b(?:press|click))/iu;
-
-/**
- * More than one start, or extra checks, said to be only on some workspaces
- * (ENG-24476). The Help Centre gates only the phone-calling parts; the starts
- * window is on every workspace for anyone who can set a team sequence's start.
- */
-const MULTI_START = String.raw`(?:more than one start|\b(?:several|multiple|more|extra|other) (?:starts|checks)\b|"(?:And only if|Or when something else happens|More starts and checks)")`;
-const ONLY_SOME_WORKSPACES = String.raw`(?:\bonly (?:on|in|for) (?:some |certain )?workspaces\b|\b(?:some|certain|not all|not every) workspaces?\b|\bworkspaces? (?:where|that|with)\b[^.;\n]*\b(?:turned|switched) on\b|\bonly (?:if|when|once) (?:it|this)(?: part)?(?: has been| is| was)? (?:turned|switched) on\b|\bif your workspace has (?:it|this)\b|\bfeature flag)`;
-const MULTI_START_GATED = new RegExp(
-  String.raw`^(?=[^\n]*${MULTI_START})[^\n]*${ONLY_SOME_WORKSPACES}`,
-  "imu"
-);
 
 const NOT = String.raw`\b(?:not|no|never|cannot|can[’']?t|don[’']?t|doesn[’']?t|aren[’']?t|isn[’']?t|won[’']?t)\b`;
 
@@ -929,7 +918,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     ],
   },
   {
-    note: 'Pressing "Start sequence" is how people you put on a sequence by hand start. A sequence can also start on its own from an event picked under "What starts this sequence", such as "When someone books a meeting", "When someone misses their meeting" or "When a payment link is sent". Never write a summary line saying nothing sends until someone presses "Start sequence". Quote the switch as "Opt-out line on the first text". "More starts and checks" (more than one start, and "And only if" checks) is on every workspace for anyone who can set what starts a team sequence: never say it is only on workspaces where it is turned on. Only phone calling and the payment starts depend on the workspace. Wherever you say a step outside the sending windows waits for the next window, say in the same line that a reminder timed before a meeting keeps its exact time when waiting would make it arrive at or after the meeting.',
+    note: 'Pressing "Start sequence" is how people you put on a sequence by hand start. A sequence can also start on its own from an event picked under "What starts this sequence", such as "When someone books a meeting", "When someone misses their meeting" or "When a payment link is sent". Never write a summary line saying nothing sends until someone presses "Start sequence". Quote the switch as "Opt-out line on the first text". "More starts and checks" (more than one start, and "And only if" checks) is on every workspace, for anyone who can set what starts a team sequence: never tie it to a workspace setting. Of the starts themselves, only the payment starts depend on the workspace (it must use Payments). Wherever you say a step outside the sending windows waits for the next window, say in the same line that a reminder timed before a meeting keeps its exact time when waiting would make it arrive at or after the meeting.',
     reject: [MULTI_START_GATED],
     rejectSummary: [SEQUENCE_WAITS_FOR_START, WINDOW_WITHOUT_MEETING_CONDITION],
     require: [/"Opt-out line on the first text"/u, REMINDER_EXCEPTION],

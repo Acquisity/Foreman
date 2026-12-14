@@ -108,17 +108,19 @@ test("the Billing section says calls and texts wait for phone billing", () => {
   assert.deepEqual(sectionProblems(BILLING, right), []);
 });
 
+/** The two lines the Sequences correction requires, written right. */
+const SEQUENCES_REQUIRED = [
+  "- A step that falls outside the sending windows goes when the next window opens. A reminder timed before a meeting keeps its exact time when waiting would make it arrive at or after the meeting.",
+  '- "Opt-out line on the first text": only when phone calling is on.',
+];
+
 test("the Sequences section quotes the opt-out switch and keeps the reminder exception", () => {
   const wrong = section(
     SEQUENCES,
     "- A step that falls outside the sending windows goes when the next window opens.",
     "- Opt-out line on the first text: only when phone calling is on."
   );
-  const right = section(
-    SEQUENCES,
-    "- A step that falls outside the sending windows goes when the next window opens. A reminder timed before a meeting keeps its exact time when waiting would make it arrive at or after the meeting.",
-    '- "Opt-out line on the first text": only when phone calling is on.'
-  );
+  const right = section(SEQUENCES, ...SEQUENCES_REQUIRED);
   assert.equal(sectionProblems(SEQUENCES, wrong).length, 2);
   assert.deepEqual(sectionProblems(SEQUENCES, right), []);
 });
@@ -126,37 +128,50 @@ test("the Sequences section quotes the opt-out switch and keeps the reminder exc
 // Wrong line is Foreman#585's (from Acquisity 65d4670ca6bd), where the Help
 // Centre's "More than one start, and extra checks" is outside every gate.
 test("the Sequences section never says more starts and checks are only on some workspaces", () => {
-  const kept = [
-    "- A step that falls outside the sending windows goes when the next window opens. A reminder timed before a meeting keeps its exact time when waiting would make it arrive at or after the meeting.",
-    '- "Opt-out line on the first text": only when phone calling is on.',
-  ];
-  const starts = [
-    '- Click "Change" on the start card (or "More starts and checks" in the team builder) to open "What starts this sequence?":',
-    '  - "And only if" adds a check to a start, such as who the host is. The sequence starts only when every check matches.',
-    '  - "Or when something else happens" adds another start, up to 6.',
-    "- Type in the search box above the starts to find one. The payment starts only show when your workspace uses Payments.",
-    "- Two switched-on sequences can't start from the same thing for the same people.",
-    "**Texts and call tasks** (only with phone calling on)",
-  ];
   const claims = [
     "- This part (more than one start and extra checks) is only on workspaces where it has been turned on.",
     '- "More starts and checks" is only on some workspaces.',
     '- "Or when something else happens" only shows if your workspace has it.',
+    '- "And only if" adds extra checks only when this feature is turned on for your workspace.',
+    "- More than one start and extra checks need to be turned on for your workspace.",
+    "- More starts and checks are available if enabled for your workspace.",
+    '- "More starts and checks" is an opt-in feature.',
+    "- Several starts are only available once it is enabled.",
+    '- "More starts and checks" isn\'t available on every workspace.',
+  ];
+  const trueLines = [
+    '- Click "Change" on the start card (or "More starts and checks" in the team builder) to open "What starts this sequence?":',
+    '  - "And only if" adds a check to a start, such as who the host is. The sequence starts only when every check matches.',
+    "- When two sequences differ only by tag and a person has both tags, only one starts: the one with more checks, or if they have the same number, the one in the sequence that was switched on first.",
+    '- Click "More starts and checks" to add a start. Payment starts appear only on workspaces using Payments.',
+    '- In workspaces with phone calling turned on, only owners and admins can use "More starts and checks".',
+    '- "Or when something else happens" adds another start, up to 6. Call starts only show on workspaces where phone calling is turned on.',
+    '- "More starts and checks" is on every workspace, not only on workspaces where it has been turned on.',
+    "- Multiple starts are not limited to some workspaces.",
   ];
   for (const claim of claims) {
     assert.equal(
-      sectionProblems(SEQUENCES, section(SEQUENCES, ...starts, claim, ...kept))
-        .length,
+      sectionProblems(
+        SEQUENCES,
+        section(SEQUENCES, ...trueLines, claim, ...SEQUENCES_REQUIRED)
+      ).length,
       1,
       claim
     );
   }
   assert.deepEqual(
-    sectionProblems(SEQUENCES, section(SEQUENCES, ...starts, ...kept)),
+    sectionProblems(
+      SEQUENCES,
+      section(SEQUENCES, ...trueLines, ...SEQUENCES_REQUIRED)
+    ),
     []
   );
-  const summaryClaims = claims.map((line) => `${line} {${SEQUENCES}}`);
-  assert.deepEqual(refusedLines(summaryClaims), summaryClaims);
+  const cited = (lines: string[]) =>
+    lines.map((line) => `${line.trim()} {${SEQUENCES}}`);
+  assert.deepEqual(
+    refusedLines([...cited(claims), ...cited(trueLines)]),
+    cited(claims)
+  );
 });
 
 test("a Sequences summary line about the next window keeps the reminder exception", () => {
