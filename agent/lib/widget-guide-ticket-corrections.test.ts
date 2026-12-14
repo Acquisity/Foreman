@@ -199,7 +199,7 @@ test("the Calling and texting summary keeps the do-not-contact, Contact hours, A
         ...cannot.map((line) => `${line} {${CALLING}}`),
       ].join("\n"),
       [CALLING]
-    ).missing;
+    ).missing.filter((m) => m.includes('("cannot")'));
   assert.equal(
     summary(
       "- Without A2P registration, texts from your numbers may be blocked."
@@ -272,7 +272,7 @@ test("the Power Dialer summary line must say it calls only inside contact hours"
         ].map((line) => `${line} {${CALLING}}`),
       ].join("\n"),
       [CALLING]
-    ).missing;
+    ).missing.filter((m) => m.includes('("cannot")'));
   assert.equal(
     lines(
       "- Power Dialer with Contact hours on: a person whose time zone can't be found is held back until a time zone is added."
@@ -297,7 +297,7 @@ test("the Calling and texting summary keeps the A2P and STOP until START limits"
     ].join("\n"),
     [CALLING]
   );
-  assert.equal(missing.length, 2);
+  assert.equal(missing.filter((m) => m.includes('("cannot")')).length, 2);
 });
 
 test("the calling sections keep the can't-call-now skip, every Confirmation setting and the Team picker", () => {

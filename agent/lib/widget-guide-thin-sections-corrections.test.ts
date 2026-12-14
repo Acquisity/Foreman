@@ -9,8 +9,10 @@ const MESSAGING = "workspace-settings/messaging";
 
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
+const PANEL_LINE =
+  "- If it can't be reconnected from the app, the panel says to contact support.";
 const missing = (slug: string, ...lines: string[]) =>
-  failedChecks(slug, section(slug, ...lines))
+  failedChecks(slug, section(slug, ...lines, PANEL_LINE))
     .filter((c) => c.kind === "missing")
     .map((c) => String(c.pattern));
 
@@ -47,7 +49,10 @@ test("Email accounts asks for the own-provider fix until a line says it", () => 
     ],
   ]) {
     assert.deepEqual(
-      failedChecks(EMAIL_ACCOUNTS, section(EMAIL_ACCOUNTS, ...lines)),
+      failedChecks(
+        EMAIL_ACCOUNTS,
+        section(EMAIL_ACCOUNTS, ...lines, PANEL_LINE)
+      ),
       [],
       lines.join("\n")
     );
@@ -81,6 +86,7 @@ const SETTINGS_KEPT = [
   '- "Guarantee and other customers" ("Your guarantee", "Other customers you can name").',
   '- "Agent activity" > "Email templates": "Blocked"; "Original"; "Keep edits and refresh version" or "Discard edits". Asks appear under "Waiting for you".',
   '- "Approvals": "Optimize email variants" (recommended Run automatically); "Add more leads", "Start new campaigns" and "Pause underperforming campaigns" (others Ask first).',
+  '- "Show 7 actions" (or however many a group has) sets each action on its own.',
 ];
 
 test("Cold Email Agent settings asks for its labels, all three Ask first actions and Enter", () => {

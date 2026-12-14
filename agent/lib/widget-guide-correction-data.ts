@@ -407,6 +407,25 @@ const CHATS_NOT_SHARED = new RegExp(
   "imu"
 );
 
+/** `{{name}}` reads as a real variable, but it isn't a built-in (ENG-22419). */
+const NAME_VARIABLE = /\{\{\s*name\s*\}\}/iu;
+
+/** The sign-off's job title said to be the campaign builder's (ENG-22419). */
+const SIGN_OFF_TITLE_BUILDER =
+  /\btitle\b[^.;\n]*\b(?:builds?|built|creates?|created|made|makes|sets? up)\b[^.;\n]*\bcampaign\b|\bcampaign (?:builder|creator)['’]s\b/iu;
+
+/** The sign-off's fallback: the workspace owner's title (ENG-22419). */
+const SIGN_OFF_TITLE_OWNER =
+  /\bowner['’]s (?:job )?title\b|\btitle\b[^.;\n]*\b(?:workspace )?owner\b/iu;
+
+/** Brain offering the Knowledge Base's new text to accept (ENG-22419). */
+const BRAIN_OFFERS_NEW_TEXT =
+  /\boffers?\b[^.;\n]*\bnew text\b[^.;\n]*\baccept\b|\bnew text\b[^.;\n]*\baccept\b|\baccept\b[^.;\n]*\bnew text\b/iu;
+
+/** Who adds calling lists as Personal, beside who adds them as Team (ENG-22419). */
+const CALLING_LISTS_PERSONAL =
+  /\bTeam\b[^\n]*\b(?:everyone else|anyone else|others|other (?:people|roles|members))\b[^\n]*\bPersonal\b|\bPersonal\b[^\n]*\b(?:everyone else|anyone else|others)\b/iu;
+
 /**
  * Cancelling the plan said to leave domains and inboxes running, with no word
  * that only those billed on their own stay (ENG-22976).
@@ -695,7 +714,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   },
   {
     note:
-      '"US numbers only" is said of the phone line search, not of iMessage lines. Do not contact status and the do-not-contact list block calls and texts; only a STOP reply leaves calls unaffected. Caller ID is the assigned number or a verified personal phone, and an owner or admin verifies it on "My phone"; say both options. Keep the workspace recording default ("Record outgoing calls by default" on the "Calling" tab, owners and admins) and that "Dialling speed" is for owners and admins (ENG-21319). Say in its own "What Acquisity cannot do" line: when Contact hours is on, the Power Dialer only calls inside them, in the person\'s own time zone (ENG-22370). ' +
+      '"US numbers only" is said of the phone line search, not of iMessage lines. Do not contact status and the do-not-contact list block calls and texts; only a STOP reply leaves calls unaffected. Caller ID is the assigned number or a verified personal phone, and an owner or admin verifies it on "My phone"; say both options. Keep the workspace recording default ("Record outgoing calls by default" on the "Calling" tab, owners and admins) and that "Dialling speed" is for owners and admins (ENG-21319). Say in its own "What Acquisity cannot do" line: when Contact hours is on, the Power Dialer only calls inside them, in the person\'s own time zone (ENG-22370). Wherever you say workspace admins can add a calling list as "Team", say in the same line that everyone else adds lists as "Personal" (ENG-22419). ' +
       SUMMARY_HEADING_NOTE,
     reject: [
       SUMMARY_HEADING_IN_SECTION,
@@ -711,7 +730,10 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
       /"Record outgoing calls by default"/u,
       /\bowners?\b[^\n]*"Dialling speed"|"Dialling speed"[^\n]*\b(?:owners?|admins?)\b/iu,
     ],
-    requireSummary: { cannot: CALLING_SUMMARY_LIMITS },
+    requireSummary: {
+      cannot: CALLING_SUMMARY_LIMITS,
+      who: [CALLING_LISTS_PERSONAL],
+    },
     slugs: ["crm/calling-and-texting"],
   },
   {
@@ -965,9 +987,10 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   },
   {
     keepWords: 90,
-    note: 'Around 6,000 characters is the recommended maximum, not a limit: say "recommended maximum" with it. "Suggested rules" are rolling out to workspaces gradually; a workspace that sees none isn\'t included yet. Replies sent from a Gmail or Outlook mailbox you connected yourself aren\'t read for suggestions, and "Teach and reply" answers aren\'t either, because "Teach and reply" already saves the answer to the knowledge base. A dismissed suggestion isn\'t suggested again; no new ones are added while 50 are waiting; at most 25 replies a day are read. Save unsaved "Rules" changes before adding a suggestion. The facts are plain-text, and a clear hand-off instruction is followed. Keep "Teach it something new" (owners and admins, only with Acquisity Brain): it saves one sentence to the Brain as a rule or fact, and the AI SDR follows it from its next reply; "Used in" is "All campaigns" by default, or "Choose campaigns". Resources are separate: "Show advanced settings" > "Resources".',
+    note: 'Around 6,000 characters is the recommended maximum, not a limit: say "recommended maximum" with it. "Suggested rules" are rolling out to workspaces gradually; a workspace that sees none isn\'t included yet. Replies sent from a Gmail or Outlook mailbox you connected yourself aren\'t read for suggestions, and "Teach and reply" answers aren\'t either, because "Teach and reply" already saves the answer to the knowledge base. A dismissed suggestion isn\'t suggested again; no new ones are added while 50 are waiting; at most 25 replies a day are read. Save unsaved "Rules" changes before adding a suggestion. The facts are plain-text, and a clear hand-off instruction is followed. Keep "Teach it something new" (owners and admins, only with Acquisity Brain): it saves one sentence to the Brain as a rule or fact, and the AI SDR follows it from its next reply; "Used in" is "All campaigns" by default, or "Choose campaigns". Resources are separate: "Show advanced settings" > "Resources". What you save in "Business notes" copies into Brain within a minute; if you changed that part in Brain yourself, Brain keeps your version and offers the new text for you to accept: say both (ENG-22419).',
     reject: [KB_SIX_THOUSAND_LIMIT],
     require: [
+      BRAIN_OFFERS_NEW_TEXT,
       /Teach it something new/u,
       /\brolling out\b|\bgradual/iu,
       /\bGmail\b[^\n]*\bOutlook\b|\bOutlook\b[^\n]*\bGmail\b/iu,
@@ -1014,6 +1037,13 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     reject: ROW_NOTE_MISREAD,
     require: ROW_NOTES,
     slugs: ["cold-email-agent/campaigns"],
+  },
+  {
+    keepWords: 40,
+    note: "Write the variable syntax with a placeholder, `{{variableName}}`, as the article does. Never write `{{name}}`: it isn't one of the 17 built-in variables, and an unknown variable blocks saving. Keep where the sign-off comes from: the job title in the AI's sign-off is the title of the person who builds the campaign, set in \"Settings\" > \"Profile\"; if they have none, it's the workspace owner's title (ENG-22419).",
+    reject: [NAME_VARIABLE],
+    require: [SIGN_OFF_TITLE_BUILDER, SIGN_OFF_TITLE_OWNER],
+    slugs: ["cold-email-agent/concepts/personalization"],
   },
   ...HELP_CENTRE_SLIP_CORRECTIONS,
   ...REVIEW_CORRECTIONS,
