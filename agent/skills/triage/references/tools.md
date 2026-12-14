@@ -11,7 +11,7 @@ One catalog for product triage and billing triage, from a Linear ticket, a Slack
 | Investigation memory | root, bare | `search_investigation_memory`, `record_investigation_case`, `correct_investigation_case` |
 | Customer identity | root, bare | `lookup_customer` |
 | PlanetScale data | root, bare | `planetscale_execute_read_query`, `describe_table` |
-| PlanetScale connection | Executor: planetscale-org | `planetscale_list_organizations`, `planetscale_get_organization`, `planetscale_list_databases`, `planetscale_get_database`, `planetscale_list_branches`, `planetscale_get_branch`, `planetscale_get_insights`, `planetscale_list_schema_recommendations`, `planetscale_search_documentation` |
+| PlanetScale connection | Executor: planetscale-org | `list_organizations`, `get_organization`, `list_databases`, `get_database`, `list_branches`, `get_branch`, `get_branch_insights`, `list_schema_recommendations`, `search_documentation` |
 | Billing records | root, bare | `read_billing_account`, `read_autumn_billing`, `read_stripe_billing` |
 | Autumn | Executor: autumn-foreman | `getCustomer`, `getPlan`, `listPlans`, `listFeatures`, `getEntity`, `listEntities`, `listCustomers`, `getCurrentOrganization` |
 | Stripe | Executor: stripe-foreman | `stripe_api_read`, `stripe_api_search`, `stripe_api_details`, `search_stripe_documentation`, `list_available_accounts_or_orgs` |
@@ -35,7 +35,7 @@ Every company surface is constrained by the active Executor toolkit allowlist. T
 
 ## PlanetScale
 
-The PlanetScale connection is read-only with no write tool to reach even by accident; `planetscale_get_branch_schema` is available through Executor for full-schema reads; filter and summarize its result inside Executor before returning it. `planetscale_execute_read_query` is the authored helper, called bare; Executor exposes a provider operation of the same name without the helper's result bounds, so prefer the helper. Read its result flags before trusting rows: `truncated` (rows missing), `oversizedRow` (one row exceeded the cap; select fewer columns), `envelopeTooLarge` (oversized metadata), `raw` (unparseable). An amount computed from a truncated result is wrong. Coordinates are organization `acquisity`, database `acquisity`, branch `main`: `describe_table` and `lookup_customer` carry them fixed; pass them yourself on `planetscale_execute_read_query`. Unsure of a table or column, call `describe_table` first.
+The PlanetScale connection is read-only with no write tool to reach even by accident; `get_branch_schema` is available through Executor for full-schema reads; filter and summarize its result inside Executor before returning it. `planetscale_execute_read_query` is the authored helper, called bare; Executor exposes the provider operation as `execute_read_query`, without the helper's result bounds, so prefer the helper. Read its result flags before trusting rows: `truncated` (rows missing), `oversizedRow` (one row exceeded the cap; select fewer columns), `envelopeTooLarge` (oversized metadata), `raw` (unparseable). An amount computed from a truncated result is wrong. Coordinates are organization `acquisity`, database `acquisity`, branch `main`: `describe_table` and `lookup_customer` carry them fixed; pass them yourself on `planetscale_execute_read_query`. Unsure of a table or column, call `describe_table` first.
 
 ## Linear
 
