@@ -63,7 +63,7 @@
     "path": "foreman-help-api.search.searchHelpCenter"
   },
   "planetscale.readQuery": {
-    "path": "planetscale-org.planetscale_execute_read_query"
+    "path": "planetscale-org.execute_read_query"
   },
   "linear.RelatedIssues": {
     "path": "foreman-linear-read-api.graphql.executeForemanRead"

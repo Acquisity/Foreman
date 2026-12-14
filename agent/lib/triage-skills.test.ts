@@ -281,15 +281,15 @@ test("triage preserves every evidence lane and the exact tool catalog", () => {
     ],
     Lucent: ["list_issues", "get_issue", "list_insights"],
     "PlanetScale connection": [
-      "planetscale_list_organizations",
-      "planetscale_get_organization",
-      "planetscale_list_databases",
-      "planetscale_get_database",
-      "planetscale_list_branches",
-      "planetscale_get_branch",
-      "planetscale_get_insights",
-      "planetscale_list_schema_recommendations",
-      "planetscale_search_documentation",
+      "list_organizations",
+      "get_organization",
+      "list_databases",
+      "get_database",
+      "list_branches",
+      "get_branch",
+      "get_branch_insights",
+      "list_schema_recommendations",
+      "search_documentation",
     ],
     "PlanetScale data": ["planetscale_execute_read_query", "describe_table"],
     PostHog: [
@@ -431,7 +431,7 @@ test("triage preserves every evidence lane and the exact tool catalog", () => {
     "never guess paths",
     "this session's Executor discovery instructions",
     "Authored Foreman helpers keep their bare names",
-    "constrained by the active Executor toolkit allowlist",
+    "constrained by the active Executor toolkit allowlist, except PlanetScale's",
     "Resend currently publishes snake_case names",
     "`truncated`",
     "`oversizedRow`",
@@ -439,7 +439,7 @@ test("triage preserves every evidence lane and the exact tool catalog", () => {
     "`raw`",
     "organization `acquisity`, database `acquisity`, branch `main`",
     "8eaf95ab-56ac-4490-8253-f6a96793dc40",
-    "no write tool to reach even by accident",
+    "nothing stops a call, so never call either",
   ]) {
     assert.ok(tools.includes(note), note);
   }
