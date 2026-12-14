@@ -452,7 +452,7 @@ test("triage preserves every evidence lane and the exact tool catalog", () => {
     "never guess paths",
     "this session's Executor discovery instructions",
     "Authored Foreman helpers keep their bare names",
-    "constrained by the active Executor toolkit allowlist",
+    "constrained by the active Executor toolkit allowlist, except PlanetScale's",
     "Resend currently publishes snake_case names",
     "`truncated`",
     "`oversizedRow`",
