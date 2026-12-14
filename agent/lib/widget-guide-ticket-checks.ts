@@ -60,8 +60,11 @@ export const SUMMARY_HEADING_NOTE =
 
 const MULTI_START = String.raw`(?:\bmore than one start|\b(?:several|multiple|more|extra|other) starts\b|\b(?:several|multiple|extra) checks\b|\bmulti-start\b|"(?:And only if|Or when something else happens|More starts and checks)")`;
 const GATED_TO_SOME = String.raw`(?:\bonly (?:on|in|for) (?:some |certain )?workspaces\b|\b(?:some|certain) workspaces\b|(?:\bnot|n[’']t) (?:on |in |available (?:on |in )?)?(?:all|every) workspaces?\b|\b(?:turned|switched) on for (?:your|the|some) workspaces?\b|\bworkspaces? (?:where|that|with)\b[^.;\n]*\b(?:turned|switched) on\b|\b(?:if|when|once|only|unless)\b[^.;\n]{0,25}\b(?:enabled|turned on|switched on)\b|\bneeds? to be (?:enabled|turned on|switched on)\b|\bif your workspace has (?:it|this)\b|\b(?:may|might) not (?:be (?:available|there|on)|have (?:it|this))\b|\bon (?:some|certain|higher|paid) plans?\b|\bfeature flag|\bopt-in\b)`;
-/** A clause naming a condition that is true: phone calling, Payments, every workspace, or nothing to turn on. */
-const TRUE_CONDITION = String.raw`(?:\bphone\b|\bcall(?:s|ing)?\b|\btexts?\b|\bpayments?\b|\bnot (?:only|limited)\b|\b(?:do(?:es)?(?:n[’']t| not)|never) needs?\b|\bno need\b|(?<!(?:\bnot|n[’']t) (?:available )?)\b(?:on|in) (?:every|all) workspaces?\b)`;
+/**
+ * A clause naming a condition that is true: phone calling, Payments, personal
+ * sequences, every workspace, or nothing to turn on.
+ */
+const TRUE_CONDITION = String.raw`(?:\bphone\b|\bcall(?:s|ing)?\b|\btexts?\b|\bpayments?\b|\bnot (?:only|limited)\b|\b(?:do(?:es)?(?:n[’']t| not)|never) needs?\b|\bno need\b|\bpersonal\b|(?<!(?:\bnot|n[’']t) (?:be )?(?:available )?)\b(?:on|in) (?:every|all) workspaces?\b)`;
 
 /**
  * More than one start, or extra checks, said in one clause to be only on some
