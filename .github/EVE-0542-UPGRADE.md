@@ -1,5 +1,7 @@
 # Eve 0.54.2 upgrade evidence and acceptance
 
+The Intercom support lane described below was removed by [ENG-24495](https://linear.app/acquisity/issue/ENG-24495) (2026-12-14).
+
 [ENG-13737](https://linear.app/acquisity/issue/ENG-13737/upgrade-core-foreman-to-eve-0542) upgrades the simplified Foreman to Eve 0.54.2, AI SDK 7.0.97 and GitHub extension 0.7.1. This records implementation evidence gathered on 2026-09-12. It is not Production acceptance. The first validated implementation commit is a2dcf3e6a21246f3a923d62dc9053f267faf8d84. Earlier Preview evidence below identifies runtime 63904ec2b0c96fd58aad522fd6a3796cafeaa97f and its deployments; the later stop UAT on 48870ae and approved replacement are recorded separately. [PR #131](https://github.com/Acquisity/Foreman/pull/131) is open for code review at Aaron's explicit request; acceptance and Production approval remain pending.
 
 ## Approved stop behavior and acceptance scope

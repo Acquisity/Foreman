@@ -65,6 +65,6 @@ test("a listed schedule makes no outside call", () => {
 
 test("an unlisted costs report still runs under the production list", async () => {
   process.env.FOREMAN_DISABLED_SCHEDULES =
-    "sla-report,ai-sdr-report,intercom-handoffs,intercom-followups,reporter-updates";
+    "sla-report,ai-sdr-report,reporter-updates";
   assert.deepEqual(await runSchedule("foreman-costs-report"), ["waitUntil"]);
 });

@@ -32,7 +32,7 @@ export default defineTool({
       .min(1)
       .max(20_000)
       .describe(
-        "The report as written: title, description, and the requester's comments or conversation, plus where it came from (Linear, Slack, Intercom)."
+        "The report as written: title, description, and the requester's comments or conversation, plus where it came from (Linear, Slack)."
       ),
   }),
   outputSchema: z.object({

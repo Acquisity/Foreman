@@ -22,7 +22,7 @@ import { canUseInvestigationMemory } from "#lib/trust.js";
 
 export default defineTool({
   description:
-    "Search past Foreman investigations after the current claim or question is stated: Linear triage cases, ticketless Intercom and Slack investigations, and conclusions a human corrected in a thread. Every authorized attended surface searches the server-owned live product areas; Linear project metadata is neither accepted nor required. Results are historical analogies, never current truth: verify every match against current code, production data, and runtime evidence, and lead with a recorded resolution only as the thing to check first. Incident signals are grouped per product area and never combine unrelated products. When `available` is false, continue from current evidence.",
+    "Search past Foreman investigations after the current claim or question is stated: Linear triage cases, ticketless Slack investigations, and conclusions a human corrected in a thread. Every authorized attended surface searches the server-owned live product areas; Linear project metadata is neither accepted nor required. Results are historical analogies, never current truth: verify every match against current code, production data, and runtime evidence, and lead with a recorded resolution only as the thing to check first. Incident signals are grouped per product area and never combine unrelated products. When `available` is false, continue from current evidence.",
   async execute(input, ctx) {
     if (!canUseInvestigationMemory(ctx.session.auth.current)) {
       return {

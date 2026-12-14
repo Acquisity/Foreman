@@ -22,11 +22,11 @@ Keep them separate. PlanetScale: production and customer data. Prefer bounded au
 
 ## Search investigation memory
 
-After stating the claim, call `search_investigation_memory` with the claim or visible error text and the component, provider, and dependency keys already known. It accepts no Linear project id and searches the server-owned live product areas for every authorized attended triage surface, including projectless Linear tickets and tickets that arrive under `Support`, and Intercom-native claims with no ticket at all. The live areas are Cold Email, Domains & Inboxes, AI SDR, CRM, Website Builder, Core Platform, and Support; it excludes the planned Acquisity Agent area. The incoming project never gates this call, and a memory result never chooses the eventual project.
+After stating the claim, call `search_investigation_memory` with the claim or visible error text and the component, provider, and dependency keys already known. It accepts no Linear project id and searches the server-owned live product areas for every authorized attended triage surface, including projectless Linear tickets and tickets that arrive under `Support`. The live areas are Cold Email, Domains & Inboxes, AI SDR, CRM, Website Builder, Core Platform, and Support; it excludes the planned Acquisity Agent area. The incoming project never gates this call, and a memory result never chooses the eventual project.
 
 Results are sanitized past investigations: no customer identity, no production rows, candidate analogies only. For each plausible match, write why it matches and what would disconfirm it, then check that evidence; a historical `User Error` verdict or root cause stands only when current code and current data say so. Historical affected counts are dated figures, never the current blast radius; recount in the production-data lane.
 
-Cluster signals are returned per product area, and signals from different areas are never added together. `possibleWiderIncident` means several independent tickets recently landed in this scope: check current Sentry, Axiom, Inngest, Intercom, or provider evidence for a live incident; it is not an incident and creates no master ticket, priority, or outage declaration. `available: false` is normal; note it in the document and investigate from scratch. Memory never marks a duplicate; `decide_triage` does.
+Cluster signals are returned per product area, and signals from different areas are never added together. `possibleWiderIncident` means several independent tickets recently landed in this scope: check current Sentry, Axiom, Inngest, or provider evidence for a live incident; it is not an incident and creates no master ticket, priority, or outage declaration. `available: false` is normal; note it in the document and investigate from scratch. Memory never marks a duplicate; `decide_triage` does.
 
 ## Read the help center
 
@@ -38,7 +38,7 @@ Cluster signals are returned per product area, and signals from different areas 
 
 ## Check what changed and what production runs
 
-Before any `Bug` verdict, follow [regression-check.md](regression-check.md): it checks the commit production serves and 30 days of history on the blamed code, so a cause main already fixes is not called new. `check_regression` needs a Linear issue, so on an Intercom source it runs once the customer report exists.
+Before any `Bug` verdict, follow [regression-check.md](regression-check.md): it checks the commit production serves and 30 days of history on the blamed code, so a cause main already fixes is not called new.
 
 ## Check the data
 
@@ -56,7 +56,6 @@ Pick the lanes the symptom points at; naming one not applicable is an answer, gu
 - What the user actually did: read the ticket's Jam link when present. PostHog `persons-list` on the pinned email or distinct id, then session recordings via the catalog. Lucent searches symptoms, never customer names.
 - How Acquisity's own AI features behaved: Raindrop `search_events`, then `get_event` and `get_trace`; `list_signals` and `list_issues` for patterns, `query_cost` for spend.
 - Deployment or edge failures: Vercel `getRuntimeLogs` in `foreman-vercel-api`; inspect its schema, then query around the reported time.
-- The conversation behind the report, and whether others hit it: Intercom. A conversation link goes straight to `fetch`, which accepts a URL; otherwise `search_contacts` on the pinned email, `search_conversations` with `contact_ids`, `get_conversation` for the thread; `get_contact` returns the profile only and is not a step on this path. `search` prefixes ids (`contact_<uuid>`); `contact_ids` wants them raw: strip the prefix or the filter matches nothing. Others hit: `search` with a DSL query like `object_type:conversations q:"campaign stopped sending"`, not `search_conversations`, which filters structured fields and has no free-text. Modem feedback search is unavailable in the current v2 catalog; record that evidence gap when relevant.
 
 ## Record the lanes
 

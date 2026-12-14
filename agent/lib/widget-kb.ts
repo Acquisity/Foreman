@@ -245,8 +245,8 @@ ${TEXT_ONLY}
 
 Return the reply, and in sources the number of every article it uses, empty when it uses none.`;
 
-// The check after the writer, modelled on Intercom Fin's validate stage
-// (ENG-14932). The writer blended near-miss articles, stretched them and
+// The check after the writer, a second read of the draft against its
+// articles (ENG-14932). The writer blended near-miss articles, stretched them and
 // stated uncited assumptions in about 14 of 108 replies; stronger writers
 // invented more, so a second read against the same articles trims instead.
 export const GROUND_PROMPT = `You check a support reply before it is sent. The input is JSON: conversation, the support conversation so far ending with the customer's latest message; reply, the reply a support writer drafted for it; articles, the numbered help-center articles the writer was given; promptFacts, facts the writer was given apart from the articles; and nextStep, what the customer can do when an answer is not known.
