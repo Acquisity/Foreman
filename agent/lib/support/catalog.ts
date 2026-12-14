@@ -227,7 +227,6 @@ export const SUPPORT_PATHS = [
   "raindrop.list_dashboards",
   "raindrop.list_datasets",
   "raindrop.list_events",
-  "raindrop.list_feature_flags",
   "raindrop.list_issues",
   "raindrop.list_memories",
   "raindrop.list_projects",

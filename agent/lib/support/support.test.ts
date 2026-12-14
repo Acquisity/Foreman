@@ -250,7 +250,13 @@ test("support catalog preserves the required evidence providers and only selecte
     );
   }
   assertSupportOperation("intercom.get_conversation", {});
+  // Resend's and Raindrop's tools as Executor installed them on 14 Dec 2026 (ENG-24492).
+  assertSupportOperation("resend.list-emails", {});
+  assertSupportOperation("raindrop.get_event_timeseries", {});
   for (const path of [
+    "resend.list_emails",
+    "raindrop.get_issue_timeseries",
+    "raindrop.list_feature_flag_keys",
     "linear-foreman.merge_diff",
     "linear-foreman.delete_comment",
     "intercom.add_internal_note",
