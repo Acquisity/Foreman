@@ -310,7 +310,34 @@ const CHAT_SHARING_LINES = [
   '- Chats are personal until an Owner or Admin turns on "Shared with your team".',
   "- An Owner or Admin can share chats with the team.",
   "- Chats are not shared with the team unless an Owner or Admin turns on sharing.",
+  "- An Owner or Admin can turn on chat sharing in Settings.",
+  "- To let your team see your chats, turn on sharing.",
+  "- An Owner or Admin can share chats with teammates.",
+  "- Chats can be shared with the whole workspace.",
 ];
+
+const SUPPORT_TEAM_LINES = [
+  "- Support and the AI Consultant don't share chats, so paste the text for the support team.",
+  "- AI Consultant chats aren't shared with the support team; paste text into support chat.",
+  "- To share an AI Consultant chat with the support team, paste it into the support chat.",
+  "- The AI Consultant doesn't share your chats with the support team.",
+];
+
+test("a line about the support team not seeing chats passes", () => {
+  for (const line of SUPPORT_TEAM_LINES) {
+    assert.deepEqual(
+      failedChecks(CONSULTANT, section(CONSULTANT, line)),
+      [],
+      line
+    );
+    const cited = `${line} {${CONSULTANT}}`;
+    assert.deepEqual(
+      refuseSummaryLines({ cannot: [cited], who: [] }).refused,
+      [],
+      line
+    );
+  }
+});
 
 test("a line sending the customer to Chat sharing is refused in the section and the summary", () => {
   for (const line of CHAT_SHARING_LINES) {
