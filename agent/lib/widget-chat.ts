@@ -39,7 +39,9 @@ import type { GoogleSuspended } from "./widget-suspended-inboxes.js";
  * customer's own conversation, help-center text, the names of the features
  * the app says are off for their workspace and, for an owner or admin asking
  * about inboxes, the counts of domains and inboxes Google suspended
- * (ENG-24454, read under the verified scope, no identifier in it). It has no
+ * (ENG-24454, read under the verified scope), with the domains the customer
+ * wrote themselves sorted by whether they were suspended, only when they are
+ * this workspace's. It has no
  * other account data and no account tools. Keep it that way.
  */
 
@@ -189,13 +191,18 @@ const inboxCount = (count: number) =>
  * inboxes, which Reconnect can never bring back, and how many other inboxes
  * are in Error now, which it may.
  */
+const RECONNECTED = "unless they say they already reconnected it";
+
 const namedInboxNote = ({ other, suspended }: GoogleSuspended["named"]) => {
-  if (other === 0) {
-    return "";
+  if (other.length === 0) {
+    return suspended.length > 0
+      ? ` Of what the customer named, ${suspended.join(", ")} is on those domains.`
+      : "";
   }
-  return suspended === 0
-    ? " The inbox or domain the customer named is not on those domains, so it was not part of the suspension: answer it with the guide's usual steps (unless they say they already reconnected it), and mention the suspended ones only in a sentence."
-    : " Of the inboxes or domains the customer named, some are on those domains and some are not: say which is which by the names they wrote, and give the guide's usual steps for the ones that are not.";
+  const elsewhere = ` Of what the customer named, ${other.join(", ")} is not on those domains, so it was not part of the suspension: give the guide's usual steps for it, ${RECONNECTED}.`;
+  return suspended.length === 0
+    ? `${elsewhere} Mention the suspended ones only in a sentence.`
+    : `${elsewhere} ${suspended.join(", ")} is on those domains.`;
 };
 
 export function googleSuspendedRule({
@@ -210,7 +217,7 @@ export function googleSuspendedRule({
     otherErrors !== null && otherErrors > 0
       ? ` The workspace also has ${inboxCount(otherErrors)} in Error now on its other domains. Those were not part of the suspension, so give the guide's usual steps for them, unless the customer says they already reconnected them.`
       : "";
-  return `${fact}${others}${namedInboxNote(named)} When the customer asks about inboxes in Error, inboxes or campaigns that stopped sending, Reconnect, or suspended inboxes, and the inbox they named is not only on their other domains, say plainly first, with the counts, that Google suspended them, it was out of Acquisity's control, Reconnect can't bring them back, and there is nothing to wait for. Never tell them to Reconnect those inboxes or to wait 48 hours for them. Then give the steps the guide gives to buy new pre-warmed inboxes and to put them in their campaigns. They don't need to cancel those domains; never say whether they are still billed. Never say all of their inboxes in Error are on those domains: the app can't confirm that.`;
+  return `${fact}${others}${namedInboxNote(named)} When the customer asks about inboxes in Error, inboxes or campaigns that stopped sending, Reconnect, or suspended inboxes, and what they named is not only on their other domains, say plainly first, with the counts, that Google suspended them, it was out of Acquisity's control, Reconnect can't bring them back, and there is nothing to wait for. Never tell them to Reconnect those inboxes or to wait 48 hours for them. Then give the steps the guide gives to buy new pre-warmed inboxes and to put them in their campaigns. They don't need to cancel those domains; never say whether they are still billed. Never say all of their inboxes in Error are on those domains: the app can't confirm that.`;
 }
 
 /** The customer's guide's role limits, repeated in the note for a customer who is not an owner. */

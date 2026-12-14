@@ -71,7 +71,7 @@ test("counts the domains Google suspended in the last 30 days, their inboxes, an
   assert.deepEqual(found, {
     domains: 2,
     inboxes: 5,
-    named: { other: 0, suspended: 0 },
+    named: { other: [], suspended: [] },
     otherErrors: 2,
   });
   const [call] = seen as { body: Record<string, unknown>; url: string }[];
@@ -112,7 +112,7 @@ test("matches the inboxes and domains the customer named, and leaves the other e
   assert.deepEqual(found, {
     domains: 1,
     inboxes: 3,
-    named: { other: 1, suspended: 1 },
+    named: { other: ["alive.co"], suspended: ["dead.co"] },
     otherErrors: null,
   });
   const withoutList = await read(
@@ -185,7 +185,7 @@ test("the customer's own words about inboxes, suspension or sending ask for the 
 const found = {
   domains: 1,
   inboxes: 3,
-  named: { other: 0, suspended: 0 },
+  named: { other: [], suspended: [] },
   otherErrors: 0,
 };
 const never = new Promise<never>(() => undefined);

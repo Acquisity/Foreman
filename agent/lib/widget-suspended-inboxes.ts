@@ -9,14 +9,14 @@ import type { WidgetContext } from "./widget-scope.js";
 /**
  * Domains Acquisity cancelled in the last 30 days because Google suspended
  * their inboxes, and those inboxes. `otherErrors` counts the other inboxes in
- * Error now, null when that list could not be read whole. `named` counts the
- * inboxes or domains the customer named that are on those domains, and that
- * are on the workspace's other domains.
+ * Error now, null when that list could not be read whole. `named` holds the
+ * domains the customer wrote, in the order they wrote them, that are this
+ * workspace's: those suspended and the others.
  */
 export interface GoogleSuspended {
   domains: number;
   inboxes: number;
-  named: { other: number; suspended: number };
+  named: { other: string[]; suspended: string[] };
   otherErrors: number | null;
 }
 
@@ -145,8 +145,8 @@ export async function readGoogleSuspended(
       0
     ),
     named: {
-      other: namedHere.filter((name) => !suspendedNames.has(name)).length,
-      suspended: namedHere.filter((name) => suspendedNames.has(name)).length,
+      other: namedHere.filter((name) => !suspendedNames.has(name)),
+      suspended: namedHere.filter((name) => suspendedNames.has(name)),
     },
     otherErrors:
       ownedInboxes && !ownedInboxes.truncated

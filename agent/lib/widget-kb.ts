@@ -36,8 +36,9 @@ import type { GoogleSuspended } from "./widget-suspended-inboxes.js";
  * they have) and server-written notes (the schedule, on a follow-up the
  * code-written status of the conversation's ticket, never its comments, and
  * for an owner or admin asking about inboxes the count of domains and inboxes
- * Google suspended, ENG-24454, read under the verified scope with no
- * identifier in it), so there is nothing cross-tenant for the egress gate to
+ * Google suspended, ENG-24454, read under the verified scope, with only the
+ * domains the customer wrote themselves that are this workspace's), so there
+ * is nothing cross-tenant for the egress gate to
  * guard. Keep it that way. Giving this lane any account record or identifier
  * brings the gate back.
  *

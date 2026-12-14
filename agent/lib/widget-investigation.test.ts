@@ -3802,7 +3802,7 @@ test("an owner's inbox question redrafts with the Google-suspended counts; other
   const found = {
     domains: 6,
     inboxes: 18,
-    named: { other: 0, suspended: 0 },
+    named: { other: [], suspended: [] },
     otherErrors: 0,
   };
   const ordinary = {
@@ -3876,7 +3876,7 @@ test("a ticket-filing turn that also finds suspended domains redrafts once with 
   const found = {
     domains: 2,
     inboxes: 6,
-    named: { other: 0, suspended: 0 },
+    named: { other: [], suspended: [] },
     otherErrors: 1,
   };
   const { deps } = dependencies();

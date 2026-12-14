@@ -157,7 +157,7 @@ test("the team's schedule reaches the guide writer in the app's note only when t
 
 test("the Google-suspended counts reach the guide writer, with other errors and named inboxes apart, only when the app read some", () => {
   const customer = { canInvestigate: true, role: "owner", workspace: "w" };
-  const none = { other: 0, suspended: 0 };
+  const none = { other: [], suspended: [] };
   const system = (googleSuspended?: GoogleSuspended) =>
     chatMessages(
       { latest: "my inboxes are in error" },
@@ -186,21 +186,31 @@ test("the Google-suspended counts reach the guide writer, with other errors and 
   const elsewhere = system({
     domains: 1,
     inboxes: 2,
-    named: { other: 1, suspended: 0 },
+    named: { other: ["alive.co"], suspended: [] },
     otherErrors: 0,
   });
   assert.ok(
     elsewhere.includes(
-      "The inbox or domain the customer named is not on those domains"
+      "Of what the customer named, alive.co is not on those domains"
     )
   );
-  const both = system({
-    domains: 1,
-    inboxes: 2,
-    named: { other: 1, suspended: 1 },
-    otherErrors: 0,
+  assert.ok(elsewhere.includes("unless they say they already reconnected it"));
+  const one = system({
+    domains: 2,
+    inboxes: 6,
+    named: { other: ["b.co"], suspended: ["a.co"] },
+    otherErrors: null,
   });
-  assert.ok(both.includes("some are on those domains and some are not"));
+  const swapped = system({
+    domains: 2,
+    inboxes: 6,
+    named: { other: ["a.co"], suspended: ["b.co"] },
+    otherErrors: null,
+  });
+  assert.notEqual(one, swapped);
+  assert.ok(one.includes("b.co is not on those domains"));
+  assert.ok(one.includes("a.co is on those domains."));
+  assert.ok(swapped.includes("a.co is not on those domains"));
   assert.ok(!system().includes("Google suspended"));
 });
 
