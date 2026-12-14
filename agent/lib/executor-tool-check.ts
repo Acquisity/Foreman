@@ -28,9 +28,12 @@ import {
   stillWrong,
 } from "./linear-issue-fields.js";
 import { BUG_LABEL, SUPPORT_OWNER } from "./owner-map.js";
-import { SUPPORT_PATHS } from "./support/catalog.js";
 import { WIDGET_PATHS } from "./widget-catalog.js";
-import { POSTHOG_READ, RECORDING_READS } from "./widget-policy.js";
+import {
+  INNGEST_READ,
+  POSTHOG_READ,
+  RECORDING_READS,
+} from "./widget-policy.js";
 import { linearAppRequest } from "./widget-ticket-followup.js";
 
 export const TICKET_TITLE =
@@ -71,8 +74,8 @@ export type Finding =
 
 /**
  * The paths each lane calls by fixed name: the root lane's deployed helper
- * bindings and its ticket write; the support lane's catalog and the widget's
- * bug-report reads, which stay off that catalog. Paths the model only finds by
+ * bindings and its ticket write; the widget's catalog and its bug-report
+ * reads, which stay off that catalog. Paths the model only finds by
  * search aren't fixed, so a rename there needs no ticket.
  */
 export const expectedPaths = (
@@ -86,13 +89,11 @@ export const expectedPaths = (
     { path: LINEAR_TICKET_PATH, source: "ticket filing" },
   ],
   [SUPPORT_TOOLKIT]: [
-    ...[...new Set<string>([...SUPPORT_PATHS, ...WIDGET_PATHS])].map(
-      (path) => ({ path, source: "the support catalog" })
+    ...WIDGET_PATHS.map((path) => ({ path, source: "the widget catalog" })),
+    { path: LINEAR_TICKET_PATH, source: "widget ticket filing" },
+    ...[...Object.values(RECORDING_READS), POSTHOG_READ, INNGEST_READ].map(
+      ({ path }) => ({ path, source: "the widget's bug report" })
     ),
-    ...[...Object.values(RECORDING_READS), POSTHOG_READ].map(({ path }) => ({
-      path,
-      source: "the widget's bug report",
-    })),
   ],
 });
 
@@ -275,7 +276,7 @@ const impact = (findings: Finding[]) =>
 
 export const ticketDescription = (findings: Finding[], checkedAt: Date) =>
   [
-    "**Background:** Foreman calls company tools through fixed Executor names: the deployed `EXECUTOR_OPERATION_BINDINGS`, its ticket write, the support lane's catalog and the widget's bug-report reads. Its daily `executor-tool-check` schedule lists, as each lane's own bot, the tools of every app that lane reaches, and compares (ENG-24466).",
+    "**Background:** Foreman calls company tools through fixed Executor names: the deployed `EXECUTOR_OPERATION_BINDINGS`, its ticket write, and the support widget's catalog, ticket write and bug-report reads. Its daily `executor-tool-check` schedule lists, as each lane's own bot, the tools of every app that lane reaches, and compares (ENG-24466).",
     `**What's happening:** on ${checkedAt.toISOString().slice(0, 10)} the check found:\n\n${findingLines(findings).join("\n")}`,
     "**What should happen:** every name Foreman calls is installed and bound, and every app each lane's bot reaches lists its tools.",
     `**Who it hits and how bad:** ${impact(findings)}`,
@@ -284,7 +285,7 @@ export const ticketDescription = (findings: Finding[], checkedAt: Date) =>
     [
       "+++ For whoever builds it",
       "",
-      "* A renamed tool: point its binding at the new name in Vercel's `EXECUTOR_OPERATION_BINDINGS` for Production (and `.github/executor/operation-bindings.json`), or update the path in `agent/lib/support/catalog.ts`, `agent/lib/widget-policy.ts` and the manifests.",
+      "* A renamed tool: point its binding at the new name in Vercel's `EXECUTOR_OPERATION_BINDINGS` for Production (and `.github/executor/operation-bindings.json`), or update the path in `agent/lib/widget-catalog.ts`, `agent/lib/widget-policy.ts` and the manifests.",
       "* A lapsed sign-in: reconnect the account in the app's Accounts tab in Executor. Only a person can (a `Needs ticket owner: ` step).",
       "* Close this ticket once a run finds nothing; the next finding files a new one.",
       "",

@@ -11,7 +11,7 @@ A customer or a support teammate flagged a chat widget reply as wrong. Find out 
 - Read: the Linear issue and its comments, the widget run's runtime log lines, Sentry, the help center, the Acquisity repository's help articles, and any other read tool the investigation needs.
 - Write: exactly one comment on this ticket with the Linear connection's `save_comment`, then, only when step 7 says so, one `save_issue` on this ticket that sets its state to Done and changes nothing else.
 
-Nothing else. Do not change code, push a branch, or open a pull request. Do not reply to the customer or post in Intercom or Slack. Do not change the assignee, delegate, state (other than step 7's Done), priority, labels, project, or team. Do not save an investigation document, call `route_ticket`, `reply_to_requester`, `classify_ask`, `decide_triage`, or `decide_billing`, or load the triage skills. If the right fix is one of those actions, name it in the comment for the owner to do.
+Nothing else. Do not change code, push a branch, or open a pull request. Do not reply to the customer or post in Slack. Do not change the assignee, delegate, state (other than step 7's Done), priority, labels, project, or team. Do not save an investigation document, call `route_ticket`, `reply_to_requester`, `classify_ask`, `decide_triage`, or `decide_billing`, or load the triage skills. If the right fix is one of those actions, name it in the comment for the owner to do.
 
 ## 1. Read the ticket
 

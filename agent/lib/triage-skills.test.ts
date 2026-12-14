@@ -12,7 +12,6 @@ const reporting = read("triage/references/reporting.md");
 const criticReview = read("triage/references/critic-review.md");
 const handoff = read("triage/references/engineering-handoff.md");
 const hotlane = read("triage/references/incident-hotlane.md");
-const intercomReference = read("triage/references/intercom-source.md");
 const billingSkill = read("billing-triage/SKILL.md");
 
 const extractInstruction = (skill: string, start: string, end: string) => {
@@ -59,7 +58,7 @@ test("triage is one skill with seven ordered stages and no load checkpoint", () 
     assert.equal(source.includes("triage-investigate"), false);
   }
   const description = triageSkill.match(DESCRIPTION_PATTERN)?.[1] ?? "";
-  assert.ok(description.includes("one Intercom conversation"));
+  assert.ok(description.includes("a Linear ticket or a Slack intake thread"));
   assert.ok(description.includes("hands money asks to billing-triage"));
 });
 
@@ -111,9 +110,6 @@ test("the classifications and the Bug bar agree with the code", () => {
   // Request, whatever its feasibility.
   assert.equal(triageSkill.includes("unless a lift is wanted"), false);
   assert.equal(triageSkill.includes("nobody wants lifted"), false);
-  // The Bug bar is the four items decide_triage applies; the Intercom report
-  // is filed on the first three and the regression check completes it.
-  assert.ok(intercomReference.includes("the four-item Bug bar"));
   assert.equal(triageSkill.includes("requires all three"), false);
 });
 
@@ -132,7 +128,6 @@ test("nobody is asked for the workspace, and every unknown becomes the reopen co
     assert.equal(source.includes("clarify-with-requester"), false);
     assert.equal(source.includes("ask for the workspace"), false);
   }
-  assert.ok(intercomReference.includes("ask for it once and stop"));
 });
 
 test("a customer ask never closes unseen, and no label records the decision on it (ENG-23988)", () => {
@@ -163,7 +158,6 @@ test("triage preserves every evidence lane and the exact tool catalog", () => {
     "Instantly workspace membership",
     "What the user actually did",
     "Deployment or edge failures",
-    "The conversation behind the report",
   ]) {
     assert.ok(lanes.includes(lane), lane);
   }
@@ -173,10 +167,6 @@ test("triage preserves every evidence lane and the exact tool catalog", () => {
     "never a complete list",
     "must resolve exactly once",
     "fail closed",
-    "accepts a URL",
-    "`get_contact` returns the profile only and is not a step on this path",
-    "strip the prefix or the filter matches nothing",
-    "filters structured fields and has no free-text",
     "Sentry `search_issues`, then the nested `get_issue_details` read",
     "Prefer a bounded `COUNT` or narrow `SELECT`",
   ]) {
@@ -241,16 +231,6 @@ test("triage preserves every evidence lane and the exact tool catalog", () => {
     ],
     "Inngest runs": ["find_function_runs"],
     Instantly: ["list_instantly_subworkspaces", "read_instantly_subworkspace"],
-    Intercom: [
-      "search",
-      "fetch",
-      "search_conversations",
-      "get_conversation",
-      "search_contacts",
-      "get_contact",
-      "get_company",
-      "list_companies",
-    ],
     "Investigation memory": [
       "search_investigation_memory",
       "record_investigation_case",
@@ -437,7 +417,6 @@ test("triage preserves every evidence lane and the exact tool catalog", () => {
     ["Raindrop", "Executor: raindrop"],
     ["Jam", "Executor: jam-foreman"],
     ["Vercel", "Executor: foreman-vercel-api"],
-    ["Intercom", "Executor: intercom"],
     ["Resend", "Executor: resend"],
   ];
   assert.deepEqual(
@@ -761,65 +740,6 @@ test("master searches are windowed for Slack intake and Linear sessions, unbound
       "Match eligible candidates on root cause, never on symptom"
     )
   );
-});
-
-test("the Intercom source files its report before the shared decision", () => {
-  const establish = extractInstruction(
-    triageSkill,
-    "## Stage 1: Establish the case",
-    "## Stage 2"
-  );
-  assert.ok(
-    establish.includes(
-      "Source is one Intercom conversation with no Linear issue: load [references/intercom-source.md](references/intercom-source.md) now"
-    )
-  );
-  const intercom = intercomReference;
-  for (const phrase of [
-    "there is no Linear issue at the start",
-    "Never create a placeholder issue and never ask for a Linear identifier",
-    "A money ask goes to billing-triage's Intercom source",
-    "written by the `linear-issue` skill (a title in the customer's words with no customer identifiers",
-    '`labels: ["Bug"]`, or for a `Feature Request` `labels: ["Feature"]` and the line `Fixy kind: feature-request`',
-    '`links: [{ url: <canonical conversation URL>, title: "Intercom conversation" }]`',
-    "Then run Stages 5 to 7 on it",
-    "Otherwise do not manufacture engineering work",
-    "Record the case under `intercom:<conversation id>` with no project id",
-    "`primaryFeatureKey`",
-    "`**Intercom source**` and `**Conversation context**`",
-  ]) {
-    assert.ok(intercom.includes(phrase), phrase);
-  }
-  const file = intercom.indexOf("File the customer report before Stage 5");
-  const decide = intercom.indexOf("Then run Stages 5 to 7 on it");
-  assert.ok(file >= 0 && decide > file);
-  assert.equal(intercom.split("`save_issue`").length, 3, "both creation sites");
-  for (const owned of [
-    '`scope: "masters"`',
-    "30 days",
-    "`inheritAssigneeFrom`",
-    "Urgent for outage",
-  ]) {
-    assert.equal(intercom.includes(owned), false, owned);
-  }
-});
-
-test("Intercom replies close with a customer-ready block and the bare identifier", () => {
-  const intercom = intercomReference;
-  for (const phrase of [
-    'a short block headed "Reply you can send"',
-    "no internal names and no system names",
-    "Omit it when the reply asks the requester for missing information",
-    'when the requester wrote "do not reply to the customer" or anything equivalent',
-    "when the verdict routes to engineering with no customer-facing answer yet",
-    "end the reply with that bare identifier alone on the last line",
-    "when it created none, say nothing about a ticket",
-    "Intercom is read-only: the answer goes to the requester in Slack, never directly to the customer",
-    "Leave out assignees, routing, code paths, SQL, raw logs, system names, customer identifiers and memory status",
-    "never a URL",
-  ]) {
-    assert.ok(intercom.includes(phrase), phrase);
-  }
 });
 
 test("Stage 6 hands the actionable branch to the engineering hand-off", () => {

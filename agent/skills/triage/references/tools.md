@@ -2,7 +2,7 @@
 
 Company-service tools come through Executor. Discover and call them exactly as this session's Executor discovery instructions say; the provider names below are search hints, never callable addresses, so never guess paths. Authored Foreman helpers keep their bare names and require no discovery.
 
-One catalog for product triage and billing triage, from a Linear ticket, a Slack intake thread or an Intercom conversation. Never invent a tool name from a service's REST API or CLI: an invented call fails in a way that reads like the customer has no data.
+One catalog for product triage and billing triage, from a Linear ticket or a Slack intake thread. Never invent a tool name from a service's REST API or CLI: an invented call fails in a way that reads like the customer has no data.
 
 | Surface | Call as | Exact tool names |
 | --- | --- | --- |
@@ -28,10 +28,9 @@ One catalog for product triage and billing triage, from a Linear ticket, a Slack
 | Raindrop | Executor: raindrop | `list_projects`, `search_events`, `list_events`, `get_event`, `get_trace`, `get_conversation`, `list_signals`, `get_signal`, `list_issues`, `get_issue`, `get_issue_events`, `search_stumbles`, `query_cost` |
 | Jam | Executor: jam-foreman | `search`, `fetch`, `listJams`, `getDetails`, `getMetadata`, `getConsoleLogs`, `getNetworkRequests`, `getUserEvents`, `getScreenshots`, `getFrames`, `getVideoTranscript`, `analyzeVideo`, `getRecordingLink`, `getRecordingUrlVerifyLink`, `listRecordingLinks`, `listRecordingLinkJams`, `listRecordingUrls`, `listFolders`, `listMembers` |
 | Vercel | Executor: foreman-vercel-api | Foreman-scoped projects (`getProject`, `getProjects`), deployments (`getDeployments`, `getDeployment`), build logs (`getDeploymentEvents`), and runtime logs (`getRuntimeLogs`). Discover the exact path and schema before calling. |
-| Intercom | Executor: intercom | `search`, `fetch`, `search_conversations`, `get_conversation`, `search_contacts`, `get_contact`, `get_company`, `list_companies` |
 | Resend | Executor: resend | `list_emails`, `get_email`, `list_logs`, `get_log`, `list_domains`, `get_domain`, `list_suppressions`, `get_suppression`, `list_contacts`, `get_contact`, `list_broadcasts`, `get_broadcast`, `list_templates`, `get_template`, `list_webhooks`, `get_webhook`, `list_segments`, `get_segment`, `list_topics`, `get_topic`, `list_received_emails`, `get_received_email`, `list_received_email_attachments`, `get_received_email_attachment`, `list_sent_email_attachments`, `get_sent_email_attachment` |
 
-Every company surface is constrained by the active Executor toolkit allowlist. These rows are discovery hints for the installed catalog, not permission to call an unlisted operation. Resend currently publishes snake_case names. Raindrop is read-only evidence about how Acquisity's own AI features behaved: LLM events, traces, signals, issues, and cost. Sentry issue details and event reads are individual catalog operations; PostHog publishes individual read tools rather than the old `exec` dispatcher. Intercom authorization failures are operator configuration: mark the lane `Could not run`, never ask the requester to reconnect, and do not retry the same call. For either Instantly tool, `available: false` also means `Could not run`: it is operator configuration, never a reason to ask the requester to sign in or retry.
+Every company surface is constrained by the active Executor toolkit allowlist. These rows are discovery hints for the installed catalog, not permission to call an unlisted operation. Resend currently publishes snake_case names. Raindrop is read-only evidence about how Acquisity's own AI features behaved: LLM events, traces, signals, issues, and cost. Sentry issue details and event reads are individual catalog operations; PostHog publishes individual read tools rather than the old `exec` dispatcher. For either Instantly tool, `available: false` also means `Could not run`: it is operator configuration, never a reason to ask the requester to sign in or retry.
 
 ## PlanetScale
 

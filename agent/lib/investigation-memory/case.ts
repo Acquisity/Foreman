@@ -18,24 +18,22 @@ import {
  * to read it. Everything here is bounded: a case is a projection, not a
  * transcript.
  *
- * A source is a Linear ticket, an Intercom conversation, or a Slack thread.
- * The Intercom conversation id is the preferred key when one exists: two
- * Slack threads about one conversation are one case, and the one-active-case
- * index enforces that. A Slack thread is the key of last resort, for an
- * investigation that started from a thread and nothing else.
+ * A source is a Linear ticket or a Slack thread. A Slack thread is the key
+ * for an investigation that started from a thread and nothing else. Older
+ * rows keyed `intercom:<conversation id>` stay as history: search still finds
+ * them, but nothing records or looks one up by that key any more.
  */
 
 /**
  * The stable identity of what an investigation was about: a Linear identifier
- * such as `ENG-12345`, `intercom:<conversation id>`, or
- * `slack:<channel id>/<thread ts>`.
+ * such as `ENG-12345`, or `slack:<channel id>/<thread ts>`.
  */
 export const SOURCE_ISSUE_ID_PATTERN = new RegExp(
-  `^(?:${LINEAR_ISSUE_ID_PATTERN.source.slice(1, -1)}|intercom:\\d{1,20}|slack:[CGD][A-Z0-9]{7,}/\\d{10}\\.\\d{6})$`
+  `^(?:${LINEAR_ISSUE_ID_PATTERN.source.slice(1, -1)}|slack:[CGD][A-Z0-9]{7,}/\\d{10}\\.\\d{6})$`
 );
 
 export const SOURCE_ISSUE_ID_HINT =
-  "A Linear identifier such as ENG-12345, `intercom:<conversation id>`, or `slack:<channel id>/<thread ts>`.";
+  "A Linear identifier such as ENG-12345, or `slack:<channel id>/<thread ts>`.";
 
 /** How the investigation ended. */
 export const CLASSIFICATIONS = [
@@ -180,8 +178,8 @@ const HTTPS = /^https$/;
  * A link back to the source ticket, conversation, thread, or document.
  *
  * @remarks
- * Bounded, https, and free of credentials. These are links to our own Linear,
- * Slack, and Intercom, written by an authorized attended session for an
+ * Bounded, https, and free of credentials. These are links to our own Linear
+ * and Slack, written by an authorized attended session for an
  * internal team to click, so there is no adversary to defend the field
  * against; the scheme and userinfo rules exist because a credential must never
  * reach shared memory by any field, a pasted `https://user:token@host` link
@@ -204,8 +202,8 @@ const featureKey = z.enum(FEATURE_KEYS);
 /**
  * The write payload. The source id's shape decides which field names the
  * product area: a Linear source resolves only through `linearProjectId`, so a
- * ticketed case cannot choose its own bucket, and a ticketless Intercom or
- * Slack source names a live area in `primaryFeatureKey`. The enum bound is the
+ * ticketed case cannot choose its own bucket, and a ticketless Slack source
+ * names a live area in `primaryFeatureKey`. The enum bound is the
  * safety property there, and a memory row's bucket routes nothing. That rule
  * lives in `featureForCase`, where the executor applies it.
  */
@@ -266,14 +264,14 @@ export const casePayloadSchema = z
       .uuid()
       .optional()
       .describe(
-        "The evidence-backed project id read from the issue after final Linear handling. Required for a Linear source, where it alone decides the product area; ignored for a ticketless Intercom or Slack source."
+        "The evidence-backed project id read from the issue after final Linear handling. Required for a Linear source, where it alone decides the product area; ignored for a ticketless Slack source."
       ),
     observedFrom: z.iso.datetime().optional(),
     observedTo: z.iso.datetime().optional(),
     primaryFeatureKey: featureKey
       .optional()
       .describe(
-        "Only for a ticketless Intercom or Slack source: the live product area the evidence points at. Ignored for a Linear source."
+        "Only for a ticketless Slack source: the live product area the evidence points at. Ignored for a Linear source."
       ),
     provider: cleanText(60).optional(),
     resolution: cleanText(1000)
@@ -290,7 +288,7 @@ export const casePayloadSchema = z
       .regex(SOURCE_ISSUE_ID_PATTERN, SOURCE_ISSUE_ID_HINT)
       .describe(SOURCE_ISSUE_ID_HINT),
     sourceIssueUrl: sourceUrl().describe(
-      "The Linear issue URL, the Intercom conversation URL, or the Slack thread permalink."
+      "The Linear issue URL or the Slack thread permalink."
     ),
     symptoms: cleanList(8, 200, true).describe(
       "What the user saw, in the product's own words."

@@ -15,7 +15,6 @@ import {
   IMPROVEMENT_LABEL,
   SUPPORT_OWNER,
 } from "../owner-map.js";
-import { supportOperationPolicy } from "../support/policy.js";
 import { isTriageReplay } from "../triage-replay/mode.js";
 import { isQuestionsOnly } from "../trust.js";
 import { widgetOperationPolicy } from "../widget-policy.js";
@@ -199,25 +198,17 @@ const widgetLinearTicketInput = z.union([
   }),
 ]);
 
-type OperationPolicy =
-  | ReturnType<typeof supportOperationPolicy>
-  | ReturnType<typeof widgetOperationPolicy>;
-
-/** Lanes with their own toolkit select it here; every other session uses the shared toolkit. */
-const operationPolicy = (ctx: ProviderContext): OperationPolicy =>
-  supportOperationPolicy(ctx) ?? widgetOperationPolicy(ctx);
-
-async function connection(ctx: ProviderContext, policy: OperationPolicy) {
+/** The widget lane has its own toolkit; every other session uses the shared toolkit. */
+async function connection(
+  ctx: ProviderContext,
+  policy: ReturnType<typeof widgetOperationPolicy>
+) {
   const toolkit = policy?.toolkit;
   // The token comes from this lane's own connector, never the shared one.
   const { token } = await ctx.getToken(
     executorAuth(toolkit ?? FOREMAN_TOOLKIT_SLUG)
   );
-  const authorization = policy ? { version: await policy.authorize() } : null;
-  return {
-    authorization,
-    wire: { signal: ctx.abortSignal, token, toolkit },
-  };
+  return { signal: ctx.abortSignal, token, toolkit };
 }
 
 // A Linear MCP tool that changes something, or the authored GraphQL write API.
@@ -260,70 +251,25 @@ function assertLaneOperation(
   }
 }
 
-/** The single authored operation entry: choose policy before authorizing or dispatching. */
+/** The single authored operation entry: choose policy before dispatching. */
 export async function invokeProvider(
   ctx: ProviderContext,
   path: string,
   input: Record<string, unknown>,
-  operationKey?: string,
   options: { maxBytes?: number; timeoutMs?: number } = {}
 ): Promise<ExecutorOutcome> {
   if (isTriageReplay()) {
     throw new ExecutorError("triage_replay_closed", 503, { dispatched: false });
   }
   assertLaneOperation(ctx, path, input);
-  const policy = operationPolicy(ctx);
+  const policy = widgetOperationPolicy(ctx);
   policy?.assert(path, input);
-  const { wire, authorization } = await connection(ctx, policy);
-  const key =
-    policy && authorization
-      ? policy.writeKey(path, input, authorization.version, operationKey)
-      : null;
-  if (!(policy && key)) {
-    return executorTransport.call(wire, path, input, options);
-  }
-  const reserved = await policy.reserve(key);
-  if (!reserved.fresh) {
-    const result = reserved.result as ExecutorOutcome;
-    await policy.record(path, result);
-    return result;
-  }
-  const result = await executorTransport
-    .call(wire, path, input, options)
-    .catch(async (error: unknown) => {
-      if (error instanceof ExecutorError && error.dispatched === false) {
-        await policy.complete(
-          key,
-          { error: { code: error.code }, ok: false },
-          "failed"
-        );
-      }
-      throw error;
-    });
-  if (result.ok) {
-    const data = result.data as {
-      isError?: boolean;
-      errors?: unknown[];
-    } | null;
-    if (data?.isError || data?.errors?.length) {
-      throw new ExecutorError("ambiguous_provider_write");
-    }
-    await policy.complete(key, result, "done");
-    await policy.record(path, result);
-  } else if (
-    [400, 401, 403, 404, 422, 429].includes(result.error.status ?? 0)
-  ) {
-    await policy.complete(key, result, "failed");
-  }
-  return result;
-}
-
-export async function describeProvider(ctx: ProviderContext, path: string) {
-  const policy = operationPolicy(ctx);
-  // Describing a dispatcher is permitted; operation arguments are checked only when called.
-  policy?.describe(path);
-  const { wire } = await connection(ctx, policy);
-  return executorTransport.describe(wire, path);
+  return executorTransport.call(
+    await connection(ctx, policy),
+    path,
+    input,
+    options
+  );
 }
 
 /** Where each kind of widget ticket lands, and who holds it, beside the team every one shares. */
@@ -386,7 +332,6 @@ export async function createWidgetTicket(
       team: "Engineering Team",
       title: input.title,
     },
-    undefined,
     { maxBytes: LINEAR_TICKET_MAX_BYTES, timeoutMs: 15_000 }
   );
 }
@@ -420,7 +365,6 @@ export async function createMigrationTicket(
       team: "Engineering Team",
       title: input.title,
     },
-    undefined,
     { maxBytes: LINEAR_TICKET_MAX_BYTES, timeoutMs: 15_000 }
   );
 }
@@ -434,7 +378,6 @@ export async function cancelMigrationTicket(
     ctx,
     LINEAR_TICKET_PATH,
     { id: identifier, state: "Canceled" },
-    undefined,
     { maxBytes: LINEAR_TICKET_MAX_BYTES, timeoutMs: 15_000 }
   );
 }

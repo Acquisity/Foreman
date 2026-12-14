@@ -75,10 +75,7 @@ test("featureForCase", async (t) => {
   await t.test(
     "takes a ticketless source's live key and ignores any project",
     () => {
-      for (const sourceIssueId of [
-        "intercom:215475639279561",
-        "slack:C0BCV1WBR42/1787771700.647079",
-      ]) {
+      for (const sourceIssueId of ["slack:C0BCV1WBR42/1787771700.647079"]) {
         assert.equal(
           featureForCase({ primaryFeatureKey: "crm", sourceIssueId }),
           "crm",
@@ -103,11 +100,16 @@ test("featureForCase", async (t) => {
       assert.equal(
         featureForCase({
           primaryFeatureKey: "acquisity_agent",
-          sourceIssueId: "intercom:1",
+          sourceIssueId: "slack:C0BLFDUN6Q7/1787771700.647079",
         }),
         null
       );
-      assert.equal(featureForCase({ sourceIssueId: "intercom:1" }), null);
+      assert.equal(
+        featureForCase({
+          sourceIssueId: "slack:C0BLFDUN6Q7/1787771700.647079",
+        }),
+        null
+      );
     }
   );
 });

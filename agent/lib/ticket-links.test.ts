@@ -7,32 +7,12 @@ import {
   simulateReadableStream,
 } from "ai/test";
 import { postSlackReply, splitSlackReply } from "./slack-post.js";
-import { postSupportMessage } from "./support/slack.js";
 import { ticketLinkMiddleware } from "./ticket-link-model.js";
 import { linkTickets, ticketUrl } from "./ticket-links.js";
 
 const report =
   "Already tried: ENG-13602.\n\nFindings: ENG-13257 and ENG-13602.\n\nNext step: verify `ENG-13257`.";
 const ids = ["ENG-13602", "ENG-13257", "ENG-13602", "ENG-13257"];
-
-test("support delivery sends Slack syntax in the final API payload", async () => {
-  let sent = false;
-  const ts = await postSupportMessage(
-    "1788959999.000000",
-    linkTickets(report),
-    "test-key",
-    (method, input) => {
-      assert.equal(method, "chat.postMessage");
-      assert.equal(input.text, linkTickets(report, "slack"));
-      assert.equal(input.thread_ts, "1788959999.000000");
-      assert.equal(input.client_msg_id, "test-key");
-      sent = true;
-      return Promise.resolve({ ok: true as const, ts: "1788959999.000001" });
-    }
-  );
-  assert.equal(sent, true);
-  assert.equal(ts, "1788959999.000001");
-});
 
 test("every repeated ticket renders as a Slack link, preserving correct existing links", () => {
   const linked = linkTickets(report, "slack");

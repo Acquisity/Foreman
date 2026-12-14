@@ -9,7 +9,7 @@ import { stampIntakeOnly } from "./trust.js";
 const CHANNEL_ID_PATTERN = /^[CGD][A-Z0-9]{7,}$/u;
 
 export interface SlackIntakeWorkflow {
-  mode: "existing-linear-issue" | "new-linear-issue" | "questions-only";
+  mode: "existing-linear-issue" | "questions-only";
   skills: readonly string[];
 }
 
@@ -21,11 +21,6 @@ const PRODUCT_TRIAGE_WORKFLOW: SlackIntakeWorkflow = {
 const BILLING_TRIAGE_WORKFLOW: SlackIntakeWorkflow = {
   mode: "existing-linear-issue",
   skills: ["billing-triage", "slack-wording"],
-};
-
-const INTERCOM_INTAKE_WORKFLOW: SlackIntakeWorkflow = {
-  mode: "new-linear-issue",
-  skills: ["triage", "billing-triage"],
 };
 
 const QUESTIONS_ONLY_WORKFLOW: SlackIntakeWorkflow = {
@@ -76,10 +71,8 @@ export const SLACK_INTAKE_WORKFLOWS: Readonly<
 > = {
   C0BBPVC3N2X: PRODUCT_TRIAGE_WORKFLOW,
   C0BC011NAQL: BILLING_TRIAGE_WORKFLOW,
-  C0BCV1WBR42: INTERCOM_INTAKE_WORKFLOW,
   C0BLFDUN6Q7: PRODUCT_TRIAGE_WORKFLOW,
   C0BMXPV6EGJ: BILLING_TRIAGE_WORKFLOW,
-  C0BNCL031AQ: INTERCOM_INTAKE_WORKFLOW,
   ...Object.fromEntries(
     [...QUESTIONS_ONLY_CHANNELS].map((id) => [id, QUESTIONS_ONLY_WORKFLOW])
   ),
@@ -94,17 +87,6 @@ export const SLACK_INTAKE_WORKFLOWS: Readonly<
 export const RECEIVER_ONLY_CHANNELS: ReadonlySet<string> = new Set([
   "C0BBPVC3N2X",
   "C0BC011NAQL",
-]);
-
-export const INTERCOM_INTAKE_CHANNELS: ReadonlySet<string> = new Set(
-  Object.entries(SLACK_INTAKE_WORKFLOWS)
-    .filter(([, workflow]) => workflow === INTERCOM_INTAKE_WORKFLOW)
-    .map(([channelId]) => channelId)
-);
-
-export const TRIAGE_INTAKE_CHANNELS: ReadonlySet<string> = new Set([
-  ...RECEIVER_ONLY_CHANNELS,
-  ...INTERCOM_INTAKE_CHANNELS,
 ]);
 
 /** Whether a Slack mention in this channel may start a Foreman turn. */
@@ -200,15 +182,6 @@ const GENERIC_NEW_ISSUE_TASK = [
   "Investigate the request using the available evidence. Create exactly one Linear issue, written and filed by the linear-issue skill (agent/skills/linear-issue): the request in its title and body, your findings in its collapsible part, and every create-call field it names, assigned to the person who asked in this thread (their Linear user by their Slack email), or to Aaron Fraga when they have none. Answer in the Slack thread, then stop before implementation.",
 ].join("\n\n");
 
-const intercomIssueTask = (skills: readonly string[]): string =>
-  [
-    `Use the Intercom-native investigation workflow. Before investigating, load every required skill for this channel: ${skills.join(", ")}.`,
-    "Require exactly one live Intercom conversation URL or reference from the Slack request and treat that conversation as the source. No Linear issue is expected at the start. If the conversation reference is missing or ambiguous, ask for it, then stop.",
-    "Classify the predominant ask as product/feedback or billing. Both lanes are valid in this channel: follow the Intercom source section of the matching skill, triage or billing-triage, without redirecting the requester to another Slack channel.",
-    "Investigate before creating Linear work. Other product findings do not create engineering work. Confirmed bugs, feature requests and actionable billing findings create the records and investigation documents required by their loaded procedures, retaining the Intercom conversation URL and bounded context.",
-    "Answer in the Slack thread only after the required Linear operations, honoring the final-post rule above, then stop before implementation.",
-  ].join("\n\n");
-
 const existingIssueTask = (skills: readonly string[]): string =>
   [
     `Use the existing-issue Linear workflow. Before investigating, load every required skill for this channel: ${skills.join(", ")}.`,
@@ -250,8 +223,6 @@ export function slackIntakeContext(channelId: string): string {
   let task = GENERIC_NEW_ISSUE_TASK;
   if (workflow?.mode === "existing-linear-issue") {
     task = existingIssueTask(workflow.skills);
-  } else if (workflow?.mode === "new-linear-issue") {
-    task = intercomIssueTask(workflow.skills);
   }
   return [INTAKE_ONLY_BOUNDARY, task].join("\n\n");
 }
