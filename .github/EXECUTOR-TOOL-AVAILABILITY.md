@@ -1,6 +1,10 @@
 # Executor tool availability audit
 
+Intercom is retired and is no longer an Executor app: its rows below are history, and Foreman calls none of its tools (ENG-24495).
+
 Under Executor v2 (ENG-18244) each v1 integration below is a v2 app of the same name, reached at `<slug>.<tool>` where the slug replaces `_` with `-`. Exceptions keep a second account apart: `foreman_vercel_billing_api`, `foreman_stripe_api_sandbox` and `planetscale_org` (slug `planetscale-org`, the org bearer-key PlanetScale connection); the audits below describe the v1 connections they were taken on.
+
+On about 7 Dec 2026 PlanetScale's MCP server dropped the `planetscale_` prefix from its tool names, and renamed five: `get_insights` is now `get_branch_insights`, `get_invoice_line_items` is `list_invoice_line_items`, `get_organization_billing_payment_method` is `get_payment_method`, `list_cluster_sizes` is `list_organization_cluster_sizes` and `list_regions_for_organization` is `list_organization_regions`. The manifests and the `planetscale.readQuery` binding use the new names (ENG-24457); the tables below keep the names of their audit. The write and payment-method tools are now `execute_write_query` and `update_payment_method`, and nothing in Executor v2 enforces their exclusion by name (ENG-24465).
 
 Audited the live installed catalog on 2026-09-07 against the shared `foreman` toolkit and the pre-migration connection definitions at `119bb01`. The earlier lists were snapshots of selected tools, not a complete inventory of provider reads. This audit adds 90 operations across 11 connections, bringing the shared toolkit to 720 selected operations at that audit, after the Autumn expansion. The later Vercel REST addition below brings the checked-in manifest to 1,072 selected operations. No provider credential, grant, or endpoint was changed.
 

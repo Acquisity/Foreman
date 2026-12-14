@@ -6,6 +6,8 @@ import {
   CALLING_SUMMARY_LIMITS,
   PHONE_BILLING_FIRST,
   REMINDER_EXCEPTION,
+  SUMMARY_HEADING_IN_SECTION,
+  SUMMARY_HEADING_NOTE,
   WINDOW_WITHOUT_MEETING_CONDITION,
 } from "./widget-guide-ticket-checks.js";
 
@@ -180,6 +182,32 @@ const ALWAYS_ASKS = new RegExp(
     ).join(""),
   "imu"
 );
+/**
+ * The Acquisity Agent's setting said to be shared with your team in one
+ * clause: only the Cold Email Agent's is (ENG-24404). A clause that turns to
+ * another subject with "while", "but" or ", and" first is kept.
+ */
+const ACQUISITY_AGENT_SHARED =
+  /\bAcquisity Agent\b(?:(?!\b(?:while|but|whereas|unlike)\b|,\s*and\b)[^.;\n])*(?<!\b(?:not|never)\s|n['’]t\s)\bshared\b/iu;
+const OWN = String.raw`\b(?:yours alone|your own|personal|(?:each|every) (?:person|member|user)['’]s own|their own|only you)\b`;
+/** The Acquisity Agent's setting said to be each person's own, in either order (ENG-24404). */
+const ACQUISITY_AGENT_OWN = new RegExp(
+  String.raw`\bAcquisity Agent\b[^.;\n]*${OWN}|${OWN}[^.;\n]*\bAcquisity Agent\b`,
+  "iu"
+);
+const OWNERS_AND_ADMINS = String.raw`\b(?:Owners?(?:,| and| or| &|\/)\s*Admins?|Admins?(?:,| and| or| &|\/)\s*Owners?)\b`;
+/** The Cold Email Agent's setting said to be shared with your team (ENG-24404). */
+const COLD_EMAIL_AGENT_SHARED =
+  /\bCold Email Agent\b[^.;\n]*\bshared\b|\bshared\b[^.;\n]*\bCold Email Agent\b/iu;
+const ONLY_OWNERS_AND_ADMINS = String.raw`(?:\bonly\s+(?:by\s+)?${OWNERS_AND_ADMINS}|${OWNERS_AND_ADMINS}\s+only\b)`;
+const NO_OTHER_ROLE = String.raw`(?:(?!\b(?:Members?|Clients?|everyone|anyone)\b)[^.;\n])*`;
+/** A change to the setting itself, not to a quoted switch such as "Keep going if I'm busy". */
+const CHANGES = String.raw`\b(?:chang|edit)\w*\b(?!\s+")`;
+/** Only Owners and Admins said to change the Cold Email Agent's setting, in one clause (ENG-24404). */
+const COLD_EMAIL_AGENT_CHANGED_BY_OWNERS = new RegExp(
+  String.raw`^(?=[^\n]*\bCold Email Agent\b)[^\n]*(?:${ONLY_OWNERS_AND_ADMINS}${NO_OTHER_ROLE}${CHANGES}|${CHANGES}${NO_OTHER_ROLE}${ONLY_OWNERS_AND_ADMINS})`,
+  "imu"
+);
 /** The "Acquisity Agent" tab said to be seen by you alone: its setting is (ENG-22702). */
 const ACQUISITY_TAB_ONLY_YOU =
   /"Acquisity Agent" tab\b(?![^.;\n]*\b(?:settings?|rows?|presets?)\b)[^.;\n]*\b(?:only you|for you only|you only|visible to you|seen only by you)\b/iu;
@@ -233,6 +261,9 @@ const CLEAR_OUT_AND_LOCKED = new RegExp(
     IN_CLAUSE(String.raw`\b(?:wait|except)`),
   "imu"
 );
+/** Keep going never acting while the Cold Email Agent asks first, isn't changing yet or is off (ENG-24397). */
+const NEVER_ACTS_WHILE_COLD_EMAIL_AGENT_WAITS =
+  /\bbefore every change\b[^\n]*\bmaking changes yet\b[^\n]*\b(?:switched|turned) off\b/iu;
 /**
  * A line saying Keep going goes ahead, naming none of its exceptions on that
  * line or the next, where a section may put them (Help Centre permissions.mdx).
@@ -289,23 +320,30 @@ const PAUSE_INBOX_ITSELF = [
 const HUNDRED_MINIMUM_UNSCOPED =
   /^(?![^{\n]*\b(?:search\w*|filters?|Find people|Add N people|match\w*|describ\w*|no (?:100[- ](?:person |people )?)?minimum)\b)[^{\n]*(?:\b(?:at least|minimum(?: of)?|smallest[^.;{\n]*?(?:is|of)) 100\b|\b100(?:[- ](?:person|people|leads?))?[- ]minimum\b|\b(?:can[’']?t|cannot|not|no)\b[^.;{\n]*\b(?:fewer|less) than 100\b)/iu;
 
+const CANT_START_CAMPAIGN = String.raw`\b(?:can['’]?t|cannot|can not|unable to)\s+(?:start|create|begin|set up)\s+(?:a\s+|any\s+|the\s+)?(?:new\s+)?campaigns?\b`;
+const WITHOUT_ADDRESS = String.raw`\b(?:without|no|until)\b[^.;{\n]*\b(?:sending address|inbox)`;
+
+/**
+ * A line saying "New campaign" is greyed out, or a campaign can't be started,
+ * with no sending address: the greyed-out button is the Launch step's main
+ * button, and "New campaign" still opens the flow (ENG-24426).
+ */
+const NEW_CAMPAIGN_GREYED = [
+  /\bNew campaign["”]?(?:\s+button)?\s+(?:is|stays|remains|will be|appears|becomes|goes)\s+(?:(?!not\b|never\b)\w+\s+)?(?:gr[ae]yed|disabled|inactive|unavailable|unclickable|locked)\b/iu,
+  /\b(?:gr[ae]yed[- ]out|disabled|inactive)\s+(?:the\s+)?["“]?New campaign\b/iu,
+  /\b(?:can[’']?t|cannot|can not|unable to)\s+(?:click|press|tap|use|open)\s+(?:the\s+)?["“]?New campaign\b/iu,
+  new RegExp(
+    String.raw`${CANT_START_CAMPAIGN}(?=[^.;{\n]*${WITHOUT_ADDRESS})|${WITHOUT_ADDRESS}[^.;{\n]*${CANT_START_CAMPAIGN}`,
+    "iu"
+  ),
+];
+
 /**
  * A summary line saying a sequence sends nothing until someone presses
  * "Start sequence", without the starts it takes on its own (ENG-22960).
  */
 const SEQUENCE_WAITS_FOR_START =
   /^(?![^{\n]*\b(?:by itself|on its own|automatically|events?|by hand|manually|book\w*|meetings?|payments?|unless|except)\b)[^{\n]*(?:\b(?:nothing|no (?:emails?|messages?|steps?))\b[^.;{\n]*\buntil\b[^.;{\n]*\b(?:press\w*|click\w*|starts?)\b|\bonly (?:sends|starts)\b[^.;{\n]*\b(?:press|click))/iu;
-
-/**
- * The second-person message given to admins in a line with no word of owners
- * (ENG-22960).
- */
-const SECOND_PERSON_ADMINS_ONLY = new RegExp(
-  String.raw`^(?![^{\n]*\bowners?\b)[^\n]*?${CLAUSE}` +
-    IN_CLAUSE("Message when a second person answers") +
-    IN_CLAUSE(String.raw`\badmins?\b`),
-  "imu"
-);
 
 const NOT = String.raw`\b(?:not|no|never|cannot|can[’']?t|don[’']?t|doesn[’']?t|aren[’']?t|isn[’']?t|won[’']?t)\b`;
 
@@ -588,9 +626,10 @@ const ROW_NOTE_MISREAD = [
 
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   {
-    note: `${CREDITS_NOTE} Domains are $18/year only when pre-warmed, so keep "Pre-warmed" on that price. Say in its own "What Acquisity cannot do" line that an invoice marked "Open" is unpaid and nothing was collected for it, and that "Void" or "Uncollectible" invoices weren't charged ("Open does not mean charged"). When calling is first turned on, calls and texts stay off until phone billing is set up, and they start on their own a few minutes after "Finish setup": say both.`,
+    note: `${CREDITS_NOTE} Domains are $18/year only when pre-warmed, so keep "Pre-warmed" on that price. Say in its own "What Acquisity cannot do" line that an invoice marked "Open" is unpaid and nothing was collected for it, and that "Void" or "Uncollectible" invoices weren't charged ("Open does not mean charged"). When calling is first turned on, calls and texts stay off until phone billing is set up, and they start on their own a few minutes after "Finish setup": say both. Keep "(Owners, Admins)" on "Phone costs". Keep that in workspaces billed through a partner the plan row links to the partner's billing ("Manage subscription") and plan changes go through the partner, and what an invoice marked "Refunded" means: the payment went through, then the whole amount was returned to the card (ENG-24353). ${SUMMARY_HEADING_NOTE}`,
     reject: [
       ...CREDITS_CHECKS.reject,
+      SUMMARY_HEADING_IN_SECTION,
       /(?<!pre-warmed )\bdomains? (?:cost |are )?\$18/iu,
     ],
     require: [
@@ -663,8 +702,11 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     ],
   },
   {
-    note: '"US numbers only" is said of the phone line search, not of iMessage lines. Do not contact status and the do-not-contact list block calls and texts; only a STOP reply leaves calls unaffected. Caller ID is the assigned number or a verified personal phone, and an owner or admin verifies it on "My phone"; say both options. Keep the workspace recording default ("Record outgoing calls by default" on the "Calling" tab, owners and admins) and that "Dialling speed" is for owners and admins (ENG-21319).',
+    note:
+      '"US numbers only" is said of the phone line search, not of iMessage lines. Do not contact status and the do-not-contact list block calls and texts; only a STOP reply leaves calls unaffected. Caller ID is the assigned number or a verified personal phone, and an owner or admin verifies it on "My phone"; say both options. Keep the workspace recording default ("Record outgoing calls by default" on the "Calling" tab, owners and admins) and that "Dialling speed" is for owners and admins (ENG-21319). Say in its own "What Acquisity cannot do" line: when Contact hours is on, the Power Dialer only calls inside them, in the person\'s own time zone (ENG-22370). ' +
+      SUMMARY_HEADING_NOTE,
     reject: [
+      SUMMARY_HEADING_IN_SECTION,
       /iMessage lines?"?[\s.(:]*(?:are\s+)?US[- ](?:numbers\s+)?only/iu,
       /US[- ]only iMessage/iu,
       /\bUS (?:numbers?|only)[^.;\n]{0,30}\bfor iMessage/iu,
@@ -818,21 +860,23 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     ],
   },
   {
-    note: 'Keep the "Who Has It" and "Good to Know" facts, each on its own line, in the section and as "Who can do what" lines: everyone in the workspace can chat with the Agent; Clients always see only their own chats, even when chats are shared with the team; it only sees the workspace you\'re in, and only what your role can see; a Member sees only the CRM records, tasks and notes the CRM screens show them. Keep "Each reply uses AI credits" in the section.',
-    require: [...AGENT_ACCESS, /\bAI credits\b/iu],
+    keepWords: 25,
+    note: 'Keep the "Who Has It" and "Good to Know" facts, each on its own line, in the section and as "Who can do what" lines: everyone in the workspace can chat with the Agent; Clients always see only their own chats, even when chats are shared with the team; it only sees the workspace you\'re in, and only what your role can see; a Member sees only the CRM records, tasks and notes the CRM screens show them. Keep "Each reply uses AI credits" in the section. Keep the ways to open the Agent: "Chat" at the top of the left sidebar opens the full chat page; "Ask Acquisity" in the top bar, or Ctrl+J (Cmd+J on a Mac), opens it in a panel on any page (ENG-24353).',
+    require: [...AGENT_ACCESS, /\bAI credits\b/iu, /\bAsk Acquisity\b/u],
     requireSummary: { who: AGENT_ACCESS },
     slugs: ["ai-consultant/acquisity-agent"],
   },
   {
-    keepWords: 76,
-    note: 'No preset skips everything: on every setting, "Ask me first", "Co-pilot" and "Autopilot" alike, the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a question a lead asked the AI SDR, and a new webhook waits for "Create webhook". Never write that Autopilot never asks. Keep that list, in the section and as a "What Acquisity cannot do" line. "Keep going if I\'m busy" (Owners and Admins change it): the Acquisity Agent goes ahead after a day only when a background job asked to pause a campaign, switch off one email in a campaign, or lower a campaign\'s daily sending limits, all three in one sentence, and every other ask still waits, such as raising limits set by hand; never say pausing is the only one, and never say only hand-set limits are lowered: any lowering goes ahead; the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait; it never acts on an ask older than 7 days, or when you\'re set to "Ask every time". Say these exceptions on any line about "Keep going if I\'m busy" going ahead. Also keep what each Acquisity Agent preset does ("Ask me first" asks before any change; "Co-pilot" asks before spending credits or deleting for good; "Autopilot" does everything else straight away), the page\'s tabs, one for each agent the workspace has ("All agents"; "Acquisity Agent", whose setting is yours alone, as its "Only you" row on "All agents" says, though everyone who opens the page sees the tab; "Cold Email Agent", only Owners and Admins see it; "AI SDR"), and that Client users don\'t see "Agent permissions".',
+    keepWords: 96,
+    note: `No preset skips everything: on every setting, "Ask me first", "Co-pilot" and "Autopilot" alike, the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a question a lead asked the AI SDR, and a new webhook waits for "Create webhook". Never write that Autopilot never asks. Keep that list, in the section and as a "What Acquisity cannot do" line. "Keep going if I'm busy" (Owners and Admins change it): the Acquisity Agent goes ahead after a day only when a background job asked to pause a campaign, switch off one email in a campaign, or lower a campaign's daily sending limits, all three in one sentence, and every other ask still waits, such as raising limits set by hand; never say pausing is the only one, and never say only hand-set limits are lowered: any lowering goes ahead; the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait; it never acts on an ask older than 7 days, when you're set to "Ask every time", while the Cold Email Agent asks before every change, isn't making changes yet or is switched off, or when the campaign's agent settings say "Never" for that change: list every one of these on the line saying when it never acts (ENG-24397). Say these exceptions on any line about "Keep going if I'm busy" going ahead. Also keep what each Acquisity Agent preset does ("Ask me first" asks before any change; "Co-pilot" asks before spending credits or deleting for good; "Autopilot" does everything else straight away), the page's tabs, one for each agent the workspace has ("All agents"; "Acquisity Agent", whose setting is yours alone, as its "Only you" row on "All agents" says, though everyone who opens the page sees the tab; "Cold Email Agent", only Owners and Admins see it; "AI SDR"), and that Client users don't see "Agent permissions". "Agent is on" is the Cold Email Agent's switch; the Acquisity Agent has none. In "Who can do what", say the Acquisity Agent preset is each person's own, and the Cold Email Agent setting is one setting shared with your team that only Owners and Admins change; never say the Acquisity Agent's setting is shared (ENG-24404). ${SUMMARY_HEADING_NOTE}`,
     reject: [
+      SUMMARY_HEADING_IN_SECTION,
       AUTOPILOT_NEVER_ASKS,
       KEEP_GOING_UNSCOPED,
       ONLY_BACKGROUND_PAUSE,
       LOWER_HAND_SET,
     ],
-    rejectSummary: [ACQUISITY_TAB_ONLY_YOU],
+    rejectSummary: [ACQUISITY_TAB_ONLY_YOU, ACQUISITY_AGENT_SHARED],
     require: [
       ALWAYS_ASKS,
       /"Create webhook"/u,
@@ -841,6 +885,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
       CLEAR_OUT_AND_LOCKED,
       /\b(?:7|seven) days\b/iu,
       /Ask every time/u,
+      NEVER_ACTS_WHILE_COLD_EMAIL_AGENT_WAITS,
       /Keep going[^\n]*\b(?:Owners?|Admins?)\b|\b(?:Owners?|Admins?)\b[^\n]*Keep going/iu,
     ],
     requireSummary: {
@@ -853,6 +898,9 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
         /Ask every time/u,
       ],
       who: [
+        ACQUISITY_AGENT_OWN,
+        COLD_EMAIL_AGENT_SHARED,
+        COLD_EMAIL_AGENT_CHANGED_BY_OWNERS,
         /"Cold Email Agent"[^\n]*\bOwners?(?:,| and| or| &|\/)\s*Admins?\b/u,
         /\b(?:hidden from|not (?:for|shown to)) Clients?\b|\bClients?\b[^.;\n]*\b(?:don['’]?t|do not|can['’]?t|cannot|never)\s+(?:see|open|access|view)\b/iu,
       ],
@@ -860,7 +908,8 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["ai-consultant/acquisity-agent/permissions"],
   },
   {
-    note: 'The 100-person minimum is only for people found by search ("Add N people"). A list added with "Upload a list instead" (CSV) has no minimum. Never say a campaign or list needs at least 100 people without saying it is for lists found by search. Before launch, read every email and change anything that doesn\'t sound like you, especially the first line of the first email.',
+    note: 'The 100-person minimum is only for people found by search ("Add N people"). A list added with "Upload a list instead" (CSV) has no minimum. Never say a campaign or list needs at least 100 people without saying it is for lists found by search. Before launch, read every email and change anything that doesn\'t sound like you, especially the first line of the first email. With no sending addresses at all, the button that stays greyed out is the Launch step\'s main button ("You have no sending addresses that can send yet.", then "Add sending addresses"). "New campaign" is never greyed out for this: it opens the flow, and a sending address is needed only to finish at the Launch step. Never say "New campaign" is greyed out or that a campaign can\'t be started without a sending address; say the Launch step\'s button is greyed out.',
+    reject: NEW_CAMPAIGN_GREYED,
     rejectSummary: [HUNDRED_MINIMUM_UNSCOPED],
     slugs: [
       "cold-email-agent/campaigns/create-a-campaign",
@@ -872,11 +921,6 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     rejectSummary: [SEQUENCE_WAITS_FOR_START, WINDOW_WITHOUT_MEETING_CONDITION],
     require: [/"Opt-out line on the first text"/u, REMINDER_EXCEPTION],
     slugs: ["crm/sequences"],
-  },
-  {
-    note: 'Owners and admins both see and change "Message when a second person answers", so tell anyone else to ask an owner or an admin. Never say only admins have it.',
-    reject: [SECOND_PERSON_ADMINS_ONLY],
-    slugs: ["crm/calling-several-people-at-once"],
   },
   {
     note: '"Calls booked" leaves out imported appointments, not imported leads: a booking from a lead imported into a campaign counts. Say "imported appointments", never "imported leads".',

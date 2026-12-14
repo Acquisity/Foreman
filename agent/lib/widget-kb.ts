@@ -23,6 +23,7 @@ import {
   toAsk,
   type WidgetAsk,
 } from "./widget-router.js";
+import type { GoogleSuspended } from "./widget-suspended-inboxes.js";
 
 /**
  * The front door's one writer: search the public help center, read the top
@@ -32,10 +33,14 @@ import {
  * This lane is ungated on purpose. It has no tools and never receives account
  * data: its only inputs are the customer's own message, help-center
  * articles read as that customer sees them (the app signs which features
- * they have) and server-written notes (the schedule, and on a follow-up the
- * code-written status of the conversation's ticket, never its comments), so
- * there is nothing cross-tenant for the egress gate to guard. Keep it that
- * way. Giving this lane any account lookup brings the gate back.
+ * they have) and server-written notes (the schedule, on a follow-up the
+ * code-written status of the conversation's ticket, never its comments, and
+ * for an owner or admin asking about inboxes the count of domains and inboxes
+ * Google suspended, ENG-24454, read under the verified scope, with only the
+ * domains the customer wrote themselves that are this workspace's), so there
+ * is nothing cross-tenant for the egress gate to
+ * guard. Keep it that way. Giving this lane any account record or identifier
+ * brings the gate back.
  *
  * Product facts come only from the articles; a reply that cites nothing, such
  * as a thank-you or a plain "I'm not sure", is still delivered.
@@ -245,8 +250,8 @@ ${TEXT_ONLY}
 
 Return the reply, and in sources the number of every article it uses, empty when it uses none.`;
 
-// The check after the writer, modelled on Intercom Fin's validate stage
-// (ENG-14932). The writer blended near-miss articles, stretched them and
+// The check after the writer, a second read of the draft against its
+// articles (ENG-14932). The writer blended near-miss articles, stretched them and
 // stated uncited assumptions in about 14 of 108 replies; stronger writers
 // invented more, so a second read against the same articles trims instead.
 export const GROUND_PROMPT = `You check a support reply before it is sent. The input is JSON: conversation, the support conversation so far ending with the customer's latest message; reply, the reply a support writer drafted for it; articles, the numbered help-center articles the writer was given; promptFacts, facts the writer was given apart from the articles; and nextStep, what the customer can do when an answer is not known.
@@ -396,6 +401,8 @@ export interface KbCustomer {
    * it again. Read from Foreman's own earlier turns, which word it one way.
    */
   glassOffered?: boolean;
+  /** Domains Acquisity cancelled because Google suspended their inboxes; see googleSuspendedRule. */
+  googleSuspended?: GoogleSuspended;
   /** The customer's own Help Centre view; absent, the lane reads it signed out. */
   helpCenter?: HelpCenterView;
   /** The team's published hours and closures; see officeSchedule. */

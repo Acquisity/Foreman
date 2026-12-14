@@ -331,7 +331,6 @@ describe("the critic's second check", () => {
 
   it("marks a closure for review and carries confidence and review into the log", () => {
     const fields = decisionFields("ENG-1", {
-      approval: "not-applicable",
       area: null,
       assignee: "James Keeble",
       classification: "Bug",
@@ -346,7 +345,6 @@ describe("the critic's second check", () => {
     });
     assert.equal(fields.closureReview, true);
     const bugFields = decisionFields("ENG-2", {
-      approval: "not-applicable",
       area: null,
       assignee: "James Keeble",
       classification: "Bug",

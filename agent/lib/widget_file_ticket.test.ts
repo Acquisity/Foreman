@@ -19,7 +19,7 @@ import {
 process.env.ACQUISITY_ORIGIN ??= "https://app.acquisity.ai";
 
 const SUPPORT = "4534deb2-6bbc-4e30-ad38-48963f414d14";
-const REFUND_LABEL = "9120e30d-e188-4972-940b-20005b7f6d03";
+const REFUND_LABEL = "Chore";
 const CHAT_WIDGET = "84ab288a-6a7b-4316-ab6f-f67809a40211";
 const BROKE_AGAIN = /- Customer: It broke again\./u;
 const OPENS_WITH_SCOPE = /^## Verified scope/u;
@@ -50,12 +50,12 @@ const reading = (
     }),
 });
 
-test("an old ticket holds a refund only in the Support project with the Refund label", async () => {
+test("an old ticket holds a refund only in the Support project with the Chore label", async () => {
   assert.equal(
     await legacyKind("ENG-1", reading(SUPPORT, [REFUND_LABEL])),
     "refund"
   );
-  // Moved to a product project but still labelled Refund.
+  // Moved to a product project but still labelled Chore.
   assert.equal(
     await legacyKind("ENG-1", reading("other-project", [REFUND_LABEL])),
     "case"
@@ -64,7 +64,7 @@ test("an old ticket holds a refund only in the Support project with the Refund l
   assert.equal(await legacyKind("ENG-1", reading(CHAT_WIDGET, [])), "feedback");
   // Foreman's triage, or a widget filing, labels a feature request by name.
   assert.equal(
-    await legacyKind("ENG-1", reading(null, ["Feature Request"])),
+    await legacyKind("ENG-1", reading(null, ["Feature"])),
     "feature"
   );
   assert.equal(

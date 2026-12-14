@@ -23,11 +23,11 @@ test("a low-impact ticket closes Canceled with nobody left on it (ENG-23889)", (
   }
 });
 
-test("an unapproved feature request judged low impact still waits in Backlog for approval", () => {
+test("a feature request judged low impact still waits in Backlog for James", () => {
   const decision = lowImpact("feature_request");
   assert.ok(decision.outcome === "route");
   assert.equal(decision.path, "Feature Request");
   assert.equal(decision.route.state, "Backlog");
   assert.equal(decision.route.assignee, "James Keeble");
-  assert.ok(decision.route.addLabels.includes("Needs approval"));
+  assert.deepEqual(decision.route.addLabels, ["Feature"]);
 });

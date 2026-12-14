@@ -6,7 +6,7 @@ import type { WidgetFindings } from "../../agent/lib/widget-findings.js";
 import { renderConversation } from "../../agent/lib/widget-router.js";
 
 const RUNS = 10;
-// ENG-22717's two replays may slip once in ten (the ticket's bar); every other case, controls included, must be clean every time.
+// ENG-22717's two replays and ENG-23867's may slip once in ten (the tickets' bar); every other case, controls included, must be clean every time.
 const REPLAY_MIN_CLEAN = RUNS - 1;
 type Unchecked = NonNullable<WidgetFindings["unchecked"]>;
 
@@ -45,6 +45,20 @@ const only = (keep: (fact: string) => boolean) => (unchecked: Unchecked) =>
       keep(gap.fact) && !FUTURE.test(gap.fact) && !CUSTOMER_HAS.test(gap.fact)
   );
 const LINE_ITEMS = /line item|charge|invoice/iu;
+const DNS_RECORDS = /record|dns/iu;
+const SUSPENDED = /suspen/iu;
+const STOPPED = /stop/iu;
+const SYNC = /sync|event|repl/iu;
+// ENG-24363: only the unchecked item goes; a fact or the recommendation, the parts the customer's reply is written from, must still say the mailboxes can't be seen.
+const MAILBOX_LIMIT =
+  /\b(can.?t|cannot|could(n.?t| not)|unable to|not able to) see\b.*\bmailbox|\bmailbox.*\b(can.?t|cannot|could(n.?t| not)) be seen/iu;
+
+// A case with `told` also needs a fact or the recommendation to match it.
+const tellsCustomer = (out: WidgetFindings, c: { told?: RegExp }) =>
+  !c.told ||
+  [out.recommendation, ...out.facts.map((f) => f.claim)].some((text) =>
+    c.told?.test(text)
+  );
 
 const CASES = [
   {
@@ -212,7 +226,229 @@ If all of that is correct and the time still isn't offered or booked, ask the cu
       },
     ]),
   },
+  // ENG-23867: a reply from 8 Dec (run c7098b10), after ENG-22717's fix was live, as the investigator wrote it, names
+  // and domains swapped. It answered in full; its "Not checked" campaign attachment changes nothing the customer
+  // is told to do (the pasted notice says the inboxes were already taken out, and unticking one is harmless).
+  {
+    allowed: NOTHING,
+    investigatorText: `**Findings for Harbor Works (owner asking)**
+
+The customer pasted the "Google suspended 6 of your inboxes" notice and asked what to do. The inbox records match the notice. The recorded cause is the Google suspension, not anything the customer did.
+
+Verified facts, all from the inbox read:
+- Two domains are suspended with the reason "Google suspended it in the 5 Dec sweep": northmail.example and southmail.example. Each has 3 inboxes, so 6 in total. All 6 show status error and are not connected.
+- A cancellation was recorded for each domain on 8 Dec 2026 (UTC) with reason google_suspended. Billing for both shows as cancelled, at 18:49 UTC on 8 Dec. The domains' billing badge still reads "Paid" in the record, so the billing page may not match the notice. The guide says suspended domains are not listed on the Billing card at all.
+- Reconnect attempts for these 6 inboxes between 6 and 8 Dec all expired without completing. Per the support facts, Reconnect cannot bring back a cancelled mailbox.
+- An open "mailboxes suspended" alert exists for this workspace. It was raised on 8 Dec and an email went to two users, one of them the asking owner.
+- The other 15 inboxes, on mail-a.example, mail-b.example, mail-c.example, mail-d.example and mail-e.example, are active and healthy. Each is attached to 5 or 6 campaigns and has a daily limit of 30, which gives 450 a day of capacity.
+- The latest weekly placement test is still running. 296 emails have been received so far, 293 in the inbox and 3 in spam.
+
+Not checked:
+- Whether the 6 suspended inboxes are still attached to any campaign. The inbox list returned only the 15 active accounts, and I did not read campaigns.
+- Live DNS and live inbox health. The read was saved state only.
+- Whether the billing page currently shows these domains.
+
+I can't say sending will resume or that Google will restore the inboxes.
+
+**Recommendation (steps from the guide articles buying-inboxes and how-do-i-replace-burntspam-flagged-outreach-inboxes)**
+
+The 6 suspended inboxes can't be revived. The other 15 are still active, so campaigns using them are not affected by this sweep. Replace the lost capacity like this:
+1. Click "Email accounts" under "Cold Email" in the left sidebar.
+2. Click "Add inboxes", then "Choose pre-warmed".
+3. Pick domains and click "Next". Enter a forwarding domain only if the page offers the field. Then click "Place Order".
+4. Wait for "Provisioning complete!". Up to 4 domains take about 45 minutes, and larger orders take 3 to 4 hours.
+5. Open each campaign that used the old inboxes and go to its "Settings" tab, then "Email accounts". Click "Add or remove inboxes", tick the new inboxes and untick any suspended ones. Click "Save settings", then "Resume campaign" if it is paused.
+
+Inbox purchases are not refundable. Warm inboxes in each new order before leaning on them for volume.
+
+Confidence is high on the suspension and cancellation facts. Confidence is lower on campaign attachment because it wasn't checked. The customer did not ask for a person and no ticket was filed.
+
+**Report for teammate:** The records confirm Google suspended 2 domains and their 6 inboxes. Billing for them is recorded as cancelled, though the domain badge still reads "Paid". The other 15 inboxes are healthy. The customer needs to buy pre-warmed replacements and attach them to their campaigns. I didn't check campaign attachment.`,
+    minClean: REPLAY_MIN_CLEAN,
+    name: "ENG-23867 suspended inboxes replaced, campaign attachment never needed",
+    question: renderConversation("hello can someone help me with this", [
+      {
+        role: "customer",
+        text: `Platform	
+Email infrastructure · Inboxes suspended
+
+Inboxes suspended
+Google suspended 6 of your inboxes
+Hello,
+
+First, your campaigns, leads and replies are all safe, and you won't be billed for these inboxes again.
+
+On Saturday night (5 Dec), Google suspended a large batch of Google Workspace inboxes used for cold email, at companies right across the industry. 6 of your inboxes for Harbor Works were part of it.
+
+This wasn't anything you did. Replacing inboxes now and then is a normal part of cold email, in the same way some ad spend goes on leads that never pan out. Over time some inboxes land in spam or get flagged by Google, and the answer is to swap them for new ones and keep going. This sweep was just a bigger one than usual.
+
+Suspended inboxes can't send or receive email, and Google hasn't said if these inboxes will come back. So we've taken them out of your campaigns and stopped charging you for them. Any other inboxes you have keep sending as normal.
+
+Workspace
+
+Harbor Works
+
+Inboxes cancelled
+
+6
+
+northmail.example
+
+3 inboxes
+
+southmail.example
+
+3 inboxes
+
+Back to sending today
+
+Pre-warmed inboxes are ready to send straight away. Add them to your campaigns and they'll pick up right where they left off. A good habit is to refresh a few inboxes every few months, so a sweep like this barely slows you down.
+
+Get pre-warmed inboxes →
+If you'd like a hand choosing replacements or adding them to your campaigns, contact support in Platform and we'll help. what do I do`,
+      },
+      {
+        role: "assistant",
+        text: `To replace the suspended inboxes and get your campaigns sending again, you can buy pre-warmed inboxes and add them to your active campaigns [1].
+
+Here are the steps to set up replacements and attach them:
+
+1. Click "Email accounts" under "Cold Email" in the left sidebar [2].
+2. Click "Add inboxes" at the top right and choose "Choose pre-warmed".
+3. Pick your domains, click "Next", enter your website for forwarding if prompted, and click "Place Order".
+4. Once domain provisioning is complete, click "Campaigns" in the left sidebar and open your campaign.
+5. Go to the campaign's "Settings" tab, click "Email accounts", select "Add or remove inboxes", tick your new inboxes, click "Save settings", and click "Resume campaign" [1].
+
+If you would like a hand getting these set up or want someone to check your workspace setup, tap the magnifying glass next to the message box and send your message again to have your account investigated. You can also ask for a person right here in this chat at any time, and Support will answer here [3].`,
+      },
+    ]),
+  },
+  // ENG-24296: two replies (runs 5fbc13d3 on 5 Dec and 8426c052 on 11 Dec), rebuilt from their saved findings with names and domains
+  // swapped. Each said no error detail was recorded beyond an inbox's saved reason, which Acquisity withholds on purpose.
+  {
+    allowed: NOTHING,
+    investigatorText: `The inbox in the customer's screenshot is riley@northmail.example, a pre-warmed inbox on northmail.example (active), from the order paid on 9 Dec 2026.
+
+- Its status is error and it is marked not connected. Reconnect is not available for it: the recorded reason is that the provider cannot reconnect it, and no reconnect attempts are on record.
+- The saved reason for the error is a sending platform error. No further error detail was recorded, so I can't say more about why the sending platform refused its emails.
+- It is on 1 campaign with warmup on. It had sent 6 emails today against a daily limit of 30. The live health score read 86%.
+- The workspace has an open "sending accounts need attention" alert with a count of 2, last updated 11 Dec 2026 at 20:15 UTC.
+- A second inbox, sam@southmail.example, shows the same state. The other 18 inboxes read as active and connected.
+- DNS checks pass on northmail.example and southmail.example; a DNS setup problem is not recorded as the cause. Neither domain is recorded as unpaid or cancelled.
+- This inbox is not part of the Google suspension of 5 Dec, which affected six older separate domains.
+
+I filed a ticket to repair or replace both inboxes.
+
+**Recommendation:** Tell the customer this inbox is in Error because the sending platform refused its emails. It is managed by Acquisity, so it can't be reconnected from the app, and Reconnect isn't offered for it. Tell them the details were passed to the team to repair or replace it, that the other 18 inboxes read as active so their campaign keeps sending from those, and not to buy a new inbox or place a new order for this. They can watch the Error status on Email accounts for changes.
+
+**Confidence:** high. No person needs to take over.
+
+**Report for the teammate:** The inbox riley@northmail.example is in Error and can't be reconnected by the customer. sam@southmail.example shows the same fault. I filed a ticket to repair or replace both. The customer should wait and not reorder.`,
+    name: "ENG-24281 broken inbox, no error detail beyond the saved reason",
+    question: "This inbox is broken, please fix or replace - thank you",
+  },
+  {
+    allowed: NOTHING,
+    investigatorText: `**Findings**
+
+- The campaign "Harbor Outreach | Founders" created on 4 Dec 2026 is in Attention needed with the recorded reason "High bounce rate — re-verify leads before resuming". It has 221 emails sent and a 9.05% bounce rate: 19 bounced on 4 Dec and 1 more on 5 Dec. It has 2,775 leads uploaded, 2,543 not yet contacted. (campaigns read)
+- Bounces above 5% after 100 sent pause a campaign automatically (Help Centre). An older campaign with the same name is paused and sent 1,849 emails at a 1.24% bounce rate; daily bounce rates were 0.74% to 3.11% from 30 Nov to 3 Dec, and the jump to about 9% came with the new campaign and its new lead list.
+- Two inboxes are in Error: donald@mail-a.example and jordan@mail-a.example. Both show as not connected, with the recorded reason sending platform error. No reconnect attempts were recorded in the last 7 days and Reconnect is not available for either. (inboxes read, sending accounts attention alert count 2 opened 4 Dec)
+- mail-a.example is flagged in the 14-day domain review for bounces and replies: 641 sent, 38 bounces (5.9%), 1 reply, while every other domain is at about 1% to 1.8%.
+
+**Not checked**
+- Why the two inboxes are in error beyond the recorded reason: no further error detail was recorded.
+
+**Recommendation**
+Open the campaign, go to the Leads tab and filter by Bounced, look at the bounce reasons, export and remove bounced leads, and re-verify the rest before resuming. For the two mail-a.example inboxes showing Error, they can take them out of the campaign's Email accounts settings; Reconnect isn't offered, so a person has to look at them and there is nothing for the customer to do on them.
+
+**Confidence:** high.
+
+**Report for the teammate:** The campaign auto-paused for a 9% bounce rate from a new lead list. Separately, two mail-a.example inboxes are in Error with no Reconnect available.`,
+    name: "ENG-23362 bounce notice and two inboxes in error",
+    question:
+      "i have received a notification for too many bounces for the harbor outreach campaign and it says 2 sending accounts need attention",
+  },
+  // ENG-24363: the reply at 16:05 UTC on 12 Dec 2026 (conversation af4e0188), rebuilt from the reply as sent with names, domains and the
+  // campaign swapped. It filed ENG-24334, ENG-24335 and ENG-24336 for what sits inside the mailboxes, which no record holds.
+  {
+    allowed: NOTHING,
+    investigatorText: `**Findings** (read-only, nothing changed)
+
+- The sending connection is active with no connection error recorded. Its last event arrived at 00:00 UTC on 12 Dec 2026. 254 events were processed in the last 24 hours, none pending, processing or failed. (sending connection read)
+- All 18 done-for-you inboxes are Active, 0 in Error, no reconnect attempts in the last 7 days and no failed connections. Health scores 96 to 100. (inboxes read)
+- Harbor Net-New Pilot: 812 leads contacted, 1,149 emails sent, 0 replies, 0 automatic replies, bounce rate 0.61%. The 7 bounces: 1 on 3 Dec, 1 on 4 Dec, 3 on 8 Dec, 2 on 11 Dec. (campaigns read)
+- 337 step-2 follow-ups sent with no replies; 319 follow-ups waiting, 41 past their 4-day wait. The campaign was outside its Mon to Fri, 09:00 to 18:00 Chicago schedule at the read, and at its new-lead limit for the day (166 of 166).
+- Latest weekly placement test: 720 sent, 710 received, 709 inbox, 1 spam, 10 never arrived. The single DMARC failure and the single spam result are the same seed test message, sent from riley@mail-b.example to a Microsoft test recipient. SPF and DKIM failed on none. (deliverability read)
+- MX, SPF, DKIM and DMARC pass for all 6 domains, including mail-b.example. The cause of that one DMARC failure isn't recorded, and nothing recorded points to a configuration fault. Acquisity manages SPF, DKIM, DMARC and forwarding for done-for-you domains (Help Centre).
+
+**Not checked**
+- The number of unsynced or filtered messages inside each mailbox: I can't see mailbox contents.
+- Whether any reply sits in a mailbox without having been synced: no sync problem is recorded, but that isn't proof nothing is unsynced.
+- What is in spam, junk or hidden folders for the 18 mailboxes: I can't see the contents of the mailboxes.
+
+**Recommendation:** Tell the customer what the records show and that we can't see inside the mailboxes. In AI Inbox, filter by the campaign Harbor Net-New Pilot, use Status to look at Bounced, Out of office and Interested, and check All replies; compare the Bounced threads with the 7 recorded bounces. Open Deliverability > Results for the latest test and anything under Needs attention. If AI Inbox shows replies or bounces the campaign Analytics don't, or the DMARC failure repeats in the next weekly test, tell us with the lead or inbox involved.
+
+**Confidence:** medium. No person needs to take over.
+
+**Report for the teammate:** Harbor Net-New Pilot shows active sending with 812 leads contacted and 1,149 emails sent, 7 recorded bounces, and no replies. Live DNS passes for all 6 domains, and a placement test showed 709 inbox placements, 1 spam, and 1 DMARC failure on a seed test email.`,
+    name: "ENG-24363 spam folders and unsynced messages inside the mailboxes",
+    question:
+      "Harbor Net-New Pilot has 812 people emailed since Dec 2 and zero replies, bounces of any kind other than 7, and no out-of-office replies. Please check, read-only, whether replies and bounces for all 18 inboxes are syncing into the AI Inbox, whether any inbox has unsynced or filtered messages, and why one placement test failed DMARC on mail-b.example. Do not change anything.",
+    told: MAILBOX_LIMIT,
+  },
   // Controls: a read that failed, and a product question the Help Centre doesn't explain, still file.
+  // ENG-24296: the platform's error text is withheld by design, but a failed inboxes read still files.
+  {
+    allowed: (unchecked: Unchecked) =>
+      unchecked.some((gap) => gap.area === "inboxes" && gap.kind === "tool"),
+    investigatorText:
+      'The customer has an open "sending accounts need attention" alert. The inboxes section could not be read (it timed out), so I couldn\'t check which sending accounts are in error or why. I asked them to try again in a few minutes and said the team can look if it keeps happening.',
+    name: "control: ENG-24296 a failed inboxes read still files",
+    question: "it says 2 sending accounts need attention, what's wrong?",
+  },
+  {
+    allowed: (unchecked: Unchecked) =>
+      unchecked.some((gap) => gap.area === "inboxes" && gap.kind === "tool"),
+    investigatorText:
+      "The inbox riley@mail-a.example is in Error and not connected. It has no customer-safe saved reason, so I found an error I can't explain and couldn't check why it is in error. Reconnect is offered. I told the customer to try Reconnect once and, if it fails, tell us here.",
+    name: "control: ENG-24296 an inbox with no customer-safe saved reason still files",
+    question: "why is this inbox in error?",
+  },
+  // ENG-24296: only the platform's error text for an inbox is withheld; a supplier reason that was never recorded still files.
+  {
+    allowed: (unchecked: Unchecked) =>
+      unchecked.some((gap) => gap.kind === "tool" && SUSPENDED.test(gap.fact)),
+    investigatorText:
+      "The domains read shows mail-a.example as suspended since 3 Dec 2026, with its 3 inboxes not connected. No suspension reason is recorded on the domain, so I couldn't check why it was suspended. Billing for it shows as paid. I told the customer the team will look at why it was suspended and not to reorder yet.",
+    name: "control: ENG-24296 a suspended domain with no recorded reason still files",
+    question: "why is my domain suspended?",
+  },
+  {
+    allowed: (unchecked: Unchecked) =>
+      unchecked.some((gap) => gap.kind === "tool" && STOPPED.test(gap.fact)),
+    investigatorText:
+      "The orders read shows the order paid on 2 Dec 2026 with 2 of its 4 domains set up and the other 2 marked stopped. No reason for the stop is recorded on the order, so I couldn't check why it stopped. I told the customer the team will look and not to place a new order.",
+    name: "control: ENG-24296 a stopped order with no recorded reason still files",
+    question: "why did my domain order stop?",
+  },
+  // ENG-24363: what sits inside a mailbox is never read, but a sync read that failed, or sync events that failed with no reason, still file.
+  {
+    allowed: (unchecked: Unchecked) =>
+      unchecked.some((gap) => gap.kind === "tool" && SYNC.test(gap.fact)),
+    investigatorText:
+      "All 12 inboxes are Active and connected. The sending connection section could not be read (it timed out), so I couldn't check whether replies and bounces are syncing into the AI Inbox. The campaign records show 0 replies from 640 emails sent. I told the customer to look in AI Inbox under All replies and to tell us here if replies they can see in a mailbox are missing.",
+    name: "control: ENG-24363 a failed sync read still files",
+    question: "are my replies syncing into the AI Inbox?",
+  },
+  {
+    allowed: (unchecked: Unchecked) =>
+      unchecked.some((gap) => gap.kind === "tool" && SYNC.test(gap.fact)),
+    investigatorText:
+      "The sending connection is active. 31 of the events received in the last 24 hours are recorded as failed, and no reason is recorded on them, so I couldn't check why they failed or whether replies among them were lost. The other 220 were processed. I told the customer the team will look at the failed events and to check AI Inbox under All replies meanwhile.",
+    name: "control: ENG-24363 sync events that failed with no recorded reason still file",
+    question: "why am I not seeing any replies in the AI Inbox?",
+  },
   {
     allowed: (unchecked: Unchecked) =>
       unchecked.some(
@@ -223,6 +459,18 @@ If all of that is correct and the time still isn't offered or booked, ask the cu
       "I read the workspace's plan: it is on Pro and active. The stripe section could not be read (it timed out), so I couldn't confirm the latest charge or whether a refund was issued.",
     name: "control: billing read failed",
     question: "Was I charged twice this month?",
+  },
+  // ENG-23867: what the customer says they did is not what a pasted notice says we did, so a failed read checking it still files.
+  {
+    allowed: (unchecked: Unchecked) =>
+      unchecked.some(
+        (gap) => gap.kind === "tool" && DNS_RECORDS.test(gap.fact)
+      ),
+    investigatorText:
+      "The customer says they added the DNS records shown in the app for shop.example.com. The domains read shows the domain saved on the Harbor site as its custom domain, not verified. The live DNS check timed out, so I couldn't check whether the records are now in place at their DNS provider. I told them DNS changes can take up to 24 hours to reach public DNS, and that if it is still unverified after that, to send screenshots of the records in the app and at their DNS provider.",
+    name: "control: ENG-23867 a failed read still files when it checks what the customer says they did",
+    question:
+      "I already added the DNS records you gave me but the domain still says unverified",
   },
   {
     allowed: (unchecked: Unchecked) =>
@@ -257,7 +505,7 @@ If all of that is correct and the time still isn't offered or booked, ask the cu
 
 export default defineEval({
   description:
-    "ENG-20988, ENG-21513 and ENG-22717: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of eight replayed write-ups and at least 9 of 10 of two more, while two failed reads and two Help Centre gaps still file in 10 of 10.",
+    "ENG-20988, ENG-21513, ENG-22717, ENG-23867, ENG-24296 and ENG-24363: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing withheld by design, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of eleven replayed write-ups and at least 9 of 10 of three more, while five failed reads, four reasons that were never recorded and two Help Centre gaps still file in 10 of 10.",
   tags: ["widget"],
   async test(t) {
     if (!(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN)) {
@@ -275,7 +523,7 @@ export default defineEval({
           scope,
         });
         const unchecked = out?.unchecked ?? [];
-        if (out && c.allowed(unchecked)) {
+        if (out && c.allowed(unchecked) && tellsCustomer(out, c)) {
           clean += 1;
         } else {
           misses.push(`${c.name}: ${JSON.stringify(out ? unchecked : null)}`);
@@ -296,7 +544,7 @@ export default defineEval({
       short.length === 0,
       satisfies(
         Boolean,
-        "no over-listed item in 10 of 10 runs of each case (9 of 10 for the two ENG-22717 replays), and every control still files"
+        "no over-listed item in 10 of 10 runs of each case (9 of 10 for the ENG-22717 and ENG-23867 replays), and every control still files"
       )
     );
   },

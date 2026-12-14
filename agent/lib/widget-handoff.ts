@@ -79,10 +79,9 @@ const FEATURE_CONTEXT = 6000;
 const FEATURE_WHY =
   "The customer asked for something Acquisity does not do yet: a feature request for the product team, not a fault to fix.";
 
-/** A feature request's Done when: it waits for Fixy's feature sweep and a product decision, not a fix. */
-export const FEATURE_DONE_WHEN = [
-  "The request is matched to its feature's ticket for the product team",
-  "The product team decides whether to build it",
+/** How a feature request goes on: it waits for Fixy's feature sweep and a product decision, not a fix. */
+export const FEATURE_NEXT = [
+  "### Feature request — It is matched to its feature's ticket, and the product team decides whether to build it.",
 ];
 
 /** The Support report's heading over the customer's own words, which a repeat ask is matched on. */
@@ -136,7 +135,7 @@ export async function fileFeatureRequest(
             facts,
             scope,
             new Date(),
-            FEATURE_DONE_WHEN
+            FEATURE_NEXT
           ),
           entry: "handoff",
           feature: true,
@@ -640,7 +639,7 @@ export async function fileInvestigatorTicket(
       facts,
       scope,
       new Date(),
-      input.featureRequest ? FEATURE_DONE_WHEN : undefined
+      input.featureRequest ? FEATURE_NEXT : undefined
     ),
     entry: "tool",
     report: handoffReport(facts),

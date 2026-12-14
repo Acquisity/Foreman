@@ -16,8 +16,18 @@ const ALWAYS_ASKS = /always asks/u;
 const NOT_HEADED = /does not start/u;
 const WHITESPACE = /\s+/u;
 
+/**
+ * The Cold Email Agent cases Keep going never acts in, required since
+ * ENG-24397: the runs these fixtures copy predate it, so each section gets it.
+ */
+const NEVER_ACTS_WHILE =
+  "- It never acts while the Cold Email Agent asks before every change, isn't making changes yet or is switched off.";
 const section = (slug: string, ...lines: string[]) =>
-  [`### Title {slug: ${slug}}`, ...lines].join("\n");
+  [
+    `### Title {slug: ${slug}}`,
+    ...lines,
+    ...(slug === PERMISSIONS ? [NEVER_ACTS_WHILE] : []),
+  ].join("\n");
 const summary = (who: string[], cannot: string[]) =>
   ["## Who can do what", ...who, "## What Acquisity cannot do", ...cannot].join(
     "\n"
@@ -31,6 +41,7 @@ const ACCESS = [
   "- It only sees the workspace you're in, and only what your role can see.",
   "- A Member sees only the CRM records, tasks and notes the CRM screens show them.",
   "- Each reply uses AI credits.",
+  '- Open it with "Ask Acquisity" in the top bar, or Ctrl+J (Cmd+J on a Mac).',
 ];
 
 test("the Acquisity Agent section keeps who can chat and what it sees", () => {
@@ -40,13 +51,14 @@ test("the Acquisity Agent section keeps who can chat and what it sees", () => {
     "- One assistant that reads your campaigns, leads, replies and CRM records, makes changes when asked, and shows how to use Acquisity. Replaces AI Consultant modes.",
     "- Acquisity team turns it on. Each reply uses AI credits."
   );
-  assert.equal(sectionProblems(AGENT, thin).length, 4);
+  assert.equal(sectionProblems(AGENT, thin).length, 5);
   assert.deepEqual(sectionProblems(AGENT, section(AGENT, ...ACCESS)), []);
   const terse = section(
     AGENT,
     "- Acquisity team enables it; all members chat; Clients see only own chats, even when sharing is on.",
     "- Sees only your workspace and role. Replies use AI credits.",
-    "- Members see only the CRM records the CRM screens show them."
+    "- Members see only the CRM records the CRM screens show them.",
+    '- "Ask Acquisity" (Ctrl+J) opens a panel.'
   );
   assert.deepEqual(sectionProblems(AGENT, terse), []);
 });
@@ -222,16 +234,20 @@ test("Keep going summary lines must name their exceptions when they say it goes 
     outcome.log,
     bad.map((line) => `  summary line refused by a correction: ${line}`)
   );
-  assert.equal(outcome.missing.length, 4);
+  assert.equal(outcome.missing.length, 7);
   assert.ok(outcome.missing.some((m) => ALWAYS_ASKS.test(m)));
   const empty = summaryOutcome(summary([], []), [PERMISSIONS]);
-  assert.equal(empty.missing.length, 8);
+  assert.equal(empty.missing.length, 11);
   assert.deepEqual([...empty.short], [PERMISSIONS]);
   const kept = summaryOutcome(
     summary(
       [
         cite(
           '- The "Cold Email Agent" tab in "Agent permissions" is for Owners and Admins, and Clients don\'t see the page.'
+        ),
+        cite("- The Acquisity Agent's setting is yours alone."),
+        cite(
+          "- The Cold Email Agent setting is shared with your team; only Owners and Admins change it."
         ),
       ],
       [
@@ -440,13 +456,13 @@ test("Agent Permissions is asked for room for main's facts and the correction's"
     slug: PERMISSIONS,
     text: Array.from({ length: 31 }, (_, i) => `**Label ${i}**`).join(" "),
   };
-  assert.equal(articleWords(page), 138);
-  assert.equal(articleWords(page, 54), 138);
-  assert.equal(articleWords(page, 80), 156);
+  assert.equal(articleWords(page), 158);
+  assert.equal(articleWords(page, 54), 158);
+  assert.equal(articleWords(page, 80), 176);
   assert.ok(articleWords(page) >= words, `${words} words`);
   const other = { ...page, slug: "crm/deals" };
   assert.equal(articleWords(other), 62);
-  assert.equal(batchWords([page, other]), 200);
+  assert.equal(batchWords([page, other]), 220);
   assert.equal(batchWords([{ slug: "crm/deals", text: "x" }]), 60);
 });
 
@@ -467,7 +483,7 @@ test('"cannot skip asking" and "old-lead clearing" pass, and their opposites are
       PERMISSIONS,
       section(
         PERMISSIONS,
-        '- What Acquisity cannot do: skip asking, on any preset, before guest meetings, own-mailbox email, bug reports, answers to AI SDR lead questions; new webhook waits for "Create webhook".',
+        '- It always asks, on any preset, before guest meetings, own-mailbox email, bug reports, answers to AI SDR lead questions; new webhook waits for "Create webhook".',
         withRole
       )
     ),
@@ -510,10 +526,14 @@ test('"cannot skip asking" and "old-lead clearing" pass, and their opposites are
 
 test("the role summary must keep the Cold Email Agent tab's roles and Clients not seeing the page", () => {
   const cite = (line: string) => `${line} {${PERMISSIONS}}`;
+  const own = [
+    "- The Acquisity Agent's setting is yours alone.",
+    "- The Cold Email Agent setting is shared with your team; only Owners and Admins change it.",
+  ];
   const missingWho = (who: string[]) =>
-    summaryOutcome(summary(who.map(cite), []), [PERMISSIONS]).missing.filter(
-      (m) => m.includes('("who")')
-    );
+    summaryOutcome(summary([...who, ...own].map(cite), []), [
+      PERMISSIONS,
+    ]).missing.filter((m) => m.includes('("who")'));
   // Main's lines at agent/lib/widget-product-guide.ts on 0922001c.
   assert.deepEqual(
     missingWho([

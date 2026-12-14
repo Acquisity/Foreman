@@ -14,7 +14,8 @@ const SEVERAL = "crm/calling-several-people-at-once";
 const RESULTS = "ai-consultant/acquisity-agent/results-and-charts";
 const UPLOAD = /Upload a list instead/u;
 const ON_ITS_OWN = /on its own/u;
-const OWNERS_AND_ADMINS = /owners and admins/iu;
+const NOBODY_CAN_CHANGE = /\bnobody can change\b/iu;
+const LAUNCH_STEP = /Launch step\b/u;
 
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
@@ -27,12 +28,14 @@ test("wrong summary lines from Foreman#492 are dropped", () => {
     `- A campaign needs at least 100 people and at most 10,000 added at a time. {${CREATE}}`,
     `- A campaign needs a minimum of 100 people in the "Who" step. {${STEPS_FAQ}}`,
     `- Nothing sends from a sequence until you press "Start sequence". {${SEQUENCES}}`,
-    `- Only admins see the "Message when a second person answers" setting for calling several people at once. {${SEVERAL}}`,
+    `- Owners and admins both see and change "Message when a second person answers"; anyone else should ask an owner or an admin. {${SEVERAL}}`,
     `- The smallest campaign list is 100 people. {${CREATE}}`,
     `- Campaigns have a 100 people minimum. {${STEPS_FAQ}}`,
     `- You can't launch a campaign with fewer than 100 people. {${CREATE}}`,
     `- A sequence sends nothing until a rep clicks "Start sequence". {${SEQUENCES}}`,
     `- No emails go out from a sequence until someone presses "Start sequence". {${SEQUENCES}}`,
+    `- Owners/admins can edit "Message when a second person answers" (300 characters). {${SEVERAL}}`,
+    `- Only admins see the "Message when a second person answers" setting for calling several people at once. {${SEVERAL}}`,
     `- Admins only: "Message when a second person answers". {${SEVERAL}}`,
     `- Campaigns have a 100-person minimum. {${CREATE}}`,
   ];
@@ -46,7 +49,7 @@ test("wrong summary lines from Foreman#492 are dropped", () => {
     `- People you put on a sequence by hand get nothing until you press "Start sequence"; a sequence can also start on its own from an event. {${SEQUENCES}}`,
     `- A sequence that starts by itself must be shared with the team. {${SEQUENCES}}`,
     `- People marked do not contact can't be put on a sequence. {${SEQUENCES}}`,
-    `- Only owners and admins see the "Message when a second person answers" setting. {${SEVERAL}}`,
+    `- Owners and admins can see "Message when a second person answers" on the "Team calls" tab; nobody can change it. {${SEVERAL}}`,
     `- Calling 2 or 3 people at once is only available on workspaces where it has been turned on. {${SEVERAL}}`,
     `- Uploaded CSV lists can contain fewer than 100 people. {${CREATE}}`,
     `- Uploaded CSV lists have no 100-person minimum. {${CREATE}}`,
@@ -54,7 +57,7 @@ test("wrong summary lines from Foreman#492 are dropped", () => {
     `- No emails send until you connect Gmail or Outlook in "Settings" > "Email & Calendar". {${SEQUENCES}}`,
     `- Nothing sends until the sequence is turned on. {${SEQUENCES}}`,
     `- Nothing sends from a sequence until you start it, except one that starts on a booking. {${SEQUENCES}}`,
-    `- Set by an owner or an admin. "Message when a second person answers" (admin setting), 300 characters. {${SEVERAL}}`,
+    `- The message a second answerer hears is fixed and not editable. {${SEVERAL}}`,
   ];
   assert.deepEqual(refuseSummaryLines({ cannot: wrong, who: right }), {
     kept: { cannot: [], who: right },
@@ -62,17 +65,22 @@ test("wrong summary lines from Foreman#492 are dropped", () => {
   });
 });
 
-test("a section giving the second-person message to admins alone is refused", () => {
-  assert.notDeepEqual(
-    sectionProblems(
-      SEVERAL,
-      section(
-        SEVERAL,
-        '- Admins: "Message when a second person answers", 300 characters, "Save message".'
-      )
-    ),
-    []
-  );
+// ENG-24312: US calling rules set the message's words, so nobody can change
+// it, and owners see it as well as admins (ENG-22960). Wrong lines are main's
+// 870 and 1846 and Foreman#518's 894 at 34b9e8bb, or the same claims reworded.
+test("a section saying anyone can change the second-person message, or only admins see it, is refused", () => {
+  for (const line of [
+    '- Owners/admins: "Settings" > "Phone" > "Calling" > "Message when a second person answers" (300 characters), "Save message".',
+    '- Owners and admins can change "Message when a second person answers" under "Settings" > "Phone" > "Calling".',
+    '- Admins: "Message when a second person answers", 300 characters, "Save message".',
+    '- Admins see "Message when a second person answers" on the "Team calls" tab.',
+  ]) {
+    assert.notDeepEqual(
+      sectionProblems(SEVERAL, section(SEVERAL, line)),
+      [],
+      line
+    );
+  }
 });
 
 test("Foreman#492's right sections and the Help Centre's own lines pass", () => {
@@ -109,10 +117,10 @@ test("Foreman#492's right sections and the Help Centre's own lines pass", () => 
       section(
         SEVERAL,
         '- Start screen: "1 at a time", "2 at once", "3 at once"; first answerer connects; greyed beyond your numbers or "Most reps can pick".',
-        '- Owners and admins: "Message when a second person answers", 300 characters, "Save message".',
         "- You can only pick 1: Ask an admin to add numbers.",
-        '- No "Message when a second person answers" box: ask an owner or an admin. Only they can see and change it.',
-        '- Set by an owner or an admin. "Message when a second person answers" (admin setting), under "Voicemail", 300 characters.'
+        "- A second answerer hears a fixed message (not editable). Pressing 9 adds them to do-not-contact.",
+        '- Owners and admins can see "Message when a second person answers" on the "Team calls" tab. Nobody can change it: US calling rules set the words.',
+        '- If a second person answers while the rep is talking, they hear a short message and the rep gets a "Call back" task.'
       ),
     ],
   ];
@@ -127,7 +135,60 @@ test("each corrected article tells the model the rule it misread", () => {
   }
   assert.match(correctionNotes(CREATE)[0], UPLOAD);
   assert.match(correctionNotes(SEQUENCES)[0], ON_ITS_OWN);
-  assert.match(correctionNotes(SEVERAL)[0], OWNERS_AND_ADMINS);
+  assert.match(correctionNotes(SEVERAL)[0], NOBODY_CAN_CHANGE);
+});
+
+// ENG-24426: with no sending address it is the Launch step's main button that
+// stays greyed out, never "New campaign". The first wrong line is Foreman#580's
+// at its limits list; the rest are the same claim reworded. Right lines are
+// main's at 9bf9cc2d and the Help Centre at Acquisity fe5715753d7d.
+test('a line saying "New campaign" is greyed out without a sending address is refused', () => {
+  const wrong = [
+    `- You cannot finish a campaign without at least one sending address; with none, the "New campaign" button is greyed out. {${CREATE}}`,
+    `- "New campaign" stays greyed out until you add a sending address. {${CREATE}}`,
+    `- With no sending addresses, the New campaign button is disabled. {${STEPS_FAQ}}`,
+    `- Without a sending address you can't click "New campaign". {${CREATE}}`,
+    `- You can't create a campaign without a sending address. {${CREATE}}`,
+    `- With no inbox connected you cannot start a new campaign. {${STEPS_FAQ}}`,
+  ];
+  const right = [
+    `- You need at least one sending address to finish a campaign; with none, the button is greyed out. {${CREATE}}`,
+    `- With no sending addresses, the Launch step's main button stays greyed out: click "Add sending addresses". {${CREATE}}`,
+    `- You can't launch a campaign without a sending address. {${CREATE}}`,
+    `- "New campaign" opens the flow even with no sending address; you need one only to finish. {${CREATE}}`,
+    `- If sending isn't set up for the workspace, you can't add people until it's fixed. {${CREATE}}`,
+    `- "New campaign" is never greyed out for this; the Launch step's button is. {${CREATE}}`,
+    `- "New campaign" is not disabled without a sending address; only the Launch step's button is greyed out. {${CREATE}}`,
+    `- You cannot open a campaign's emails from your inbox. {${CREATE}}`,
+    `- You can't make a campaign's test email go to someone else's inbox. {${CREATE}}`,
+  ];
+  assert.deepEqual(refuseSummaryLines({ cannot: wrong, who: right }), {
+    kept: { cannot: [], who: right },
+    refused: wrong,
+  });
+  assert.notDeepEqual(
+    sectionProblems(
+      CREATE,
+      section(
+        CREATE,
+        '- Needs a sending address. With none, "New campaign" is greyed out: click "Add sending addresses".'
+      )
+    ),
+    []
+  );
+  assert.deepEqual(
+    sectionProblems(
+      CREATE,
+      section(
+        CREATE,
+        'Get here: In the left sidebar, click "Campaigns", then click "New campaign" at the top right.',
+        '- Needs at least one sending address; new done-for-you ones still warming up can send at once. With none, the button is greyed out: click "Add sending addresses".',
+        '- "New campaign" is never greyed out for this: with no sending addresses, the Launch step\'s main button is.'
+      )
+    ),
+    []
+  );
+  assert.match(correctionNotes(CREATE)[0], LAUNCH_STEP);
 });
 
 // Wrong lines are Foreman#384's (ENG-21427) and main's at 37e81f4e: the

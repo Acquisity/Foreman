@@ -7,7 +7,11 @@ import {
   type JevQuestion,
   probabilityOf,
 } from "./jev.js";
-import { SUPPORT_OWNER } from "./owner-map.js";
+import {
+  BUG_LABEL,
+  FEATURE_REQUEST_LABEL,
+  SUPPORT_OWNER,
+} from "./owner-map.js";
 import type { RegressionOutcome } from "./regression-record.js";
 import {
   type ChangeEvidence,
@@ -20,7 +24,6 @@ import {
 import { BARS } from "./triage-bars.js";
 import {
   classificationQuestion,
-  closingFeaturePath,
   matchRoute,
   PATH_GAP,
   settleClassification,
@@ -70,31 +73,6 @@ const PRIORITY = { high: 2, low: 4, medium: 3, urgent: 1 } as const;
 type Band = keyof typeof PRIORITY;
 const BANDS_HIGH_TO_LOW: Band[] = ["urgent", "high", "medium", "low"];
 
-const sourceQuestions: Record<string, JevQuestion> = {
-  source_customer: {
-    instructions: "Did a customer raise this report?",
-    type: "boolean",
-  },
-  source_intercom: {
-    instructions: "Did this report come from an Intercom conversation?",
-    type: "boolean",
-  },
-  source_internal: {
-    instructions:
-      "Did an internal person (AIA CS or another Acquisity employee) report this?",
-    type: "boolean",
-  },
-};
-
-const sourceLabels = (answers: Record<string, JevAnswer>): string[] =>
-  [
-    ["source_intercom", "intercom-sourced"],
-    ["source_customer", "Customer reported"],
-    ["source_internal", "Internal reported"],
-  ]
-    .filter(([key]) => probabilityOf(answers[key]) >= BARS.signal)
-    .map(([, label]) => label);
-
 // ---------------------------------------------------------------- ask kind
 
 export const BILLING_BUCKETS = {
@@ -108,25 +86,16 @@ export const BILLING_BUCKETS = {
 } as const;
 export type BillingBucket = keyof typeof BILLING_BUCKETS;
 
-const BUCKET_LABELS: Record<BillingBucket, string> = {
-  coupon_code: "Discount",
-  credits: "Credits",
-  overcharged: "Refund",
-  refund: "Refund",
-  stripe_credit: "Credits",
-};
-
 export interface AskKindDecision {
   bucket: BillingBucket | null;
   confidence: number;
   kind: "money" | "product" | "unclear";
   /** Jev's choice regardless of the bar. */
   leaning: "money" | "product";
-  sourceLabels: string[];
 }
 
 /**
- * Money or product, and the billing bucket and source labels in the same
+ * Money or product, and the billing bucket in the same
  * call, since both are needed on the branch that follows and cost nothing
  * extra to ask.
  */
@@ -152,7 +121,6 @@ export async function decideAskKind(
         instructions: "What is the predominant ask of this report?",
         type: "choice",
       },
-      ...sourceQuestions,
     },
     { report },
     opts
@@ -167,7 +135,6 @@ export async function decideAskKind(
     confidence: kind.confidence,
     kind: kind.confidence >= BARS.askKind ? leaning : "unclear",
     leaning,
-    sourceLabels: sourceLabels(answers),
   };
 }
 
@@ -178,7 +145,7 @@ export const HANDLING_PATHS = {
     "a real but low-impact issue nobody needs to act on now; it closes with that reason",
   "Engineering Todo": "a root cause engineering must fix",
   "Feature Request":
-    "the customer asks for a new capability or a lifted limit; it waits in Backlog for approval",
+    "the customer asks for a new capability or a lifted limit; it waits in Backlog for #feature-requests to decide",
   "Platform Limitation":
     "expected behaviour, a provider limit, or a plan or entitlement limit",
   "Resolved by triage": "already fixed or resolved during this investigation",
@@ -188,17 +155,12 @@ export const HANDLING_PATHS = {
   "User Error":
     "settings, configuration, or something the customer or support can fix",
 } as const;
-/** Declined is a person's decision on a feature request, never Jev's choice. */
 export type { TriageClassification } from "./triage-classification.js";
-export type HandlingPath =
-  | keyof typeof HANDLING_PATHS
-  | "Declined"
-  | "Duplicate";
+export type HandlingPath = keyof typeof HANDLING_PATHS | "Duplicate";
 
 const PATH_STATE: Record<HandlingPath, string> = {
   // The key keeps its old name because triage documents record it (ENG-23889).
   "Backlog/low-impact": "Canceled",
-  Declined: "Canceled",
   Duplicate: "Duplicate",
   "Engineering Todo": "Todo",
   "Feature Request": "Backlog",
@@ -214,7 +176,6 @@ const SUPPORT_PROJECT = "Support";
 /** Paths whose band is Low unless data loss or money raises it. */
 const LOW_PATHS = new Set<HandlingPath>([
   "Backlog/low-impact",
-  "Declined",
   "Feature Request",
   "Platform Limitation",
   "Resolved by triage",
@@ -244,11 +205,12 @@ export interface TriageInput extends ChangeEvidence {
   evidence: string;
   identifier: string;
   organizationId?: string;
+  /** The classification an earlier triage of this ticket recorded in its investigation document. */
+  priorClassification?: TriageClassification;
   projects: { description?: string; name: string }[];
   /** What check_regression concluded about the blamed code (ENG-16056). */
   regression?: RegressionOutcome;
   rootCauseLabels: string[];
-  sourceLabels: string[];
   ticketLabels?: string[];
   unavailableLanes?: string[];
 }
@@ -277,7 +239,6 @@ export type TriageDecision =
       verdict: { confidence: number; value: string };
     }
   | {
-      approval: "approved" | "needed" | "not-applicable";
       area: Ownership["area"];
       assignee: string | null;
       billingCheck?: BillingCheck;
@@ -485,13 +446,15 @@ const resolvePriority = (
 export type DuplicateMatch = ReturnType<typeof findDuplicate>;
 
 const resolveLabels = (
-  input: TriageInput,
   classification: TriageClassification,
   answers: Answers
 ): string[] => {
-  const labels = [...input.sourceLabels];
-  if (classification === "Bug" || classification === "Feature Request") {
-    labels.push(classification);
+  const labels: string[] = [];
+  if (classification === "Bug") {
+    labels.push(BUG_LABEL);
+  }
+  if (classification === "Feature Request") {
+    labels.push(FEATURE_REQUEST_LABEL);
   }
   if (answers.root_cause_label) {
     const { choice, confidence } = choiceOf(answers.root_cause_label);
@@ -519,14 +482,9 @@ interface BarContext {
 const barGap = (
   context: BarContext
 ): { missing: string[]; note: string } | null => {
+  // A feature request is forced open whatever path Jev picked, so its path needs no bar.
   if (context.classification === "Feature Request") {
-    return closingFeaturePath(
-      context.input.ticketLabels ?? [],
-      context.pathChoice,
-      context.pathConfidence
-    )
-      ? PATH_GAP
-      : null;
+    return null;
   }
   if (context.classificationConfidence < BARS.classification) {
     return {
@@ -596,7 +554,7 @@ export function resolveTriage(
 
   const classification = settleClassification(
     classificationPick,
-    input.ticketLabels ?? [],
+    input.priorClassification,
     notes
   );
   const { duplicate, related } = splitMatch(
@@ -671,9 +629,7 @@ export function resolveTriage(
     project: projectSettled ? project.choice : null,
   });
   const state = PATH_STATE[ownership.path];
-  const labels = billed
-    ? [...new Set(input.sourceLabels)]
-    : resolveLabels(input, classification, answers);
+  const labels = billed ? [] : resolveLabels(classification, answers);
   const priority = resolvePriority(
     ownership.path,
     match?.candidate.priority,
@@ -690,7 +646,6 @@ export function resolveTriage(
         signal: BARS.signal,
       });
   return {
-    approval: ownership.approval,
     area: ownership.area,
     assignee: ownership.assignee,
     ...(gate ? { billingCheck: gate.billingCheck } : {}),
@@ -890,13 +845,11 @@ export interface BillingInput {
   bucket: BillingBucket;
   evidence: string;
   fixy?: boolean;
-  sourceLabels: string[];
 }
 export interface BillingDecision extends Partial<typeof FIXY_BILLING_HANDOFF> {
   discretion: "justified" | "needs-human" | "not justified";
   notes: string[];
   route: {
-    addLabels: string[];
     assignee?: typeof SUPPORT_OWNER;
     priority: number;
     project: typeof SUPPORT_PROJECT;
@@ -967,9 +920,6 @@ export function resolveBilling(
     discretion,
     notes,
     route: {
-      addLabels: [
-        ...new Set([BUCKET_LABELS[input.bucket], ...input.sourceLabels]),
-      ],
       ...(!input.fixy && { assignee: SUPPORT_OWNER, state: "Todo" as const }),
       priority:
         probabilityOf(answers.active_blocker) >= BARS.signal

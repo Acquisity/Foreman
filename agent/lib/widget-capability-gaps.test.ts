@@ -17,13 +17,19 @@ import {
 } from "./widget-capability-gaps.js";
 import { fakeLinear } from "./widget-capability-gaps-fixtures.js";
 
-const MAILBOXES_ADDED =
-  /Couldn't check: why a domain was suspended; whether its mailboxes still exist\.$/u;
+process.env.ACQUISITY_ORIGIN ??= "https://app.acquisity.ai";
+const CHAT = "https://app.acquisity.ai/dashboard/admin/support?conversation=";
+
+const REFUND_ADDED =
+  /Couldn't check: whether an invoice was paid; whether a refund went out\.$/u;
 const FOUND_BY_EXTRACTION = /Found by: the extraction pass/u;
+const FOUND_BY_TRIAGE = /Found by: Foreman's triage/u;
 const KEY_LINE = /^- Gap key: orders: why a domain order/mu;
 const COUNT_THREE = /^\* Conversations: 3$/mu;
 const COUNT_TWO = /^- Conversations: 2$/mu;
 const COUNT_ONE = /^- Conversations: 1$/mu;
+const KIND_TOOL = /^- Kind: tool$/mu;
+const KIND_DOCS = /^- Kind: docs$/mu;
 
 const result = (toolName: string, output: unknown, isError = false) => ({
   isError,
@@ -277,7 +283,7 @@ const fileWith =
       linear.request as never
     );
 
-test("a new gap files one ticket, comments for the conversation, then adds its kind label last and never fixy", async () => {
+test("a new gap files one ticket with only its type label, then comments for the conversation, and never adds fixy", async () => {
   const linear = fakeLinear();
   assert.deepEqual(await fileWith(linear)("conv-1", "run-1"), {
     identifier: "ENG-1",
@@ -289,7 +295,7 @@ test("a new gap files one ticket, comments for the conversation, then adds its k
       "CapabilityGapFind",
       "CapabilityGapCreate",
       "WidgetTicketComment",
-      "CapabilityGapLabel",
+      "CapabilityGapLink",
     ]
   );
   const created = linear.calls[1] ?? assert.fail("no create call");
@@ -308,22 +314,25 @@ test("a new gap files one ticket, comments for the conversation, then adds its k
       "The support chat couldn't read the stripe section of a customer's billing",
   });
   for (const section of [
-    "**Now:**",
-    "**After:**",
-    "**Done when**",
-    "**Example**",
+    "**Background:**",
+    "**What we want:**",
+    "**Why:**",
+    "**How it should work:**",
     "## Capability gap",
   ]) {
     assert.ok(String(description).includes(section), section);
   }
-  assert.deepEqual(linear.issues[0]?.labels, [
-    "label-Improvement",
-    "label-Capability Gap",
-  ]);
+  assert.deepEqual(linear.issues[0]?.labels, ["label-Improvement"]);
+  assert.match(String(description), KIND_TOOL);
   assert.equal(
     linear.issues[0]?.comments[0]?.body,
-    "Seen in support conversation conv-1 (Foreman run run-1). Reason: timeout."
+    `Seen in [support conversation](${CHAT}conv-1&from=capability-gap). Reason: timeout.`
   );
+  // The conversation is a link in the ticket's resources, never a plain
+  // support chat link, which Fixy's bots read as the ticket's own chat.
+  assert.deepEqual(linear.issues[0]?.links, [
+    { title: "Support conversation", url: `${CHAT}conv-1&from=capability-gap` },
+  ]);
 });
 
 test("a gap ticket filed before ENG-23747 gets the gap project when the next conversation reaches it", async () => {
@@ -336,6 +345,7 @@ test("a gap ticket filed before ENG-23747 gets the gap project when the next con
     labels: ["label-Capability Gap"],
   });
   await fileWith(linear)("conv-1", "run-1");
+  assert.deepEqual(linear.issues[0]?.labels, ["label-Capability Gap"]);
   assert.equal(
     linear.issues[0]?.project,
     "84ab288a-6a7b-4316-ab6f-f67809a40211"
@@ -380,7 +390,7 @@ test("a field Linear drops on a new gap ticket is written again", async () => {
   });
 });
 
-test("a repair Linear refuses reports the filing failed, and the ticket keeps its conversation and kind label", async () => {
+test("a repair Linear refuses reports the filing failed, and the ticket keeps its conversation", async () => {
   const linear = fakeLinear();
   linear.failing.add("CapabilityGapFields:refused");
   const create = linear.request;
@@ -413,11 +423,10 @@ test("a repair Linear refuses reports the filing failed, and the ticket keeps it
     reason: "ENG-1 was saved without its assignee.",
   });
   assert.equal(linear.issues[0]?.comments.length, 1);
-  assert.ok(linear.issues[0]?.labels.includes("label-Capability Gap"));
 });
 
 test("a gap whose owner, Todo state or type label Linear can't find files nothing", async () => {
-  const linear = fakeLinear(["Capability Gap", "Docs Gap"]);
+  const linear = fakeLinear([]);
   const filed = await fileWith(linear)("conv-1", "run-1");
   assert.equal(filed.outcome, "failed");
   assert.equal(linear.issues.length, 0);
@@ -436,14 +445,86 @@ test("a second conversation counts once on the open ticket; the same conversatio
     identifier: "ENG-1",
     outcome: "seen",
   });
-  // Only the find and the refused comment: the count and labels already hold.
-  assert.equal(linear.calls.length - writes, 2);
+  // The find, the refused comment and the link Linear keeps once per URL:
+  // the count and labels already hold.
+  assert.deepEqual(
+    linear.calls.slice(writes).map(({ name }) => name),
+    ["CapabilityGapFind", "WidgetTicketComment", "CapabilityGapLink"]
+  );
   assert.equal(linear.issues.length, 1);
   assert.equal(linear.issues[0]?.comments.length, 2);
   assert.match(linear.issues[0]?.description ?? "", COUNT_TWO);
+  assert.deepEqual(
+    linear.issues[0]?.links?.map(({ url }) => url),
+    [`${CHAT}conv-1&from=capability-gap`, `${CHAT}conv-2&from=capability-gap`]
+  );
 });
 
-test("a first comment that failed leaves the ticket without its kind label until a retry saves it", async () => {
+test("a refused link leaves the count written, and the next call adds it", async () => {
+  const linear = fakeLinear();
+  const file = fileWith(linear);
+  await file("conv-1", "run-1");
+  linear.failing.add("CapabilityGapLink");
+  await assert.rejects(file("conv-2", "run-2"));
+  assert.match(linear.issues[0]?.description ?? "", COUNT_TWO);
+  assert.equal(linear.issues[0]?.links?.length, 1);
+  assert.equal((await file("conv-2", "run-3")).outcome, "seen");
+  assert.equal(linear.issues[0]?.links?.length, 2);
+});
+
+test("comments written before the link still count and still mark a conversation judged", async () => {
+  const linear = fakeLinear();
+  const legacy = (conversation: string) => ({
+    body: `Seen in support conversation ${conversation} (Foreman run run-0). Reason: timeout.`,
+    id: `legacy-${conversation}`,
+  });
+  linear.issues.push({
+    comments: [legacy("conv-1")],
+    description: "## Capability gap\n\n- Conversations: 1",
+    id: "old-1",
+    identifier: "ENG-1",
+    labels: [],
+    project: "84ab288a-6a7b-4316-ab6f-f67809a40211",
+  });
+  assert.equal((await fileWith(linear)("conv-2", "run-1")).outcome, "counted");
+  assert.match(linear.issues[0]?.description ?? "", COUNT_TWO);
+  const [open] = linear.issues;
+  if (open) {
+    open.closedDaysAgo = 1;
+  }
+  assert.deepEqual(await fileWith(linear)("conv-1", "run-2"), {
+    identifier: "ENG-1",
+    outcome: "judged",
+  });
+});
+
+test("a conversation reaching a how-to ticket of the same title makes it a gap to judge now; a how-to reaching a conversation's ticket only counts", async () => {
+  const fact = "how to cancel a plan";
+  const howTo: CapabilityGap = {
+    area: "billing",
+    fact,
+    kind: "docs",
+    source: "triage",
+  };
+  const reply: CapabilityGap = { ...howTo, source: "reply" };
+  const closed = { runId: "run-0", ticket: "ENG-900" };
+
+  const first = fakeLinear();
+  await fileCapabilityGap(howTo, closed, signal, first.request as never);
+  assert.match(first.issues[0]?.description ?? "", FOUND_BY_TRIAGE);
+  assert.deepEqual(first.issues[0]?.links, []);
+  await fileWith(first, reply)("conv-1", "run-1");
+  assert.match(first.issues[0]?.description ?? "", FOUND_BY_EXTRACTION);
+  assert.match(first.issues[0]?.description ?? "", COUNT_TWO);
+
+  const second = fakeLinear();
+  await fileWith(second, reply)("conv-1", "run-1");
+  await fileCapabilityGap(howTo, closed, signal, second.request as never);
+  assert.match(second.issues[0]?.description ?? "", FOUND_BY_EXTRACTION);
+  assert.match(second.issues[0]?.description ?? "", COUNT_TWO);
+});
+
+test("a first comment that failed is saved by a retry, counted once", async () => {
   const linear = fakeLinear();
   const file = fileWith(linear);
   linear.failing.add("WidgetTicketComment");
@@ -455,10 +536,7 @@ test("a first comment that failed leaves the ticket without its kind label until
   });
   assert.equal(linear.issues.length, 1);
   assert.equal(linear.issues[0]?.comments.length, 1);
-  assert.deepEqual(linear.issues[0]?.labels, [
-    "label-Improvement",
-    "label-Capability Gap",
-  ]);
+  assert.deepEqual(linear.issues[0]?.labels, ["label-Improvement"]);
 });
 
 test("the find reads closed tickets by closure time and never treats Duplicate as open", async () => {
@@ -479,7 +557,7 @@ test("the find reads closed tickets by closure time and never treats Duplicate a
   assert.doesNotMatch(find ?? "", UPDATED_AT);
 });
 
-test("an open ticket still takes the conversation when Linear returns no kind label", async () => {
+test("an open ticket still takes the conversation when Linear returns no labels", async () => {
   const linear = fakeLinear();
   await fileWith(linear)("conv-1", "run-1");
   const without = fakeLinear([]);
@@ -540,7 +618,8 @@ test("a conversation a closed ticket already judged writes nothing; a new conver
     // A ticket filed before ENG-23747 still holds its key under the old title.
     legacy: "Capability gap: billing: the stripe section could not be read",
     owner: "Aaron Fraga",
-    seen: "Seen in support conversation conv-1 ",
+    seen: `Seen in [support conversation](${CHAT}conv-1&from=capability-gap).`,
+    seenLegacy: "Seen in support conversation conv-1 ",
     since: "-P30D",
     team: "ENG",
     title:
@@ -554,7 +633,7 @@ test("a conversation a closed ticket already judged writes nothing; a new conver
   assert.deepEqual(
     linear.issues[1]?.comments.map((comment) => comment.body),
     [
-      "Seen in support conversation conv-2 (Foreman run run-3). Reason: timeout.",
+      `Seen in [support conversation](${CHAT}conv-2&from=capability-gap). Reason: timeout.`,
     ]
   );
   // The judged conversation stays off the new ticket too.
@@ -562,17 +641,15 @@ test("a conversation a closed ticket already judged writes nothing; a new conver
   assert.equal(linear.issues[1]?.comments.length, 1);
 });
 
-test("a docs gap needs the Docs Gap label, and a missing label files nothing", async () => {
-  const linear = fakeLinear(["Capability Gap"]);
+test("a docs gap files with no kind label, its Kind line marking it docs", async () => {
+  const linear = fakeLinear();
   const filed = await fileWith(linear, { ...gap, kind: "docs" })(
     "conv-1",
     "run-1"
   );
-  assert.equal(filed.outcome, "failed");
-  assert.deepEqual(
-    linear.calls.map((call) => call.name),
-    ["CapabilityGapFind"]
-  );
+  assert.equal(filed.outcome, "filed");
+  assert.deepEqual(linear.issues[0]?.labels, ["label-Improvement"]);
+  assert.match(linear.issues[0]?.description ?? "", KIND_DOCS);
 });
 
 test("a run files each gap key once, and a failure never throws", async () => {
@@ -595,6 +672,24 @@ test("a run files each gap key once, and a failure never throws", async () => {
     "the stripe section could not be read",
     "another fact",
   ]);
+});
+
+test("a tool and a docs gap for one fact are both filed", async () => {
+  const kinds: string[] = [];
+  const fact = { area: "orders", fact: "why a domain is suspended" } as const;
+  await fileRunGaps(
+    replyGaps([
+      { ...fact, kind: "tool" },
+      { ...fact, kind: "docs" },
+    ]),
+    { conversationId: "conv-1", organizationId: CUSTOMER_ORG, runId: "run-1" },
+    signal,
+    (filed): Promise<GapFiling> => {
+      kinds.push(filed.kind);
+      return Promise.resolve({ identifier: "ENG-1", outcome: "filed" });
+    }
+  );
+  assert.deepEqual(kinds, ["tool", "docs"]);
 });
 
 test("a run in an internal workspace files nothing and logs each gap skipped_internal", async () => {
@@ -639,24 +734,28 @@ test("a run in an internal workspace files nothing and logs each gap skipped_int
   );
 });
 
-test("what a reply couldn't check is one gap per area and kind, never a ticket per wording (ENG-20478)", () => {
+test("what a reply couldn't check is one ticket per fact, named for it; a fact naming workspace data goes on its area's general ticket", () => {
   const gaps = replyGaps([
     { area: "orders", fact: "why a domain was suspended", kind: "tool" },
-    { area: "orders", fact: "The reason a domain is suspended", kind: "tool" },
-    { area: "orders", fact: "why a domain was suspended", kind: "tool" },
-    { area: "orders", fact: "what suspended means", kind: "docs" },
+    { area: "orders", fact: "Why a domain was suspended", kind: "tool" },
+    {
+      area: "account",
+      fact: "the rule behind the inactive badge",
+      kind: "docs",
+    },
     { area: "inboxes", fact: "why lee@acme.com bounced", kind: "tool" },
+    { area: "inboxes", fact: "why sam@acme.com bounced", kind: "tool" },
   ]);
   assert.deepEqual(
     gaps.map((each) => [gapTitle(each), each.details]),
     [
       [
-        "The support chat tells customers it can't check their orders",
-        ["why a domain was suspended", "the reason a domain is suspended"],
+        "The support chat can't tell customers why a domain was suspended, for their orders",
+        [],
       ],
       [
-        "The Help Centre doesn't answer customers' questions about orders",
-        ["what suspended means"],
+        "The Help Centre doesn't explain the rule behind the inactive badge, for account",
+        [],
       ],
       [
         "The support chat tells customers it can't check their inboxes and domains",
@@ -664,7 +763,29 @@ test("what a reply couldn't check is one gap per area and kind, never a ticket p
       ],
     ]
   );
-  assert.match(gapDescription(gaps[0]), FOUND_BY_EXTRACTION);
+  const docs = gapDescription(gaps[1]);
+  assert.match(docs, FOUND_BY_EXTRACTION);
+  assert.ok(
+    docs.startsWith(
+      "**Background:** A customer asked the support chat about the rule behind the inactive badge, and it told them the Help Centre doesn't explain it"
+    )
+  );
+  assert.ok(
+    docs.includes(
+      "**How it should work:**\n\n### Help Centre — A page explains this"
+    )
+  );
+  assert.ok(
+    gapDescription(gaps[0]).startsWith(
+      "**Background:** The support chat told a customer it couldn't check why a domain was suspended"
+    )
+  );
+  // The general ticket's comments carry what each reply couldn't check.
+  assert.ok(
+    gapDescription(gaps[2]).includes(
+      "links one support conversation that hit this, with what its reply couldn't check."
+    )
+  );
 });
 
 test("a failed read carries the reply's tool facts, a refused read files only its docs facts", () => {
@@ -741,29 +862,43 @@ test("a failed read carries the reply's tool facts, a refused read files only it
       },
       {
         area: "billing",
-        details: ["how credits roll over"],
-        fact: "a product question a reply said the Help Centre does not answer",
+        details: [],
+        fact: "how credits roll over",
         source: "reply",
       },
       {
         area: "website",
-        details: ["what a not linked site means"],
-        fact: "a product question a reply said the Help Centre does not answer",
+        details: [],
+        fact: "what a not linked site means",
         source: "reply",
       },
     ]
   );
 });
 
+const invoicesFailed = () =>
+  gapsFromResult({
+    kind: "tool-result",
+    output: {
+      sections: {},
+      status: "ok",
+      unavailable: [{ reason: "timeout", section: "invoices" }],
+    },
+    toolName: "widget_billing",
+  });
+
 test("a later run adds its facts to the conversation's one comment", async () => {
   const linear = fakeLinear();
-  const [first] = replyGaps([
-    { area: "orders", fact: "why a domain was suspended", kind: "tool" },
-  ]);
-  const [second] = replyGaps([
-    { area: "orders", fact: "why a domain was suspended", kind: "tool" },
-    { area: "orders", fact: "whether its mailboxes still exist", kind: "tool" },
-  ]);
+  const paid = {
+    area: "billing",
+    fact: "whether an invoice was paid",
+    kind: "tool",
+  } as const;
+  const [first] = replyGaps([paid], invoicesFailed());
+  const [second] = replyGaps(
+    [paid, { ...paid, fact: "whether a refund went out" }],
+    invoicesFailed()
+  );
   await fileWith(linear, first)("conv-1", "run-1");
   assert.equal(
     (await fileWith(linear, second)("conv-1", "run-2")).outcome,
@@ -773,7 +908,7 @@ test("a later run adds its facts to the conversation's one comment", async () =>
     withDetails(linear.issues[0].comments[0].body, second.details),
     null
   );
-  assert.match(linear.issues[0].comments[0].body, MAILBOXES_ADDED);
+  assert.match(linear.issues[0].comments[0].body, REFUND_ADDED);
   // Nothing new: no write.
   const calls = linear.calls.length;
   await fileWith(linear, second)("conv-1", "run-3");
@@ -785,19 +920,26 @@ test("a later run adds its facts to the conversation's one comment", async () =>
   );
 });
 
-test("each conversation's comment lists what its reply couldn't check", async () => {
-  const [replied] = replyGaps([
+test("a conversation's comment links it, with what its reply couldn't check on a failed read", async () => {
+  const [named] = replyGaps([
     { area: "orders", fact: "why a domain was suspended", kind: "tool" },
   ]);
-  const linear = fakeLinear();
-  assert.equal(
-    (await fileWith(linear, replied)("conv-1", "run-1")).outcome,
-    "filed"
+  const [failed] = replyGaps(
+    [{ area: "billing", fact: "whether an invoice was paid", kind: "tool" }],
+    invoicesFailed()
   );
+  const bodies = async (filed: CapabilityGap) => {
+    const linear = fakeLinear();
+    await fileWith(linear, filed)("conv-1", "run-1");
+    return linear.issues[0]?.comments.map(({ body }) => body);
+  };
   assert.deepEqual(
-    linear.issues[0].comments.map((comment) => comment.body),
+    [await bodies(named), await bodies(failed)],
     [
-      "Seen in support conversation conv-1 (Foreman run run-1). Couldn't check: why a domain was suspended.",
+      [`Seen in [support conversation](${CHAT}conv-1&from=capability-gap).`],
+      [
+        `Seen in [support conversation](${CHAT}conv-1&from=capability-gap). Reason: timeout. Couldn't check: whether an invoice was paid.`,
+      ],
     ]
   );
 });
@@ -812,14 +954,12 @@ test("a fact with the comment's separator in it stays one fact, and jobs is an a
   ]);
   assert.equal(
     gapTitle(jobsGap),
-    "The support chat tells customers it can't check their background jobs"
+    "The support chat can't tell customers why a scrape failed, and when it retries, for their background jobs"
   );
-  assert.deepEqual(jobsGap.details, [
-    "why a scrape failed, and when it retries",
-  ]);
+  const details = ["why a scrape failed, and when it retries"];
   const body = "Seen in support conversation c (Foreman run r).";
-  const once = withDetails(body, jobsGap.details) ?? "";
-  assert.equal(withDetails(once, jobsGap.details), null);
+  const once = withDetails(body, details) ?? "";
+  assert.equal(withDetails(once, details), null);
 });
 
 test("an area a feature that is off closes files no reply gap of either kind (ENG-20478)", () => {

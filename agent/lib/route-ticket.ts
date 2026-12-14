@@ -1,12 +1,10 @@
 import { type LinearGraphqlOptions, linearGraphql } from "./linear-api.js";
 import {
-  APPROVED_LABEL,
   BUG_LABEL,
   FALLBACK_OWNER,
   FEATURE_REQUEST_LABEL,
   mappedOwner,
   mayHoldTicket,
-  NEEDS_APPROVAL_LABEL,
   ownerNames,
 } from "./owner-map.js";
 import { assertFixyRouting } from "./route-gates.js";
@@ -121,16 +119,22 @@ async function resolveLabels(
   };
 }
 
+const holderRule = (feature: boolean): string =>
+  feature
+    ? `This session decided it is a customer Feature Request, which goes to no developer but ${FALLBACK_OWNER} while #feature-requests decides it.`
+    : `A developer holds a ticket only when it is labelled ${BUG_LABEL} or ${FEATURE_REQUEST_LABEL}, counting the labels this call adds.`;
+
 async function chooseAssignee(
   gql: Gql,
   input: RouteTicketInput,
-  labels: string[]
+  labels: string[],
+  feature: boolean
 ): Promise<{ id?: string; warnings: string[] }> {
   const warnings: string[] = [];
   if (input.inheritAssigneeFrom !== undefined) {
     const source = await requireIssue(gql, input.inheritAssigneeFrom);
     const holder = source.assignee ? mappedOwner(source.assignee.name) : null;
-    if (source.assignee && holder && mayHoldTicket(holder, labels)) {
+    if (source.assignee && holder && mayHoldTicket(holder, labels, feature)) {
       return { id: source.assignee.id, warnings };
     }
     if (source.assignee && !holder) {
@@ -139,7 +143,7 @@ async function chooseAssignee(
       );
     } else if (source.assignee) {
       warnings.push(
-        `${input.inheritAssigneeFrom} is held by ${source.assignee.name}, a developer, and this ticket is neither a ${BUG_LABEL}, an approved ${FEATURE_REQUEST_LABEL} nor one waiting for approval, so the assignee was not inherited.`
+        `${input.inheritAssigneeFrom} is held by ${source.assignee.name}, a developer, so the assignee was not inherited. ${holderRule(feature)}`
       );
     }
   }
@@ -152,9 +156,9 @@ async function chooseAssignee(
       `"${input.assignee}" is not in the owner map, so nothing was assigned. Use one of: ${ownerNames().join(", ")}.`
     );
   }
-  if (!mayHoldTicket(owner, labels)) {
+  if (!mayHoldTicket(owner, labels, feature)) {
     throw new Error(
-      `${owner.name} is a developer. A ticket goes to a developer only when it is labelled ${BUG_LABEL}, or ${FEATURE_REQUEST_LABEL} and ${APPROVED_LABEL}; only ${FALLBACK_OWNER} may hold a ${FEATURE_REQUEST_LABEL} marked ${NEEDS_APPROVAL_LABEL}. Add the label or leave the assignee unchanged.`
+      `${owner.name} is a developer, so nothing was written. ${holderRule(feature)} Leave the assignee unchanged or name someone who may hold it.`
     );
   }
   const { users } = await gql<{ users: { nodes: Named[] } }>("Users", {
@@ -167,9 +171,10 @@ async function resolveAssigneeId(
   gql: Gql,
   issue: RouteIssue,
   input: RouteTicketInput,
-  labels: FinalLabels
+  labels: FinalLabels,
+  feature: boolean
 ): Promise<{ id?: string | null; warnings: string[] }> {
-  const chosen = await chooseAssignee(gql, input, labels.names);
+  const chosen = await chooseAssignee(gql, input, labels.names, feature);
   if (chosen.id !== undefined) {
     return chosen;
   }
@@ -181,9 +186,13 @@ async function resolveAssigneeId(
   ) {
     return { id: null, warnings: chosen.warnings };
   }
-  if (labels.changed && holder && !mayHoldTicket(holder, labels.names)) {
+  if (
+    labels.changed &&
+    holder &&
+    !mayHoldTicket(holder, labels.names, feature)
+  ) {
     throw new Error(
-      `${issue.identifier} is held by ${holder.name}, a developer, and this label change would leave it labelled ${labels.names.length > 0 ? labels.names.join(", ") : "nothing"}, so nothing was written. A developer holds a ticket only when it is labelled ${BUG_LABEL}, or ${FEATURE_REQUEST_LABEL} and ${APPROVED_LABEL}; only ${FALLBACK_OWNER} may hold a ${FEATURE_REQUEST_LABEL} marked ${NEEDS_APPROVAL_LABEL}. Keep the label, assign someone who may hold it, or pass releaseDeveloper.`
+      `${issue.identifier} is held by ${holder.name}, a developer, and this change would leave it labelled ${labels.names.length > 0 ? labels.names.join(", ") : "nothing"}, so nothing was written. ${holderRule(feature)} Keep the label, assign someone who may hold it, or pass releaseDeveloper.`
     );
   }
   return chosen;
@@ -211,7 +220,8 @@ async function buildUpdate(
   gql: Gql,
   issue: RouteIssue,
   input: RouteTicketInput,
-  parent: string | undefined
+  parent: string | undefined,
+  feature: boolean
 ): Promise<{ update: Record<string, unknown>; warnings: string[] }> {
   const update: Record<string, unknown> = {};
   const labels = await resolveLabels(gql, issue, input);
@@ -241,7 +251,7 @@ async function buildUpdate(
   if (parent !== undefined) {
     update.parentId = (await requireOwnedParent(gql, parent)).id;
   }
-  const assignee = await resolveAssigneeId(gql, issue, input, labels);
+  const assignee = await resolveAssigneeId(gql, issue, input, labels, feature);
   if (assignee.id !== undefined) {
     update.assigneeId = assignee.id;
   }
@@ -454,7 +464,13 @@ export async function routeTicket(
   assertFixyRouting(input, issue.labels.nodes);
   const routed = await planRoute(gql, issue, input, opts ?? {});
   const { match, parent, warnings } = routed;
-  const built = await buildUpdate(gql, issue, routed.owned, parent);
+  const built = await buildUpdate(
+    gql,
+    issue,
+    routed.owned,
+    parent,
+    opts?.featureDecided === true
+  );
   warnings.push(...built.warnings);
 
   // Caller cancellation is never a warning; the tool rethrows it.

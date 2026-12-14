@@ -23,7 +23,6 @@ export const HOTLANE_IMPACTS = {
 export interface HotlaneDecision {
   impact: keyof typeof HOTLANE_IMPACTS | "UNCONFIRMED";
   notes: string[];
-  proposedLabel: "fast-lane" | "none";
   route: "HOTLANE" | "NEEDS_HUMAN_URGENT" | "STANDARD_ENGINEERING";
 }
 
@@ -55,7 +54,6 @@ export function resolveHotlane(
         : (choiceOf(answers.incident_impact)
             .choice as keyof typeof HOTLANE_IMPACTS),
     notes,
-    proposedLabel: route === "HOTLANE" ? "fast-lane" : "none",
     route,
   };
 }

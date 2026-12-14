@@ -26,20 +26,23 @@ const extractInstruction = (skill: string, start: string, end: string) => {
   return skill.slice(startIndex, endIndex);
 };
 
-test("the engineering hand-off admits an approved feature request", () => {
+test("the engineering hand-off admits only a Bug, never a feature request (ENG-23988)", () => {
   const preconditions = extractInstruction(
     handoffSkill,
     "## Preconditions",
     "## Match by cause, not symptom"
   );
-  assert.ok(preconditions.includes("`Feature Request` labelled `Approved`"));
   assert.ok(
     preconditions.includes(
-      "Never create a master for an unapproved feature request or a closed explanation"
+      "Stage 5 settled the classification as `Bug` and the handling path as `Engineering Todo`."
     )
   );
-  assert.ok(preconditions.includes("`Engineering Todo` path"));
-  assert.ok(preconditions.includes("`Feature Request` type label"));
+  assert.ok(
+    preconditions.includes(
+      "Never create a master for a feature request or a closed explanation"
+    )
+  );
+  assert.equal(preconditions.includes("`Approved`"), false);
 });
 
 test("the engineering hand-off stops when the master's owner is outside the roster", () => {
@@ -50,46 +53,37 @@ test("the engineering hand-off stops when the master's owner is outside the rost
   );
 });
 
-test("a new engineering master carries the Area label and the read-back checks it", () => {
+test("a master carries only labels ENG has, and the read-back checks them (ENG-23988)", () => {
   const create = extractInstruction(
     handoffSkill,
     "## Create one master",
     "## Read back before finishing"
   );
-  assert.ok(
-    create.includes("the `Area:` label that `route.addLabels` carries")
-  );
-  const readBack = extractInstruction(
-    handoffSkill,
-    "## Read back before finishing",
-    "Hand back the master id"
-  );
-  assert.ok(readBack.includes("including the `Area:` label"));
-});
-
-test("a master built for an approved feature request carries Feature Request and Approved", () => {
-  const create = extractInstruction(
-    handoffSkill,
-    "## Create one master",
-    "## Read back before finishing"
-  );
-  assert.ok(create.includes("`Feature Request` and `Approved` together"));
+  assert.ok(create.includes("labelled `Bug` and nothing else"));
   const reuse = extractInstruction(
     handoffSkill,
     "## Reuse an existing master",
     "## Create one master"
   );
-  assert.ok(
-    reuse.includes(
-      "`Feature Request` and `Approved` for an approved feature request"
-    )
+  assert.ok(reuse.includes("Add `Bug` to the master"));
+  assert.ok(reuse.includes("whenever it lacks `Bug`"));
+  const readBack = extractInstruction(
+    handoffSkill,
+    "## Read back before finishing",
+    "Hand back the master id"
   );
-  assert.ok(
-    reuse.includes("`fast-lane` only when the approved route is `HOTLANE`")
+  assert.ok(readBack.includes("the `Bug` label"));
+  for (const gone of ["`Area:`", "`Approved`", "`fast-lane`"]) {
+    assert.equal(handoffSkill.includes(gone), false, gone);
+  }
+  const hotlane = readFileSync(
+    new URL("../skills/triage/references/incident-hotlane.md", import.meta.url),
+    "utf8"
   );
+  assert.equal(hotlane.includes("proposed_label"), false);
 });
 
-test("Stage 5 hands decide_triage the ticket's own labels so an approved request is seen", () => {
+test("Stage 5 hands decide_triage the ticket's own labels", () => {
   const stage = extractInstruction(
     triageSkill,
     "Call `decide_triage` with",
@@ -108,10 +102,10 @@ test("Stage 5 hands decide_triage the ticket's own labels so an approved request
   assert.equal(field.includes(".optional()"), false);
 });
 
-test("the not-engineering branch covers an unapproved feature request waiting in Backlog", () => {
+test("the not-engineering branch covers a feature request waiting in Backlog", () => {
   assert.ok(
     triageSkill.includes(
-      "waits in Backlog with `Needs approval` and James until a person adds `Approved` or `Declined`"
+      "A Feature Request waits in Backlog with James and never closes in triage"
     )
   );
   const branch = extractInstruction(
@@ -143,21 +137,10 @@ test("the investigation document template records the handling path completion r
   assert.ok(triageReportingReference.includes("**Handling path**:"));
 });
 
-test("an Intercom feature request is filed and runs the shared decision", () => {
-  const intercom = readFileSync(
-    new URL("../skills/triage/references/intercom-source.md", import.meta.url),
-    "utf8"
-  );
-  assert.ok(
-    intercom.includes(
-      "File the customer report before Stage 5 when the evidence shows a `Bug`"
-    )
-  );
-  assert.ok(intercom.includes("or a `Feature Request`"));
-  assert.ok(intercom.includes("Then run Stages 5 to 7 on it"));
+test("a feature request runs the shared decision", () => {
   assert.ok(
     triageSkill.includes(
-      "- A `Bug` on `Engineering Todo`, or a `Feature Request` labelled `Approved`: follow [references/engineering-handoff.md]"
+      "- A `Bug` on `Engineering Todo`: follow [references/engineering-handoff.md]"
     )
   );
   assert.ok(
@@ -171,10 +154,10 @@ test("a correction to a feature request supersedes its case because both use the
   const correction = extractInstruction(
     triageSkill,
     "A colleague correcting you",
-    "## Intercom source"
+    "## Examples"
   );
   const lookup = correction.indexOf(
-    "look up the source's case with `search_investigation_memory` and its `sourceIssueId` (the ticket identifier, or `intercom:<conversation id>` for a ticketless Intercom case)"
+    "look up the source's case with `search_investigation_memory` and its `sourceIssueId` (the ticket identifier)"
   );
   const correct = correction.indexOf(
     "then `correct_investigation_case` on the active case"
@@ -184,17 +167,6 @@ test("a correction to a feature request supersedes its case because both use the
   assert.ok(
     correction.includes(
       "or a new case that puts your overturned conclusion in `ruledOut`"
-    )
-  );
-  assert.ok(
-    readFileSync(
-      new URL(
-        "../skills/triage/references/intercom-source.md",
-        import.meta.url
-      ),
-      "utf8"
-    ).includes(
-      "Never create a placeholder issue and never ask for a Linear identifier."
     )
   );
 });

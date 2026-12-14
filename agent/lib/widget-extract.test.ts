@@ -412,6 +412,96 @@ test("an item the reply never needed is dropped whatever its kind, one it never 
   ]);
 });
 
+test("the platform's error text beyond an inbox's saved reason files nothing, while a failed inboxes read and an unknown saved reason still file", async () => {
+  // ENG-24296: ENG-23362 and ENG-24281 each filed the sending platform's own error text, which Acquisity withholds on purpose.
+  const unchecked = [
+    {
+      area: "inboxes",
+      fact: "why the inbox is in error beyond the recorded reason",
+      reason: "platform_error_text",
+    },
+    {
+      area: "inboxes",
+      fact: "which sending accounts are in error",
+      reason: "read_failed",
+    },
+  ];
+  const extract = (investigatorText: string) =>
+    extractWidgetFindings(
+      { ...input, investigatorText },
+      { generate: () => Promise.resolve({ ...lenient, unchecked }) }
+    );
+  const saved = await extract(
+    "The inbox is in Error. The saved reason is a sending platform error, and no further detail was recorded."
+  );
+  assert.deepEqual(saved?.unchecked, [
+    {
+      area: "inboxes",
+      fact: "which sending accounts are in error",
+      kind: "tool",
+    },
+  ]);
+  const unknown = await extract(
+    "The inbox is in Error with no customer-safe reason recorded, so I found an error I can't explain."
+  );
+  assert.deepEqual(unknown?.unchecked, [
+    {
+      area: "inboxes",
+      fact: "why the inbox is in error beyond the recorded reason",
+      kind: "tool",
+    },
+    {
+      area: "inboxes",
+      fact: "which sending accounts are in error",
+      kind: "tool",
+    },
+  ]);
+});
+
+test("what is inside a customer's mailboxes files nothing, while a failed sync read and failed events still file", async () => {
+  // ENG-24363: one reply filed ENG-24334, ENG-24335 and ENG-24336 for spam folders and unsynced messages, which no record holds.
+  const out = await extractWidgetFindings(input, {
+    generate: () =>
+      Promise.resolve({
+        ...lenient,
+        unchecked: [
+          {
+            area: "inboxes",
+            fact: "what is in spam, junk or hidden folders for the mailboxes",
+            reason: "read_failed",
+          },
+          {
+            area: "inboxes",
+            fact: "whether any reply sits in a mailbox without having been synced",
+            reason: "no_read",
+          },
+          {
+            area: "inboxes",
+            fact: "whether replies are syncing into the ai inbox",
+            reason: "read_failed",
+          },
+          {
+            area: "inboxes",
+            fact: "whether replies among the failed events were lost",
+            reason: "no_read",
+          },
+        ],
+      }),
+  });
+  assert.deepEqual(out?.unchecked, [
+    {
+      area: "inboxes",
+      fact: "whether replies are syncing into the ai inbox",
+      kind: "tool",
+    },
+    {
+      area: "inboxes",
+      fact: "whether replies among the failed events were lost",
+      kind: "tool",
+    },
+  ]);
+});
+
 const NEVER_UNCHECKED_RULE =
   /Never list in unchecked a question the investigator asked the customer[^;]*whether something will happen later[^;]*; a read that failed or timed out, a source reported as unavailable, and a product question the Help Centre does not explain \(kind docs\) are still listed when the answer needed them, even when the investigator also asked the customer to send what it could not read/;
 

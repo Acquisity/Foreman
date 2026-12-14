@@ -20,7 +20,7 @@ import {
 const FEATURE_FLAG = /^[a-z][a-z0-9_]{0,99}$/u;
 const featureName = (flag: string) => flag.replaceAll("_", " ");
 
-/** The app's verified workspace payload; Intercom's app id is irrelevant to the widget and ignored. */
+/** The app's verified workspace payload; fields the widget does not use are dropped. */
 const appContextSchema = z.looseObject({
   endpoints: z.unknown().optional().transform(parseAvailableEndpoints),
   // The endpoint features that are off (raw flags such as ai_website_creator),

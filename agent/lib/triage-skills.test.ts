@@ -12,7 +12,6 @@ const reporting = read("triage/references/reporting.md");
 const criticReview = read("triage/references/critic-review.md");
 const handoff = read("triage/references/engineering-handoff.md");
 const hotlane = read("triage/references/incident-hotlane.md");
-const intercomReference = read("triage/references/intercom-source.md");
 const billingSkill = read("billing-triage/SKILL.md");
 
 const extractInstruction = (skill: string, start: string, end: string) => {
@@ -59,7 +58,7 @@ test("triage is one skill with seven ordered stages and no load checkpoint", () 
     assert.equal(source.includes("triage-investigate"), false);
   }
   const description = triageSkill.match(DESCRIPTION_PATTERN)?.[1] ?? "";
-  assert.ok(description.includes("one Intercom conversation"));
+  assert.ok(description.includes("a Linear ticket or a Slack intake thread"));
   assert.ok(description.includes("hands money asks to billing-triage"));
 });
 
@@ -111,9 +110,6 @@ test("the classifications and the Bug bar agree with the code", () => {
   // Request, whatever its feasibility.
   assert.equal(triageSkill.includes("unless a lift is wanted"), false);
   assert.equal(triageSkill.includes("nobody wants lifted"), false);
-  // The Bug bar is the four items decide_triage applies; the Intercom report
-  // is filed on the first three and the regression check completes it.
-  assert.ok(intercomReference.includes("the four-item Bug bar"));
   assert.equal(triageSkill.includes("requires all three"), false);
 });
 
@@ -132,18 +128,17 @@ test("nobody is asked for the workspace, and every unknown becomes the reopen co
     assert.equal(source.includes("clarify-with-requester"), false);
     assert.equal(source.includes("ask for the workspace"), false);
   }
-  assert.ok(intercomReference.includes("ask for it once and stop"));
 });
 
-test("a customer ask never closes unseen and Approved or Declined come only from a person", () => {
+test("a customer ask never closes unseen, and no label records the decision on it (ENG-23988)", () => {
   assert.ok(
     triageSkill.includes(
-      "A Feature Request waits in Backlog with `Needs approval` and James until a person adds `Approved` or `Declined`; Foreman never adds either."
+      "A Feature Request waits in Backlog with James and never closes in triage: Fixy's feature sweep and #feature-requests decide it, and no label records that decision."
     )
   );
   assert.ok(
     triageSkill.includes(
-      "A repeat joins its master or stays open, related to its match; there is no bare duplicate. An unapproved Feature Request never joins a master: Fixy's feature sweep closes it as a duplicate of its feature's one ticket."
+      "A repeat joins its master or stays open, related to its match; there is no bare duplicate. A Feature Request never joins a master: Fixy's feature sweep closes it as a duplicate of its feature's one ticket."
     )
   );
   for (const source of triageFiles()) {
@@ -163,7 +158,6 @@ test("triage preserves every evidence lane and the exact tool catalog", () => {
     "Instantly workspace membership",
     "What the user actually did",
     "Deployment or edge failures",
-    "The conversation behind the report",
   ]) {
     assert.ok(lanes.includes(lane), lane);
   }
@@ -173,10 +167,6 @@ test("triage preserves every evidence lane and the exact tool catalog", () => {
     "never a complete list",
     "must resolve exactly once",
     "fail closed",
-    "accepts a URL",
-    "`get_contact` returns the profile only and is not a step on this path",
-    "strip the prefix or the filter matches nothing",
-    "filters structured fields and has no free-text",
     "Sentry `search_issues`, then the nested `get_issue_details` read",
     "Prefer a bounded `COUNT` or narrow `SELECT`",
   ]) {
@@ -241,16 +231,6 @@ test("triage preserves every evidence lane and the exact tool catalog", () => {
     ],
     "Inngest runs": ["find_function_runs"],
     Instantly: ["list_instantly_subworkspaces", "read_instantly_subworkspace"],
-    Intercom: [
-      "search",
-      "fetch",
-      "search_conversations",
-      "get_conversation",
-      "search_contacts",
-      "get_contact",
-      "get_company",
-      "list_companies",
-    ],
     "Investigation memory": [
       "search_investigation_memory",
       "record_investigation_case",
@@ -301,15 +281,15 @@ test("triage preserves every evidence lane and the exact tool catalog", () => {
     ],
     Lucent: ["list_issues", "get_issue", "list_insights"],
     "PlanetScale connection": [
-      "planetscale_list_organizations",
-      "planetscale_get_organization",
-      "planetscale_list_databases",
-      "planetscale_get_database",
-      "planetscale_list_branches",
-      "planetscale_get_branch",
-      "planetscale_get_insights",
-      "planetscale_list_schema_recommendations",
-      "planetscale_search_documentation",
+      "list_organizations",
+      "get_organization",
+      "list_databases",
+      "get_database",
+      "list_branches",
+      "get_branch",
+      "get_branch_insights",
+      "list_schema_recommendations",
+      "search_documentation",
     ],
     "PlanetScale data": ["planetscale_execute_read_query", "describe_table"],
     PostHog: [
@@ -437,7 +417,6 @@ test("triage preserves every evidence lane and the exact tool catalog", () => {
     ["Raindrop", "Executor: raindrop"],
     ["Jam", "Executor: jam-foreman"],
     ["Vercel", "Executor: foreman-vercel-api"],
-    ["Intercom", "Executor: intercom"],
     ["Resend", "Executor: resend"],
   ];
   assert.deepEqual(
@@ -452,7 +431,7 @@ test("triage preserves every evidence lane and the exact tool catalog", () => {
     "never guess paths",
     "this session's Executor discovery instructions",
     "Authored Foreman helpers keep their bare names",
-    "constrained by the active Executor toolkit allowlist",
+    "constrained by the active Executor toolkit allowlist, except PlanetScale's",
     "Resend currently publishes snake_case names",
     "`truncated`",
     "`oversizedRow`",
@@ -460,7 +439,7 @@ test("triage preserves every evidence lane and the exact tool catalog", () => {
     "`raw`",
     "organization `acquisity`, database `acquisity`, branch `main`",
     "8eaf95ab-56ac-4490-8253-f6a96793dc40",
-    "no write tool to reach even by accident",
+    "nothing stops a call, so never call either",
   ]) {
     assert.ok(tools.includes(note), note);
   }
@@ -763,65 +742,6 @@ test("master searches are windowed for Slack intake and Linear sessions, unbound
   );
 });
 
-test("the Intercom source files its report before the shared decision", () => {
-  const establish = extractInstruction(
-    triageSkill,
-    "## Stage 1: Establish the case",
-    "## Stage 2"
-  );
-  assert.ok(
-    establish.includes(
-      "Source is one Intercom conversation with no Linear issue: load [references/intercom-source.md](references/intercom-source.md) now"
-    )
-  );
-  const intercom = intercomReference;
-  for (const phrase of [
-    "there is no Linear issue at the start",
-    "Never create a placeholder issue and never ask for a Linear identifier",
-    "A money ask goes to billing-triage's Intercom source",
-    "written by the `linear-issue` skill (a title in the customer's words with no customer identifiers",
-    '`labels: ["intercom-sourced", "Customer reported"]`',
-    '`links: [{ url: <canonical conversation URL>, title: "Intercom conversation" }]`',
-    "Then run Stages 5 to 7 on it",
-    "Otherwise do not manufacture engineering work",
-    "Record the case under `intercom:<conversation id>` with no project id",
-    "`primaryFeatureKey`",
-    "`**Intercom source**` and `**Conversation context**`",
-  ]) {
-    assert.ok(intercom.includes(phrase), phrase);
-  }
-  const file = intercom.indexOf("File the customer report before Stage 5");
-  const decide = intercom.indexOf("Then run Stages 5 to 7 on it");
-  assert.ok(file >= 0 && decide > file);
-  assert.equal(intercom.split("`save_issue`").length, 3, "both creation sites");
-  for (const owned of [
-    '`scope: "masters"`',
-    "30 days",
-    "`inheritAssigneeFrom`",
-    "Urgent for outage",
-  ]) {
-    assert.equal(intercom.includes(owned), false, owned);
-  }
-});
-
-test("Intercom replies close with a customer-ready block and the bare identifier", () => {
-  const intercom = intercomReference;
-  for (const phrase of [
-    'a short block headed "Reply you can send"',
-    "no internal names and no system names",
-    "Omit it when the reply asks the requester for missing information",
-    'when the requester wrote "do not reply to the customer" or anything equivalent',
-    "when the verdict routes to engineering with no customer-facing answer yet",
-    "end the reply with that bare identifier alone on the last line",
-    "when it created none, say nothing about a ticket",
-    "Intercom is read-only: the answer goes to the requester in Slack, never directly to the customer",
-    "Leave out assignees, routing, code paths, SQL, raw logs, system names, customer identifiers and memory status",
-    "never a URL",
-  ]) {
-    assert.ok(intercom.includes(phrase), phrase);
-  }
-});
-
 test("Stage 6 hands the actionable branch to the engineering hand-off", () => {
   const route = extractInstruction(
     triageSkill,
@@ -845,7 +765,6 @@ test("Stage 6 hands the actionable branch to the engineering hand-off", () => {
     "## Create one master",
     "## Read back before finishing",
     "One master per root cause",
-    "`fast-lane`",
     "in the product project `route.project` carries (never the report's incoming intake project",
   ]) {
     assert.ok(handoff.includes(moved), moved);
@@ -866,7 +785,6 @@ test("the hotlane assessment adds the work decide_triage does not return, and ne
     "`HOTLANE`",
     "`STANDARD_ENGINEERING`",
     "`NEEDS_HUMAN_URGENT`",
-    "`fast-lane`",
     "`confirmed_affected`",
     "`potentially_exposed`",
     "Containment",
@@ -1041,16 +959,12 @@ test("ENG-13397-shaped wrong-channel money ask is handled in place", () => {
       'Only on tickets Fixy does not own, route financial tickets to Support/Financial in one `route_ticket` call: `project: "Support"`'
     )
   );
-  assert.ok(financialRouting.includes("money-kind labels as `addLabels`"));
-  for (const label of [
-    "`Refund`",
-    "`Credits`",
-    "`Discount`",
-    "`intercom-sourced`",
-    "`Customer reported`",
-    "`Internal reported`",
-  ]) {
-    assert.ok(financialRouting.includes(label), label);
+  // The money-kind and source labels were deleted on 9 Dec 2026 (ENG-23985).
+  assert.ok(
+    financialRouting.includes("A money ask takes no bucket or source label")
+  );
+  for (const label of ["`Refund`", "`Customer reported`", "`addLabels`"]) {
+    assert.ok(!financialRouting.includes(label), label);
   }
   assert.ok(!financialRouting.includes("channel"));
 });
@@ -1065,9 +979,7 @@ test("triage carries worked examples for its hardest calls", () => {
     "### A feature ask that repeats a closed one",
     "### A bug that repeats a closed ticket"
   );
-  assert.ok(
-    feature.includes("`Feature Request`, Backlog, `Needs approval`, James")
-  );
+  assert.ok(feature.includes("`Feature Request`, Backlog, James"));
   assert.ok(feature.includes("the ticket stays open for Fixy's feature sweep"));
   assert.ok(feature.includes("**Not:** `Duplicate` of ENG-15932"));
   const howTo = examples.slice(examples.indexOf("### A how-to that closes"));

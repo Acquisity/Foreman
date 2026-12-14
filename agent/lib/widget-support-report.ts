@@ -279,12 +279,13 @@ export interface LinkedTicket {
 export type TicketKind = "case" | "feature" | "feedback" | "refund";
 
 /**
- * Where a widget refund request lands: the Support project with the Refund
- * label, which is the queue billing triage reads. `project` is how the ticket
- * write names it; `projectId` is how Linear returns it on an issue.
+ * Where a widget refund request lands: the Support project with the Chore
+ * label, which tells it from a case (Improvement or Bug) there. The Refund
+ * label it had was deleted on 9 Dec 2026 (ENG-23985). `project` is how the
+ * ticket write names it; `projectId` is how Linear returns it on an issue.
  */
 export const REFUND_TICKET = {
-  labels: ["9120e30d-e188-4972-940b-20005b7f6d03"],
+  labels: ["Chore"],
   project: "P-ENG-20",
   projectId: "4534deb2-6bbc-4e30-ad38-48963f414d14",
 } as const;
@@ -293,7 +294,7 @@ export const WIDGET_FEEDBACK_PROJECT_ID =
   "84ab288a-6a7b-4316-ab6f-f67809a40211";
 
 export const ticketKind = (issue: {
-  labels: { nodes: { id: string; name?: string }[] };
+  labels: { nodes: { id: string; name: string }[] };
   project: { id: string } | null;
 }): TicketKind => {
   if (issue.project?.id === WIDGET_FEEDBACK_PROJECT_ID) {
@@ -303,7 +304,7 @@ export const ticketKind = (issue: {
     return "feature";
   }
   return issue.project?.id === REFUND_TICKET.projectId &&
-    issue.labels.nodes.some(({ id }) => id === REFUND_TICKET.labels[0])
+    issue.labels.nodes.some(({ name }) => name === REFUND_TICKET.labels[0])
     ? "refund"
     : "case";
 };

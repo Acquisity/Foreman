@@ -70,7 +70,7 @@ describe("live message for a feature", () => {
     const s = setup(
       [
         ticket({
-          labels: ["Feature Request"],
+          labels: ["Feature"],
           pullUrls: [PR_URL],
           stateType: "completed",
         }),
@@ -110,7 +110,7 @@ describe("live message for a feature", () => {
       const s = setup(
         [
           ticket({
-            labels: ["Feature Request"],
+            labels: ["Feature"],
             pullUrls: [PR_URL],
             stateType: "completed",
           }),
@@ -374,7 +374,7 @@ describe("not a bug and closed reasons", () => {
           createdAt: "2026-10-12T10:00:00Z",
         },
       ],
-      labels: ["Feature Request"],
+      labels: ["Feature"],
       stateName: "Canceled",
       stateType: "canceled",
     });
@@ -513,7 +513,7 @@ describe("duplicate follow-up", () => {
   it("waits while the original is open, and follows up on a later run once it ships", async () => {
     const original = ticket({
       identifier: "ENG-9",
-      labels: ["Feature Request"],
+      labels: ["Feature"],
     });
     original.anchorId = null;
     const dup = duplicate();

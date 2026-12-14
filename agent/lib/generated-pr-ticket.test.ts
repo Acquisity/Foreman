@@ -151,10 +151,10 @@ test("a new PR files one fixy ticket with the PR attached before the label start
     title: "Review and merge the generated widget guide PR (Foreman#274)",
   });
   for (const section of [
-    "**Now:**",
-    "**After:**",
-    "**Done when**",
-    "**Example**",
+    "**Background:**",
+    "**What we want:**",
+    "**Why:**",
+    "**How it should work:**",
   ]) {
     assert.ok(String(description).includes(section), section);
   }
@@ -276,4 +276,31 @@ test("only a Foreman PR URL is accepted", () => {
   assert.throws(() =>
     ticketTitle("tools", "https://github.com/Acquisity/Acquisity/pull/9")
   );
+});
+
+test("another open ticket with the PR attached is not taken for its review ticket", async () => {
+  // Foreman#518 from 9 Dec 2026: every run "reused" ENG-23539, a Blocked bug
+  // ticket that had linked the PR, so no review ticket existed and the PR sat.
+  const linear = fakeLinear();
+  linear.issues.push({
+    id: "id-bug",
+    identifier: "ENG-23539",
+    labels: [],
+    state: { type: "started" },
+    title:
+      "Foreman's support widget still tells customers pre-warmed domains can't be forwarded",
+    urls: [PR],
+  });
+  assert.deepEqual(await fileOrReuseTicket(linear.request, "guide", PR), {
+    addedLabel: true,
+    identifier: "ENG-901",
+    reused: false,
+  });
+  assert.equal(linear.issues[1]?.title, ticketTitle("guide", PR));
+  assert.deepEqual(await fileOrReuseTicket(linear.request, "guide", PR), {
+    addedLabel: false,
+    identifier: "ENG-901",
+    reused: true,
+  });
+  assert.deepEqual(linear.issues[0]?.labels, []);
 });

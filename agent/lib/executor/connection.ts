@@ -26,8 +26,7 @@ export const executorConnection = () =>
       }
       if (!sessionLane(ctx.session.auth.initiator).broadExecutor) {
         return {
-          reason:
-            "Use support_provider for the support toolkit and durable Linear writes.",
+          reason: "This session uses its own provider tools.",
           type: "denied",
         };
       }

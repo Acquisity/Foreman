@@ -76,9 +76,5 @@ export default defineTool({
       .describe(
         "The ticket's issue id, such as ENG-123, when the ticket exists. Leave it out only when you create the ticket after this decision."
       ),
-    sourceLabels: z
-      .array(z.string().trim().min(1).max(120))
-      .max(3)
-      .describe("The sourceLabels classify_ask returned."),
   }),
 });

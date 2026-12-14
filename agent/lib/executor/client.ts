@@ -70,7 +70,6 @@ export function executorClient(ctx: ProviderContext): ProviderClient {
         },
         path,
         input,
-        undefined,
         { maxBytes: options.wireMaxBytes }
       );
     } catch (error) {

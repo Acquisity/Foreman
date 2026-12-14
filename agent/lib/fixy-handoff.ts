@@ -117,10 +117,9 @@ export const fixyWorking = (issue: {
   !(issue.state.type === "canceled" && issue.state.name !== "Duplicate") &&
   !FIXY_REVIEW_STATES.has(issue.state.name);
 
-/** The work lanes a handoff can carry; each is the Linear label `lane:<name>`. */
+/** The work lanes a handoff can name on its Lanes line: Foreman's first guess, never a label. */
 export const FIXY_LANES = ["billing", "unblock", "eng", "question"] as const;
 export type FixyLane = (typeof FIXY_LANES)[number];
-export const laneLabel = (lane: FixyLane): string => `lane:${lane}`;
 
 /** What a billing decision on a Fixy ticket carries; Fixy matches the playbook card from its own playbook. */
 export const FIXY_BILLING_HANDOFF = {

@@ -11,6 +11,7 @@ interface FakeIssue {
   id: string;
   identifier: string;
   labels: string[];
+  links?: { title: string; url: string }[];
   project?: string;
 }
 
@@ -30,9 +31,7 @@ const taken = () =>
  * A fake Linear holding one team, its labels, and the tickets and comments
  * written. A call named in `failing` throws once, after nothing was written.
  */
-export const fakeLinear = (
-  labels = ["Capability Gap", "Docs Gap", "Improvement"]
-) => {
+export const fakeLinear = (labels = ["Improvement"]) => {
   const calls: Call[] = [];
   const issues: FakeIssue[] = [];
   const failing = new Set<string>();
@@ -62,6 +61,7 @@ export const fakeLinear = (
           id: `issue-${issues.length + 1}`,
           identifier: `ENG-${issues.length + 1}`,
           labels: [...((input?.labelIds as string[] | undefined) ?? [])],
+          links: [],
           project: input?.projectId as string | undefined,
         };
         issues.push(issue);
@@ -137,7 +137,11 @@ export const fakeLinear = (
               ({ closedDaysAgo, comments }) =>
                 closedDaysAgo !== undefined &&
                 closedDaysAgo <= 30 &&
-                comments.some((c) => c.body.startsWith(String(variables.seen)))
+                comments.some(
+                  (c) =>
+                    c.body.startsWith(String(variables.seen)) ||
+                    c.body.startsWith(String(variables.seenLegacy))
+                )
             )
             .slice(0, 1)
             .map(({ identifier }) => ({ identifier })),
@@ -146,9 +150,21 @@ export const fakeLinear = (
         users: { nodes: [{ id: "user-aaron" }] },
         workflowStates: { nodes: [{ id: "state-todo" }] },
       }),
-      CapabilityGapLabel: () => {
-        issueOf(variables.id)?.labels.push(String(variables.label));
-        return { issueAddLabel: { success: true } };
+      CapabilityGapLink: () => {
+        const link = variables.input as {
+          issueId: string;
+          title: string;
+          url: string;
+        };
+        const issue = issueOf(link.issueId);
+        const url = String(link.url);
+        if (issue) {
+          issue.links = [
+            ...(issue.links ?? []).filter((each) => each.url !== url),
+            { title: String(link.title), url },
+          ];
+        }
+        return { attachmentCreate: { success: true } };
       },
       WidgetTicketComment: () => {
         const issue = issueOf(input?.issueId);

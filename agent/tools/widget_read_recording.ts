@@ -35,7 +35,6 @@ export async function readRecording(ctx: ProviderContext, jamId: string) {
           ctx,
           path,
           { ...input, jamId },
-          undefined,
           { maxBytes: READ_BYTES, timeoutMs: READ_TIMEOUT_MS }
         );
         return [key, result.ok ? text(result.data) : null] as const;

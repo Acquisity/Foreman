@@ -46,7 +46,6 @@ export const triageInput = (over: Partial<TriageInput> = {}): TriageInput => ({
   projects: [{ name: "AI SDR Core" }],
   regression: { kind: "none", line: "none" },
   rootCauseLabels: [],
-  sourceLabels: ["Customer reported"],
   ticketCommentIds: TICKET_COMMENT_IDS,
   ...over,
 });

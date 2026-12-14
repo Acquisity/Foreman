@@ -142,7 +142,7 @@ describe("closureOf", () => {
 describe("changeKindOf", () => {
   it("reads Feature Request as a feature and Bug as a bug, whatever the title", () => {
     assert.equal(
-      changeKindOf(["Feature Request"], [pull({ title: "fix: x" })]),
+      changeKindOf(["Feature"], [pull({ title: "fix: x" })]),
       "feature"
     );
     assert.equal(changeKindOf(["Bug"], [pull({ title: "feat: x" })]), "bug");

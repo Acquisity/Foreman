@@ -1,5 +1,9 @@
 import type { GuideCorrection } from "./widget-guide-correction-data.js";
-import { BRIEF_TAB_CONDITION } from "./widget-guide-ticket-checks.js";
+import {
+  BRIEF_TAB_CONDITION,
+  SUMMARY_HEADING_IN_SECTION,
+  SUMMARY_HEADING_NOTE,
+} from "./widget-guide-ticket-checks.js";
 
 const CHAT_OWNER_ONLY =
   /\bOwners?(?: and | or |\/)Admins?\b[^.;\n]*\b(?:can['’]?t|cannot|don['’]?t|do not)\b[^.;\n]*\bopen\b/iu;
@@ -9,10 +13,53 @@ const ADMINS_ONLY_ASSIGN =
   /(?<!\bowners? (?:and|or|&) )(?<!\bowners?\/)\bAdmins:?\s+(?:assign|give|hand|"Numbers")/iu;
 
 const OWNERS_ADMINS = String.raw`\b(?:owners?|admins?)(?:\s*(?:and|or|&|\/)\s*(?:owners?|admins?))?`;
+/** Owners and Admins said to set "Backup call host" once it is on, not to switch it on (ENG-24404). */
+const BACKUP_HOST_SET_WHEN_ON = new RegExp(
+  String.raw`\b(?:with|when|if|once|while) "?Backup call host"? (?:is |turned |switched )?on\b[^.;\n]*${OWNERS_ADMINS}\s+(?:can\s+)?(?:set|change|pick|choose|manage|configure)s?\b`,
+  "iu"
+);
+/** Owners and Admins switch "Backup call host" on in "Settings" > "AI SDR Agent", active or passive (ENG-24404). */
+const OWNERS_ADMINS_SWITCH_BACKUP_HOST_ON =
+  /^(?=[^\n]*\bOwners?\b)(?=[^\n]*\bAdmins?\b)(?=[^\n]*"?Backup call host"?)(?=[^\n]*\b(?:switch|turn)(?:es|s|ed)?\s+(?:"?Backup call host"?\s+|it\s+)?on\b)(?=[^\n]*\bSettings"?\s*(?:>|→)\s*"?AI SDR Agent\b)/imu;
 /** High-volume Calling itself, not a switch or button on its tab. */
 const HIGH_VOLUME = String.raw`(?:it|this|the add-on|"?High-volume calling"?)(?![\w-])(?!"?\s*(?:switch|toggle|button|tab|card|section|settings?|page)\b)`;
 /** Only owners and admins using the feature: reps' calls use it too. */
 const ONLY_THEY_USE = String.raw`(?:\bonly\s+(?:workspace\s+)?${OWNERS_ADMINS}|${OWNERS_ADMINS}\s+only)\s+(?:can\s+)?use\s+${HIGH_VOLUME}`;
+
+/**
+ * A clause letting "Include leads already emailed in previous campaigns" bring
+ * back leads still in another campaign: those must be deleted from it first,
+ * and the box covers only leads already emailed (ENG-24343). A clause saying
+ * the box brings back only emailed leads ("only", but not "only if" or "can
+ * only be"), says what it does not do (with no "unless"), or that they must be
+ * deleted (not deleted or ticked) states both rules rightly.
+ */
+const BOX_RIGHT_SCOPE = String.raw`\bonly\b(?! (?:be|if|when|after|by|with)\b)|\bis for\b|\beven with\b|\b(?:not|never|doesn['’]?t|won['’]?t)\b(?![^.;\n]*\bunless\b)|\bdelet\w*(?![^.;\n]*\bor (?:tick|check|turn on|select)\b)`;
+const BOX_COVERS_OTHER_CAMPAIGN = new RegExp(
+  String.raw`(?:^|[.;])(?=[^.;\n]*\b(?:an)?other (?:\w+ )?campaigns?\b)(?![^.;\n]*(?:${BOX_RIGHT_SCOPE}))[^.;\n]*Include leads already emailed`,
+  "imu"
+);
+
+/**
+ * Outcomes as a per-team list: outcome names are the workspace's, and only a
+ * calling list's choice, order and follow-ups are per team (ENG-24353).
+ */
+const OUTCOMES_PER_TEAM =
+  /\bOutcomes (?:are|get) (?:set|chosen|managed|named) per team\b/iu;
+
+/**
+ * "Only I found a bug sends a bug report" without its scope, the support chat:
+ * the Acquisity Agent sends bug reports too (ENG-22187).
+ */
+const BUG_REPORT_UNSCOPED =
+  /(?:^|[.;])(?![^.;\n]*\bsupport chat\b)(?=[^.;\n]*\bonly\b)(?=[^.;\n]*I found a bug)[^.;\n]*\bbug report/imu;
+/** "Feedback" is in the account menu, not the sidebar (ENG-22187). */
+const SUPPORT_SIDEBAR_FEEDBACK = /\bFeedback"?\s+in the (?:left )?sidebar\b/iu;
+/**
+ * "The AI answers, so ask for a person" reads as a must (ENG-22187). Only that
+ * wording is refused: true lines say "need to ask for a person" in many ways.
+ */
+const SO_ASK_FOR_PERSON = /\banswers?,? so ask for a person\b/iu;
 
 /**
  * The Acquisity Brain parts that sit in the page's acquisity_agent gate, off
@@ -52,8 +99,8 @@ const CAMPAIGN_BRIEF_FACTS = [
 
 /**
  * Corrections for the Help Centre facts the guide reviews from 29 Nov to
- * 4 Dec 2026 found dropped or garbled (ENG-23810's sub-issues). Each has a
- * note, and a check only where one can catch the wrong claim alone.
+ * 4 Dec 2026 (ENG-23810's sub-issues) and later ones found dropped or garbled.
+ * Each has a note, and a check only where one can catch the wrong claim alone.
  */
 export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   {
@@ -69,7 +116,10 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["ai-consultant/acquisity-agent/memories"],
   },
   {
-    note: 'A draft whose words and numbers aren\'t in its source isn\'t saved, except a "Tone of voice" draft, which may reword its source: only its numbers and any currency beside them must be there. A summary line about drafts and their source says that exception. A draft campaign made through the public API needs only who you sell to and what you sell, not your job title: say so next to the job-title rule. AI SDR replies never sign with your job title; the owner\'s title is used only to name them as the host of a call. Never call that an exception to signing. Only the three tabs, "Waiting for you", "Let your own AI fill this in", memories and drafts belong to the Acquisity Agent layout; "Proof and how you sound" and "How it books calls" are each turned on separately, so never put them under the Acquisity Agent layout. Most workspaces don\'t have that layout, and there Owners, Admins and Members all open the Brain and save changes, so start every role line about one of its parts (the tabs, "Your business", "Just you", "Waiting for you", "Let your own AI fill this in", the connected AI, the AI SDR\'s unanswered questions, mailbox drafts, the older-setup draft) with "Where turned on", and say "Everyone sees and edits the same Brain" only of workspaces without it. The older-setup draft runs only if the workspace finished the older cold email setup and its Brain is still empty. The AI SDR\'s unanswered questions also show in "Teach Acquisity about your business", not only when you ask the Acquisity Agent. What you paste from your own AI waits as suggestions, but what a connected AI saves goes into "Your business" right away. Only the AI SDR knowledge base parts copied in are knowledge, not rules; a memory written as a rule, such as "Never offer discounts", is a rule to the AI SDR, and a "Use when" line makes a memory a rule only when it tells an agent what to do.',
+    note: 'A draft whose words and numbers aren\'t in its source isn\'t saved, except a "Tone of voice" draft, which may reword its source: only its numbers and any currency beside them must be there. A summary line about drafts and their source says that exception. A draft campaign made through the public API needs only who you sell to and what you sell, not your job title: say so next to the job-title rule. AI SDR replies never sign with your job title; the owner\'s title is used only to name them as the host of a call. Never call that an exception to signing. Only the three tabs, "Waiting for you", "Let your own AI fill this in", memories and drafts belong to the Acquisity Agent layout; "Proof and how you sound" and "How it books calls" are each turned on separately, so never put them under the Acquisity Agent layout. Most workspaces don\'t have that layout, and there Owners, Admins and Members all open the Brain and save changes, so start every role line about one of its parts (the tabs, "Your business", "Just you", "Waiting for you", "Let your own AI fill this in", the connected AI, the AI SDR\'s unanswered questions, mailbox drafts, the older-setup draft) with "Where turned on", and when you say everyone sees and edits the same Brain, say in the same line that with the Acquisity Agent layout only "Your business" is limited to Owners and Admins: never suggest Members lose the right to edit the Brain on workspaces with the Acquisity Agent, since Owners, Admins and Members all open it and save changes (ENG-24353). The older-setup draft runs only if the workspace finished the older cold email setup and its Brain is still empty. The AI SDR\'s unanswered questions also show in "Teach Acquisity about your business", not only when you ask the Acquisity Agent. What you paste from your own AI waits as suggestions, but what a connected AI saves goes into "Your business" right away. The AI SDR knowledge base parts copied in are knowledge, not rules, even when one says "never"; a memory written as a rule, such as "Never offer discounts", is a rule to the AI SDR, and a "Use when" line makes a memory a rule only when it tells an agent what to do. Never write that only the copied parts are knowledge (ENG-24397).',
+    reject: [
+      /\bonly (?:these|the|copied|AI SDR)\b[^.;\n]*\bknowledge,? not rules\b/iu,
+    ],
     rejectSummary: [
       /^(?![^\n]*\bTone of voice\b)[^\n]*\bwords and numbers\b[^\n]*\b(?:isn['’]?t|is not|not|never) saved\b/iu,
       /\bdon['’]?t sign with\b[^\n]*\bexcept(?:ion)?\b/iu,
@@ -112,7 +162,8 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["cold-email-agent/deliverability"],
   },
   {
-    note: "Unused time isn't credited: a domain you stop renewing keeps sending until its renewal date, and an inbox that stops part-way through a month isn't charged less for that month. Say both, in the section and as a \"What Acquisity cannot do\" line.",
+    note: `Unused time isn't credited: a domain you stop renewing keeps sending until its renewal date, and an inbox that stops part-way through a month isn't charged less for that month. Say both, in the section and as a "What Acquisity cannot do" line. ${SUMMARY_HEADING_NOTE}`,
+    reject: [SUMMARY_HEADING_IN_SECTION],
     require: [/\bunused\b/iu],
     slugs: ["cold-email-agent/settings/billing"],
   },
@@ -169,7 +220,7 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["ai-sdr/faq/configuration/how-do-i-set-up-the-ai-sdr-from-scratch"],
   },
   {
-    note: 'Only the person who started a chat can rename or delete it; that needs no confirmation. Confirming is about a change the agent asks to make: only the person who asked for it confirms it. Keep the two rules on separate lines. Chats are "Personal" by default: only the person who started a chat can open it, even from a link, and Owners and Admins can\'t open it either, until an Owner or Admin switches "Chat sharing" to "Shared with your team".',
+    note: 'Only the person who started a chat can rename or delete it; that needs no confirmation, and "Delete chat" shows a message with "Undo", which brings the chat back: say "Undo" (ENG-24353). Confirming is about a change the agent asks to make: only the person who asked for it confirms it. Keep the two rules on separate lines. Chats are "Personal" by default: only the person who started a chat can open it, even from a link, and Owners and Admins can\'t open it either, until an Owner or Admin switches "Chat sharing" to "Shared with your team".',
     rejectSummary: [
       /\b(?:renam|delet)[^\n]*?(?<!\b(?:no|not|without)\s(?:\w+\s)?)\bconfirm|(?<!\b(?:no|not|without)\s(?:\w+\s)?)\bconfirm[^\n]*\b(?:renam|delet)/iu,
     ],
@@ -178,21 +229,30 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 40,
-    note: 'Keep: "Add task" at the top of the page; "Today" follows your own time zone; if your role lets you see your team, a picker at the top opens one teammate\'s day. "Calling now" lists each rep who has the Power Dialer open, for owners and admins. Keep the "Action queue" row: priority follow-ups, such as someone who just bought or a call to confirm.',
+    note: 'Keep: "Add task" at the top of the page; "Today" follows your own time zone; if your role lets you see your team, a picker at the top opens one teammate\'s day. "Calling now" lists each rep who has the Power Dialer open, for owners and admins. Keep the "Action queue" row: priority follow-ups, such as someone who just bought or a call to confirm. Outcome names are shared by the whole workspace, and teams don\'t get their own; only which outcomes a calling list shows, their order and what happens after each are set per team in "Settings" > "Calling". Never say outcomes are set per team (ENG-24353).',
+    reject: [OUTCOMES_PER_TEAM],
     require: [/\bAdd task\b/u, /\btime zone\b/iu, /\bAction queue\b/u],
     slugs: ["crm/my-day"],
   },
   {
     note: 'Owners and admins both give reps numbers on the "Numbers" tab: "Assign member", "Reassign member" when the number already has a member, or "Hand over" when that member has left. Never say only admins do.',
+    path: 'Reps see their number by clicking the phone button to open the phone panel. Owners and admins: click your workspace name in the top-left corner, then "Settings", then "Phone & dialling" under "CRM", then the "Numbers" tab.',
     reject: [ADMINS_ONLY_ASSIGN],
     rejectSummary: [ADMINS_ONLY_ASSIGN],
     require: [/Reassign member/u, /Hand over/u],
     slugs: ["crm/calling-from-your-own-number"],
   },
   {
-    note: 'A Do not contact entry is a real opt-out: leave the contact on the list unless you added them by mistake, and only then remove them. After setting "Meeting booked" on a greyed stage, click "Turn off AI SDR" again to keep handling the thread yourself.',
-    require: [/\bmistake\b/iu, /Turn off AI SDR/u],
+    note: 'A Do not contact entry is a real opt-out: leave the contact on the list unless you added them by mistake, and only then remove them. Setting the stage works while the AI SDR is off for the thread, so there is no need to turn the AI SDR back on first and no step to click "Turn off AI SDR" again afterwards: never add either.',
+    require: [/\bmistake\b/iu],
     slugs: ["ai-sdr/faq/inbox-replies/how-do-i-manually-mark-a-call-as-booked"],
+  },
+  {
+    note: 'The article\'s two rules are separate. Leads still in another existing campaign (any status) are skipped until you delete them from that campaign\'s "Leads" tab; no box brings them back. "Include leads already emailed in previous campaigns" brings back only leads already emailed. Never say the box lets you re-upload leads that are in another campaign: keep the two rules in separate sentences.',
+    rejectSummary: [BOX_COVERS_OTHER_CAMPAIGN],
+    slugs: [
+      "cold-email-agent/faq/lead-search/why-cant-i-re-upload-leads-that-were-in-a-deleted-campaign",
+    ],
   },
   {
     note: 'Members can connect too: only copying the address from "API Keys" is for Owners and Admins, so a Member gets it from one of them. At sign-in you choose one workspace or "All my workspaces".',
@@ -255,5 +315,66 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
       /\bSigned calls\b/iu,
     ],
     slugs: ["crm/high-volume-calling"],
+  },
+  {
+    keepWords: 36,
+    note: 'Within the support chat, only "I found a bug" sends a bug report; a bug typed into the chat gets an answer but no report. Say "in the support chat" on every line about it, in the section and the summary: workspaces with the Acquisity Agent can also send a bug report from the agent. Keep the step "if a chat is already open, tap the back arrow at the top left first". Keep the slow-page steps with their verbs: refresh, check your internet, close extra browser tabs, turn off browser extensions, try another browser. The support chat answers; to reach a person, ask for one, but never say you must. "Feedback" is in the account menu (click your name at the bottom of the sidebar), never "in the sidebar", and Clients don\'t see it. Only real limits are "What Acquisity cannot do" lines, never a step or what "Feedback" opens (ENG-22187). Keep the hard refresh shortcut on the broken screen line: Cmd+Shift+R on Mac, Ctrl+Shift+R on Windows (ENG-24397).',
+    reject: [SUPPORT_SIDEBAR_FEEDBACK, SO_ASK_FOR_PERSON],
+    rejectSummary: [BUG_REPORT_UNSCOPED],
+    require: [
+      /\bsupport chat\b[^\n]*\bbug report\b|\bbug report\b[^\n]*\bsupport chat\b/iu,
+      /\bback arrow\b/iu,
+      /\bclose\b[^.;,\n]{0,20}\btabs\b/iu,
+      /\b(?:turn off|disable)\b[^.;,\n]{0,25}\bextensions\b/iu,
+      /Cmd\+Shift\+R/u,
+      /Ctrl\+Shift\+R/u,
+    ],
+    slugs: ["support"],
+  },
+  {
+    note: 'Clients don\'t get the support chat at all: neither the bubble nor "Feedback" shows for them. Never say Clients "may not" see it. When neither shows for anyone else, the support chat isn\'t on for their workspace or role, so they ask their workspace owner or admin (ENG-22187).',
+    reject: [/\bClients?\b[^.;\n]*\bmay not see\b/iu],
+    slugs: ["support/faq/i-cant-see-the-support-chat-widget"],
+  },
+  {
+    note: 'Answer the question on the first line: pausing a campaign stops its sending but doesn\'t stop or change your billing, and only cancelling stops charges. Never write "stops billing for nothing" (ENG-24397).',
+    reject: [/\bstops? billing for nothing\b/iu],
+    require: [
+      /^### [^\n]*\n(?:Get here:[^\n]*\n)?(?=[^\n]*\bcampaign\b)[^\n]*\b(?:doesn['’]?t|does not|won['’]?t|never)\b[^\n]*\b(?:bill|billing|charges?)\b/iu,
+    ],
+    slugs: [
+      "cold-email-agent/faq/campaigns/pausing-a-campaign-vs-pausing-my-subscription",
+    ],
+  },
+  {
+    keepWords: 40,
+    note: 'Keep every step of "To fix this", including "Confirm the correct Google or Outlook account is connected". Say what makes the AI SDR pick paused threads back up on its own: the person taking the calls connects a calendar or adds a meeting link, for threads paused for that reason in the last 30 days, with nobody answering since and the lead replying in the last 7 days; "Resume AI SDR" returns any other waiting thread (ENG-24397). Owners and Admins switch "Backup call host" on in "Settings" > "AI SDR Agent": say that in "Who can do what", never that they set it once it is on (ENG-24404).',
+    rejectSummary: [BACKUP_HOST_SET_WHEN_ON],
+    require: [
+      /\bGoogle or Outlook\b/iu,
+      /\bconnect\w*\b[^.;\n]*\bcalendar\b[^.;\n]*\bmeeting link\b/iu,
+    ],
+    requireSummary: { who: [OWNERS_ADMINS_SWITCH_BACKUP_HOST_ON] },
+    slugs: [
+      "ai-sdr/faq/scheduling-calendar/why-is-the-ai-sdr-booking-meetings-on-the-wrong-calendaremail",
+    ],
+  },
+  {
+    note: 'Your plan in another workspace doesn\'t cover a workspace you create yourself with "New workspace": that one picks its own plan on "Pick your plan". The workspaces your plan includes are set up by our team, so a customer asks for a person in the support chat to add them. Say "a workspace you create yourself" on every line about a workspace having its own plan (ENG-24397).',
+    reject: [
+      /^(?![^\n]*\bcreat)[^\n]*\b(?:each|every) workspace (?:has|gets|needs) its own plan\b/imu,
+    ],
+    slugs: [
+      "workspace-switcher/faq/why-am-i-being-asked-to-pay-for-workspaces-included-in-my-plan",
+    ],
+  },
+  {
+    note: "Nothing reads the Offer Creator results: not the Cold Email Agent, the AI SDR or Growth Plan Creator. Only the Cold Email Agent and the AI SDR read your offer from the Acquisity Brain: never write that Growth Plan Creator reads it (ENG-24397).",
+    reject: [
+      /\bGrowth Plan Creator\b[^.\n]*;\s*(?:they|all|each|these|both)\b[^.;\n]*\bBrain\b|\bGrowth Plan Creator\b[^.;\n]*?(?<!\b(?:not|never)\s|n['’]t\s)\bread\w*\b[^.;\n]*\bBrain\b/iu,
+    ],
+    slugs: [
+      "offer-creator/faq/how-does-my-offer-connect-to-email-campaigns-and-the-ai",
+    ],
   },
 ];

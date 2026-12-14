@@ -4,9 +4,9 @@ Read this in the critic review, only for `review.kind` `bug`. It turns the `hotl
 
 ## Route
 
-Jev decides the route: take `route` (`HOTLANE`, `STANDARD_ENGINEERING`, or `NEEDS_HUMAN_URGENT`), `impact`, and `proposedLabel` from `decision.hotlane`, and put its notes in `rationale`. A re-run of `decide_triage` replaces them. Route by user and business impact, never by complaint volume: one workspace is enough when a core function is blocked.
+Jev decides the route: take `route` (`HOTLANE`, `STANDARD_ENGINEERING`, or `NEEDS_HUMAN_URGENT`), and `impact` from `decision.hotlane`, and put its notes in `rationale`. A re-run of `decide_triage` replaces them. Route by user and business impact, never by complaint volume: one workspace is enough when a core function is blocked.
 
-`NEEDS_HUMAN_URGENT` means a high-risk condition could not be confirmed, either because a critical lane was unavailable or because a likely hotlane call fell below the confirmation bar. Do not downgrade it to routine work. Foreman stops before any settled classification, priority, label, master, or announcement, and hands the case to a person with a provisional note. A `HOTLANE` proposal maps to the existing `fast-lane` label, which `engineering-handoff` applies to the master only, never to the customer ticket. This assessment does not set priority; `decide_triage` does.
+`NEEDS_HUMAN_URGENT` means a high-risk condition could not be confirmed, either because a critical lane was unavailable or because a likely hotlane call fell below the confirmation bar. Do not downgrade it to routine work. Foreman stops before any settled classification, priority, label, master, or announcement, and hands the case to a person with a provisional note. A `HOTLANE` route adds no label (the `fast-lane` label was deleted on 9 Dec 2026, ENG-23988): it shows in the master's priority, which `decide_triage` sets. This assessment does not set priority; `decide_triage` does.
 
 ## Separate the four workstreams
 
@@ -25,4 +25,4 @@ Carry two figures separately: `confirmed_affected` (distinct workspaces or users
 
 ## Output contract
 
-Return `core_function`, `impact`, `route`, `proposed_label` (`fast-lane` for `HOTLANE`, otherwise `none`), `rationale`, `workaround_available`, the four workstreams as `containment`, `customer_recovery`, `permanent_prevention`, `observability_gap` (each `None needed: <reason>` when evidence shows nothing is required), `blast_radius` (`confirmed_affected`, `potentially_exposed`, optional `affected_org_count` and `affected_user_count`, `method_or_source`, `window`, `measured_at`, `limitations`), `notification_recommendation` (who should hear about this and what they need to know; this assessment sends nothing and names no new channel), and `unknowns`.
+Return `core_function`, `impact`, `route`, `rationale`, `workaround_available`, the four workstreams as `containment`, `customer_recovery`, `permanent_prevention`, `observability_gap` (each `None needed: <reason>` when evidence shows nothing is required), `blast_radius` (`confirmed_affected`, `potentially_exposed`, optional `affected_org_count` and `affected_user_count`, `method_or_source`, `window`, `measured_at`, `limitations`), `notification_recommendation` (who should hear about this and what they need to know; this assessment sends nothing and names no new channel), and `unknowns`.
