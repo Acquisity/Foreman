@@ -213,7 +213,7 @@ export function googleSuspendedRule({
   const fact = `The app checked this workspace's records, so state this as a fact and put no article slug after it, since no article says it: Google suspended ${suspended} in a sweep that started on 5 December 2026, so Acquisity cancelled those domains, and Reconnect can't bring those inboxes back.`;
   const others =
     otherErrors !== null && otherErrors > 0
-      ? ` The workspace also has ${inboxCount(otherErrors)} in Error now on its other domains. Those were not part of the suspension, so give the guide's usual steps for them, unless the customer says they already reconnected them.`
+      ? ` The workspace also has ${inboxCount(otherErrors)} in Error now on its other domains. Those were not part of the suspension, so give the guide's usual steps for them. When the customer says they already reconnected them, don't tell them to Reconnect again or to wait 48 hours: say those need a look at their account instead.`
       : "";
   return `${fact}${others}${namedInboxNote(named)} When the customer asks about inboxes in Error, inboxes or campaigns that stopped sending, Reconnect, or suspended inboxes, and what they named is not only on their other domains, say plainly first, with the counts, that Google suspended them, it was out of Acquisity's control, Reconnect can't bring them back, and there is nothing to wait for. Never tell them to Reconnect those inboxes or to wait 48 hours for them. Then give the steps the guide gives to buy new pre-warmed inboxes and to put them in their campaigns. They don't need to cancel those domains; never say whether they are still billed. Never say all of their inboxes in Error are on those domains: the app can't confirm that.`;
 }
