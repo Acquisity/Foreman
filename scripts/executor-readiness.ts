@@ -11,6 +11,10 @@ import {
   readApi,
 } from "../agent/lib/executor/metadata.js";
 import { REQUIRED_HELPER_OPERATIONS } from "../agent/lib/executor/operations.js";
+import {
+  LINEAR_OPERATIONS,
+  type LinearOperation,
+} from "../agent/lib/linear-operations.js";
 
 const root = new URL("../.github/executor/", import.meta.url);
 const flagged = ["widget", "support"].find((flag) =>
@@ -58,9 +62,22 @@ for (const path of widget?.toolkit.paths ?? []) {
     failures += 1;
   }
 }
-// Helper bindings run on the root lane, so only its manifest must select them.
+// The widget lane calls only the help-center search and Linear reads through
+// typed helpers; the root lane calls every helper.
+const WIDGET_HELPER_OPERATIONS = REQUIRED_HELPER_OPERATIONS.filter(
+  (operation) =>
+    operation === "help.search" ||
+    (operation.startsWith("linear.") &&
+      !LINEAR_OPERATIONS[
+        operation.slice("linear.".length) as LinearOperation
+      ].document
+        .trimStart()
+        .startsWith("mutation"))
+);
 const unbound = new Set(unboundOperations(bindings));
-for (const operation of audited ? [] : REQUIRED_HELPER_OPERATIONS) {
+for (const operation of audited
+  ? WIDGET_HELPER_OPERATIONS
+  : REQUIRED_HELPER_OPERATIONS) {
   if (
     unbound.has(operation) ||
     !manifest.toolkit.paths.includes(bindings[operation]?.path ?? "")
