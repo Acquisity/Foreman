@@ -16,7 +16,7 @@
  * measures nothing while a result eve would drop fails outright.
  */
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -172,7 +172,11 @@ const loadAuthoredModuleMapOnce = async (
   const directory = join(appRoot, AUTHORED_MODULE_CACHE_PATH);
   const file = join(directory, `eve-dynamic-tools-${hash}.mjs`);
   mkdirSync(directory, { recursive: true });
-  writeFileSync(file, moduleMapCode);
+  // Test files load the same map in parallel processes; a rename is atomic,
+  // so none of them imports the file while another is halfway through writing it.
+  const partial = `${file}.${process.pid}.tmp`;
+  writeFileSync(partial, moduleMapCode);
+  renameSync(partial, file);
   const loaded: unknown = await import(`${pathToFileURL(file).href}?v=${hash}`);
   return compiledModuleMapSchema.parse(
     z.object({ moduleMap: z.unknown() }).parse(loaded).moduleMap
