@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { failedChecks } from "./widget-guide-corrections.js";
 
 const EMAIL_ACCOUNTS = "cold-email-agent/email-accounts";
+const WARMUP = "cold-email-agent/email-accounts/warmup";
 const SETTINGS = "cold-email-agent/settings";
 const MESSAGING = "workspace-settings/messaging";
 
@@ -40,6 +41,26 @@ test("Email accounts asks for the own-provider fix until a line says it", () => 
       [],
       lines.join("\n")
     );
+  }
+});
+
+// The wrong line is main's at d096f5bb (Acquisity 9a253bd39545); right lines
+// are written to the warmup page's Error steps at Acquisity main on 14 Dec 2026
+// (ENG-24522).
+test("Inbox warmup asks for the own-provider fix until a line says it", () => {
+  for (const line of [
+    '- No warm-up emails: "Paused": "Turn on"; "Warm-up" switch; "Error": "Reconnect", else support chat.',
+    '- "Error": "Reconnect"; your own provider can\'t fix it, so ask the support chat.',
+    "- An inbox from your own email provider isn't fixed in that provider.",
+    "- Don't fix it in your own email provider; ask the support chat.",
+  ]) {
+    assert.equal(missing(WARMUP, line).length, 1, line);
+  }
+  for (const line of [
+    '- No warm-up emails: "Paused": "Turn on"; "Warm-up" switch; "Error": "Reconnect", or support chat for a platform-managed inbox without it; an inbox from your own email provider is fixed in that provider.',
+    '- "Error": "Reconnect". If it isn\'t there, fix it in your own email provider if you connected it from there; otherwise ask for a person in the support chat.',
+  ]) {
+    assert.deepEqual(failedChecks(WARMUP, section(WARMUP, line)), [], line);
   }
 });
 
