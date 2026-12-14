@@ -54,7 +54,6 @@ const inboxesResponse = z.object({
   status: z.literal("ok"),
 });
 
-/** Whether the customer's own words in this conversation are about their inboxes or sending. */
 export const asksAboutInboxes = (ask: WidgetAsk) =>
   [
     ask.latest,
