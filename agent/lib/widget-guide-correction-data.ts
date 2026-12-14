@@ -201,7 +201,8 @@ const COLD_EMAIL_AGENT_SHARED =
   /\bCold Email Agent\b[^.;\n]*\bshared\b|\bshared\b[^.;\n]*\bCold Email Agent\b/iu;
 const ONLY_OWNERS_AND_ADMINS = String.raw`(?:\bonly\s+(?:by\s+)?${OWNERS_AND_ADMINS}|${OWNERS_AND_ADMINS}\s+only\b)`;
 const NO_OTHER_ROLE = String.raw`(?:(?!\b(?:Members?|Clients?|everyone|anyone)\b)[^.;\n])*`;
-const CHANGES = String.raw`\b(?:chang|edit)\w*`;
+/** A change to the setting itself, not to a quoted switch such as "Keep going if I'm busy". */
+const CHANGES = String.raw`\b(?:chang|edit)\w*\b(?!\s+")`;
 /** Only Owners and Admins said to change the Cold Email Agent's setting, in one clause (ENG-24404). */
 const COLD_EMAIL_AGENT_CHANGED_BY_OWNERS = new RegExp(
   String.raw`^(?=[^\n]*\bCold Email Agent\b)[^\n]*(?:${ONLY_OWNERS_AND_ADMINS}${NO_OTHER_ROLE}${CHANGES}|${CHANGES}${NO_OTHER_ROLE}${ONLY_OWNERS_AND_ADMINS})`,

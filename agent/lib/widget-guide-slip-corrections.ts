@@ -20,7 +20,7 @@ const BACKUP_HOST_SET_WHEN_ON = new RegExp(
 );
 /** Owners and Admins switch "Backup call host" on in "Settings" > "AI SDR Agent", active or passive (ENG-24404). */
 const OWNERS_ADMINS_SWITCH_BACKUP_HOST_ON =
-  /^(?=[^\n]*\bOwners?\b)(?=[^\n]*\bAdmins?\b)(?=[^\n]*"?Backup call host"?)(?=[^\n]*\b(?:switch|turn)(?:es|s|ed)?\b[^\n]*\bon\b)(?=[^\n]*\bSettings"?\s*(?:>|→)\s*"?AI SDR Agent\b)/imu;
+  /^(?=[^\n]*\bOwners?\b)(?=[^\n]*\bAdmins?\b)(?=[^\n]*"?Backup call host"?)(?=[^\n]*\b(?:switch|turn)(?:es|s|ed)?\s+(?:"?Backup call host"?\s+|it\s+)?on\b)(?=[^\n]*\bSettings"?\s*(?:>|→)\s*"?AI SDR Agent\b)/imu;
 /** High-volume Calling itself, not a switch or button on its tab. */
 const HIGH_VOLUME = String.raw`(?:it|this|the add-on|"?High-volume calling"?)(?![\w-])(?!"?\s*(?:switch|toggle|button|tab|card|section|settings?|page)\b)`;
 /** Only owners and admins using the feature: reps' calls use it too. */

@@ -363,6 +363,7 @@ test("ENG-24404 who lines must say whose each agent setting is and who switches 
     '- The "Cold Email Agent" setting is shared with your team; only Owners and Admins see its tab.',
     '- The "Cold Email Agent" setting is shared with your team; Owners and Admins see its tab and change it.',
     '- The "Cold Email Agent" setting is shared with your team. Only Owners and Admins see its tab and Members change it.',
+    '- The "Cold Email Agent" setting is shared with your team. Only Owners and Admins see its tab and change "Keep going if I\'m busy".',
   ]) {
     assert.equal(
       short(PERMISSIONS, [partial, own, clients]).length,
@@ -381,6 +382,9 @@ test("ENG-24404 who lines must say whose each agent setting is and who switches 
     [],
     ['- Owners and Admins turn it on in "Settings" > "AI SDR Agent".'],
     ['- Owners and Admins switch "Backup call host" on in "AI SDR Agent".'],
+    [
+      '- Owners and Admins switch "Backup call host" off in "Settings" > "AI SDR Agent" when it is on.',
+    ],
   ]) {
     assert.equal(short(CALENDAR, partial).length, 1, partial.join());
   }
