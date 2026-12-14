@@ -28,6 +28,7 @@ Billing, Instantly, Inngest, Linear, and help-center helpers call an injected ty
 | `agent/lib/intake-writer.ts` (`rewriteDraft`, from `reply_to_requester` and `save_investigation_document`) | 90s per rewrite, composed with turn cancellation | ENG-15226. Only in a triage-intake session (the feedback and refunds Asks channels): one plain-text CLI Proxy call on the `writer` slot rewords the requester reply or investigation document before it is posted. Fails open: an error, a timeout, an empty result, an incomplete finish (any finish other than `stop`), or one over the tool's length limit posts the root's draft unchanged, because a slow or failed rewording must never cost the requester their answer or the ticket its document. A cancelled turn still throws. |
 | `agent/lib/widget-judge.ts` (`judgeAnswer`, from `pnpm widget:live score` and `rejudge`) | 240s per judge call signal, composed with caller cancellation; at most three concurrent local processes | ENG-15044. The default judge runs through local `claude -p --model opus`, never the CLI Proxy or AI Gateway, with tools, settings and MCP servers disabled. The deadline starts once a concurrency slot is free, so queued time does not count, and is passed to the subprocess. A live score makes one call per answered case; rejudge calls only the requested or stale claims. The judge receives the scrubbed cassette and requires the operator's local Claude Code login. Failures never become yes verdicts. |
 | `scripts/executor-readiness.ts --live` | 20s per GET | Operator-only toolkit, policy, and connection-pattern metadata from the fixed Acquisity Executor API; redirects refused. Uses the selected local OAuth profile without requesting provider credentials or printing tokens. |
+| `agent/schedules/executor-tool-check.ts` (`inventoryTools` in `agent/lib/executor/metadata.ts`, the same reader `executor:readiness` uses) | 20s per GET, every lane's reads and the ticket write under one 240s schedule signal | ENG-24466. Daily at 06:20 UTC. For each lane, the lane bot's own token from its Vercel Connect connector reads Executor's REST metadata: one `/inventory`, then for each reached app (in parallel; Executor's own app skipped) its `/apps/{id}/tools` (paged) and the bot's own `/apps/{id}/accounts/user` sign-in states. Redirects refused; a refusal keeps only Executor's error tag (`OAuthReconnectRequired`), never its message. No provider is called. In Production only, the findings then file or update one ticket through `linearAppRequest` (15s per request): one find, then one `issueUpdate`, or one `issueCreate` read back and at most one `issueUpdate` repairing a dropped field. Not through Executor, so a broken Executor still reports itself. A failure logs one line. |
 | `agent/lib/executor/transport.ts` | 50s for handshake and invocation, composed with the caller and provider deadline | Covers body streaming; 8 MiB cap; redirects refused. Provider helpers below impose their tighter existing deadlines. |
 | `agent/lib/billing-api.ts` (Stripe, Autumn) | 20s per request | ENG-13315. Composed with the caller's signal; the failure is classified from the composed signal's first abort reason, so a late caller abort cannot turn a timeout into a cancellation. |
 | `agent/lib/instantly-api.ts` | 15s per request | ENG-13316. The deadline covers the complete typed call, including MCP response streaming in Executor transport; provider retries begin only after the prior invocation has settled. |
@@ -80,15 +81,7 @@ Billing, Instantly, Inngest, Linear, and help-center helpers call an injected ty
 | --- | --- | --- |
 | `agent/lib/investigation-memory/store.ts` | 15s per operation | ENG-13318. The Neon serverless driver sends each query as its own HTTP request and enforces no deadline. The client is built per operation, not cached: a cached one would hold an already-fired signal and refuse every later query. Several queries inside one exported function share the bound. |
 | `agent/lib/blob.ts` | 20s per operation | ENG-13318. `@vercel/blob` retries internally but sets no overall deadline. |
-
-## Intercom support schedules
-
-| Call | Bound | Notes |
-| --- | --- | --- |
-| `agent/lib/support/store.ts` | 15s per query | Private operational tables, atomic leases and write journal. No customer database or investigation-memory reads. |
 | `agent/lib/slack-requester.ts` | 10s for the whole lookup, token resolution included; the response is read under a 200,000-character cap and cut off past it | One fixed Slack `users.info` read on the signed author id, only for questions-only channels at dispatch. Any failure, including missing `users:read.email`, returns an unknown requester; nothing is logged. Slack token resolution uses the Connect exemption below. |
-| `agent/lib/support/slack.ts` | 20s per HTTP request; at most 10 history pages per tick | Fixed Slack channel and methods. Intake checkpoints descending timestamp bounds after discoveries, advancing the oldest watermark only when the gap is complete. Thread reconciliation requires a complete bounded scan. Slack token resolution uses the Connect exemption below. |
-| `agent/lib/executor/dispatch.ts`, `agent/lib/executor/transport.ts` | 50s after authorization | Support operations and schema discovery reuse the existing bounded Executor transport. Lease is checked before dispatch. |
 
 ## Sandbox commands
 
@@ -136,13 +129,9 @@ Draining the stream is bounded. `read_image` reads it through its own reader und
 
 Acquiring the stream is exempt for the same reason the marker calls are. The `readFile` call that returns it takes the same dropped signal, and nothing Foreman owns exists yet to cancel, so its only bound is the Vercel function's own invocation ceiling. Racing a timer against it would report a failure while the request kept running. Revisit with the adapter.
 
-### Linked Linear follow-up reads
+### Private Postgres client
 
-`agent/lib/support/triage-completion.ts` reads the journaled customer report, its one investigation document and bounded comment history before final completion, through the same support reads. It adds no writes or transport.
-
-`agent/lib/support/linear-followup.ts` uses the existing support provider dispatch and its 50-second Executor deadline per call, including each issue read and comment page. Each case has at most ten tracked issues; each discussion scan stops at ten pages or one MB. The support lease is checked before each provider dispatch. No additional credentials or direct Linear transport are introduced.
-
-`agent/lib/private-postgres.ts` constructs the shared Neon client with a fresh 15-second default deadline. Memory supplies its existing operation timeout and shares that client within an operation; support requests a fresh client per query. The shared module owns transport only, never store authorization or schemas.
+`agent/lib/private-postgres.ts` constructs the shared Neon client with a fresh 15-second default deadline. Memory supplies its existing operation timeout and shares that client within an operation. The shared module owns transport only, never store authorization or schemas.
 
 Widget ticket receipt reads and writes (`readWidgetTicketReceipt` and `saveWidgetTicketReceipt` in `widget-run-store.ts`) use its 15-second deadline composed with the filing or finish signal; a blocked turn handed to Fixy (ENG-21094) reads the run's receipt under its own 5-second signal, since the finish deadline may already be spent. The confirmation lives in the pending run's existing findings JSON and needs no table or migration; source and verified owner checks fence it. The local live harness persists the same receipt to its existing filesystem store, and live receipts mark simulated filing rather than an external write.
 

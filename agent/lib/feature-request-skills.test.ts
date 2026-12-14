@@ -137,18 +137,7 @@ test("the investigation document template records the handling path completion r
   assert.ok(triageReportingReference.includes("**Handling path**:"));
 });
 
-test("an Intercom feature request is filed and runs the shared decision", () => {
-  const intercom = readFileSync(
-    new URL("../skills/triage/references/intercom-source.md", import.meta.url),
-    "utf8"
-  );
-  assert.ok(
-    intercom.includes(
-      "File the customer report before Stage 5 when the evidence shows a `Bug`"
-    )
-  );
-  assert.ok(intercom.includes("or a `Feature Request`"));
-  assert.ok(intercom.includes("Then run Stages 5 to 7 on it"));
+test("a feature request runs the shared decision", () => {
   assert.ok(
     triageSkill.includes(
       "- A `Bug` on `Engineering Todo`: follow [references/engineering-handoff.md]"
@@ -165,10 +154,10 @@ test("a correction to a feature request supersedes its case because both use the
   const correction = extractInstruction(
     triageSkill,
     "A colleague correcting you",
-    "## Intercom source"
+    "## Examples"
   );
   const lookup = correction.indexOf(
-    "look up the source's case with `search_investigation_memory` and its `sourceIssueId` (the ticket identifier, or `intercom:<conversation id>` for a ticketless Intercom case)"
+    "look up the source's case with `search_investigation_memory` and its `sourceIssueId` (the ticket identifier)"
   );
   const correct = correction.indexOf(
     "then `correct_investigation_case` on the active case"
@@ -178,17 +167,6 @@ test("a correction to a feature request supersedes its case because both use the
   assert.ok(
     correction.includes(
       "or a new case that puts your overturned conclusion in `ruledOut`"
-    )
-  );
-  assert.ok(
-    readFileSync(
-      new URL(
-        "../skills/triage/references/intercom-source.md",
-        import.meta.url
-      ),
-      "utf8"
-    ).includes(
-      "Never create a placeholder issue and never ask for a Linear identifier."
     )
   );
 });

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { providerData } from "./support/conversation.js";
+import { providerData } from "./provider-data.js";
 
 const issueUrl =
   /^https:\/\/linear\.app\/acquisity\/issue\/(ENG-\d+)(?:\/[^\s?#]*)?(?:[?#][^\s]*)?$/u;

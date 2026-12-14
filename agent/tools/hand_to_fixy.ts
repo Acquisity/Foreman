@@ -168,7 +168,7 @@ export const handToFixyInputSchema = z
       .max(120)
       .optional()
       .describe(
-        "Where reportedAt came from, such as 'Intercom first message'."
+        "Where reportedAt came from, such as 'the support chat's first message'."
       ),
     stepsToReproduce: z
       .array(z.string().trim().min(1).max(300))

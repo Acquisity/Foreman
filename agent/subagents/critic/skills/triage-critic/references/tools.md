@@ -21,7 +21,6 @@ Every source a triage investigation can cite, and how the critic reaches it. Aut
 | Source | Connection | Auth class | Read boundary |
 | --- | --- | --- | --- |
 | Linear issues, comments, labels, documents | Executor: linear-foreman | app, shared | same Linear access as root; use reads only as required by the critic instructions |
-| Intercom conversations and contacts | Executor: intercom | app, shared | root allowlist, reads only |
 | Inngest runs, traces, functions | Executor: inngest | app, shared | root allowlist, reads only |
 | Lucent issues and insights | Executor: lucent | app, shared | root allowlist, reads only |
 | Raindrop AI feature events, traces, signals, issues, cost | Executor: raindrop | app, shared | root allowlist, reads only |
@@ -38,7 +37,6 @@ Every source a triage investigation can cite, and how the critic reaches it. Aut
 ## Call notes for the connections
 
 - Linear: the Engineering Team id is `8eaf95ab-56ac-4490-8253-f6a96793dc40`; passing the name `"Engineering"` to `list_issues` returns nothing silently. Page with `limit: 250` and the cursor until exhausted.
-- Intercom: pass an Intercom URL straight to `fetch`. Free-text search is `search` with a DSL query such as `object_type:conversations q:"campaign stopped sending"`; `search_conversations` filters structured fields only. `search` returns prefixed ids (`contact_<uuid>`) and `contact_ids` wants them raw.
 - Inngest: `find_function_runs` with the function id from the code path covers the runs and the newest trace; the connection tools stay for a specific event's runs or an older run's trace.
 - Sentry: `get_issue_details` returns the stacktrace for one issue id; the natural-language search tools can be unavailable while the rest works.
 - Axiom: `queryDataset` takes APL (`Dataset | where ... | summarize ...`); call `listDatasets` and `getDatasetFields` first for real names. Metrics go through `queryMetrics`, not APL.
