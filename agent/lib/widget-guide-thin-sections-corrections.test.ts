@@ -12,7 +12,7 @@ const section = (slug: string, ...lines: string[]) =>
 const PANEL_LINE =
   "- If it can't be reconnected from the app, the panel says to contact support.";
 const missing = (slug: string, ...lines: string[]) =>
-  failedChecks(slug, section(slug, ...lines, PANEL_LINE))
+  failedChecks(slug, section(slug, ...lines))
     .filter((c) => c.kind === "missing")
     .map((c) => String(c.pattern));
 
@@ -37,7 +37,7 @@ test("Email accounts asks for the own-provider fix until a line says it", () => 
     "- An inbox from your own email provider isn't fixed in that provider.",
     ...DENIED_OWN_PROVIDER_FIX,
   ]) {
-    assert.equal(missing(EMAIL_ACCOUNTS, line).length, 1, line);
+    assert.equal(missing(EMAIL_ACCOUNTS, line, PANEL_LINE).length, 1, line);
   }
   for (const lines of [
     [

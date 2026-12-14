@@ -56,10 +56,6 @@ const AGENT_TEMPLATE_FACTS = [
 const OWN_PROVIDER_FIXED =
   /\bown (?:email )?provider\b(?:(?!\b(?:not|never|can['’]?t|cannot|isn['’]?t)\b)[^.;\n])*\bfixed\b|(?<!\b(?:never|not|cannot) |n['’]t )\bfixed in (?:that|your own|your|its) (?:email )?provider\b|(?<!\b(?:never|not|cannot|to) |n['’]t )\bfix it in your own (?:email )?provider\b(?![^.;\n]*\bor\b[^.;\n]*\bsupport\b)/iu;
 
-/**
- * Pausing the inbox itself, which stops its warmup, where the Help Centre says
- * to pause it from campaigns and leave warmup running (ENG-22613).
- */
 /** Job title named as the one personal setting that differs by workspace (ENG-22419). */
 const JOB_TITLE_EXCEPTION =
   /\b(?:except|apart from|other than|but not|besides)\b[^.;\n]*\bjob title\b|\bjob title\b[^.;\n]*\b(?:is the|is an|the only) exception\b/iu;
@@ -68,19 +64,29 @@ const JOB_TITLE_EXCEPTION =
 const PANEL_SAYS_CONTACT_SUPPORT =
   /\b(?:can['’]?t|cannot) be reconnected\b[^.;\n]*\bsupport\b|\bpanel\b[^.;\n]*\b(?:contact|ask) support\b/iu;
 
-/** "Everyone" said to be only for people who see every conversation (ENG-22419). */
-const EVERYONE_SEE_ALL_ONLY =
-  /^(?![^\n]*\ballowed to see\b)(?=[^\n]*(?:"Everyone"|\bEveryone\b))[^\n]*\bonly\b[^\n]*\bsee every conversation\b/mu;
+/** The scope the page gives "Everyone": what you are allowed to see. */
+const EVERYONE_SCOPE = String.raw`\b(?:allowed to see|you (?:can|may) see)\b`;
 
-/** "Everyone" with the scope the page gives it: what you are allowed to see. */
-const EVERYONE_ALLOWED =
-  /Everyone"?[^\n]*\b(?:allowed to see|you (?:can|may) see)\b/u;
+/** "Everyone" said to be only for people who see every conversation (ENG-22419). */
+const EVERYONE_SEE_ALL_ONLY = new RegExp(
+  String.raw`^(?![^\n]*${EVERYONE_SCOPE})(?=[^\n]*\bEveryone\b)[^\n]*\bonly\b[^\n]*\bsee every conversation\b`,
+  "mu"
+);
+
+const EVERYONE_ALLOWED = new RegExp(
+  String.raw`\bEveryone"?[^\n]*${EVERYONE_SCOPE}`,
+  "u"
+);
 
 const UNASSIGNED_NOTE =
   '"Unassigned" shows only to people who can see every conversation: owners, admins and anyone else whose role sees every conversation. Never say it is for admins. "Everyone" is every conversation in the workspace you are allowed to see, for every role that has it: never say "Everyone" is only for people who see every conversation (ENG-22419).';
 const UNASSIGNED_FOR_ADMINS =
   /^(?![^\n]*\b(?:owners?|anyone|everyone)\b)[^\n]*\bUnassigned\b[^.;\n]*\bfor admins\b/imu;
 
+/**
+ * Pausing the inbox itself, which stops its warmup, where the Help Centre says
+ * to pause it from campaigns and leave warmup running (ENG-22613).
+ */
 const PAUSE_INBOX_ITSELF = [
   /(?<!(?:\bnot|\bnever|n[’']t)\s)\bpause (?:the |this |that |those |these |your )?(?:inbox(?:es)?|it|them)\b(?!\s+(?:\w+\s+){0,2}(?:from|in)\s+(?:all\s+|every\s+|its\s+|their\s+|the\s+)?campaigns?\b)/iu,
   /(?<!(?:\bnot|\bnever|n[’']t)\s)\bpause\b(?!\s+(?:\w+\s+){0,3}(?:from|in)\s+(?:all\s+|every\s+|its\s+|their\s+|the\s+)?campaigns?\b|\s+(?:campaigns?|sending|sends)\b)[^.;{\n]*\b(?:keep|leave)\b[^.;{\n]*\bwarm-?up\b/iu,

@@ -10,6 +10,8 @@ import {
 const BILLING = "workspace-settings/billing";
 const BRIEF = "cold-email-agent/campaigns/managing-campaigns/campaign-brief";
 const CALLING = "crm/calling-and-texting";
+// The calling role fact the summary needs since ENG-22419, so only limits go missing.
+const CALLING_WHO = `- Anyone can add a calling list as "Personal"; workspace admins can also choose "Team". {${CALLING}}`;
 const CONTACT_HOURS = "crm/contact-hours-and-calling-settings";
 const LIST = "crm/calling-a-list";
 const SEQUENCES = "crm/sequences";
@@ -195,11 +197,12 @@ test("the Calling and texting summary keeps the do-not-contact, Contact hours, A
     summaryOutcome(
       [
         "## Who can do what",
+        CALLING_WHO,
         "## What Acquisity cannot do",
         ...cannot.map((line) => `${line} {${CALLING}}`),
       ].join("\n"),
       [CALLING]
-    ).missing.filter((m) => m.includes('("cannot")'));
+    ).missing;
   assert.equal(
     summary(
       "- Without A2P registration, texts from your numbers may be blocked."
@@ -263,6 +266,7 @@ test("the Power Dialer summary line must say it calls only inside contact hours"
     summaryOutcome(
       [
         "## Who can do what",
+        CALLING_WHO,
         "## What Acquisity cannot do",
         ...[
           dnc,
@@ -272,7 +276,7 @@ test("the Power Dialer summary line must say it calls only inside contact hours"
         ].map((line) => `${line} {${CALLING}}`),
       ].join("\n"),
       [CALLING]
-    ).missing.filter((m) => m.includes('("cannot")'));
+    ).missing;
   assert.equal(
     lines(
       "- Power Dialer with Contact hours on: a person whose time zone can't be found is held back until a time zone is added."
@@ -291,13 +295,14 @@ test("the Calling and texting summary keeps the A2P and STOP until START limits"
   const { missing } = summaryOutcome(
     [
       "## Who can do what",
+      CALLING_WHO,
       "## What Acquisity cannot do",
       `- Calls and texts are blocked by "Do not contact" or the do-not-contact list. {${CALLING}}`,
       `- When Contact hours is on, the Power Dialer only calls inside them. {${CALLING}}`,
     ].join("\n"),
     [CALLING]
   );
-  assert.equal(missing.filter((m) => m.includes('("cannot")')).length, 2);
+  assert.equal(missing.length, 2);
 });
 
 test("the calling sections keep the can't-call-now skip, every Confirmation setting and the Team picker", () => {

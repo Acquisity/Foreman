@@ -14,10 +14,15 @@ const EMAIL_ACCOUNTS = "cold-email-agent/email-accounts";
 
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
-const checks = (slug: string, ...lines: string[]) =>
-  failedChecks(slug, section(slug, ...lines)).map(
-    (c) => `${c.kind} ${String(c.pattern)}`
-  );
+const failed = (slug: string, ...lines: string[]) =>
+  failedChecks(slug, section(slug, ...lines));
+const claims = (slug: string, ...lines: string[]) =>
+  failed(slug, ...lines).filter((c) => c.kind === "claim");
+/** The checks a section fails without `added` that it passes with it. */
+const cleared = (slug: string, lines: string[], added: string) => {
+  const after = failed(slug, ...lines, added).map((c) => c.pattern);
+  return failed(slug, ...lines).filter((c) => !after.includes(c.pattern));
+};
 const summary = (slug: string, who: string[], cannot: string[] = []) =>
   summaryOutcome(
     [
@@ -33,17 +38,17 @@ const summary = (slug: string, who: string[], cannot: string[] = []) =>
 // same claims reworded. Right lines are written to the Help Centre at
 // Acquisity 49ec73cbab5 (ENG-22419).
 test("Personalization refuses {{name}} and asks whose title signs off", () => {
-  const thin = checks(
+  const thin = failed(
     PERSONALIZATION,
     "- `{{name}}` fills at send; case-sensitive, double braces, no spaces.",
     "- 17 built-in: firstName, lastName, jobTitle, companyName."
   );
-  assert.equal(thin.filter((c) => c.startsWith("claim")).length, 1);
-  assert.equal(thin.filter((c) => c.startsWith("missing")).length, 2);
+  assert.deepEqual(
+    thin.map((c) => c.kind),
+    ["claim", "missing", "missing"]
+  );
   assert.equal(
-    checks(PERSONALIZATION, "- Variables are written as `{{ name }}`.").filter(
-      (c) => c.startsWith("claim")
-    ).length,
+    claims(PERSONALIZATION, "- Variables are written as `{{ name }}`.").length,
     1
   );
   for (const lines of [
@@ -56,13 +61,13 @@ test("Personalization refuses {{name}} and asks whose title signs off", () => {
       "- Sign-off job title: whoever built the campaign; without one, the owner's title.",
     ],
   ]) {
-    assert.deepEqual(checks(PERSONALIZATION, ...lines), [], lines.join("\n"));
+    assert.deepEqual(failed(PERSONALIZATION, ...lines), [], lines.join("\n"));
   }
 });
 
 test("Account settings asks for job title as the exception to settings following you", () => {
   assert.equal(
-    checks(
+    failed(
       ACCOUNT,
       "- Personal settings control your profile and integrations and follow you across all workspaces, whichever workspace you are in.",
       "  - It signs the emails sent for you. Each teammate sets their own, and you can have a different title in each workspace."
@@ -74,97 +79,84 @@ test("Account settings asks for job title as the exception to settings following
     "- Your settings follow you across workspaces, apart from job title: you can have a different one in each workspace.",
     "- Job title is the exception: you can set a different one in each workspace.",
   ]) {
-    assert.deepEqual(checks(ACCOUNT, line), [], line);
+    assert.deepEqual(failed(ACCOUNT, line), [], line);
   }
 });
 
-test("Brain refuses a bare Members-save-changes beside the Your business limit", () => {
+test("Brain refuses Members still saving changes beside the Your business limit, unless it names what they save", () => {
   for (const line of [
     "  - Where turned on, everyone on your team sees these and Owners and Admins change them. This is the only part limited to Owners and Admins. Members still open the Brain and save changes.",
     '- With the Acquisity Agent layout, only Owners and Admins change "Your business"; Members can still save changes.',
+    '- Only Owners and Admins change "Your business"; Members still save changes to "Details".',
   ]) {
-    assert.equal(
-      checks(BRAIN, line).filter((c) => c.startsWith("claim")).length,
-      1,
-      line
-    );
+    assert.equal(claims(BRAIN, line).length, 1, line);
   }
   for (const line of [
     '- It is one record for the whole workspace, so everyone works from the same Brain. Owners, Admins and Members all open it and save changes. Where the Acquisity Agent layout is turned on, only "Your business" is limited to Owners and Admins. Members can still save "Details" and their own "Just you" memories.',
-    '  - Where turned on, only Owners and Admins change these. Members can save "Details" and their own "Just you" memories.',
+    '- Owners, Admins and Members all open it and save changes; with the Acquisity Agent layout only "Your business" is limited to Owners and Admins.',
+    '- Only Owners and Admins change "Your business"; Members can still save changes to "Details" and their own "Just you" memories.',
+    "- Only Owners and Admins can delete the workspace; Members save changes to their own profile.",
     "- Owners, Admins and Members can open Acquisity Brain and save changes; Client users don't see it.",
   ]) {
-    assert.deepEqual(
-      checks(BRAIN, line).filter((c) => c.startsWith("claim")),
-      [],
-      line
-    );
+    assert.deepEqual(claims(BRAIN, line), [], line);
   }
 });
 
 test("Cold Email Agent settings drops a no-pause line without Agent mode and asks for however many", () => {
+  const kept = (line: string) =>
+    summary(SETTINGS, [], [line]).kept.get(SETTINGS)?.cannot.length;
   for (const line of [
     '- The agent doesn\'t pause a campaign by itself: "Pause underperforming campaigns" applies only when the agent also has an enabled replacement-campaign action.',
     "- The agent never pauses a campaign on its own.",
   ]) {
-    assert.equal(
-      summary(SETTINGS, [], [line]).kept.get(SETTINGS)?.cannot.length,
-      0,
-      line
-    );
+    assert.equal(kept(line), 0, line);
   }
-  const right =
-    "- The agent doesn't pause a campaign by itself, except in Agent mode, which pauses one when 8% or more of its new leads bounce.";
-  assert.deepEqual(summary(SETTINGS, [], [right]).kept.get(SETTINGS)?.cannot, [
-    `${right} {${SETTINGS}}`,
-  ]);
-  const show = (line: string) =>
-    checks(SETTINGS, line).filter((c) => c.includes("however"));
   assert.equal(
-    show(
-      '- With "Agent mode": 12 actions in 4 groups. Set a group to Do it, Ask me first or Never, or "Show 7 actions" / "Show all 12 actions" to set each.'
-    ).length,
+    kept(
+      "- The agent doesn't pause a campaign by itself, except in Agent mode: when 8% or more of its new leads bounce it pauses the campaign, or asks first if pausing is set that way; set to Never, it only alerts."
+    ),
     1
   );
-  assert.deepEqual(
-    show(
-      '- With "Agent mode": set a group, or click "Show 7 actions" (or however many a group has) or "Show all 12 actions".'
-    ),
-    []
+  const thin =
+    '- With "Agent mode": 12 actions in 4 groups. Set a group to Do it, Ask me first or Never, or "Show 7 actions" / "Show all 12 actions" to set each.';
+  assert.equal(
+    cleared(
+      SETTINGS,
+      [thin],
+      '- "Show 7 actions" (or however many a group has) sets each action on its own.'
+    ).length,
+    1
   );
 });
 
 test("Knowledge Base asks for Brain offering the new text", () => {
-  const offer = (line: string) =>
-    checks(KB, line).filter((c) => c.includes("accept"));
-  assert.equal(
-    offer(
-      '- Once copied into "Acquisity Brain" and switched over, it\'s read from there. Saves copy within a minute; your Brain edits are kept.'
-    ).length,
-    1
-  );
+  const thin = [
+    '- Once copied into "Acquisity Brain" and switched over, it\'s read from there. Saves copy within a minute; your Brain edits are kept.',
+  ];
   for (const line of [
     '- What you save in "Business notes" still copies into Brain within a minute. If you changed that part in Brain yourself, Brain keeps your version and offers the new text for you to accept.',
-    "- Saves copy within a minute; if you edited it in Brain, your version stays and Brain offers the new text to accept.",
+    "- If you edited it in Brain, your version stays and you can accept the new text.",
   ]) {
-    assert.deepEqual(offer(line), [], line);
+    assert.equal(cleared(KB, thin, line).length, 1, line);
   }
 });
 
-test("Calling summary asks for everyone else adding calling lists as Personal", () => {
-  const lacks = (line: string) =>
-    summary(CALLING, [line]).missing.filter((m) => m.includes('("who")'));
+test("Calling summary asks for Personal lists beside admins' Team lists", () => {
+  const who = (line: string) => summary(CALLING, [line]).missing;
+  const right = who(
+    '- Anyone can add a calling list as "Personal"; workspace admins can also choose "Team".'
+  );
   assert.equal(
-    lacks(
+    who(
       '- Workspace admins can choose "Team" under "Add as" to add a calling list for a whole team.'
     ).length,
-    1
+    right.length + 1
   );
   assert.deepEqual(
-    lacks(
+    who(
       '- Workspace admins can add a calling list as "Team" for a whole team; everyone else adds lists as "Personal".'
     ),
-    []
+    right
   );
 });
 
@@ -173,22 +165,28 @@ test("Conversations drops Everyone as see-all only and asks for its scope", () =
     '- "Everyone" and "Unassigned" in Conversations are only for people who see every conversation: owners, admins and others whose role does.';
   for (const slug of [CONVERSATIONS, CONVERSATIONS_MINE]) {
     assert.equal(summary(slug, [wrong]).kept.get(slug)?.who.length, 0, slug);
-    const right = `- "Everyone" shows every conversation you are allowed to see; "Unassigned" is only for people who see every conversation.`;
-    assert.equal(summary(slug, [right]).kept.get(slug)?.who.length, 1, slug);
+    for (const scope of [
+      "you are allowed to see",
+      "you can see",
+      "you may see",
+    ]) {
+      const right = `- "Everyone" shows every conversation ${scope}; "Unassigned" is only for people who see every conversation.`;
+      assert.equal(summary(slug, [right]).kept.get(slug)?.who.length, 1, right);
+    }
   }
   const thin =
     '- Switch: "Mine", "Also involved", "Everyone", "Unassigned" (only people who see every conversation: owners, admins, others whose role does).';
-  assert.equal(checks(CONVERSATIONS, thin).length, 2);
-  assert.equal(checks(CONVERSATIONS_MINE, thin).length, 1);
+  assert.equal(failed(CONVERSATIONS, thin).length, 2);
+  assert.equal(failed(CONVERSATIONS_MINE, thin).length, 1);
   assert.deepEqual(
-    checks(
+    failed(
       CONVERSATIONS,
       '- Switch: "Mine", "Also involved", "Everyone" (every conversation in the workspace you are allowed to see), "Unassigned" (shown in some workspaces, only to people who see every conversation).'
     ),
     []
   );
   assert.deepEqual(
-    checks(
+    failed(
       CONVERSATIONS_MINE,
       '- "Everyone": every conversation in the workspace you are allowed to see.'
     ),
@@ -199,11 +197,11 @@ test("Conversations drops Everyone as see-all only and asks for its scope", () =
 test("Email accounts asks for the panel's contact-support note", () => {
   const kept =
     '- "Reconnect" appears only for a platform-managed inbox in "Error". Without it, ask for a person in the support chat ("Feedback" in the account menu). A "Your own" inbox is fixed in its email provider.';
-  assert.equal(checks(EMAIL_ACCOUNTS, kept).length, 1);
+  assert.equal(failed(EMAIL_ACCOUNTS, kept).length, 1);
   for (const line of [
     'A platform-managed inbox in "Error" shows "Reconnect" in its panel, unless it can\'t be reconnected from the app, in which case the panel says to contact support.',
     "If it can't be reconnected from the app, the panel says to contact support.",
   ]) {
-    assert.deepEqual(checks(EMAIL_ACCOUNTS, kept, `- ${line}`), [], line);
+    assert.deepEqual(failed(EMAIL_ACCOUNTS, kept, `- ${line}`), [], line);
   }
 });
