@@ -340,18 +340,29 @@ test("ENG-24404 who lines must say whose each agent setting is and who switches 
   const clients = '- Client users don\'t see "Agent permissions".';
   const cold =
     '- The "Cold Email Agent" setting is one setting shared with your team; only Owners and Admins see its tab and change it.';
-  for (const own of [
+  const own = "- The Acquisity Agent's setting is yours alone.";
+  for (const preset of [
     "- The Acquisity Agent's setting is yours alone.",
     "- The Acquisity Agent setting is personal to you.",
     "- Each person sets their own Acquisity Agent preset.",
   ]) {
-    assert.deepEqual(short(PERMISSIONS, [cold, own, clients]), [], own);
+    assert.deepEqual(short(PERMISSIONS, [cold, preset, clients]), [], preset);
   }
-  const own = "- The Acquisity Agent's setting is yours alone.";
+  assert.deepEqual(
+    short(PERMISSIONS, [
+      '- The "Cold Email Agent" tab on "Agent permissions" is seen and changed by Owners and Admins only.',
+      "- The Cold Email Agent setting is shared with your team.",
+      own,
+      clients,
+    ]),
+    []
+  );
   assert.equal(short(PERMISSIONS, [cold, clients]).length, 1);
   for (const partial of [
     '- The "Cold Email Agent" tab on "Agent permissions" is seen and changed by Owners and Admins only.',
     '- The "Cold Email Agent" setting is shared with your team; only Owners and Admins see its tab.',
+    '- The "Cold Email Agent" setting is shared with your team; Owners and Admins see its tab and change it.',
+    '- The "Cold Email Agent" setting is shared with your team. Only Owners and Admins see its tab and Members change it.',
   ]) {
     assert.equal(
       short(PERMISSIONS, [partial, own, clients]).length,

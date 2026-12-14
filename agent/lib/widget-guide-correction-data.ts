@@ -199,9 +199,12 @@ const OWNERS_AND_ADMINS = String.raw`\b(?:Owners?(?:,| and| or| &|\/)\s*Admins?|
 /** The Cold Email Agent's setting said to be shared with your team (ENG-24404). */
 const COLD_EMAIL_AGENT_SHARED =
   /\bCold Email Agent\b[^.;\n]*\bshared\b|\bshared\b[^.;\n]*\bCold Email Agent\b/iu;
-/** Owners and Admins said to change the Cold Email Agent's setting (ENG-24404). */
+const ONLY_OWNERS_AND_ADMINS = String.raw`(?:\bonly\s+(?:by\s+)?${OWNERS_AND_ADMINS}|${OWNERS_AND_ADMINS}\s+only\b)`;
+const NO_OTHER_ROLE = String.raw`(?:(?!\b(?:Members?|Clients?|everyone|anyone)\b)[^.;\n])*`;
+const CHANGES = String.raw`\b(?:chang|edit)\w*`;
+/** Only Owners and Admins said to change the Cold Email Agent's setting, in one clause (ENG-24404). */
 const COLD_EMAIL_AGENT_CHANGED_BY_OWNERS = new RegExp(
-  String.raw`^(?=[^\n]*\bCold Email Agent\b)(?=[^\n]*${OWNERS_AND_ADMINS})(?=[^\n]*\b(?:chang|edit)\w*)`,
+  String.raw`^(?=[^\n]*\bCold Email Agent\b)[^\n]*(?:${ONLY_OWNERS_AND_ADMINS}${NO_OTHER_ROLE}${CHANGES}|${CHANGES}${NO_OTHER_ROLE}${ONLY_OWNERS_AND_ADMINS})`,
   "imu"
 );
 /** The "Acquisity Agent" tab said to be seen by you alone: its setting is (ENG-22702). */
