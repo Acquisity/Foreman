@@ -418,16 +418,17 @@ const CHATS_NOT_SHARED = new RegExp(
 
 /**
  * The "Chat sharing" setting, or chats shared with the team, which shows only
- * on workspaces with the Acquisity Agent (ENG-24525). A clause about support
- * is the callout's own fact; "no chat sharing" is CHATS_NOT_SHARED's.
+ * on workspaces with the Acquisity Agent (ENG-24525). The support team is the
+ * callout's own fact, so it isn't a team here.
  */
 const CHAT_SHARING_SETTING = new RegExp(
-  String.raw`(?<!\bno )\bchat sharing\b|\bshared with your team\b|` +
+  String.raw`\bchat sharing\b|\bshared with your team\b|` +
     CLAUSE +
-    String.raw`(?![^.;\n]*\bsupport\b)` +
     IN_CLAUSE(String.raw`\bshar\w*`) +
     IN_CLAUSE(String.raw`\bchats?\b`) +
-    IN_CLAUSE(String.raw`\b(?:team\w*|workspace|everyone|colleagues)\b`),
+    IN_CLAUSE(
+      String.raw`(?<!\bsupport )\b(?:team\w*|workspace|everyone|colleagues)\b`
+    ),
   "imu"
 );
 
