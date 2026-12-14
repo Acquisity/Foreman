@@ -938,7 +938,12 @@ test("ENG-19547: the gate gives a Slack reply on a ticket Fixy owns to Fixy, wit
 
 test("ENG-24459: posts nothing to the requester while Fixy works the ticket, and answers once Fixy's part is over", async (t) => {
   const posted: string[] = [];
-  let state = { name: "Todo", type: "unstarted" };
+  const states: Record<string, { name: string; type: string }> = {
+    "ENG-1": { name: "Todo", type: "unstarted" },
+    "ENG-2": { name: "In Progress", type: "started" },
+    "ENG-3": { name: "Duplicate", type: "canceled" },
+    "ENG-4": { name: "Done", type: "completed" },
+  };
   t.mock.method(globalThis, "fetch", (_url: unknown, init?: RequestInit) => {
     const request = JSON.parse(String(init?.body));
     if (request.query.includes("IssueComments")) {
@@ -947,7 +952,13 @@ test("ENG-24459: posts nothing to the requester while Fixy works the ticket, and
           data: {
             issue: {
               comments: {
-                nodes: [{ ...anchor, parent: null, user: { id: "aaron", name: "Aaron" } }],
+                nodes: [
+                  {
+                    ...anchor,
+                    parent: null,
+                    user: { id: "aaron", name: "Aaron" },
+                  },
+                ],
                 pageInfo: { endCursor: null, hasNextPage: false },
               },
             },
@@ -973,10 +984,10 @@ test("ENG-24459: posts nothing to the requester while Fixy works the ticket, and
         data: {
           issue: {
             id: "issue",
-            identifier: "ENG-1",
+            identifier: request.variables.id,
             labels: { nodes: [{ name: "fixy" }] },
             project: null,
-            state,
+            state: states[request.variables.id],
           },
           viewer: { displayName: "foreman", id: FOREMAN, url: "u" },
         },
@@ -984,23 +995,25 @@ test("ENG-24459: posts nothing to the requester while Fixy works the ticket, and
     );
   });
   const message = "A person needs to make this decision.";
-  for (const open of [
-    { name: "Todo", type: "unstarted" },
-    { name: "In Progress", type: "started" },
-    { name: "Duplicate", type: "canceled" },
-  ]) {
-    state = open;
-    await assert.rejects(
-      replyToRequester("ENG-1", message, "test-token"),
-      /Fixy is working this ticket/u,
-      `${open.name}: Fixy answers the requester`
-    );
-  }
+  const open = ["ENG-1", "ENG-2", "ENG-3"];
+  const refused = await Promise.all(
+    open.map((issue) => replyToRequester(issue, message, "test-token"))
+  );
+  assert.deepEqual(
+    refused,
+    open.map(() => ({
+      outcome: "fixy",
+      posted: false,
+      reason:
+        "Fixy is working this ticket and answers the requester itself. Post nothing to the requester: no Slack reply, no ticket comment. End the session with one short line.",
+    })),
+    "Fixy answers the requester while its ticket is open"
+  );
   assert.deepEqual(posted, []);
-  state = { name: "Done", type: "completed" };
   assert.equal(
-    (await replyToRequester("ENG-1", message, "test-token")).posted,
-    true
+    (await replyToRequester("ENG-4", message, "test-token")).posted,
+    true,
+    "once Fixy's part is over, Foreman answers"
   );
   assert.deepEqual(posted, [message]);
 });

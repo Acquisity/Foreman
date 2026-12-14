@@ -134,6 +134,9 @@ export function planReply(
   return { anchorId: anchor.id, followUp, ok: true };
 }
 
+const FIXY_ANSWERS =
+  "Fixy is working this ticket and answers the requester itself. Post nothing to the requester: no Slack reply, no ticket comment. End the session with one short line.";
+
 /** What the tool tells Foreman when Jev says a follow-up needs no message. */
 const SKIP_REASON =
   "Their reply needs nothing from Foreman. Post nothing: no Slack reply, no ticket comment, no document change. End the session with one short line.";
@@ -386,7 +389,7 @@ interface ReplyResponse {
 export type ReplyResult =
   | { commentId: string; posted: true; url: string }
   | {
-      outcome: "skip";
+      outcome: "fixy" | "skip";
       posted: false;
       reason: string;
     };
@@ -735,7 +738,13 @@ export async function replyToRequester(
   restateFollowUp = false
 ): Promise<ReplyResult> {
   const credentials = { accessToken };
-  const { issueId, plan } = await readThread(issue, credentials);
+  const { fixyOwned, issueId, plan } = await readThread(issue, credentials);
+  // Fixy checks the account and answers in the same thread within minutes, so
+  // a triage note from Foreman ("a person must decide") only contradicts it
+  // (ENG-24459). Once Fixy's part is over, Foreman answers follow-ups again.
+  if (fixyOwned) {
+    return { outcome: "fixy", posted: false, reason: FIXY_ANSWERS };
+  }
   if (!plan.ok) {
     throw new Error(plan.error);
   }
