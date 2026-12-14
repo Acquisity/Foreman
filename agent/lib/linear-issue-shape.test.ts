@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import {
+  TICKET_TITLE as EXECUTOR_TOOL_CHECK_TITLE,
+  ticketDescription as executorToolCheckDescription,
+} from "./executor-tool-check.js";
 import { ticketDescription, ticketTitle } from "./generated-pr-ticket.js";
 import {
   type MigrationTicketInput,
@@ -275,6 +279,27 @@ test("a gap's title is plain and fixed by its key, so the open ticket is found a
       kind: "tool",
     }),
     "The support chat tells customers it can't check their email accounts"
+  );
+});
+
+test("the daily Executor tool check files a Bug in the guide's shape", () => {
+  assertShape(
+    "executor tool check",
+    EXECUTOR_TOOL_CHECK_TITLE,
+    executorToolCheckDescription(
+      [
+        { code: "lane_unreadable", kind: "lane", lane: "foreman-support" },
+        {
+          app: "sentry-foreman",
+          code: "OAuthReconnectRequired",
+          kind: "app",
+          lane: "foreman",
+          paths: [],
+        },
+      ],
+      at
+    ),
+    BUG_SECTIONS
   );
 });
 

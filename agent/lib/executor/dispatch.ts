@@ -30,7 +30,7 @@ import {
 } from "../widget-support-report.js";
 
 import { executorAuth } from "./auth.js";
-import { type ExecutorToolkit, FOREMAN_TOOLKIT_SLUG } from "./endpoint.js";
+import { FOREMAN_TOOLKIT_SLUG } from "./endpoint.js";
 import { ExecutorError, executorTransport } from "./transport.js";
 
 export type ProviderContext = Pick<ToolContext, "abortSignal" | "getToken"> &
@@ -316,19 +316,6 @@ export async function invokeProvider(
     await policy.complete(key, result, "failed");
   }
   return result;
-}
-
-/** Each app's installed tools as this lane's own bot sees them (ENG-24466). Metadata only, no session. */
-export async function readLaneTools(
-  ctx: Pick<ProviderContext, "abortSignal" | "getToken">,
-  lane: ExecutorToolkit,
-  slugs: string[]
-) {
-  const { token } = await ctx.getToken(executorAuth(lane));
-  return executorTransport.appTools(
-    { signal: ctx.abortSignal, token, toolkit: lane },
-    slugs
-  );
 }
 
 export async function describeProvider(ctx: ProviderContext, path: string) {

@@ -1,36 +1,47 @@
 import { defineSchedule } from "eve/schedules";
 import { appProviderContext } from "../lib/executor/app-context.js";
-import { executorClient } from "../lib/executor/client.js";
+import { executorAuth } from "../lib/executor/auth.js";
+import { inventoryTools } from "../lib/executor/metadata.js";
+import { ExecutorError } from "../lib/executor/transport.js";
 import { checkLanes, reportFindings } from "../lib/executor-tool-check.js";
 import { scheduleDisabled } from "../lib/schedule-switch.js";
 
-/** Both lanes' reads and the ticket write; each lane's read takes up to 2 minutes. */
+/** Both lanes' reads and the ticket write. */
 const CHECK_TIMEOUT_MS = 240_000;
 
-/** Reads both lanes as their own bots and files or updates the ticket, with no model turn. */
+/**
+ * Reads both lanes as their own bots, with no model turn. Only Production
+ * files or updates the ticket; a Preview run logs what it found, so a Preview
+ * can never touch the real ticket or start Fixy's run.
+ */
 const runCheck = async (): Promise<void> => {
-  const ctx = appProviderContext(AbortSignal.timeout(CHECK_TIMEOUT_MS));
-  const findings = await checkLanes(ctx);
+  const signal = AbortSignal.timeout(CHECK_TIMEOUT_MS);
+  const ctx = appProviderContext(signal);
+  const findings = await checkLanes(async (lane) =>
+    inventoryTools((await ctx.getToken(executorAuth(lane))).token, signal)
+  );
   if (!findings.length) {
-    console.info("Executor tool check: every fixed tool is installed.");
+    console.info(
+      "Executor tool check: every app lists its tools and every fixed tool is installed."
+    );
     return;
   }
-  // The override exists only so the Preview bot can file its UAT ticket in the sandbox team.
-  const { filed, identifier } = await reportFindings(
-    ctx,
-    executorClient(ctx),
-    findings,
-    { team: process.env.EXECUTOR_TOOL_CHECK_TEAM || undefined }
-  );
+  if (process.env.VERCEL_ENV !== "production") {
+    console.info(
+      `Executor tool check: ${findings.length} findings, not filed outside Production: ${JSON.stringify(findings)}`
+    );
+    return;
+  }
+  const { filed, identifier } = await reportFindings(findings, signal);
   console.info(
-    `Executor tool check: ${findings.length} findings; ${filed ? "filed a ticket" : `updated ${identifier}`}.`
+    `Executor tool check: ${findings.length} findings; ${filed ? "filed" : "updated"} ${identifier}.`
   );
 };
 
 /**
- * 06:20 UTC every day (ENG-24466), before the US and European working day, on
- * a minute no other schedule uses: Vercel fires every task sharing a cron
- * string together.
+ * 06:20 UTC every day (ENG-24466), before the US and European working day.
+ * Vercel fires every task sharing a cron string together, and no other
+ * schedule uses this one.
  */
 export default defineSchedule({
   cron: "20 6 * * *",
@@ -40,9 +51,10 @@ export default defineSchedule({
     }
     waitUntil(
       runCheck().catch((error: unknown) => {
-        // The code only: never a provider message, which can echo deployment values.
+        // An Executor failure logs its code only, never a provider message,
+        // which can echo deployment values; Linear's own messages don't.
         console.error(
-          `Executor tool check failed (${error instanceof Error && "code" in error ? String(error.code) : "unknown"}).`
+          `Executor tool check failed (${error instanceof ExecutorError ? error.code : String(error).slice(0, 300)}).`
         );
       })
     );

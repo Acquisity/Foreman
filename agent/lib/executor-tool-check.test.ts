@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 import type { ExecutorToolkit } from "./executor/endpoint.js";
-import type { ProviderClient } from "./executor/operations.js";
+import { REQUIRED_HELPER_OPERATIONS } from "./executor/operations.js";
+import { ExecutorError } from "./executor/transport.js";
 import {
   checkLanes,
   expectedPaths,
@@ -12,6 +13,7 @@ import {
   TICKET_TITLE,
   ticketDescription,
 } from "./executor-tool-check.js";
+import type { linearAppRequest } from "./widget-ticket-followup.js";
 
 // planetscale-org's tools as Executor listed them on 14 Dec 2026, after
 // PlanetScale renamed `planetscale_execute_read_query` (ENG-24457).
@@ -39,83 +41,106 @@ const ROOT = "foreman" satisfies ExecutorToolkit;
 const SUPPORT = "foreman-support" satisfies ExecutorToolkit;
 const NOW = new Date("2026-12-14T06:20:00Z");
 const RECONNECT_LINE =
-  /`sentry-foreman`: its account's sign-in has lapsed and needs reconnecting in Executor/u;
-const WRITE_REFUSED = /ticket_write_refused/u;
-const ctx = {
-  abortSignal: new AbortController().signal,
-  getToken: () => Promise.reject(new Error("no token in this test")),
+  /`foreman` lane, `sentry-foreman`: its account's sign-in has lapsed and needs reconnecting in Executor \(same account, same method\)\. Foreman calls `sentry-foreman\.get_issue_details` \(binding `sentry\.issueDetails`\)\./u;
+const NOT_CONFIRMED = /did not confirm the ticket's creation/u;
+const LABEL_UNSAVED = /ENG-1 was saved without its label\./u;
+const HEALTHY_ROOT = {
+  "foreman-stripe-api": { tools: ["customers.readCustomer"] },
+  "linear-foreman": { tools: ["save_issue"] },
+  "planetscale-org": { tools: ["planetscale_execute_read_query"] },
+  "sentry-foreman": { tools: ["get_issue_details"] },
 };
+const incomingBindings = process.env.EXECUTOR_OPERATION_BINDINGS;
+after(() => {
+  if (incomingBindings === undefined) {
+    delete process.env.EXECUTOR_OPERATION_BINDINGS;
+  } else {
+    process.env.EXECUTOR_OPERATION_BINDINGS = incomingBindings;
+  }
+});
+const deploy = (bindings: Record<string, string>) => {
+  process.env.EXECUTOR_OPERATION_BINDINGS = JSON.stringify(
+    Object.fromEntries(
+      Object.entries(bindings).map(([operation, path]) => [operation, { path }])
+    )
+  );
+};
+const lines = (findings: Finding[]) =>
+  ticketDescription(findings, NOW)
+    .split("\n")
+    .filter((line) => line.startsWith("- "));
 
 describe("laneFindings", () => {
   const root = expectedPaths(BINDINGS)[ROOT];
 
   it("names the binding, the old tool and PlanetScale's new name after its rename", () => {
     const findings = laneFindings(ROOT, root, {
-      "foreman-stripe-api": { tools: ["customers.readCustomer"] },
-      "linear-foreman": { tools: ["save_issue"] },
+      ...HEALTHY_ROOT,
       "planetscale-org": { tools: PLANETSCALE_TOOLS },
-      "sentry-foreman": { tools: ["get_issue_details"] },
     });
-    assert.equal(findings.length, 1);
-    const [finding] = findings;
-    assert.equal(finding?.kind, "tool");
-    assert.equal(
-      finding?.kind === "tool" && finding.similar[0],
-      "execute_read_query"
-    );
-    assert.equal(
-      ticketDescription(findings, NOW)
-        .split("\n")
-        .find((line) => line.startsWith("- ")),
-      "- `foreman` lane, binding `planetscale.readQuery`: calls `planetscale-org.planetscale_execute_read_query`, which `planetscale-org` no longer has. Closest names it offers now: `execute_read_query`, `execute_write_query`, `get_dedicated_read_replica` (of 13 tools)."
-    );
+    assert.deepEqual(lines(findings), [
+      "- `foreman` lane, binding `planetscale.readQuery`: calls `planetscale-org.planetscale_execute_read_query`, which `planetscale-org` no longer has. Closest names it offers now: `execute_read_query`, `execute_write_query`, `get_dedicated_read_replica` (of 13 tools).",
+    ]);
   });
 
-  it("asks for a reconnect when an app's sign-in has lapsed, as sentry-foreman's had", () => {
+  it("asks for a reconnect naming the tools Foreman calls there, as sentry-foreman needed", () => {
     const findings = laneFindings(ROOT, root, {
-      "foreman-stripe-api": { tools: ["customers.readCustomer"] },
-      "linear-foreman": { tools: ["save_issue"] },
-      "planetscale-org": { tools: ["planetscale_execute_read_query"] },
+      ...HEALTHY_ROOT,
       "sentry-foreman": { error: "OAuthReconnectRequired" },
     });
-    assert.deepEqual(findings, [
-      {
-        app: "sentry-foreman",
-        code: "OAuthReconnectRequired",
-        kind: "app",
-        lane: ROOT,
-        sources: ["binding `sentry.issueDetails`"],
-      },
-    ]);
-    assert.match(ticketDescription(findings, NOW), RECONNECT_LINE);
+    assert.equal(findings.length, 1);
+    assert.match(lines(findings)[0] ?? "", RECONNECT_LINE);
   });
 
-  it("finds nothing when every fixed tool is installed", () => {
+  it("reports a lapsed sign-in on an app Foreman calls only by search", () => {
+    const findings = laneFindings(ROOT, root, {
+      ...HEALTHY_ROOT,
+      "posthog-foreman": { error: "OAuthReconnectRequired" },
+    });
+    assert.deepEqual(lines(findings), [
+      "- `foreman` lane, `posthog-foreman`: its account's sign-in has lapsed and needs reconnecting in Executor (same account, same method). Foreman calls none of its tools by fixed name; its model finds them by search.",
+    ]);
+  });
+
+  it("finds nothing when every app lists and every fixed tool is installed", () => {
     assert.deepEqual(
-      laneFindings(ROOT, root, {
-        "foreman-stripe-api": { tools: ["customers.readCustomer", "x"] },
-        "linear-foreman": { tools: ["save_issue"] },
-        "planetscale-org": { tools: ["planetscale_execute_read_query"] },
-        "sentry-foreman": { tools: ["get_issue_details"] },
-      }),
+      laneFindings(ROOT, root, { ...HEALTHY_ROOT, extra: { tools: [] } }),
       []
     );
   });
 
-  it("reports an app the lane's bot no longer reaches, or that wasn't read", () => {
-    const findings = laneFindings(ROOT, root, {
-      "linear-foreman": { tools: ["save_issue"] },
-      "planetscale-org": { tools: ["planetscale_execute_read_query"] },
-      "sentry-foreman": { error: "app_missing" },
+  it("reports a fixed app the lane's bot no longer reaches", () => {
+    const { "foreman-stripe-api": _gone, ...rest } = HEALTHY_ROOT;
+    assert.deepEqual(
+      laneFindings(ROOT, root, rest).map(
+        (finding) => finding.kind === "app" && [finding.app, finding.code]
+      ),
+      [["foreman-stripe-api", "app_missing"]]
+    );
+  });
+
+  it("checks the widget's PostHog read, which stays off the support catalog", () => {
+    const support = expectedPaths({})[SUPPORT];
+    const findings = laneFindings(SUPPORT, support, {
+      ...Object.fromEntries(
+        [...new Set(support.map(({ path }) => path.split(".")[0] ?? ""))].map(
+          (app) => [
+            app,
+            {
+              tools: support
+                .filter(({ path }) => path.startsWith(`${app}.`))
+                .map(({ path }) => path.slice(app.length + 1)),
+            },
+          ]
+        )
+      ),
+      "posthog-widget": { tools: ["execute_sql"] },
     });
     assert.deepEqual(
       findings.map(
-        (finding) => finding.kind === "app" && [finding.app, finding.code]
+        (finding) => finding.kind === "tool" && [finding.tool, finding.source]
       ),
-      [
-        ["sentry-foreman", "app_missing"],
-        ["foreman-stripe-api", "not_read"],
-      ]
+      [["execute-sql", "the widget's bug report"]]
     );
   });
 });
@@ -138,50 +163,40 @@ describe("similarNames", () => {
 });
 
 describe("checkLanes", () => {
-  it("reads each lane's own apps under that lane, and a lane that can't be read is a finding", async () => {
-    process.env.EXECUTOR_OPERATION_BINDINGS = JSON.stringify(
+  it("reports a helper operation with no deployed binding though every app lists", async () => {
+    const { "planetscale.readQuery": _dropped, ...rest } = BINDINGS;
+    deploy(
       Object.fromEntries(
-        Object.entries(BINDINGS).map(([k, path]) => [k, { path }])
+        REQUIRED_HELPER_OPERATIONS.filter(
+          (operation) => operation !== "planetscale.readQuery"
+        ).map((operation) => [operation, rest["sentry.issueDetails"]])
       )
     );
-    const asked: [ExecutorToolkit, string[]][] = [];
-    const findings = await checkLanes(ctx, (_ctx, lane, slugs) => {
-      asked.push([lane, slugs]);
-      if (lane === SUPPORT) {
-        return Promise.reject(new Error("no"));
-      }
-      return Promise.resolve(
-        Object.fromEntries(
-          slugs.map((slug) => [slug, { error: "OAuthReconnectRequired" }])
-        )
-      );
-    });
-    assert.deepEqual(asked[0], [
-      ROOT,
-      [
-        "planetscale-org",
-        "sentry-foreman",
-        "foreman-stripe-api",
-        "linear-foreman",
-      ],
-    ]);
-    assert.equal(asked[1]?.[0], SUPPORT);
-    assert.ok(asked[1]?.[1].includes("autumn-foreman"));
-    assert.deepEqual(findings.at(-1), {
-      code: "lane_unreadable",
-      kind: "lane",
-      lane: SUPPORT,
-    });
-    assert.equal(findings.filter((finding) => finding.lane === ROOT).length, 4);
+    const findings = await checkLanes(() =>
+      Promise.resolve({
+        "linear-foreman": { tools: ["save_issue"] },
+        "sentry-foreman": { tools: ["get_issue_details"] },
+      })
+    );
+    assert.deepEqual(
+      findings.filter(({ kind }) => kind === "unbound"),
+      [{ kind: "unbound", operation: "planetscale.readQuery" }]
+    );
   });
 
-  it("reports missing deployed bindings without reading any lane", async () => {
+  it("still checks the support lane when root's bindings are missing", async () => {
     delete process.env.EXECUTOR_OPERATION_BINDINGS;
-    const findings = await checkLanes(ctx, () => {
-      throw new Error("must not read");
+    const read: ExecutorToolkit[] = [];
+    const findings = await checkLanes((lane) => {
+      read.push(lane);
+      return lane === SUPPORT
+        ? Promise.reject(new ExecutorError("OAuthReconnectRequired", 409))
+        : Promise.resolve({ "linear-foreman": { tools: ["save_issue"] } });
     });
+    assert.deepEqual(new Set(read), new Set([ROOT, SUPPORT]));
     assert.deepEqual(findings, [
       { code: "operation_bindings_missing", kind: "lane", lane: ROOT },
+      { code: "OAuthReconnectRequired", kind: "lane", lane: SUPPORT },
     ]);
   });
 });
@@ -192,104 +207,192 @@ describe("reportFindings", () => {
     code: "OAuthReconnectRequired",
     kind: "app",
     lane: ROOT,
-    sources: ["binding `sentry.issueDetails`"],
+    paths: [{ path: "sentry-foreman.get_issue_details", source: "binding" }],
   };
-  const linear =
-    (identifiers: string[], filters: unknown[]): ProviderClient =>
-    (request) => {
-      filters.push(
-        "input" in request &&
-          (request.input as { variables: { filter: unknown } }).variables.filter
-      );
-      return Promise.resolve({
-        data: {
-          data: {
-            issues: {
-              nodes: identifiers.map((identifier) => ({
-                assignee: null,
-                createdAt: "2026-12-14T00:00:00Z",
-                id: "1",
-                identifier,
-                labels: { nodes: [] },
-                parent: null,
-                state: { name: "Todo", type: "unstarted" },
-                title: TICKET_TITLE,
-                url: "https://linear.app/x",
-              })),
-              pageInfo: { endCursor: null, hasNextPage: false },
+  const LABELS = [
+    { id: "label-bug", name: "Bug" },
+    { id: "label-fixy", name: "fixy" },
+  ];
+
+  /** A Linear that keeps the issues it creates and answers the lookup against them. */
+  const fakeLinear = (
+    options: { dropLabel?: string; refuse?: boolean } = {}
+  ) => {
+    const issues: {
+      id: string;
+      identifier: string;
+      description: string;
+      team: string;
+      title: string;
+      type: string;
+    }[] = [];
+    const calls: { name: string; variables: Record<string, unknown> }[] = [];
+    const request = (<T>(
+      name: string,
+      query: string,
+      variables: Record<string, unknown>
+    ): Promise<T> => {
+      calls.push({ name, variables });
+      if (name === "ExecutorToolCheckFind") {
+        assert.ok(
+          query.includes('nin: ["completed", "canceled", "duplicate"]')
+        );
+        const open = issues.filter(
+          (issue) =>
+            issue.team === variables.team &&
+            issue.title.toLowerCase() ===
+              String(variables.title).toLowerCase() &&
+            !["completed", "canceled", "duplicate"].includes(issue.type)
+        );
+        return Promise.resolve({
+          issueLabels: { nodes: LABELS },
+          issues: {
+            nodes: open.map(({ id, identifier }) => ({ id, identifier })),
+          },
+          teams: { nodes: [{ id: `team-${variables.team}` }] },
+          users: { nodes: [{ id: "aaron" }] },
+          workflowStates: { nodes: [{ id: "todo" }] },
+        } as T);
+      }
+      if (name === "ExecutorToolCheckCreate") {
+        if (options.refuse) {
+          return Promise.resolve({ issueCreate: { issue: null } } as T);
+        }
+        const input = variables.input as Record<string, unknown> & {
+          labelIds: string[];
+        };
+        const issue = {
+          description: String(input.description),
+          id: `id-${issues.length + 1}`,
+          identifier: `ENG-${issues.length + 1}`,
+          team: String(input.teamId).replace("team-", ""),
+          title: String(input.title),
+          type: "unstarted",
+        };
+        issues.push(issue);
+        return Promise.resolve({
+          issueCreate: {
+            issue: {
+              ...issue,
+              assignee: { id: input.assigneeId },
+              labels: {
+                nodes: input.labelIds
+                  .filter((id) => id !== options.dropLabel)
+                  .map((id) => ({ id })),
+              },
+              priority: input.priority,
+              project: input.projectId ? { id: input.projectId } : null,
+              state: { id: input.stateId },
             },
           },
-        },
-        status: 200,
-      });
-    };
+        } as T);
+      }
+      if (name === "ExecutorToolCheckUpdate") {
+        const issue = issues.find(({ id }) => id === variables.id);
+        if (issue) {
+          issue.description = String(variables.description);
+        }
+        return Promise.resolve({
+          issueUpdate: { success: Boolean(issue) },
+        } as T);
+      }
+      return Promise.resolve({
+        issueUpdate: { issue: null, success: false },
+      } as T);
+    }) as typeof linearAppRequest;
+    return { calls, issues, request };
+  };
+  const { signal } = new AbortController();
 
-  it("files a fixy Bug in the Foreman project when no ticket is open", async () => {
-    const saved: Record<string, unknown>[] = [];
-    const filters: unknown[] = [];
-    const result = await reportFindings(ctx, linear([], filters), [finding], {
-      now: NOW,
-      save: (input) => {
-        saved.push(input);
-        return Promise.resolve({ data: {}, ok: true });
-      },
-    });
-    assert.deepEqual(result, { filed: true, identifier: undefined });
-    assert.deepEqual(filters, [
-      {
-        state: { type: { nin: ["completed", "canceled"] } },
-        team: { name: { eq: "Engineering Team" } },
-        title: { eq: TICKET_TITLE },
-      },
-    ]);
+  it("files a fixy Bug in the Foreman project, then updates that same ticket the next day", async () => {
+    const linear = fakeLinear();
     assert.deepEqual(
-      { ...saved[0], description: undefined },
+      await reportFindings([finding], signal, {
+        now: NOW,
+        request: linear.request,
+      }),
+      { filed: true, identifier: "ENG-1" }
+    );
+    const created = linear.calls.find(
+      ({ name }) => name === "ExecutorToolCheckCreate"
+    );
+    assert.deepEqual(
+      { ...(created?.variables.input as object), description: undefined },
       {
-        assignee: "Aaron Fraga",
+        assigneeId: "aaron",
         description: undefined,
-        labels: ["Bug", "fixy"],
+        labelIds: ["label-bug", "label-fixy"],
         priority: 2,
-        project: "81ad1d9c-7568-4479-9f9f-ee5fba106efc",
-        state: "Todo",
-        team: "Engineering Team",
+        projectId: "81ad1d9c-7568-4479-9f9f-ee5fba106efc",
+        stateId: "todo",
+        teamId: "team-ENG",
         title: TICKET_TITLE,
       }
     );
-  });
-
-  it("updates the open ticket's description instead of filing another", async () => {
-    const saved: Record<string, unknown>[] = [];
-    const result = await reportFindings(ctx, linear(["ENG-1"], []), [finding], {
-      now: NOW,
-      save: (input) => {
-        saved.push(input);
-        return Promise.resolve({ data: {}, ok: true });
-      },
-    });
-    assert.deepEqual(result, { filed: false, identifier: "ENG-1" });
-    assert.deepEqual(Object.keys(saved[0] ?? {}).sort(), ["description", "id"]);
-    assert.equal(saved[0]?.id, "ENG-1");
-  });
-
-  it("files a Preview ticket in another team without fixy or the ENG project", async () => {
-    const saved: Record<string, unknown>[] = [];
-    await reportFindings(ctx, linear([], []), [finding], {
-      save: (input) => {
-        saved.push(input);
-        return Promise.resolve({ data: {}, ok: true });
-      },
-      team: "sandbox",
-    });
-    assert.deepEqual(saved[0]?.labels, ["Bug"]);
-    assert.equal(saved[0]?.project, undefined);
-  });
-
-  it("throws when Linear refuses the write", async () => {
-    await assert.rejects(
-      reportFindings(ctx, linear([], []), [finding], {
-        save: () => Promise.resolve({ data: { isError: true }, ok: true }),
+    assert.deepEqual(
+      await reportFindings([finding], signal, {
+        now: new Date("2026-12-15T06:20:00Z"),
+        request: linear.request,
       }),
-      WRITE_REFUSED
+      { filed: false, identifier: "ENG-1" }
+    );
+    assert.equal(linear.issues.length, 1);
+    assert.ok(
+      linear.issues[0]?.description.includes("on 2026-12-15 the check found")
+    );
+  });
+
+  it("files a new ticket once the open one was closed as a duplicate", async () => {
+    const linear = fakeLinear();
+    await reportFindings([finding], signal, { request: linear.request });
+    if (linear.issues[0]) {
+      linear.issues[0].type = "duplicate";
+    }
+    assert.deepEqual(
+      await reportFindings([finding], signal, { request: linear.request }),
+      { filed: true, identifier: "ENG-2" }
+    );
+  });
+
+  it("writes a dropped fixy label again, and throws when the repair isn't confirmed", async () => {
+    const linear = fakeLinear({ dropLabel: "label-fixy" });
+    await assert.rejects(
+      reportFindings([finding], signal, { request: linear.request }),
+      LABEL_UNSAVED
+    );
+    const fix = linear.calls.find(
+      ({ name }) => name === "ExecutorToolCheckFix"
+    );
+    assert.deepEqual(fix?.variables, {
+      id: "id-1",
+      input: { addedLabelIds: ["label-fixy"] },
+    });
+  });
+
+  it("throws when Linear doesn't confirm the create", async () => {
+    await assert.rejects(
+      reportFindings([finding], signal, {
+        request: fakeLinear({ refuse: true }).request,
+      }),
+      NOT_CONFIRMED
+    );
+  });
+
+  it("files a sandbox ticket without the fixy label or a project", async () => {
+    const linear = fakeLinear();
+    await reportFindings([finding], signal, {
+      request: linear.request,
+      target: { labels: ["Bug"], teamKey: "SAN" },
+    });
+    const created = linear.calls.find(
+      ({ name }) => name === "ExecutorToolCheckCreate"
+    );
+    const input = created?.variables.input as Record<string, unknown>;
+    assert.deepEqual(input.labelIds, ["label-bug"]);
+    assert.equal("projectId" in input, false);
+    assert.equal(
+      linear.calls.some(({ name }) => name === "ExecutorToolCheckFix"),
+      false
     );
   });
 });

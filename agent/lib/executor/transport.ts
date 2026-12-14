@@ -352,59 +352,8 @@ function describeExecutorOperation(ctx: ExecutorRequestContext, path: string) {
   );
 }
 
-const appToolsSchema = z.record(
-  z.string(),
-  z.union([
-    z.object({ tools: z.array(z.string()) }),
-    z.object({ error: z.string().max(100) }),
-  ])
-);
-export type AppTools = z.infer<typeof appToolsSchema>;
-
-/**
- * Each app's installed tool names as this token's bot sees them, read from
- * Executor's own metadata: never a provider call. An app the bot can't reach
- * is `app_missing`; one whose tools won't list carries Executor's error code,
- * such as `OAuthReconnectRequired` when its account's sign-in has lapsed.
- */
-async function listAppTools(ctx: ExecutorRequestContext, slugs: string[]) {
-  const result = await executeExecutor(
-    ctx,
-    `const slugs = ${JSON.stringify(slugs)};
-const { apps } = await tools.executor.organization.inventory({});
-const out = {};
-for (const slug of slugs) {
-  const app = apps.find((item) => item.slug === slug);
-  if (!app) { out[slug] = { error: "app_missing" }; continue; }
-  try {
-    const names = [];
-    let cursor;
-    do {
-      const page = await tools.executor.tools.list({ path: { app: app.id }, ...(cursor ? { query: { cursor } } : {}) });
-      for (const item of page.items) names.push(item.name);
-      cursor = page.next;
-    } while (cursor);
-    out[slug] = { tools: names };
-  } catch (error) {
-    let diagnostic;
-    try { diagnostic = JSON.parse(error.message); } catch {}
-    const code = typeof diagnostic?.code === "string" && /^[A-Za-z0-9_.-]{1,100}$/.test(diagnostic.code) ? diagnostic.code : "tool_list_failed";
-    out[slug] = { error: code };
-  }
-}
-return out;`,
-    { timeoutMs: 120_000 }
-  );
-  const parsed = appToolsSchema.safeParse(result);
-  if (!parsed.success) {
-    throw new ExecutorError("invalid_operation_result");
-  }
-  return parsed.data;
-}
-
 /** Internal wire adapter. Only dispatch.ts and transport tests may import this value. */
 export const executorTransport = {
-  appTools: listAppTools,
   call: invokeExecutor,
   describe: describeExecutorOperation,
 };
