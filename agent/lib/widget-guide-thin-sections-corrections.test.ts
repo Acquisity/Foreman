@@ -22,6 +22,7 @@ test("Email accounts asks for the own-provider fix until a line says it", () => 
     "- Your own provider cannot fix this inbox; ask support.",
     "- An inbox from your own email provider is never fixed in that provider.",
     "- The platform provider is fixed.",
+    "- An inbox from your own email provider isn't fixed in that provider.",
   ]) {
     assert.equal(missing(EMAIL_ACCOUNTS, line).length, 1, line);
   }
@@ -72,6 +73,7 @@ test("Cold Email Agent settings asks for its labels, all three Ask first actions
   }
   for (const enter of [
     '- Enter your title in "Job title".',
+    '- Enter your custom thresholds and click "Save changes".',
     '- "Custom" ("Minimum threshold", "Base threshold"): click "Save changes".',
   ]) {
     assert.deepEqual(
@@ -107,6 +109,10 @@ test("Messaging asks for what an agent can and can't do with templates, as the p
     [
       "- An agent can add, edit, delete and share email and text templates; it can use text templates without phone calling; it can't add or change attachments.",
       1,
+    ],
+    [
+      "- Agents can edit, delete and share email templates but not text templates. Text templates need phone calling. Agents can't add attachments but can change attachments.",
+      2,
     ],
   ] as const) {
     assert.equal(missing(MESSAGING, line).length, count, line);

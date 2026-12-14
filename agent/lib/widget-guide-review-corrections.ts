@@ -48,13 +48,13 @@ const ON_SHIFT_TEAM_ROW =
  * than its words anywhere on the line (ENG-24518).
  */
 const AGENT_TEMPLATE_FACTS = [
-  /\bagents?\b[^.;\n]*\bcan\b(?!['’]t|not)[^.;\n]*\bedit\w*\b[^.;\n]*\bdelete\b[^.;\n]*\bshare\b[^.;\n]*\btext\b/iu,
+  /\bagents?\b[^.;\n]*\bcan\b(?!['’]t|not)[^.;\n]*\bedit\w*\b[^.;\n]*\bdelete\b[^.;\n]*\bshare\b(?:(?!\b(?:not|except|but)\b)[^.;\n])*\btext\b/iu,
   /^(?=[^\n]*\bagents?\b)[^\n]*\btext\b(?:(?!\b(?:without|not|don['’]?t|doesn['’]?t|never)\b)[^.;\n])*\b(?:only|needs?|requires?)\b(?:(?!\b(?:without|not)\b)[^.;\n])*\bphone calling\b/imu,
-  /^(?=[^\n]*\bagents?\b)[^\n]*\b(?:can['’]?t|cannot|can not|never)\b[^.;\n]*\bchange\b[^.;\n]*\b(?:attachments?|files)\b/imu,
+  /^(?=[^\n]*\bagents?\b)[^\n]*\b(?:can['’]?t|cannot|can not|never)\b(?:(?!\bbut\b|\bcan\b(?!['’]t|not))[^.;\n])*\bchange\b[^.;\n]*\b(?:attachments?|files)\b/imu,
 ];
 
 const OWN_PROVIDER_FIXED =
-  /\bown (?:email )?provider\b(?:(?!\b(?:not|never|can['’]?t|cannot|isn['’]?t)\b)[^.;\n])*\bfixed\b|(?<!\b(?:never|not|n['’]t) )\bfixed in (?:that|your own|your|its) (?:email )?provider\b/iu;
+  /\bown (?:email )?provider\b(?:(?!\b(?:not|never|can['’]?t|cannot|isn['’]?t)\b)[^.;\n])*\bfixed\b|(?<!\b(?:never|not) |n['’]t )\bfixed in (?:that|your own|your|its) (?:email )?provider\b/iu;
 
 /**
  * A clause giving the 5 MB or 600 KB text attachment limit to each file
