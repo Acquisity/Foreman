@@ -1,9 +1,6 @@
 import type { GuideLimits } from "./widget-guide-cache.js";
 import { RECORD_SUMMARY_CORRECTIONS } from "./widget-guide-record-summary-corrections.js";
-import {
-  OWN_PROVIDER_FIXED,
-  REVIEW_CORRECTIONS,
-} from "./widget-guide-review-corrections.js";
+import { REVIEW_CORRECTIONS } from "./widget-guide-review-corrections.js";
 import { HELP_CENTRE_SLIP_CORRECTIONS } from "./widget-guide-slip-corrections.js";
 import {
   CALLING_SUMMARY_LIMITS,
@@ -306,15 +303,6 @@ const DFY_KEPT_OUT = [
       ),
     "imu"
   ),
-];
-
-/**
- * Pausing the inbox itself, which stops its warmup, where the Help Centre says
- * to pause it from campaigns and leave warmup running (ENG-22613).
- */
-const PAUSE_INBOX_ITSELF = [
-  /(?<!(?:\bnot|\bnever|n[’']t)\s)\bpause (?:the |this |that |those |these |your )?(?:inbox(?:es)?|it|them)\b(?!\s+(?:\w+\s+){0,2}(?:from|in)\s+(?:all\s+|every\s+|its\s+|their\s+|the\s+)?campaigns?\b)/iu,
-  /(?<!(?:\bnot|\bnever|n[’']t)\s)\bpause\b(?!\s+(?:\w+\s+){0,3}(?:from|in)\s+(?:all\s+|every\s+|its\s+|their\s+|the\s+)?campaigns?\b|\s+(?:campaigns?|sending|sends)\b)[^.;{\n]*\b(?:keep|leave)\b[^.;{\n]*\bwarm-?up\b/iu,
 ];
 
 /**
@@ -754,13 +742,6 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["cold-email-agent/email-accounts/dfy-warmup-and-reconnect-errors"],
   },
   { reject: DFY_KEPT_OUT, slugs: ["cold-email-agent/faq/email-accounts"] },
-  {
-    keepWords: 20,
-    note: 'When the warm-up score drops, pause the inbox from all campaigns and leave warmup running. Never say to pause the inbox itself: a paused inbox stops warmup too. On the "Error" step: "Reconnect"; if it has none, a platform-managed inbox goes to a person in the support chat, and an inbox from your own email provider is fixed in that provider. Never send every inbox without "Reconnect" to the support chat (ENG-24522).',
-    reject: PAUSE_INBOX_ITSELF,
-    require: [OWN_PROVIDER_FIXED],
-    slugs: ["cold-email-agent/email-accounts/warmup"],
-  },
   {
     note: 'Quote the alert levels as the article does, "Poor" and "Good". Only an alert that names inboxes has a "Pause" button. Say plainly that there\'s no screen to set up pause rules yet; never cite "the guide" as a source. Replies and bounces count only once a domain has sent 300 emails, but an inbox with a warm-up score under 98 is flagged whatever the sends. Only workspace owners and admins can pause, and only they see a flagged domain\'s "Pause" button; say so as a "Who can do what" line. The domain "Pause" button hides when every domain bounces over 2% or every domain replies under 1% (check the lead list and emails first), and while the numbers are out of date. The "Domains" tab never pauses anything on its own: say "on its own" wherever you say it never pauses.',
     reject: [

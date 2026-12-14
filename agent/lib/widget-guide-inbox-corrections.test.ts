@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   correctionNotes,
+  failedChecks,
   refuseSummaryLines,
   sectionProblems,
 } from "./widget-guide-corrections.js";
@@ -139,9 +140,10 @@ test("a dropped warmup score pauses the inbox from campaigns, not the inbox", ()
     "- Score drops: pause the inbox. Keep warmup on, then recheck in 5-7 days.",
   ];
   for (const line of wrong) {
-    assert.notDeepEqual(
-      sectionProblems(WARMUP, section(WARMUP, line)),
-      [],
+    assert.ok(
+      failedChecks(WARMUP, section(WARMUP, line)).some(
+        (c) => c.kind === "claim"
+      ),
       line
     );
   }

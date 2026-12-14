@@ -14,6 +14,14 @@ const missing = (slug: string, ...lines: string[]) =>
     .filter((c) => c.kind === "missing")
     .map((c) => String(c.pattern));
 
+// A denial or a vague either-or in the page's own "fix it in" wording (ENG-24522).
+const DENIED_OWN_PROVIDER_FIX = [
+  "- You cannot fix it in your own email provider; ask support chat.",
+  "- No need to fix it in your own email provider: ask support chat.",
+  "- Don't try to fix it in your own email provider; ask the support chat.",
+  '- "Error": if "Reconnect" is absent, fix in your email provider or ask support chat.',
+];
+
 // Thin lines are main's at cc61890a and Foreman#585's at 4605a28d (Acquisity
 // 9a253bd39545); the wrong ones reword a fact into its opposite. Right lines
 // are written to the Help Centre at Acquisity main on 14 Dec 2026 (ENG-24518).
@@ -24,6 +32,7 @@ test("Email accounts asks for the own-provider fix until a line says it", () => 
     "- An inbox from your own email provider is never fixed in that provider.",
     "- The platform provider is fixed.",
     "- An inbox from your own email provider isn't fixed in that provider.",
+    ...DENIED_OWN_PROVIDER_FIX,
   ]) {
     assert.equal(missing(EMAIL_ACCOUNTS, line).length, 1, line);
   }
@@ -44,15 +53,16 @@ test("Email accounts asks for the own-provider fix until a line says it", () => 
   }
 });
 
-// The wrong line is main's at d096f5bb (Acquisity 9a253bd39545); right lines
-// are written to the warmup page's Error steps at Acquisity main on 14 Dec 2026
-// (ENG-24522).
+// The wrong line is main's at d096f5bb (Acquisity 9a253bd39545). The first
+// right line rewrites it; the second is warmup.mdx:89 at Acquisity main on 14
+// Dec 2026 (ENG-24522).
 test("Inbox warmup asks for the own-provider fix until a line says it", () => {
   for (const line of [
     '- No warm-up emails: "Paused": "Turn on"; "Warm-up" switch; "Error": "Reconnect", else support chat.',
     '- "Error": "Reconnect"; your own provider can\'t fix it, so ask the support chat.',
     "- An inbox from your own email provider isn't fixed in that provider.",
     "- Don't fix it in your own email provider; ask the support chat.",
+    ...DENIED_OWN_PROVIDER_FIX,
   ]) {
     assert.equal(missing(WARMUP, line).length, 1, line);
   }
