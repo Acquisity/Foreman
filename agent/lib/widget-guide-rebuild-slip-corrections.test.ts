@@ -283,10 +283,10 @@ test("each fact ENG-24397 found dropped is asked for on its own", () => {
   }
 });
 
-test("the own-number section's path names CRM and the Numbers tab", () => {
+test("the own-number section's path sends reps to the phone panel and owners and admins to the Numbers tab", () => {
   assert.equal(
     correctionPath(OWN_NUMBER),
-    'Click your workspace name in the top-left corner, then "Settings", then "Phone & dialling" under "CRM", then the "Numbers" tab.'
+    'Reps see their number by clicking the phone button to open the phone panel. Owners and admins: click your workspace name in the top-left corner, then "Settings", then "Phone & dialling" under "CRM", then the "Numbers" tab.'
   );
 });
 
@@ -319,7 +319,11 @@ test("ENG-24404 role lines that muddle who changes an agent setting are refused"
   const right = [
     `- The "Acquisity Agent" preset is each person's own; the "Cold Email Agent" setting is shared with your team, and only Owners and Admins see its tab and change it. {${PERMISSIONS}}`,
     `- The Acquisity Agent's setting is yours alone, while the Cold Email Agent's is shared with your team. {${PERMISSIONS}}`,
+    `- The Acquisity Agent preset is each person's own, and the Cold Email Agent setting is one setting shared with your team that only Owners and Admins change. {${PERMISSIONS}}`,
+    `- Everyone sees the "Acquisity Agent" tab, and the "Cold Email Agent" tab's setting is shared with your team. {${PERMISSIONS}}`,
     `- Owners and Admins switch "Backup call host" on in "Settings" > "AI SDR Agent". {${CALENDAR}}`,
+    `- If "Backup call host" is on, the AI SDR tries the first owner, admin or member with a calendar set up. {${CALENDAR}}`,
+    `- With "Backup call host" on, the AI SDR falls back to the first owner, admin or member whose calendar is set to take bookings. {${CALENDAR}}`,
   ];
   assert.deepEqual(
     refuseSummaryLines({ cannot: [], who: [...wrong, ...right] }),
@@ -333,13 +337,40 @@ test("ENG-24404 who lines must say whose each agent setting is and who switches 
       ["## Who can do what", ...who.map((l) => `${l} {${slug}}`)].join("\n"),
       [slug]
     ).missing.filter((gap) => gap.includes('("who")'));
+  const clients = '- Client users don\'t see "Agent permissions".';
   const cold =
-    '- The "Cold Email Agent" tab is shared; only Owners and Admins see it. Client users don\'t see "Agent permissions".';
+    '- The "Cold Email Agent" setting is one setting shared with your team; only Owners and Admins see its tab and change it.';
+  for (const own of [
+    "- The Acquisity Agent's setting is yours alone.",
+    "- The Acquisity Agent setting is personal to you.",
+    "- Each person sets their own Acquisity Agent preset.",
+  ]) {
+    assert.deepEqual(short(PERMISSIONS, [cold, own, clients]), [], own);
+  }
   const own = "- The Acquisity Agent's setting is yours alone.";
-  assert.deepEqual(short(PERMISSIONS, [cold, own]), []);
-  assert.notDeepEqual(short(PERMISSIONS, [cold]), []);
-  const host =
-    '- Owners and Admins switch "Backup call host" on in "Settings" > "AI SDR Agent".';
-  assert.deepEqual(short(CALENDAR, [host]), []);
-  assert.notDeepEqual(short(CALENDAR, []), []);
+  assert.equal(short(PERMISSIONS, [cold, clients]).length, 1);
+  for (const partial of [
+    '- The "Cold Email Agent" tab on "Agent permissions" is seen and changed by Owners and Admins only.',
+    '- The "Cold Email Agent" setting is shared with your team; only Owners and Admins see its tab.',
+  ]) {
+    assert.equal(
+      short(PERMISSIONS, [partial, own, clients]).length,
+      1,
+      partial
+    );
+  }
+  for (const host of [
+    '- Owners and Admins switch "Backup call host" on in "Settings" > "AI SDR Agent".',
+    '- Owners and Admins switch on "Backup call host" in "Settings" > "AI SDR Agent".',
+    '- "Backup call host" is switched on by Owners and Admins in "Settings" > "AI SDR Agent".',
+  ]) {
+    assert.deepEqual(short(CALENDAR, [host]), [], host);
+  }
+  for (const partial of [
+    [],
+    ['- Owners and Admins turn it on in "Settings" > "AI SDR Agent".'],
+    ['- Owners and Admins switch "Backup call host" on in "AI SDR Agent".'],
+  ]) {
+    assert.equal(short(CALENDAR, partial).length, 1, partial.join());
+  }
 });

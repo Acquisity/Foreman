@@ -234,10 +234,10 @@ test("Keep going summary lines must name their exceptions when they say it goes 
     outcome.log,
     bad.map((line) => `  summary line refused by a correction: ${line}`)
   );
-  assert.equal(outcome.missing.length, 5);
+  assert.equal(outcome.missing.length, 7);
   assert.ok(outcome.missing.some((m) => ALWAYS_ASKS.test(m)));
   const empty = summaryOutcome(summary([], []), [PERMISSIONS]);
-  assert.equal(empty.missing.length, 9);
+  assert.equal(empty.missing.length, 11);
   assert.deepEqual([...empty.short], [PERMISSIONS]);
   const kept = summaryOutcome(
     summary(
@@ -246,6 +246,9 @@ test("Keep going summary lines must name their exceptions when they say it goes 
           '- The "Cold Email Agent" tab in "Agent permissions" is for Owners and Admins, and Clients don\'t see the page.'
         ),
         cite("- The Acquisity Agent's setting is yours alone."),
+        cite(
+          "- The Cold Email Agent setting is shared with your team; only Owners and Admins change it."
+        ),
       ],
       [
         ...good,
@@ -523,9 +526,12 @@ test('"cannot skip asking" and "old-lead clearing" pass, and their opposites are
 
 test("the role summary must keep the Cold Email Agent tab's roles and Clients not seeing the page", () => {
   const cite = (line: string) => `${line} {${PERMISSIONS}}`;
-  const own = "- The Acquisity Agent's setting is yours alone.";
+  const own = [
+    "- The Acquisity Agent's setting is yours alone.",
+    "- The Cold Email Agent setting is shared with your team; only Owners and Admins change it.",
+  ];
   const missingWho = (who: string[]) =>
-    summaryOutcome(summary([...who, own].map(cite), []), [
+    summaryOutcome(summary([...who, ...own].map(cite), []), [
       PERMISSIONS,
     ]).missing.filter((m) => m.includes('("who")'));
   // Main's lines at agent/lib/widget-product-guide.ts on 0922001c.

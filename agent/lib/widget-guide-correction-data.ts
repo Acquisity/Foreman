@@ -185,13 +185,25 @@ const ALWAYS_ASKS = new RegExp(
 /**
  * The Acquisity Agent's setting said to be shared with your team in one
  * clause: only the Cold Email Agent's is (ENG-24404). A clause that turns to
- * the Cold Email Agent with "while" or "but" first is kept.
+ * another subject with "while", "but" or ", and" first is kept.
  */
 const ACQUISITY_AGENT_SHARED =
-  /\bAcquisity Agent\b(?:(?!\b(?:while|but|whereas|unlike)\b)[^.;\n])*(?<!\b(?:not|never)\s|n['’]t\s)\bshared\b/iu;
-/** The Acquisity Agent's setting said to be each person's own (ENG-24404). */
-const ACQUISITY_AGENT_OWN =
-  /\bAcquisity Agent\b[^.;\n]*\b(?:yours alone|your own|(?:each|every) (?:person|member|user)['’]s own|their own|only you)\b/iu;
+  /\bAcquisity Agent\b(?:(?!\b(?:while|but|whereas|unlike)\b|,\s*and\b)[^.;\n])*(?<!\b(?:not|never)\s|n['’]t\s)\bshared\b/iu;
+const OWN = String.raw`\b(?:yours alone|your own|personal|(?:each|every) (?:person|member|user)['’]s own|their own|only you)\b`;
+/** The Acquisity Agent's setting said to be each person's own, in either order (ENG-24404). */
+const ACQUISITY_AGENT_OWN = new RegExp(
+  String.raw`\bAcquisity Agent\b[^.;\n]*${OWN}|${OWN}[^.;\n]*\bAcquisity Agent\b`,
+  "iu"
+);
+const OWNERS_AND_ADMINS = String.raw`\b(?:Owners?(?:,| and| or| &|\/)\s*Admins?|Admins?(?:,| and| or| &|\/)\s*Owners?)\b`;
+/** The Cold Email Agent's setting said to be shared with your team (ENG-24404). */
+const COLD_EMAIL_AGENT_SHARED =
+  /\bCold Email Agent\b[^.;\n]*\bshared\b|\bshared\b[^.;\n]*\bCold Email Agent\b/iu;
+/** Owners and Admins said to change the Cold Email Agent's setting (ENG-24404). */
+const COLD_EMAIL_AGENT_CHANGED_BY_OWNERS = new RegExp(
+  String.raw`^(?=[^\n]*\bCold Email Agent\b)(?=[^\n]*${OWNERS_AND_ADMINS})(?=[^\n]*\b(?:chang|edit)\w*)`,
+  "imu"
+);
 /** The "Acquisity Agent" tab said to be seen by you alone: its setting is (ENG-22702). */
 const ACQUISITY_TAB_ONLY_YOU =
   /"Acquisity Agent" tab\b(?![^.;\n]*\b(?:settings?|rows?|presets?)\b)[^.;\n]*\b(?:only you|for you only|you only|visible to you|seen only by you)\b/iu;
@@ -865,6 +877,8 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
       ],
       who: [
         ACQUISITY_AGENT_OWN,
+        COLD_EMAIL_AGENT_SHARED,
+        COLD_EMAIL_AGENT_CHANGED_BY_OWNERS,
         /"Cold Email Agent"[^\n]*\bOwners?(?:,| and| or| &|\/)\s*Admins?\b/u,
         /\b(?:hidden from|not (?:for|shown to)) Clients?\b|\bClients?\b[^.;\n]*\b(?:don['’]?t|do not|can['’]?t|cannot|never)\s+(?:see|open|access|view)\b/iu,
       ],

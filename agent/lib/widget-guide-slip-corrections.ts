@@ -7,17 +7,20 @@ import {
 
 const CHAT_OWNER_ONLY =
   /\bOwners?(?: and | or |\/)Admins?\b[^.;\n]*\b(?:can['’]?t|cannot|don['’]?t|do not)\b[^.;\n]*\bopen\b/iu;
-/** Owners and Admins said to set "Backup call host" once it is on, not to switch it on (ENG-24404). */
-const BACKUP_HOST_SET_WHEN_ON =
-  /\b(?:with|when|if|once|while) "?Backup call host"? (?:is |turned |switched )?on\b[^.;\n]*\b(?:Owners?|Admins?)\b[^.;\n]*\b(?:set|change|pick|choose|manage|configure)s?\b/iu;
-const OWNERS_ADMINS_SWITCH_BACKUP_HOST_ON =
-  /\bOwners?\b[^.;\n]*\bAdmins?\b[^.;\n]*\b(?:switch|turn)(?:es|s)? (?:"?Backup call host"? |it )?on\b[^.;\n]*\bAI SDR Agent\b/iu;
 const AUTOMATIC_NUMBERS_US_ONLY =
   /\bAutomatic numbers\b(?:(?!\b(?:buy|bought|purchas|spare|reuse))[^.;,\n])*\b(?:are|is|works?)\s+(?:only\s+)?(?:(?:available|limited)\s+(?:in|to)\s+|in\s+)?(?:the\s+)?(?:US|United States)\b/iu;
 const ADMINS_ONLY_ASSIGN =
   /(?<!\bowners? (?:and|or|&) )(?<!\bowners?\/)\bAdmins:?\s+(?:assign|give|hand|"Numbers")/iu;
 
 const OWNERS_ADMINS = String.raw`\b(?:owners?|admins?)(?:\s*(?:and|or|&|\/)\s*(?:owners?|admins?))?`;
+/** Owners and Admins said to set "Backup call host" once it is on, not to switch it on (ENG-24404). */
+const BACKUP_HOST_SET_WHEN_ON = new RegExp(
+  String.raw`\b(?:with|when|if|once|while) "?Backup call host"? (?:is |turned |switched )?on\b[^.;\n]*${OWNERS_ADMINS}\s+(?:can\s+)?(?:set|change|pick|choose|manage|configure)s?\b`,
+  "iu"
+);
+/** Owners and Admins switch "Backup call host" on in "Settings" > "AI SDR Agent", active or passive (ENG-24404). */
+const OWNERS_ADMINS_SWITCH_BACKUP_HOST_ON =
+  /^(?=[^\n]*\bOwners?\b)(?=[^\n]*\bAdmins?\b)(?=[^\n]*"?Backup call host"?)(?=[^\n]*\b(?:switch|turn)(?:es|s|ed)?\b[^\n]*\bon\b)(?=[^\n]*\bSettings"?\s*(?:>|→)\s*"?AI SDR Agent\b)/imu;
 /** High-volume Calling itself, not a switch or button on its tab. */
 const HIGH_VOLUME = String.raw`(?:it|this|the add-on|"?High-volume calling"?)(?![\w-])(?!"?\s*(?:switch|toggle|button|tab|card|section|settings?|page)\b)`;
 /** Only owners and admins using the feature: reps' calls use it too. */
@@ -233,7 +236,7 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   },
   {
     note: 'Owners and admins both give reps numbers on the "Numbers" tab: "Assign member", "Reassign member" when the number already has a member, or "Hand over" when that member has left. Never say only admins do.',
-    path: 'Click your workspace name in the top-left corner, then "Settings", then "Phone & dialling" under "CRM", then the "Numbers" tab.',
+    path: 'Reps see their number by clicking the phone button to open the phone panel. Owners and admins: click your workspace name in the top-left corner, then "Settings", then "Phone & dialling" under "CRM", then the "Numbers" tab.',
     reject: [ADMINS_ONLY_ASSIGN],
     rejectSummary: [ADMINS_ONLY_ASSIGN],
     require: [/Reassign member/u, /Hand over/u],
