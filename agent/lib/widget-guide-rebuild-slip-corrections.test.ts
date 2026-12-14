@@ -167,6 +167,7 @@ const CASES: { right: string[]; slug: string; wrong: string[] }[] = [
     wrong: [
       "- Not on its own. Cold Email Agent, AI SDR, Growth Plan Creator don't read the view-only results; they read the Brain, in workspaces with the Cold Email Agent, for everyone except Clients.",
       "- Growth Plan Creator reads your offer from the Acquisity Brain.",
+      "- Growth Plan Creator doesn't read the view-only results but reads your offer from the Acquisity Brain.",
     ],
   },
 ];
