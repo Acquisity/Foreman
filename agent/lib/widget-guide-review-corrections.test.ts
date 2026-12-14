@@ -519,3 +519,35 @@ test("the 5 MB and 600 KB text attachment limits are totals, not per file", () =
     []
   );
 });
+
+// The Owners and admins line is Foreman#597's (Acquisity bc553b3f3e17); the
+// bold lead-ins are calling-a-list.mdx's there, not labels in the app (ENG-24534).
+test("Start calling a list asks for Whole workspace and refuses the Help Centre's lead-ins quoted", () => {
+  const LIST = "crm/calling-a-list";
+  const kept = [
+    '- Save any changes first. Check the Caller ID and ring time. In another tab the next call waits unless "Keep calling when I switch tabs" is on.',
+    '- Who gets skipped: "Already a customer", "Called recently", people you can\'t call right now.',
+  ];
+  const thin = section(
+    LIST,
+    ...kept,
+    '- Which outcomes a list shows: "Settings" > "Calling", per team. Pick the "Team" menu.'
+  );
+  const right = section(
+    LIST,
+    ...kept,
+    '- Which outcomes a list shows: "Settings" > "Calling", per team. Pick the team in the "Team" menu at the top, or "Whole workspace".'
+  );
+  assert.equal(sectionProblems(LIST, thin).length, 1);
+  assert.deepEqual(sectionProblems(LIST, right), []);
+  for (const lead of [
+    '"Which outcomes a calling list shows"',
+    '"Which team you are editing"',
+  ]) {
+    assert.equal(
+      claims(LIST, `${right}\n- ${lead}: "Settings" > "Calling".`).length,
+      1,
+      lead
+    );
+  }
+});

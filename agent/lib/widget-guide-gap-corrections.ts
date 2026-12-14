@@ -24,9 +24,14 @@ export const BRAIN_OFFERS_NEW_TEXT =
 const CALLING_LISTS_PERSONAL =
   /^(?=[^\n]*\bTeam\b)(?=[^\n]*\bPersonal\b)[^\n]*\b(?:everyone|anyone|others|other (?:people|roles|members))\b/imu;
 
+/** Transcripts said to be off until an owner or admin turns them on. */
+const TRANSCRIPTS_DEFAULT = String.raw`\btranscripts?\b[^\n]*?(?:\boff (?:unless|until|by default)\b|\bdisabled by default\b|\bnot (?:made|on|turned on) (?:unless|until)\b|\bonly (?:made|on)\b[^.;\n]*\bonce\b[^.;\n]*\bturns? (?:it|them) on\b)`;
+
 /** The Transcripts default said twice, as the Help Centre does (ENG-24534). */
-const TRANSCRIPTS_OFF_TWICE =
-  /\btranscripts?\b[^\n]*\boff (?:unless|by default)\b[\s\S]*\btranscripts?\b[^\n]*\boff (?:unless|by default)\b/iu;
+const TRANSCRIPTS_OFF_TWICE = new RegExp(
+  `${TRANSCRIPTS_DEFAULT}[\\s\\S]*?${TRANSCRIPTS_DEFAULT}`,
+  "iu"
+);
 
 /**
  * Corrections for the wording gaps two guide regenerations left against the
