@@ -138,15 +138,6 @@ test("a decision Jev could not make is not reviewed as a fallback: it is unprove
   );
 });
 
-test("the Intercom source runs the same Stage 5 review as every ticket", () => {
-  assert.ok(!triageSkill.includes("exactly one critic pass"));
-  const intercom = readFileSync(
-    new URL("../skills/triage/references/intercom-source.md", import.meta.url),
-    "utf8"
-  );
-  assert.ok(intercom.includes("Then run Stages 5 to 7 on it"));
-});
-
 test("the critic is sent the packet its echo is checked against", () => {
   for (const rule of [
     "The next three lines are exactly `Document: <document id>`, `Document updatedAt: <updatedAt>`, and `Commit: <the full 40-character SHA",

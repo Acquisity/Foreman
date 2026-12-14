@@ -1,7 +1,5 @@
 import type { SessionAuthContext } from "eve/context";
 import { EXECUTOR_DISCOVERY } from "./executor/instructions.js";
-import { isSupportAuth } from "./support/auth.js";
-import { SUPPORT_DISCOVERY, SUPPORT_PROMPT } from "./support/instructions.js";
 import { isFrontDoor } from "./trust.js";
 import {
   WIDGET_DISCOVERY,
@@ -31,20 +29,12 @@ export function sessionLane(
       repository: false,
     };
   }
-  return isSupportAuth(auth)
-    ? {
-        broadExecutor: false,
-        customer: false,
-        discovery: SUPPORT_DISCOVERY,
-        instructions: SUPPORT_PROMPT,
-        repository: false,
-      }
-    : {
-        broadExecutor: true,
-        customer: false,
-        discovery: EXECUTOR_DISCOVERY,
-        instructions: "",
-        memory: !isFrontDoor(current),
-        repository: true,
-      };
+  return {
+    broadExecutor: true,
+    customer: false,
+    discovery: EXECUTOR_DISCOVERY,
+    instructions: "",
+    memory: !isFrontDoor(current),
+    repository: true,
+  };
 }

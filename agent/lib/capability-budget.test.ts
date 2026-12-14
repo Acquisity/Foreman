@@ -698,8 +698,8 @@ describe("capability report", () => {
       (skill) => skill.sourceId === "skills/linear-issue/SKILL.md"
     )?.description.length;
     assert.ok(syncedDescription, "the synced linear-issue skill is measured");
-    assert.equal(slack.catalogChars - syncedDescription, 70_995);
-    assert.equal(repository.catalogChars - syncedDescription, 96_578);
+    assert.equal(slack.catalogChars - syncedDescription, 70_645);
+    assert.equal(repository.catalogChars - syncedDescription, 96_228);
     assert.equal(slack.catalogChars, intake.catalogChars);
     assert.ok(repository.catalogChars > slack.catalogChars);
 
@@ -752,8 +752,6 @@ describe("capability report", () => {
             "tools/read_triage_replay_document.ts",
             "tools/read_triage_replay_issue.ts",
             "tools/report_capability_gap.ts",
-            "tools/support_investigation.ts",
-            "tools/support_provider.ts",
           ].includes(tool.sourceId)
       ).length;
     for (const lane of REPOSITORY_LANES) {

@@ -120,7 +120,7 @@ const isOwnInngestRead = (
   );
 };
 
-/** Every catalog path is a read and the ticket write is deduplicated by its tool, so the policy never reserves a write. */
+/** Every catalog path is a read and the ticket write is deduplicated by its tool. */
 export function widgetOperationPolicy(ctx: ProviderContext) {
   if (!isWidgetSupport(ctx.session?.auth.initiator)) {
     return null;
@@ -164,12 +164,7 @@ export function widgetOperationPolicy(ctx: ProviderContext) {
         assertWidgetPath(path);
       }
     },
-    authorize: () => Promise.resolve("initial"),
-    complete: () => Promise.resolve(),
     describe: assertWidgetPath,
-    record: () => Promise.resolve(),
-    reserve: () => Promise.resolve({ fresh: true as const, result: null }),
     toolkit: WIDGET_TOOLKIT as typeof WIDGET_TOOLKIT,
-    writeKey: () => null,
   };
 }

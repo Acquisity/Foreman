@@ -3,7 +3,7 @@ import { readRecording } from "../tools/widget_read_recording.js";
 import { invokeProvider, type ProviderContext } from "./executor/dispatch.js";
 import { mcpResultText } from "./executor/mcp-result.js";
 import { logOpsEvent } from "./ops-log.js";
-import { providerData } from "./support/conversation.js";
+import { providerData } from "./provider-data.js";
 import { collectRows, DATASET_NAME } from "./widget-generation-rows.js";
 import {
   INNGEST_READ,
@@ -117,13 +117,7 @@ const read = async (
   path: string,
   input: Record<string, unknown>
 ) => {
-  const result = await invokeProvider(
-    ctx,
-    path,
-    input,
-    undefined,
-    READ_OPTIONS
-  );
+  const result = await invokeProvider(ctx, path, input, READ_OPTIONS);
   if (!result.ok || (result.http && result.http.status !== 200)) {
     throw new Error("Provider unavailable.");
   }

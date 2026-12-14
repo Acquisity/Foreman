@@ -19,8 +19,8 @@ export function executorOrigin(): string {
 
 export const FOREMAN_TOOLKIT_SLUG = "foreman";
 export const SUPPORT_TOOLKIT = "foreman-support";
-// The in-app support widget lane reuses the deployed support read toolkit; its
-// own curated read allowlist (WIDGET_PATHS) still narrows what it may call.
+// The in-app support widget lane runs on the deployed `foreman-support`
+// toolkit; its curated read allowlist (WIDGET_PATHS) narrows what it may call.
 export const WIDGET_TOOLKIT = SUPPORT_TOOLKIT;
 /** Every lane, once; the lane type, this check and the connector map in auth.ts derive from it. */
 export const LANES = [FOREMAN_TOOLKIT_SLUG, SUPPORT_TOOLKIT] as const;

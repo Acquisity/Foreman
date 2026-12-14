@@ -1,5 +1,5 @@
 ---
-description: "Refund, overcharge, coupon, credit, subscription and invoice asks, from a Linear ticket or one Intercom conversation: verify against the systems of record, check the justification, and leave a proposal for a person. Never moves money."
+description: "Refund, overcharge, coupon, credit, subscription and invoice asks, from a Linear ticket: verify against the systems of record, check the justification, and leave a proposal for a person. Never moves money."
 ---
 
 # Billing triage
@@ -202,19 +202,3 @@ When `decide_billing` returns `handTo: "fixy"`, the ticket is on a Fixy team and
 Pass `decide_billing`'s `route` to `route_ticket` unchanged with the ticket's `issue`; it already holds these values. Only on tickets Fixy does not own, route financial tickets to Support/Financial in one `route_ticket` call: `project: "Support"`, `assignee: "Aaron Fraga"`, `state: "Todo"`, and `priority` 2 (High) for an active billing/refund blocker and 3 (Medium) otherwise.
 
 A money ask takes no bucket or source label: the money-kind and source labels were deleted in the 9 Dec 2026 label clean-up, and the investigation document carries the bucket. Never add a label `route_ticket` does not list.
-
-## Intercom source
-
-When the source is one Intercom conversation from the Slack intake, there is no Linear issue or Linear comment history at the start. Read it with intercom `fetch` (a URL) or `get_conversation` (an id), and read each screenshot yourself, since Intercom lists attachments without interpreting them (`read_image` reads only a sandbox path or an `uploads.linear.app` url, so read an Intercom attachment that is already in the sandbox by its path, and record an unreadable one as a limitation); if the Slack request names no single conversation, ask for it once and stop. Intercom is read-only: the answer goes to the requester in Slack, never directly to the customer. An unattended scheduled run asks nobody: it reports the missing detail once for Aaron and decides with the evidence in hand. The procedure above applies with these changes.
-
-- Taxonomy: Subscription and invoice are request subjects, not extra buckets. Unwanted money back is `refund`, a wrong amount or continued charge is `overcharged`, a failed promised discount is `coupon_code`, and money for an expected future subscription or one-off invoice is `stripe_credit`. A subscription question with no financial remedy goes to the triage skill.
-- Approval trail: the Slack context plus the live conversation. A promise in the Intercom conversation predates the Slack request and is passed as `approvalQuote`; one found only in the Slack thread is quoted but passed as null.
-- No live workspace for the contact's email: run no customer-scoped read, skip `decide_billing`, and name the missing workspace or billing email as what would reopen it.
-- The Linear record: only once the evidence, proposal and open human decision let someone act, never a placeholder. One linear `save_issue` on the Engineering team creates one Support/Financial ticket, written by the `linear-issue` skill (a title in the customer's words with no customer identifiers, then its body shape, with the bounded context, bucket, finding, exposure and proposed action in the collapsible part), labelled `Chore`, at priority 3, with the canonical conversation URL. Then one `route_ticket` call with the created ticket's identifier as `issue` and `decide_billing`'s `route` unchanged (project Support, Aaron Fraga, Todo) plus `links: [{ url: <canonical conversation URL>, title: "Intercom conversation" }]`, which is what shows the ticket in Intercom. Then the one `Billing investigation` document, with `Intercom source` and `Conversation context` lines under `Ticket`.
-- These billing tools use the shared app-scoped Executor connection, so the requester never signs in, and the procedure never issues, schedules, grants, or promises a refund, credit, balance, plan or subscription change.
-
-### Intercom reply in Slack
-
-Load `slack-wording` only in C0BBPVC3N2X or C0BC011NAQL. The thread gets one closing status reply after the investigation and any required Linear writes are complete. State what happened, what needs a human decision, and who must act. Never mention Stripe, Autumn, internal system readouts, assignee names, raw customer identifiers, or a promise to move money.
-
-Then add a short block headed "Reply you can send", two or three sentences written for the customer with no internal names and no system names. Omit it when the reply asks the requester for missing information, when the requester wrote "do not reply to the customer" or anything equivalent, or when the verdict routes to engineering with no customer-facing answer yet. When this investigation created a Linear ticket, end the reply with that bare identifier alone on the last line, for example ENG-13384, never a URL; when it created none, say nothing about a ticket.

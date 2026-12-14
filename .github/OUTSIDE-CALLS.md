@@ -80,15 +80,7 @@ Billing, Instantly, Inngest, Linear, and help-center helpers call an injected ty
 | --- | --- | --- |
 | `agent/lib/investigation-memory/store.ts` | 15s per operation | ENG-13318. The Neon serverless driver sends each query as its own HTTP request and enforces no deadline. The client is built per operation, not cached: a cached one would hold an already-fired signal and refuse every later query. Several queries inside one exported function share the bound. |
 | `agent/lib/blob.ts` | 20s per operation | ENG-13318. `@vercel/blob` retries internally but sets no overall deadline. |
-
-## Intercom support schedules
-
-| Call | Bound | Notes |
-| --- | --- | --- |
-| `agent/lib/support/store.ts` | 15s per query | Private operational tables, atomic leases and write journal. No customer database or investigation-memory reads. |
 | `agent/lib/slack-requester.ts` | 10s for the whole lookup, token resolution included; the response is read under a 200,000-character cap and cut off past it | One fixed Slack `users.info` read on the signed author id, only for questions-only channels at dispatch. Any failure, including missing `users:read.email`, returns an unknown requester; nothing is logged. Slack token resolution uses the Connect exemption below. |
-| `agent/lib/support/slack.ts` | 20s per HTTP request; at most 10 history pages per tick | Fixed Slack channel and methods. Intake checkpoints descending timestamp bounds after discoveries, advancing the oldest watermark only when the gap is complete. Thread reconciliation requires a complete bounded scan. Slack token resolution uses the Connect exemption below. |
-| `agent/lib/executor/dispatch.ts`, `agent/lib/executor/transport.ts` | 50s after authorization | Support operations and schema discovery reuse the existing bounded Executor transport. Lease is checked before dispatch. |
 
 ## Sandbox commands
 
@@ -136,13 +128,9 @@ Draining the stream is bounded. `read_image` reads it through its own reader und
 
 Acquiring the stream is exempt for the same reason the marker calls are. The `readFile` call that returns it takes the same dropped signal, and nothing Foreman owns exists yet to cancel, so its only bound is the Vercel function's own invocation ceiling. Racing a timer against it would report a failure while the request kept running. Revisit with the adapter.
 
-### Linked Linear follow-up reads
+### Private Postgres client
 
-`agent/lib/support/triage-completion.ts` reads the journaled customer report, its one investigation document and bounded comment history before final completion, through the same support reads. It adds no writes or transport.
-
-`agent/lib/support/linear-followup.ts` uses the existing support provider dispatch and its 50-second Executor deadline per call, including each issue read and comment page. Each case has at most ten tracked issues; each discussion scan stops at ten pages or one MB. The support lease is checked before each provider dispatch. No additional credentials or direct Linear transport are introduced.
-
-`agent/lib/private-postgres.ts` constructs the shared Neon client with a fresh 15-second default deadline. Memory supplies its existing operation timeout and shares that client within an operation; support requests a fresh client per query. The shared module owns transport only, never store authorization or schemas.
+`agent/lib/private-postgres.ts` constructs the shared Neon client with a fresh 15-second default deadline. Memory supplies its existing operation timeout and shares that client within an operation. The shared module owns transport only, never store authorization or schemas.
 
 Widget ticket receipt reads and writes (`readWidgetTicketReceipt` and `saveWidgetTicketReceipt` in `widget-run-store.ts`) use its 15-second deadline composed with the filing or finish signal; a blocked turn handed to Fixy (ENG-21094) reads the run's receipt under its own 5-second signal, since the finish deadline may already be spent. The confirmation lives in the pending run's existing findings JSON and needs no table or migration; source and verified owner checks fence it. The local live harness persists the same receipt to its existing filesystem store, and live receipts mark simulated filing rather than an external write.
 

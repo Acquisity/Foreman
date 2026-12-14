@@ -1,5 +1,7 @@
 # Executor tool availability audit
 
+Intercom is retired and is no longer an Executor app: its rows below are history, and Foreman calls none of its tools (ENG-24495).
+
 Under Executor v2 (ENG-18244) each v1 integration below is a v2 app of the same name, reached at `<slug>.<tool>` where the slug replaces `_` with `-`. Exceptions keep a second account apart: `foreman_vercel_billing_api`, `foreman_stripe_api_sandbox` and `planetscale_org` (slug `planetscale-org`, the org bearer-key PlanetScale connection); the audits below describe the v1 connections they were taken on.
 
 Audited the live installed catalog on 2026-09-07 against the shared `foreman` toolkit and the pre-migration connection definitions at `119bb01`. The earlier lists were snapshots of selected tools, not a complete inventory of provider reads. This audit adds 90 operations across 11 connections, bringing the shared toolkit to 720 selected operations at that audit, after the Autumn expansion. The later Vercel REST addition below brings the checked-in manifest to 1,072 selected operations. No provider credential, grant, or endpoint was changed.
