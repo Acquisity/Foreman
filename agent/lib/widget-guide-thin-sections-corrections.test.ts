@@ -74,6 +74,7 @@ test("Cold Email Agent settings asks for its labels, all three Ask first actions
   for (const enter of [
     '- Enter your title in "Job title".',
     '- Enter your custom thresholds and click "Save changes".',
+    "- Press Enter in either box to move to the next field.",
     '- "Custom" ("Minimum threshold", "Base threshold"): click "Save changes".',
   ]) {
     assert.deepEqual(
@@ -87,6 +88,7 @@ test("Cold Email Agent settings asks for its labels, all three Ask first actions
   for (const enter of [
     '- "Custom" ("Minimum threshold", "Base threshold"): click "Save changes" or press Enter in either box.',
     "- Enter in either threshold box saves them too.",
+    "- Press Enter in either threshold box to save them.",
   ]) {
     assert.deepEqual(missing(SETTINGS, ...SETTINGS_KEPT, enter), [], enter);
   }
@@ -113,6 +115,10 @@ test("Messaging asks for what an agent can and can't do with templates, as the p
     [
       "- Agents can edit, delete and share email templates but not text templates. Text templates need phone calling. Agents can't add attachments but can change attachments.",
       2,
+    ],
+    [
+      "- Agents can edit, delete and share email templates, while text templates need phone calling. Agents can't add or change attachments.",
+      1,
     ],
   ] as const) {
     assert.equal(missing(MESSAGING, line).length, count, line);
