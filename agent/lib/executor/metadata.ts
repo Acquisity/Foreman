@@ -5,6 +5,7 @@ import { ExecutorError } from "./transport.js";
 /** Acquisity's Executor organization; the operator CLI may name another with EXECUTOR_ORGANIZATION. */
 export const EXECUTOR_ORGANIZATION_ID = "Rv1TE88lr4iZUmdPkUQDmHmGXh9OKpBp";
 const READ_TIMEOUT_MS = 20_000;
+const APPS_AT_ONCE = 6;
 const ERROR_CODE = /^[A-Za-z0-9_.-]{1,100}$/u;
 
 export const inventorySchema = z.object({
@@ -117,22 +118,25 @@ export const inventoryTools = async (
 ): Promise<AppTools> => {
   const read = (path: string) => readApi(token, organization, path, signal);
   const { apps } = inventorySchema.parse(await read("/inventory"));
-  const listed = await Promise.all(
-    apps
-      .filter(({ slug }) => slug !== "executor")
-      .map(async ({ id, slug }) => {
-        try {
-          const tools = await appToolNames(read, id);
-          const lapsed = await lapsedAccount(read, id);
-          return [
-            slug,
-            lapsed ? { account: lapsed, tools } : { tools },
-          ] as const;
-        } catch (error) {
-          // One slow or malformed app is that app's finding, never the lane's.
-          return [slug, { error: failureCode(error) }] as const;
-        }
-      })
-  );
+  const readApp = async ({ id, slug }: { id: string; slug: string }) => {
+    try {
+      const tools = await appToolNames(read, id);
+      const lapsed = await lapsedAccount(read, id);
+      return [slug, lapsed ? { account: lapsed, tools } : { tools }] as const;
+    } catch (error) {
+      // One slow or malformed app is that app's finding, never the lane's.
+      return [slug, { error: failureCode(error) }] as const;
+    }
+  };
+  // Every app at once timed out five apps' 20s reads on the QA preview,
+  // though each lists in 1 to 4s alone, so a few apps are read at a time.
+  const queue = apps.filter(({ slug }) => slug !== "executor");
+  const listed: (readonly [string, AppTools[string]])[] = [];
+  for (let at = 0; at < queue.length; at += APPS_AT_ONCE) {
+    listed.push(
+      // biome-ignore lint/performance/noAwaitInLoops: batches bound the load on Executor.
+      ...(await Promise.all(queue.slice(at, at + APPS_AT_ONCE).map(readApp)))
+    );
+  }
   return Object.fromEntries(listed);
 };

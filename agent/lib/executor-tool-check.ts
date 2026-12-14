@@ -213,6 +213,50 @@ const findingLine = (finding: Finding): string => {
   return `- ${lane}, ${finding.source}: calls ${code(`${finding.app}.${finding.tool}`)}, which ${code(finding.app)} no longer has. ${now} (of ${finding.installed} tools).`;
 };
 
+type ToolFinding = Extract<Finding, { kind: "tool" }>;
+
+/** One supplier rename can take dozens of tools, so an app's missing tools for one caller share a line. */
+const toolGroupLine = (group: ToolFinding[]): string => {
+  const [first] = group as [ToolFinding, ...ToolFinding[]];
+  if (group.length === 1) {
+    return findingLine(first);
+  }
+  const tools = group
+    .map(({ similar, tool }) =>
+      similar.length
+        ? `${code(tool)} (closest: ${similar.map(code).join(", ")})`
+        : `${code(tool)} (no similar name)`
+    )
+    .join(", ");
+  const offered = group.some(({ similar }) => !similar.length)
+    ? ` It offers ${first.offered.map(code).join(", ")}.`
+    : "";
+  return `- ${code(first.lane)} lane, ${first.source}: calls ${group.length} tools ${code(first.app)} no longer has (of its ${first.installed}): ${tools}.${offered}`;
+};
+
+const findingLines = (findings: Finding[]) => {
+  const groups = new Map<string, ToolFinding[]>();
+  const lines: (string | ToolFinding[])[] = [];
+  for (const finding of findings) {
+    if (finding.kind !== "tool") {
+      lines.push(findingLine(finding));
+      continue;
+    }
+    const key = `${finding.lane} ${finding.app} ${finding.source}`;
+    const group = groups.get(key);
+    if (group) {
+      group.push(finding);
+    } else {
+      const fresh = [finding];
+      groups.set(key, fresh);
+      lines.push(fresh);
+    }
+  }
+  return lines.map((line) =>
+    typeof line === "string" ? line : toolGroupLine(line)
+  );
+};
+
 const impact = (findings: Finding[]) =>
   [
     findings.some(({ kind }) =>
@@ -230,7 +274,7 @@ const impact = (findings: Finding[]) =>
 export const ticketDescription = (findings: Finding[], checkedAt: Date) =>
   [
     "**Background:** Foreman calls company tools through fixed Executor names: the deployed `EXECUTOR_OPERATION_BINDINGS`, its ticket write, the support lane's catalog and the widget's bug-report reads. Its daily `executor-tool-check` schedule lists, as each lane's own bot, the tools of every app that lane reaches, and compares (ENG-24466).",
-    `**What's happening:** on ${checkedAt.toISOString().slice(0, 10)} the check found:\n\n${findings.map(findingLine).join("\n")}`,
+    `**What's happening:** on ${checkedAt.toISOString().slice(0, 10)} the check found:\n\n${findingLines(findings).join("\n")}`,
     "**What should happen:** every name Foreman calls is installed and bound, and every app each lane's bot reaches lists its tools.",
     `**Who it hits and how bad:** ${impact(findings)}`,
     "**How to see it:** open the app's Tools tab in Executor (a lapsed sign-in shows there as a reconnect prompt), or run `pnpm executor:readiness --live` on an operator machine. The schedule logs one line at 06:20 UTC in Foreman's Vercel logs.",

@@ -42,6 +42,8 @@ const SUPPORT = "foreman-support" satisfies ExecutorToolkit;
 const NOW = new Date("2026-12-14T06:20:00Z");
 const RECONNECT_LINE =
   /`foreman` lane, `sentry-foreman`: its account's sign-in has lapsed and needs reconnecting in Executor \(same account, same method\)\. Foreman calls `sentry-foreman\.get_issue_details` \(binding `sentry\.issueDetails`\)\./u;
+const GROUPED_LINE =
+  /^- `foreman-support` lane, the support catalog: calls \d+ tools `planetscale-org` no longer has \(of its 2\): /u;
 const NOT_CONFIRMED = /did not confirm the ticket's creation/u;
 const LABEL_UNSAVED = /ENG-1 was saved without its label\./u;
 const HEALTHY_ROOT = {
@@ -99,6 +101,19 @@ describe("laneFindings", () => {
       ]
     );
     assert.ok(lines(findings)[1]?.includes("it offers `a`"));
+  });
+
+  it("puts one app's missing tools for one caller on one line, as PlanetScale's rename needed", () => {
+    const support = expectedPaths({})[SUPPORT].filter(({ path }) =>
+      path.startsWith("planetscale-org.")
+    );
+    const findings = laneFindings(SUPPORT, support, {
+      "planetscale-org": { tools: ["execute_read_query", "get_branch"] },
+    });
+    assert.equal(findings.length, support.length);
+    const rendered = lines(findings);
+    assert.equal(rendered.length, 1);
+    assert.match(rendered[0] ?? "", GROUPED_LINE);
   });
 
   it("lists what the app offers when no name is close", () => {
