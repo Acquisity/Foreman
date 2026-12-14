@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import {
   at,
@@ -566,6 +567,28 @@ describe("history", () => {
     });
     assert.deepEqual(ensured, { ok: true });
     assert.equal(countIn(), inWindow);
+  });
+
+  it("starts no background maintenance that could rewrite the shallow list mid-deepen", async () => {
+    const origin = new Origin();
+    history(origin);
+    const head = origin.bulk(240, 40, 0.1);
+    const worktree = origin.clone(50);
+    git(worktree, ["config", "gc.auto", "1"]);
+    git(worktree, ["config", "gc.autoPackLimit", "1"]);
+    git(worktree, ["config", "gc.autoDetach", "false"]);
+    const marker = join(worktree, ".git", "auto-gc-ran");
+    const hook = join(worktree, ".git", "hooks", "pre-auto-gc");
+    writeFileSync(hook, `#!/bin/sh\ntouch ${JSON.stringify(marker)}\nexit 1\n`);
+    chmodSync(hook, 0o755);
+    const ensured = await ensureHistory(shellFor(), {
+      readCommit: head,
+      remote: origin.url,
+      since: sinceIso(NOW),
+      worktree,
+    });
+    assert.deepEqual(ensured, { ok: true });
+    assert.equal(existsSync(marker), false, "a fetch started auto gc");
   });
 
   it("finds a change that only a deepened clone can see", async () => {
