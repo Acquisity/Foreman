@@ -417,6 +417,13 @@ const CHATS_NOT_SHARED = new RegExp(
 );
 
 /**
+ * The "Chat sharing" setting, or chats shared with the team, which shows only
+ * on workspaces with the Acquisity Agent (ENG-24525).
+ */
+const CHAT_SHARING_SETTING =
+  /\bChat sharing\b|\bShared with your team\b|\b[Ss]har\w*\b[^.;\n]*\b[Cc]hats?\b[^.;\n]*\bteam\b|\b[Cc]hats?\b[^.;\n]*\b[Ss]har\w*\b[^.;\n]*\bteam\b/u;
+
+/**
  * Cancelling the plan said to leave domains and inboxes running, with no word
  * that only those billed on their own stay (ENG-22976).
  */
@@ -989,8 +996,8 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["ai-sdr/knowledge-base"],
   },
   {
-    note: 'The callout means only that support and the AI Consultant don\'t see each other\'s chats. Chats can be shared with the team: an Owner or Admin switches "Chat sharing" to "Shared with your team". Never write that chats aren\'t shared.',
-    reject: [CHATS_NOT_SHARED],
+    note: "The callout means only that support and the AI Consultant don't see each other's chats. Never write that chats aren't shared. Never write about sharing chats with the team or \"Chat sharing\": this page doesn't, and the setting shows only on workspaces with the Acquisity Agent (ENG-24525).",
+    reject: [CHATS_NOT_SHARED, CHAT_SHARING_SETTING],
     slugs: [
       "ai-consultant/faq/what-can-the-ai-consultant-do-vs-what-should-i-ask-support",
     ],

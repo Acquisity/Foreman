@@ -186,7 +186,6 @@ const RIGHT_SECTIONS: [string, string[]][] = [
       '- "How should I..." goes to the AI Consultant; broken or billing goes to "Feedback".',
       "- The AI Consultant does not see your support conversations, and people in support do not see your AI Consultant conversations.",
       "- Support and the AI Consultant don't share chats.",
-      '- Chats are personal until an Owner or Admin turns on "Shared with your team".',
     ],
   ],
   // #492's section, main's, and the article's own words.
@@ -275,10 +274,6 @@ const REWORDED: [string, string][] = [
     "- Clients can change deals they own. They can also change deals with no owner.",
   ],
   [KB, "- There is no hard limit of 6,000 characters."],
-  [
-    CONSULTANT,
-    "- Chats are not shared with the team unless an Owner or Admin turns on sharing.",
-  ],
   [CONSULTANT, "- Chats aren't shared by default."],
   [TASKS, '- "Schedule send" when you open an email on a record.'],
   [TASKS, '- "Schedule send" where you write an email on a record.'],
@@ -305,6 +300,39 @@ test("true rewordings of the corrected facts pass", () => {
       line
     );
   }
+});
+
+// Foreman#597's lines at 1b8192ee (ENG-24525): the page never names "Chat
+// sharing", which shows only on workspaces with the Acquisity Agent.
+const CHAT_SHARING_LINES = [
+  '- Chats can be shared with your team: an Owner or Admin switches "Chat sharing" to "Shared with your team".',
+  '- Support and the AI Consultant can\'t see each other\'s chats; paste text into support chat. Chats can be shared with your team: an Owner or Admin switches "Chat sharing" to "Shared with your team".',
+  '- Chats are personal until an Owner or Admin turns on "Shared with your team".',
+  "- An Owner or Admin can share chats with the team.",
+  "- Chats are not shared with the team unless an Owner or Admin turns on sharing.",
+];
+
+test("a line sending the customer to Chat sharing is refused in the section and the summary", () => {
+  for (const line of CHAT_SHARING_LINES) {
+    assert.equal(
+      wrongClaims(CONSULTANT, section(CONSULTANT, line)).length,
+      1,
+      line
+    );
+    const cited = `${line} {${CONSULTANT}}`;
+    assert.deepEqual(
+      refuseSummaryLines({ cannot: [], who: [cited] }).refused,
+      [cited],
+      line
+    );
+  }
+});
+
+test("the Agent's Chats section keeps its scoped Chat sharing line", () => {
+  const CHATS = "ai-consultant/acquisity-agent/chats";
+  const line =
+    '- An Owner or Admin can switch "Chat sharing" to "Shared with your team" in "Settings" > "General", under "Workspace". Then everyone sees the team\'s chats.';
+  assert.deepEqual(wrongClaims(CHATS, section(CHATS, line)), []);
 });
 
 test("rewordings of the wrong claims are still refused", () => {
