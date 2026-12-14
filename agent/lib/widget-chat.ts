@@ -189,17 +189,29 @@ const inboxCount = (count: number) =>
  * inboxes, which Reconnect can never bring back, and how many other inboxes
  * are in Error now, which it may.
  */
+const namedInboxNote = ({ other, suspended }: GoogleSuspended["named"]) => {
+  if (other === 0) {
+    return "";
+  }
+  return suspended === 0
+    ? " The inbox or domain the customer named is not on those domains, so it was not part of the suspension: answer it with the guide's usual steps (unless they say they already reconnected it), and mention the suspended ones only in a sentence."
+    : " Of the inboxes or domains the customer named, some are on those domains and some are not: say which is which by the names they wrote, and give the guide's usual steps for the ones that are not.";
+};
+
 export function googleSuspendedRule({
   domains,
   inboxes,
+  named,
   otherErrors,
 }: GoogleSuspended) {
   const suspended = `the inboxes on ${domains} of its domains${inboxes > 0 ? ` (${inboxCount(inboxes)})` : ""}`;
+  const fact = `The app checked this workspace's records, so state this as a fact and put no article slug after it, since no article says it: Google suspended ${suspended} in a sweep that started on 5 December 2026, so Acquisity cancelled those domains, and Reconnect can't bring those inboxes back.`;
   const others =
-    otherErrors > 0
-      ? ` The workspace also has ${inboxCount(otherErrors)} in Error now that are not on those domains. Reconnect may still fix those, so for them give the guide's usual steps. You can't see which inbox is which: before suggesting they buy new inboxes in place of one they name, say it may be one of the others and that Reconnect is worth trying on it first.`
-      : " Every inbox the workspace has in Error is on those domains.";
-  return `The app checked this workspace's records, so state this as a fact and put no article slug after it, since no article says it: Google suspended ${suspended} in a sweep that started on 5 December 2026, so Acquisity cancelled those domains, and Reconnect can't bring those inboxes back.${others} When the customer asks about inboxes in Error, inboxes or campaigns that stopped sending, Reconnect, or suspended inboxes, say this plainly first, with the counts: Google suspended them, it was out of Acquisity's control, Reconnect can't bring them back, and there is nothing to wait for. Never tell them to Reconnect those inboxes or to wait 48 hours for them. Then give the steps the guide gives to buy new pre-warmed inboxes and to put them in their campaigns. They don't need to cancel those domains; never say whether they are still billed.`;
+    otherErrors && otherErrors > 0
+      ? ` The workspace also has ${inboxCount(otherErrors)} in Error now on its other domains. Those were not part of the suspension, so give the guide's usual steps for them, unless the customer says they already reconnected them.`
+      : "";
+  const namedNote = namedInboxNote(named);
+  return `${fact}${others}${namedNote} When the customer asks about inboxes in Error, inboxes or campaigns that stopped sending, Reconnect, or suspended inboxes, and the inbox they named is not only on their other domains, say plainly first, with the counts, that Google suspended them, it was out of Acquisity's control, Reconnect can't bring them back, and there is nothing to wait for. Never tell them to Reconnect those inboxes or to wait 48 hours for them. Then give the steps the guide gives to buy new pre-warmed inboxes and to put them in their campaigns. They don't need to cancel those domains; never say whether they are still billed. Never say all of their inboxes in Error are on those domains: the app can't confirm that.`;
 }
 
 /** The customer's guide's role limits, repeated in the note for a customer who is not an owner. */

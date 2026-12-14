@@ -13,6 +13,7 @@ import {
 } from "./widget-chat.js";
 import { GUIDE_CITATION } from "./widget-guide-cache.js";
 import { PRODUCT_GUIDE } from "./widget-product-guide.js";
+import type { GoogleSuspended } from "./widget-suspended-inboxes.js";
 
 const TRY_AGAIN = /try your message again/u;
 const WHO_CAN = /\n## Who can do what\n([\s\S]*?)\n## /u;
@@ -154,34 +155,52 @@ test("the team's schedule reaches the guide writer in the app's note only when t
   );
 });
 
-test("the Google-suspended counts reach the guide writer, with the other inboxes in Error apart, only when the app read some", () => {
+test("the Google-suspended counts reach the guide writer, with other errors and named inboxes apart, only when the app read some", () => {
   const customer = { canInvestigate: true, role: "owner", workspace: "w" };
-  const system = (googleSuspended?: {
-    domains: number;
-    inboxes: number;
-    otherErrors: number;
-  }) =>
+  const none = { other: 0, suspended: 0 };
+  const system = (googleSuspended?: GoogleSuspended) =>
     chatMessages(
       { latest: "my inboxes are in error" },
       googleSuspended ? { ...customer, googleSuspended } : customer
     )[0].content;
-  const all = system({ domains: 6, inboxes: 18, otherErrors: 0 });
+  const all = system({ domains: 6, inboxes: 18, named: none, otherErrors: 0 });
   assert.ok(
     all.includes(
       "Google suspended the inboxes on 6 of its domains (18 inboxes)"
     )
   );
-  assert.ok(
-    all.includes("Every inbox the workspace has in Error is on those domains.")
-  );
+  assert.ok(!all.includes("in Error now on its other domains"));
   assert.ok(!all.includes("googleSuspended"));
-  const mixed = system({ domains: 1, inboxes: 0, otherErrors: 1 });
+  const mixed = system({ domains: 1, inboxes: 0, named: none, otherErrors: 1 });
   assert.ok(mixed.includes("on 1 of its domains in a sweep"));
   assert.ok(
-    mixed.includes(
-      "also has 1 inbox in Error now that are not on those domains"
+    mixed.includes("also has 1 inbox in Error now on its other domains")
+  );
+  const unknown = system({
+    domains: 1,
+    inboxes: 2,
+    named: none,
+    otherErrors: null,
+  });
+  assert.ok(!unknown.includes("in Error now on its other domains"));
+  const elsewhere = system({
+    domains: 1,
+    inboxes: 2,
+    named: { other: 1, suspended: 0 },
+    otherErrors: 0,
+  });
+  assert.ok(
+    elsewhere.includes(
+      "The inbox or domain the customer named is not on those domains"
     )
   );
+  const both = system({
+    domains: 1,
+    inboxes: 2,
+    named: { other: 1, suspended: 1 },
+    otherErrors: 0,
+  });
+  assert.ok(both.includes("some are on those domains and some are not"));
   assert.ok(!system().includes("Google suspended"));
 });
 

@@ -4,6 +4,7 @@ import { setEnv } from "./env.fixture.js";
 import { verifiedWidgetContext as scope } from "./widget.fixture.js";
 import {
   asksAboutInboxes,
+  namedDomains,
   readGoogleSuspended,
   suspensionAlongside,
 } from "./widget-suspended-inboxes.js";
@@ -19,18 +20,20 @@ const configured = (t: TestContext) => {
 const domain = (
   reason: string | null,
   inboxes: number,
-  cancelledAt: string | null = reason ? SWEPT : null
+  cancelledAt: string | null = reason ? SWEPT : null,
+  name = "example.co"
 ) => ({
   cancellations: cancelledAt
     ? [{ createdAt: cancelledAt, domainErrorReason: reason }]
     : [],
-  domain: "example.co",
+  domain: name,
   inboxes: Array.from({ length: inboxes }, () => ({ email: "a@example.co" })),
   reason,
 });
 
 const owned = (...conditions: string[]) => ({
   inboxes: conditions.map((condition) => ({ condition, email: "b@x.co" })),
+  truncated: false,
 });
 
 const answering =
@@ -40,8 +43,8 @@ const answering =
     return Promise.resolve(Response.json(body, { status }));
   };
 
-const read = (fetcher: typeof fetch) =>
-  readGoogleSuspended(scope, AbortSignal.timeout(5000), fetcher, NOW);
+const read = (fetcher: typeof fetch, named: ReadonlySet<string> = new Set()) =>
+  readGoogleSuspended(scope, named, AbortSignal.timeout(5000), fetcher, NOW);
 
 test("counts the domains Google suspended in the last 30 days, their inboxes, and the other inboxes in Error", async (t) => {
   configured(t);
@@ -65,7 +68,12 @@ test("counts the domains Google suspended in the last 30 days, their inboxes, an
       seen
     )
   );
-  assert.deepEqual(found, { domains: 2, inboxes: 5, otherErrors: 2 });
+  assert.deepEqual(found, {
+    domains: 2,
+    inboxes: 5,
+    named: { other: 0, suspended: 0 },
+    otherErrors: 2,
+  });
   const [call] = seen as { body: Record<string, unknown>; url: string }[];
   assert.equal(
     call?.url,
@@ -76,6 +84,44 @@ test("counts the domains Google suspended in the last 30 days, their inboxes, an
     organizationId: scope.organizationId,
     userId: scope.userId,
   });
+});
+
+test("matches the inboxes and domains the customer named, and leaves the other errors unknown when the list is cut off", async (t) => {
+  configured(t);
+  const named = namedDomains({
+    latest: "is sam@dead.co dead? and alive.co too, see app.acquisity.ai",
+  });
+  assert.deepEqual([...named].sort(), [
+    "alive.co",
+    "app.acquisity.ai",
+    "dead.co",
+  ]);
+  const found = await read(
+    answering(200, {
+      sections: {
+        domains: [
+          domain("google_suspended", 3, SWEPT, "Dead.co"),
+          domain(null, 3, null, "alive.co"),
+        ],
+        ownedInboxes: { ...owned("failing"), truncated: true },
+      },
+      status: "ok",
+    }),
+    named
+  );
+  assert.deepEqual(found, {
+    domains: 1,
+    inboxes: 3,
+    named: { other: 1, suspended: 1 },
+    otherErrors: null,
+  });
+  const withoutList = await read(
+    answering(200, {
+      sections: { domains: [domain("google_suspended", 2)] },
+      status: "ok",
+    })
+  );
+  assert.equal(withoutList?.otherErrors, null);
 });
 
 test("no recent suspended domain, a denial, an unavailable domains section or a bad body reads as nothing", async (t) => {
@@ -136,7 +182,12 @@ test("the customer's own words about inboxes, suspension or sending ask for the 
   );
 });
 
-const found = { domains: 1, inboxes: 3, otherErrors: 0 };
+const found = {
+  domains: 1,
+  inboxes: 3,
+  named: { other: 0, suspended: 0 },
+  otherErrors: 0,
+};
 const never = new Promise<never>(() => undefined);
 
 test("a read that lands while the draft is still writing is used; a finished draft waits only its grace", async () => {

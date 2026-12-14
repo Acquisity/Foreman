@@ -136,6 +136,7 @@ import {
 } from "./widget-service-secret.js";
 import {
   type GoogleSuspended,
+  namedDomains,
   readGoogleSuspended,
   suspensionAlongside,
 } from "./widget-suspended-inboxes.js";
@@ -1649,7 +1650,7 @@ async function answerFromKnowledgeBase(
     : suspensionAlongside(
         ask,
         draft,
-        read && ((readSignal) => read(scope, readSignal)),
+        read && ((readSignal) => read(scope, namedDomains(ask), readSignal)),
         firstDraft
       );
   const route = await deps.route(ask, { signal }).catch((error: unknown) => {

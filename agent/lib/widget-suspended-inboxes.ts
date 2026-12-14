@@ -8,12 +8,16 @@ import type { WidgetContext } from "./widget-scope.js";
 
 /**
  * Domains Acquisity cancelled in the last 30 days because Google suspended
- * their inboxes, those inboxes, and the workspace's other inboxes in Error now.
+ * their inboxes, and those inboxes. `otherErrors` counts the other inboxes in
+ * Error now, null when that list could not be read whole. `named` counts the
+ * inboxes or domains the customer named that are on those domains, and that
+ * are on the workspace's other domains.
  */
 export interface GoogleSuspended {
   domains: number;
   inboxes: number;
-  otherErrors: number;
+  named: { other: number; suspended: number };
+  otherErrors: number | null;
 }
 
 const INBOXES = WIDGET_ENDPOINT_MANIFEST.endpoints.find(
@@ -25,6 +29,7 @@ const READ_MAX_BYTES = 1024 * 1024;
 const DRAFT_GRACE_MS = 2000;
 /** As long as Acquisity shows the workspace its red suspension alert. */
 const RECENT_MS = 30 * 24 * 60 * 60 * 1000;
+const NAMED_DOMAIN = /\b(?:[a-z0-9-]+\.)+[a-z]{2,}\b/giu;
 const INBOX_WORDS =
   /\b(?:inbox|inboxes|mailbox|mailboxes|sending|email accounts?|reconnect\w*|suspen\w*|disconnect\w*|errors?)\b/iu;
 
@@ -41,6 +46,7 @@ const inboxesResponse = z.object({
             })
           )
           .optional(),
+        domain: z.string(),
         inboxes: z.array(z.unknown()).optional(),
         reason: z.string().nullable().optional(),
       })
@@ -48,19 +54,30 @@ const inboxesResponse = z.object({
     ownedInboxes: z
       .object({
         inboxes: z.array(z.object({ condition: z.string() })),
+        truncated: z.boolean(),
       })
       .optional(),
   }),
   status: z.literal("ok"),
 });
 
+const customerText = (ask: WidgetAsk) => [
+  ask.latest,
+  ...(ask.turns ?? [])
+    .filter((turn) => turn.role === "customer")
+    .map((turn) => turn.text),
+];
+
 export const asksAboutInboxes = (ask: WidgetAsk) =>
-  [
-    ask.latest,
-    ...(ask.turns ?? [])
-      .filter((turn) => turn.role === "customer")
-      .map((turn) => turn.text),
-  ].some((text) => INBOX_WORDS.test(text));
+  customerText(ask).some((text) => INBOX_WORDS.test(text));
+
+/** The domains of the addresses and domains the customer wrote, matched only in Foreman and never sent. */
+export const namedDomains = (ask: WidgetAsk) =>
+  new Set(
+    customerText(ask).flatMap((text) =>
+      [...text.matchAll(NAMED_DOMAIN)].map(([name]) => name.toLowerCase())
+    )
+  );
 
 /**
  * The workspace's domains Acquisity cancelled as `google_suspended` in the
@@ -72,6 +89,7 @@ export const asksAboutInboxes = (ask: WidgetAsk) =>
  */
 export async function readGoogleSuspended(
   scope: WidgetContext,
+  named: ReadonlySet<string>,
   signal: AbortSignal,
   request: typeof fetch = fetch,
   now = Date.now()
@@ -113,15 +131,30 @@ export async function readGoogleSuspended(
   if (suspended.length === 0) {
     return null;
   }
+  const suspendedNames = new Set(
+    suspended.map((domain) => domain.domain.toLowerCase())
+  );
+  const workspaceNames = new Set(
+    domains.map((domain) => domain.domain.toLowerCase())
+  );
+  const namedHere = [...named].filter((name) => workspaceNames.has(name));
   return {
     domains: suspended.length,
     inboxes: suspended.reduce(
       (total, domain) => total + (domain.inboxes?.length ?? 0),
       0
     ),
-    otherErrors: (ownedInboxes?.inboxes ?? []).filter(
-      ({ condition }) => condition === "failing" || condition === "reconnecting"
-    ).length,
+    named: {
+      other: namedHere.filter((name) => !suspendedNames.has(name)).length,
+      suspended: namedHere.filter((name) => suspendedNames.has(name)).length,
+    },
+    otherErrors:
+      ownedInboxes && !ownedInboxes.truncated
+        ? ownedInboxes.inboxes.filter(
+            ({ condition }) =>
+              condition === "failing" || condition === "reconnecting"
+          ).length
+        : null,
   };
 }
 

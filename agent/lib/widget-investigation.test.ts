@@ -3799,7 +3799,12 @@ test("what the turn's workspace reads returned reaches the gate to vouch for the
 
 test("an owner's inbox question redrafts with the Google-suspended counts; other turns, members and failed reads keep the plain draft", async (t) => {
   enabled(t);
-  const found = { domains: 6, inboxes: 18, otherErrors: 0 };
+  const found = {
+    domains: 6,
+    inboxes: 18,
+    named: { other: 0, suspended: 0 },
+    otherErrors: 0,
+  };
   const ordinary = {
     canInvestigate: true,
     role: scope.role,
@@ -3868,7 +3873,12 @@ test("an owner's inbox question redrafts with the Google-suspended counts; other
 
 test("a ticket-filing turn that also finds suspended domains redrafts once with both notes", async (t) => {
   enabled(t);
-  const found = { domains: 2, inboxes: 6, otherErrors: 1 };
+  const found = {
+    domains: 2,
+    inboxes: 6,
+    named: { other: 0, suspended: 0 },
+    otherErrors: 1,
+  };
   const { deps } = dependencies();
   const customers: (KbCustomer | undefined)[] = [];
   deps.answerChat = (_ask, _log, customer) => {
@@ -3902,7 +3912,7 @@ test("a front-door turn that drops the guide draft cancels the suspension read",
   const { deps } = dependencies();
   let readSignal: AbortSignal | undefined;
   deps.answerChat = () => Promise.resolve(kbAnswer);
-  deps.googleSuspended = (_verified, signal) => {
+  deps.googleSuspended = (_verified, _named, signal) => {
     readSignal = signal;
     return new Promise(() => undefined);
   };
