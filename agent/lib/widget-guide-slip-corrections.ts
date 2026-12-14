@@ -361,7 +361,7 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   {
     note: "Nothing reads the Offer Creator results: not the Cold Email Agent, the AI SDR or Growth Plan Creator. Only the Cold Email Agent and the AI SDR read your offer from the Acquisity Brain: never write that Growth Plan Creator reads it (ENG-24397).",
     reject: [
-      /\bGrowth Plan Creator\b[^.\n]*;\s*(?:they|all|each|these|both)\b[^.;\n]*\bBrain\b|\bGrowth Plan Creator\b[^.;\n]*\bread\w*\b[^.;\n]*\bBrain\b/iu,
+      /\bGrowth Plan Creator\b[^.\n]*;\s*(?:they|all|each|these|both)\b[^.;\n]*\bBrain\b|\bGrowth Plan Creator\b(?:(?!\bnot\b|n['’]t\b|\bnever\b)[^.;\n])*\bread\w*\b[^.;\n]*\bBrain\b/iu,
     ],
     slugs: [
       "offer-creator/faq/how-does-my-offer-connect-to-email-campaigns-and-the-ai",
