@@ -1,6 +1,5 @@
 import { accountRouter, defineApp, withApprovals } from "apps";
 import { mcpRouter } from "apps/mcp";
-import { never } from "apps/operations/approval";
 import { routeAccounts } from "./policy.ts";
 import { provider, target } from "./provider.ts";
 
@@ -27,8 +26,7 @@ export default defineApp(
               signal,
               url: request.url,
             }),
-            (_tool, name) =>
-              route.allowed(account, name) ? never() : () => "denied" as const
+            (_tool, name) => route.approval(account, name)
           );
         },
         { signal }

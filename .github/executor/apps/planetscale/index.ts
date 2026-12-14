@@ -1,7 +1,6 @@
 import { defineApp, toolAnnotations, withApprovals } from "apps";
 import { mcpRouter } from "apps/mcp";
-import { always } from "apps/operations/approval";
-import { asksPerson } from "./policy.ts";
+import { approvalFor } from "./policy.ts";
 import { provider, target } from "./provider.ts";
 
 // One workspace account, linked once for everyone in the organization.
@@ -19,7 +18,7 @@ export default defineApp(
           signal,
           url: request.url,
         }),
-        (tool) => (asksPerson(toolAnnotations(tool)) ? always() : undefined)
+        (tool) => approvalFor(toolAnnotations(tool))
       ),
     };
   }

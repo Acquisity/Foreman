@@ -25,6 +25,9 @@ export const FOREMAN_READ_TOOLS: ReadonlySet<string> = new Set([
   "search_documentation",
 ]);
 
+const approve = () => "approved" as const;
+const deny = () => "denied" as const;
+
 /**
  * Each account once, the caller's own links first. fixy-money links the shared key as its own
  * account, and its own copy must win so its approved writes keep every tool.
@@ -36,7 +39,7 @@ export const routeAccounts = <Account extends { readonly id: string }>(
   const ownIds = new Set(own.map((account) => account.id));
   return {
     accounts: [...own, ...shared.filter((account) => !ownIds.has(account.id))],
-    allowed: (account: Account, tool: string) =>
-      ownIds.has(account.id) || FOREMAN_READ_TOOLS.has(tool),
+    approval: (account: Account, tool: string) =>
+      ownIds.has(account.id) || FOREMAN_READ_TOOLS.has(tool) ? approve : deny,
   };
 };

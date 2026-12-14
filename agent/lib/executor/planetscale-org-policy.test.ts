@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { asksPerson } from "../../../.github/executor/apps/planetscale/policy.js";
+import { approvalFor } from "../../../.github/executor/apps/planetscale/policy.js";
 import {
   FOREMAN_READ_TOOLS,
   routeAccounts,
@@ -18,9 +18,9 @@ const writes = [
 test("the shared account reaches Foreman's reads and nothing else", () => {
   const route = routeAccounts([shared], []);
   assert.deepEqual(route.accounts, [shared]);
-  assert.equal(route.allowed(shared, "execute_read_query"), true);
+  assert.equal(route.approval(shared, "execute_read_query")(), "approved");
   for (const tool of writes) {
-    assert.equal(route.allowed(shared, tool), false, tool);
+    assert.equal(route.approval(shared, tool)(), "denied", tool);
   }
 });
 
@@ -28,15 +28,15 @@ test("a caller's own link of the shared key wins and keeps writes", () => {
   const own = { id: "acc_shared", scope: "user" };
   const route = routeAccounts([shared], [own]);
   assert.deepEqual(route.accounts, [own]);
-  assert.equal(route.allowed(own, "execute_write_query"), true);
+  assert.equal(route.approval(own, "execute_write_query")(), "approved");
 });
 
 test("another own account leaves the shared account restricted", () => {
   const own = { id: "acc_own", scope: "user" };
   const route = routeAccounts([shared], [own]);
   assert.deepEqual(route.accounts, [own, shared]);
-  assert.equal(route.allowed(own, "execute_write_query"), true);
-  assert.equal(route.allowed(shared, "execute_write_query"), false);
+  assert.equal(route.approval(own, "execute_write_query")(), "approved");
+  assert.equal(route.approval(shared, "execute_write_query")(), "denied");
 });
 
 test("every planetscale-org tool a manifest lists is allowed", () => {
@@ -60,8 +60,8 @@ test("every planetscale-org tool a manifest lists is allowed", () => {
 });
 
 test("the everyone app asks a person unless a tool is marked read-only", () => {
-  assert.equal(asksPerson({ readOnlyHint: true }), false);
-  assert.equal(asksPerson({ readOnlyHint: false }), true);
-  assert.equal(asksPerson({}), true);
-  assert.equal(asksPerson(undefined), true);
+  assert.equal(approvalFor({ readOnlyHint: true }), undefined);
+  assert.equal(approvalFor({ readOnlyHint: false })?.(), "user-approval");
+  assert.equal(approvalFor({})?.(), "user-approval");
+  assert.equal(approvalFor(undefined)?.(), "user-approval");
 });
