@@ -154,30 +154,35 @@ test("the team's schedule reaches the guide writer in the app's note only when t
   );
 });
 
-test("the Google-suspended counts reach the guide writer as a fact with no Reconnect, only when the app read some", () => {
+test("the Google-suspended counts reach the guide writer, with the other inboxes in Error apart, only when the app read some", () => {
   const customer = { canInvestigate: true, role: "owner", workspace: "w" };
-  const [note] = chatMessages(
-    { latest: "Google suspended 18 inboxes" },
-    { ...customer, googleSuspended: { domains: 6, inboxes: 18 } }
-  );
+  const system = (googleSuspended?: {
+    domains: number;
+    inboxes: number;
+    otherErrors: number;
+  }) =>
+    chatMessages(
+      { latest: "my inboxes are in error" },
+      googleSuspended ? { ...customer, googleSuspended } : customer
+    )[0].content;
+  const all = system({ domains: 6, inboxes: 18, otherErrors: 0 });
   assert.ok(
-    note.content.includes(
+    all.includes(
       "Google suspended the inboxes on 6 of its domains (18 inboxes)"
     )
   );
-  assert.ok(note.content.includes("Never tell them to Reconnect"));
-  assert.ok(!note.content.includes("googleSuspended"));
-  const [single] = chatMessages(
-    { latest: "my inbox is in error" },
-    { ...customer, googleSuspended: { domains: 1, inboxes: 0 } }
-  );
-  assert.ok(single.content.includes("on 1 of its domains in a large sweep"));
   assert.ok(
-    !chatMessages(
-      { latest: "my inbox is in error" },
-      customer
-    )[0].content.includes("Google suspended")
+    all.includes("Every inbox the workspace has in Error is on those domains.")
   );
+  assert.ok(!all.includes("googleSuspended"));
+  const mixed = system({ domains: 1, inboxes: 0, otherErrors: 1 });
+  assert.ok(mixed.includes("on 1 of its domains in a sweep"));
+  assert.ok(
+    mixed.includes(
+      "also has 1 inbox in Error now that are not on those domains"
+    )
+  );
+  assert.ok(!system().includes("Google suspended"));
 });
 
 test("a failed model call is a short ask to send again", async () => {

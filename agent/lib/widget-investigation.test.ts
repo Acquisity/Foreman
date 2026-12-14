@@ -3799,7 +3799,7 @@ test("what the turn's workspace reads returned reaches the gate to vouch for the
 
 test("an owner's inbox question redrafts with the Google-suspended counts; other turns, members and failed reads keep the plain draft", async (t) => {
   enabled(t);
-  const found = { domains: 6, inboxes: 18 };
+  const found = { domains: 6, inboxes: 18, otherErrors: 0 };
   const ordinary = {
     canInvestigate: true,
     role: scope.role,
@@ -3814,7 +3814,7 @@ test("an owner's inbox question redrafts with the Google-suspended counts; other
     },
     {
       expected: [ordinary],
-      question: "Why did my campaign stop sending?",
+      question: "How do I add a lead to a campaign?",
       read: () => Promise.resolve(found),
       reads: 0,
     },
@@ -3864,4 +3864,57 @@ test("an owner's inbox question redrafts with the Google-suspended counts; other
     assert.equal(calls, reads, question);
     assert.deepEqual(customers, expected, question);
   }
+});
+
+test("a ticket-filing turn that also finds suspended domains redrafts once with both notes", async (t) => {
+  enabled(t);
+  const found = { domains: 2, inboxes: 6, otherErrors: 1 };
+  const { deps } = dependencies();
+  const customers: (KbCustomer | undefined)[] = [];
+  deps.answerChat = (_ask, _log, customer) => {
+    customers.push(customer && { ...customer });
+    return Promise.resolve(kbAnswer);
+  };
+  deps.googleSuspended = () => Promise.resolve(found);
+  deps.route = () =>
+    Promise.resolve({ asksForHuman: 0.95, source: "jev" as const });
+  deps.fileTicket = ticketFiler().fileTicket;
+  await receiveWidgetMessage(
+    request({ ...start, question: "my inboxes are dead, I want a person" }),
+    noWork(),
+    200,
+    verify,
+    deps
+  );
+  const ordinary = {
+    canInvestigate: true,
+    role: scope.role,
+    workspace: scope.organizationName,
+  };
+  assert.deepEqual(customers, [
+    ordinary,
+    { ...ordinary, googleSuspended: found, ticketFiling: true },
+  ]);
+});
+
+test("a front-door turn that drops the guide draft cancels the suspension read", async (t) => {
+  enabled(t);
+  const { deps } = dependencies();
+  let readSignal: AbortSignal | undefined;
+  deps.answerChat = () => Promise.resolve(kbAnswer);
+  deps.googleSuspended = (_verified, signal) => {
+    readSignal = signal;
+    return new Promise(() => undefined);
+  };
+  deps.route = () =>
+    Promise.resolve({ asksForHuman: 0, refund: true, source: "jev" as const });
+  deps.fileTicket = ticketFiler().fileTicket;
+  await receiveWidgetMessage(
+    request({ ...start, question: "refund the inboxes Google suspended" }),
+    noWork(),
+    200,
+    verify,
+    deps
+  );
+  assert.equal(readSignal?.aborted, true);
 });

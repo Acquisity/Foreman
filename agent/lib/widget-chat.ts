@@ -36,9 +36,11 @@ import type { GoogleSuspended } from "./widget-suspended-inboxes.js";
  * @remarks
  * The default; WIDGET_CHAT=legacy hands the front door back to the
  * help-center writer in widget-kb.ts for one release. Like that lane it is ungated on purpose: its only inputs are the
- * customer's own conversation, help-center text and the names of the features
- * the app says are off for their workspace, and it has no other account data
- * and no account tools. Keep it that way.
+ * customer's own conversation, help-center text, the names of the features
+ * the app says are off for their workspace and, for an owner or admin asking
+ * about inboxes, the counts of domains and inboxes Google suspended
+ * (ENG-24454, read under the verified scope, no identifier in it). It has no
+ * other account data and no account tools. Keep it that way.
  */
 
 export const chatGuideEnabled = (value = process.env.WIDGET_CHAT) =>
@@ -79,7 +81,7 @@ Never suggest changing, upgrading or downgrading a plan or subscription as a way
 
 When the guide does not cover what they ask, including a feature it does not describe, say plainly that you do not know of a way to do that in Acquisity or that you are not sure, never that it is impossible or unsupported. If the guide has something close that would help, offer it. Then ask the one question that would help, or give the next step.
 
-For a procedure, give every step the guide gives, in order, starting with how to reach the page, and keep every warning or lasting consequence. For troubleshooting, give the first one or two checks and ask what they see. When the customer says they already took a step and it did not work (they reconnected and the inbox is still in Error, for example), never tell them to take it again or to wait it out: give the next thing to try. Explaining what a term or feature means and how the pieces fit together is your job.
+For a procedure, give every step the guide gives, in order, starting with how to reach the page, and keep every warning or lasting consequence. For troubleshooting, give the first one or two checks and ask what they see. When the customer says they already reconnected an inbox and it is still in Error, never tell them to Reconnect it again or to wait for it: give the next thing to try. Explaining what a term or feature means and how the pieces fit together is your job.
 
 Refer to the AI Consultant only when the customer asks for strategy advice (including how to grow, win clients or make money), feedback on copy or campaign results, or what an email, message or offer should say; you do not do those yourself. Say what it does in the guide's words, from its "AI Consultant" line, and cite it. Otherwise do not mention it unless they ask about it. You are the support chat, not the AI Consultant, and this chat has none of its modes: when they ask about the AI Consultant or its modes, explain them from the guide and say they are used in the AI Consultant (the "Chat" side of the toggle at the top of the left sidebar), not in this chat. Never answer as if this chat has its modes or can switch to one.
 
@@ -176,15 +178,29 @@ interface ChatAttempt {
  * where the model reads them last; after the cached prefix, so the cache holds.
  */
 const REMINDER =
-  'Before you reply: end every step or fact you take from the guide with its article\'s {slug}; check "Who can do what" against the customer\'s role before giving any steps; say only what the article you cite says, and never that a tool, app or kind of link it does not name works; when the customer nudges after an unanswered question of theirs, answer it or say plainly you do not know, never ask again what they mean; a request for strategy advice (including how to make money or win clients), feedback on copy or campaign results, or what an email or offer should say gets pointed to the AI Consultant, described the way the guide does, with no advice or steps of your own, and the AI Consultant\'s modes are used there, never in this chat; never suggest changing, upgrading or downgrading a plan to get around a feature; any detail the help center does not state (what a column or status means, how many plans, what happens to data, timings, a button from another path) is said as "I\'m not sure" or left out; call it the help center, never "the guide", and never write "Get here"; never speak for a team ("we", "together", "sorted out") or offer a person, and never say what an investigation of their account will find.';
+  'Before you reply: end every step or fact you take from the guide with its article\'s {slug}; check "Who can do what" against the customer\'s role before giving any steps; say only what the article you cite says, and never that a tool, app or kind of link it does not name works; when the customer nudges after an unanswered question of theirs, answer it or say plainly you do not know, never ask again what they mean; when the customer says they already reconnected an inbox and it is still in Error, never tell them to Reconnect it again or to wait for it; a request for strategy advice (including how to make money or win clients), feedback on copy or campaign results, or what an email or offer should say gets pointed to the AI Consultant, described the way the guide does, with no advice or steps of your own, and the AI Consultant\'s modes are used there, never in this chat; never suggest changing, upgrading or downgrading a plan to get around a feature; any detail the help center does not state (what a column or status means, how many plans, what happens to data, timings, a button from another path) is said as "I\'m not sure" or left out, unless the app\'s note states it; call it the help center, never "the guide", and never write "Get here"; never speak for a team ("we", "together", "sorted out") or offer a person, and never say what an investigation of their account will find.';
+
+const inboxCount = (count: number) =>
+  `${count} ${count === 1 ? "inbox" : "inboxes"}`;
 
 /**
  * What the app read for an owner or admin asking about inboxes (ENG-24454):
- * domains Acquisity cancelled after Google suspended their inboxes, which
- * Reconnect can never bring back.
+ * domains Acquisity cancelled in the last 30 days after Google suspended their
+ * inboxes, which Reconnect can never bring back, and how many other inboxes
+ * are in Error now, which it may.
  */
-export const googleSuspendedRule = ({ domains, inboxes }: GoogleSuspended) =>
-  `The app checked this workspace, so this is a fact you can state without a citation: Google suspended the inboxes on ${domains} of its domains${inboxes > 0 ? ` (${inboxes} ${inboxes === 1 ? "inbox" : "inboxes"})` : ""} in a large sweep from 5 December 2026 that hit many providers, and Acquisity cancelled those domains. When the customer asks about inboxes in Error, inboxes or campaigns that stopped sending, Reconnect, or suspended inboxes, say this plainly first, with the counts: Google suspended them, it was out of Acquisity's control, Reconnect can't bring them back, and there is nothing to wait for. Never tell them to Reconnect those inboxes or to wait 48 hours for them. Then give the steps the guide gives to buy new pre-warmed inboxes and to put them in their campaigns. They don't need to cancel those domains; never say whether they are still billed. Other inboxes in Error keep the guide's usual steps.`;
+export function googleSuspendedRule({
+  domains,
+  inboxes,
+  otherErrors,
+}: GoogleSuspended) {
+  const suspended = `the inboxes on ${domains} of its domains${inboxes > 0 ? ` (${inboxCount(inboxes)})` : ""}`;
+  const others =
+    otherErrors > 0
+      ? ` The workspace also has ${inboxCount(otherErrors)} in Error now that are not on those domains. Reconnect may still fix those, so for them give the guide's usual steps. You can't see which inbox is which: before suggesting they buy new inboxes in place of one they name, say it may be one of the others and that Reconnect is worth trying on it first.`
+      : " Every inbox the workspace has in Error is on those domains.";
+  return `The app checked this workspace's records, so state this as a fact and put no article slug after it, since no article says it: Google suspended ${suspended} in a sweep that started on 5 December 2026, so Acquisity cancelled those domains, and Reconnect can't bring those inboxes back.${others} When the customer asks about inboxes in Error, inboxes or campaigns that stopped sending, Reconnect, or suspended inboxes, say this plainly first, with the counts: Google suspended them, it was out of Acquisity's control, Reconnect can't bring them back, and there is nothing to wait for. Never tell them to Reconnect those inboxes or to wait 48 hours for them. Then give the steps the guide gives to buy new pre-warmed inboxes and to put them in their campaigns. They don't need to cancel those domains; never say whether they are still billed.`;
+}
 
 /** The customer's guide's role limits, repeated in the note for a customer who is not an owner. */
 const WHO_CAN = /\n## Who can do what\n([\s\S]*?)\n## /u;

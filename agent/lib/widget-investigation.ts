@@ -135,9 +135,9 @@ import {
   widgetUserToken,
 } from "./widget-service-secret.js";
 import {
-  asksAboutInboxes,
   type GoogleSuspended,
   readGoogleSuspended,
+  suspensionAlongside,
 } from "./widget-suspended-inboxes.js";
 import { conversationTicketNote, fileTicketFor } from "./widget-ticket.js";
 import type { TicketNote } from "./widget-ticket-followup.js";
@@ -1465,17 +1465,6 @@ const whenPersonAnswers = (
   return schedule ? { officeSchedule: schedule } : {};
 };
 
-/** Words about inboxes start the Google-suspension read alongside the guide draft (ENG-24454). */
-const readSuspensionFor = (
-  scope: WidgetContext,
-  ask: WidgetAsk,
-  signal: AbortSignal,
-  deps: WidgetDependencies
-) =>
-  deps.answerChat && asksAboutInboxes(ask)
-    ? deps.googleSuspended?.(scope, signal).catch(() => null)
-    : undefined;
-
 /**
  * What a front-door draft is rewritten with, or null when the first draft
  * stands: only a turn that files and answers gets the notification exception,
@@ -1645,15 +1634,24 @@ async function answerFromKnowledgeBase(
   // The guide lane starts writing while the router scores the message, and is
   // dropped when the router sends the message somewhere else.
   const drafting = new AbortController();
-  const suspended = helpCenterOnly
-    ? undefined
-    : readSuspensionFor(scope, ask, signal, deps);
+  const firstDraft = AbortSignal.any([signal, drafting.signal]);
   let draft = deps.answerChat?.(
     { ...ask, recordingOffered: false },
     log,
     customer,
-    AbortSignal.any([signal, drafting.signal])
+    firstDraft
   );
+  // An owner or admin's words about inboxes also read the workspace's
+  // Google-suspended domains (ENG-24454); every early exit below cancels it.
+  const read = deps.googleSuspended;
+  const suspended = helpCenterOnly
+    ? undefined
+    : suspensionAlongside(
+        ask,
+        draft,
+        read && ((readSignal) => read(scope, readSignal)),
+        firstDraft
+      );
   const route = await deps.route(ask, { signal }).catch((error: unknown) => {
     drafting.abort();
     throw error;
