@@ -26,7 +26,6 @@ import { WIDGET_PATHS } from "./widget-catalog.js";
 export const TICKET_TITLE =
   "Foreman calls Executor tools that are gone or need reconnecting";
 const ENGINEERING_TEAM = "Engineering Team";
-/** The Foreman project; its lead holds the ticket. */
 const FOREMAN_PROJECT_ID = "81ad1d9c-7568-4479-9f9f-ee5fba106efc";
 const HIGH = 2;
 const SIMILAR_NAMES = 3;
@@ -87,7 +86,6 @@ const words = (name: string) =>
     name.replace(CAMEL, "$1 $2").toLowerCase().split(SEPARATOR).filter(Boolean)
   );
 
-/** The installed names sharing the most words with a missing one. */
 export const similarNames = (missing: string, installed: string[]) => {
   const wanted = words(missing);
   return installed
@@ -101,7 +99,6 @@ export const similarNames = (missing: string, installed: string[]) => {
     .map(({ name }) => name);
 };
 
-/** What's wrong in one lane, given what its bot sees. */
 export const laneFindings = (
   lane: ExecutorToolkit,
   expected: Expected[],
