@@ -56,6 +56,33 @@ const AGENT_TEMPLATE_FACTS = [
 const OWN_PROVIDER_FIXED =
   /\bown (?:email )?provider\b(?:(?!\b(?:not|never|can['’]?t|cannot|isn['’]?t)\b)[^.;\n])*\bfixed\b|(?<!\b(?:never|not|cannot) |n['’]t )\bfixed in (?:that|your own|your|its) (?:email )?provider\b|(?<!\b(?:never|not|cannot|to) |n['’]t )\bfix it in your own (?:email )?provider\b(?![^.;\n]*\bor\b[^.;\n]*\bsupport\b)/iu;
 
+/** Job title named as the one personal setting that differs by workspace (ENG-22419). */
+const JOB_TITLE_EXCEPTION =
+  /\b(?:except|apart from|other than|but not|besides)\b[^.;\n]*\bjob title\b|\bjob title\b[^.;\n]*\b(?:is the|is an|the only) exception\b/iu;
+
+/** The settings panel's own word for an Error inbox it can't reconnect (ENG-22419). */
+const PANEL_SAYS_CONTACT_SUPPORT =
+  /\b(?:can['’]?t|cannot) be reconnected\b[^.;\n]*\bsupport\b|\bpanel\b[^.;\n]*\b(?:contact|ask) support\b/iu;
+
+/** The scope the page gives "Everyone": what you are allowed to see. */
+const EVERYONE_SCOPE = String.raw`\b(?:allowed to see|you (?:can|may) see)\b`;
+
+/** "Everyone" said to be only for people who see every conversation (ENG-22419). */
+const EVERYONE_SEE_ALL_ONLY = new RegExp(
+  String.raw`^(?![^\n]*${EVERYONE_SCOPE})(?=[^\n]*\bEveryone\b)[^\n]*\bonly\b[^\n]*\bsee every conversation\b`,
+  "mu"
+);
+
+const EVERYONE_ALLOWED = new RegExp(
+  String.raw`\bEveryone"?[^\n]*${EVERYONE_SCOPE}`,
+  "u"
+);
+
+const UNASSIGNED_NOTE =
+  '"Unassigned" shows only to people who can see every conversation: owners, admins and anyone else whose role sees every conversation. Never say it is for admins. "Everyone" is every conversation in the workspace you are allowed to see, for every role that has it: never say "Everyone" is only for people who see every conversation (ENG-22419).';
+const UNASSIGNED_FOR_ADMINS =
+  /^(?![^\n]*\b(?:owners?|anyone|everyone)\b)[^\n]*\bUnassigned\b[^.;\n]*\bfor admins\b/imu;
+
 /**
  * Pausing the inbox itself, which stops its warmup, where the Help Centre says
  * to pause it from campaigns and leave warmup running (ENG-22613).
@@ -98,7 +125,8 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: ["crm/faq/how-do-i-keep-personal-emails-out-of-my-crm"],
   },
   {
-    note: "When you disconnect a connected account, you choose whether to keep the emails it already copied into your CRM or remove them. Say that next to the disconnect line.",
+    note: "When you disconnect a connected account, you choose whether to keep the emails it already copied into your CRM or remove them. Say that next to the disconnect line. Personal settings follow you across all workspaces except your job title, which you can set differently in each workspace: say that exception in the line that says settings follow you (ENG-22419).",
+    require: [JOB_TITLE_EXCEPTION],
     slugs: ["account-settings"],
   },
   {
@@ -146,11 +174,18 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: ["onboarding"],
   },
   {
-    note: '"Unassigned" shows only to people who can see every conversation: owners, admins and anyone else whose role sees every conversation. Never say it is for admins.',
-    reject: [
-      /^(?![^\n]*\b(?:owners?|anyone|everyone)\b)[^\n]*\bUnassigned\b[^.;\n]*\bfor admins\b/imu,
-    ],
-    slugs: ["crm/conversations", "crm/conversations-mine"],
+    note: `${UNASSIGNED_NOTE} "Unassigned" is shown only in some workspaces: say so.`,
+    reject: [UNASSIGNED_FOR_ADMINS],
+    rejectSummary: [EVERYONE_SEE_ALL_ONLY],
+    require: [EVERYONE_ALLOWED, /\bsome workspaces\b/iu],
+    slugs: ["crm/conversations"],
+  },
+  {
+    note: UNASSIGNED_NOTE,
+    reject: [UNASSIGNED_FOR_ADMINS],
+    rejectSummary: [EVERYONE_SEE_ALL_ONLY],
+    require: [EVERYONE_ALLOWED],
+    slugs: ["crm/conversations-mine"],
   },
   {
     keepWords: 60,
@@ -299,9 +334,9 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: ["ai-consultant/acquisity-agent/automations"],
   },
   {
-    keepWords: 20,
-    note: 'Only a platform-managed inbox in "Error" gets "Reconnect". If one has no "Reconnect", ask for a person in the support chat to repair it. An inbox from your own email provider ("Your own") is fixed in that provider, not by support: say so. Never say to ask the support chat for every other inbox (ENG-24518).',
-    require: [OWN_PROVIDER_FIXED],
+    keepWords: 35,
+    note: 'Only a platform-managed inbox in "Error" gets "Reconnect". If one has no "Reconnect", ask for a person in the support chat to repair it. An inbox from your own email provider ("Your own") is fixed in that provider, not by support: say so. Never say to ask the support chat for every other inbox (ENG-24518). When a platform-managed inbox in "Error" can\'t be reconnected from the app, its settings panel says to contact support: keep that (ENG-22419).',
+    require: [OWN_PROVIDER_FIXED, PANEL_SAYS_CONTACT_SUPPORT],
     slugs: ["cold-email-agent/email-accounts"],
   },
   {

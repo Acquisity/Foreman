@@ -1,9 +1,12 @@
 import type { GuideLimits } from "./widget-guide-cache.js";
+import {
+  BRAIN_OFFERS_NEW_TEXT,
+  GAP_CORRECTIONS,
+} from "./widget-guide-gap-corrections.js";
 import { RECORD_SUMMARY_CORRECTIONS } from "./widget-guide-record-summary-corrections.js";
 import { REVIEW_CORRECTIONS } from "./widget-guide-review-corrections.js";
 import { HELP_CENTRE_SLIP_CORRECTIONS } from "./widget-guide-slip-corrections.js";
 import {
-  CALLING_SUMMARY_LIMITS,
   MULTI_START_GATED,
   PHONE_BILLING_FIRST,
   REMINDER_EXCEPTION,
@@ -710,27 +713,6 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     ],
   },
   {
-    note:
-      '"US numbers only" is said of the phone line search, not of iMessage lines. Do not contact status and the do-not-contact list block calls and texts; only a STOP reply leaves calls unaffected. Caller ID is the assigned number or a verified personal phone, and an owner or admin verifies it on "My phone"; say both options. Keep the workspace recording default ("Record outgoing calls by default" on the "Calling" tab, owners and admins) and that "Dialling speed" is for owners and admins (ENG-21319). Say in its own "What Acquisity cannot do" line: when Contact hours is on, the Power Dialer only calls inside them, in the person\'s own time zone (ENG-22370). ' +
-      SUMMARY_HEADING_NOTE,
-    reject: [
-      SUMMARY_HEADING_IN_SECTION,
-      /iMessage lines?"?[\s.(:]*(?:are\s+)?US[- ](?:numbers\s+)?only/iu,
-      /US[- ]only iMessage/iu,
-      /\bUS (?:numbers?|only)[^.;\n]{0,30}\bfor iMessage/iu,
-      /(?<!calls and )texts? (?:are )?blocked by (?:Do not contact|do-not-contact)/iu,
-      /(?:Do not contact|do-not-contact)(?:(?!STOP)[^.;\n])*\bblocks? (?:only texts|texts only)/iu,
-    ],
-    require: [
-      /\bassigned number\b/iu,
-      /"My phone"/u,
-      /"Record outgoing calls by default"/u,
-      /\bowners?\b[^\n]*"Dialling speed"|"Dialling speed"[^\n]*\b(?:owners?|admins?)\b/iu,
-    ],
-    requireSummary: { cannot: CALLING_SUMMARY_LIMITS },
-    slugs: ["crm/calling-and-texting"],
-  },
-  {
     note: 'The support chat ("Feedback") is not on the sign-in page, so a customer who can\'t log in asks someone on their team to ask for them. Keep that.',
     require: [/\b(?:team|teammate)\b/iu],
     slugs: ["account-settings/faq/i-didnt-receive-the-forgot-password-email"],
@@ -981,9 +963,10 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   },
   {
     keepWords: 90,
-    note: 'Around 6,000 characters is the recommended maximum, not a limit: say "recommended maximum" with it. "Suggested rules" are rolling out to workspaces gradually; a workspace that sees none isn\'t included yet. Replies sent from a Gmail or Outlook mailbox you connected yourself aren\'t read for suggestions, and "Teach and reply" answers aren\'t either, because "Teach and reply" already saves the answer to the knowledge base. A dismissed suggestion isn\'t suggested again; no new ones are added while 50 are waiting; at most 25 replies a day are read. Save unsaved "Rules" changes before adding a suggestion. The facts are plain-text, and a clear hand-off instruction is followed. Keep "Teach it something new" (owners and admins, only with Acquisity Brain): it saves one sentence to the Brain as a rule or fact, and the AI SDR follows it from its next reply; "Used in" is "All campaigns" by default, or "Choose campaigns". Resources are separate: "Show advanced settings" > "Resources".',
+    note: 'Around 6,000 characters is the recommended maximum, not a limit: say "recommended maximum" with it. "Suggested rules" are rolling out to workspaces gradually; a workspace that sees none isn\'t included yet. Replies sent from a Gmail or Outlook mailbox you connected yourself aren\'t read for suggestions, and "Teach and reply" answers aren\'t either, because "Teach and reply" already saves the answer to the knowledge base. A dismissed suggestion isn\'t suggested again; no new ones are added while 50 are waiting; at most 25 replies a day are read. Save unsaved "Rules" changes before adding a suggestion. The facts are plain-text, and a clear hand-off instruction is followed. Keep "Teach it something new" (owners and admins, only with Acquisity Brain): it saves one sentence to the Brain as a rule or fact, and the AI SDR follows it from its next reply; "Used in" is "All campaigns" by default, or "Choose campaigns". Resources are separate: "Show advanced settings" > "Resources". What you save in "Business notes" copies into Brain within a minute; if you changed that part in Brain yourself, Brain keeps your version and offers the new text for you to accept: say both (ENG-22419).',
     reject: [KB_SIX_THOUSAND_LIMIT],
     require: [
+      BRAIN_OFFERS_NEW_TEXT,
       /Teach it something new/u,
       /\brolling out\b|\bgradual/iu,
       /\bGmail\b[^\n]*\bOutlook\b|\bOutlook\b[^\n]*\bGmail\b/iu,
@@ -1031,6 +1014,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     require: ROW_NOTES,
     slugs: ["cold-email-agent/campaigns"],
   },
+  ...GAP_CORRECTIONS,
   ...HELP_CENTRE_SLIP_CORRECTIONS,
   ...REVIEW_CORRECTIONS,
   ...RECORD_SUMMARY_CORRECTIONS,

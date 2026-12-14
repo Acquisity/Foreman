@@ -10,6 +10,8 @@ import {
 const BILLING = "workspace-settings/billing";
 const BRIEF = "cold-email-agent/campaigns/managing-campaigns/campaign-brief";
 const CALLING = "crm/calling-and-texting";
+// The calling role fact the summary needs since ENG-22419, so only limits go missing.
+const CALLING_WHO = `- Anyone can add a calling list as "Personal"; workspace admins can also choose "Team". {${CALLING}}`;
 const CONTACT_HOURS = "crm/contact-hours-and-calling-settings";
 const LIST = "crm/calling-a-list";
 const SEQUENCES = "crm/sequences";
@@ -195,6 +197,7 @@ test("the Calling and texting summary keeps the do-not-contact, Contact hours, A
     summaryOutcome(
       [
         "## Who can do what",
+        CALLING_WHO,
         "## What Acquisity cannot do",
         ...cannot.map((line) => `${line} {${CALLING}}`),
       ].join("\n"),
@@ -263,6 +266,7 @@ test("the Power Dialer summary line must say it calls only inside contact hours"
     summaryOutcome(
       [
         "## Who can do what",
+        CALLING_WHO,
         "## What Acquisity cannot do",
         ...[
           dnc,
@@ -291,6 +295,7 @@ test("the Calling and texting summary keeps the A2P and STOP until START limits"
   const { missing } = summaryOutcome(
     [
       "## Who can do what",
+      CALLING_WHO,
       "## What Acquisity cannot do",
       `- Calls and texts are blocked by "Do not contact" or the do-not-contact list. {${CALLING}}`,
       `- When Contact hours is on, the Power Dialer only calls inside them. {${CALLING}}`,
