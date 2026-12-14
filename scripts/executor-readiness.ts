@@ -11,10 +11,7 @@ import {
   readApi,
 } from "../agent/lib/executor/metadata.js";
 import { REQUIRED_HELPER_OPERATIONS } from "../agent/lib/executor/operations.js";
-import {
-  LINEAR_OPERATIONS,
-  type LinearOperation,
-} from "../agent/lib/linear-operations.js";
+import { WIDGET_PATHS } from "../agent/lib/widget-catalog.js";
 
 const root = new URL("../.github/executor/", import.meta.url);
 const flagged = ["widget", "support"].find((flag) =>
@@ -62,25 +59,24 @@ for (const path of widget?.toolkit.paths ?? []) {
     failures += 1;
   }
 }
-// The widget lane calls only the help-center search and Linear reads through
-// typed helpers; the root lane calls every helper.
-const WIDGET_HELPER_OPERATIONS = REQUIRED_HELPER_OPERATIONS.filter(
-  (operation) =>
-    operation === "help.search" ||
-    (operation.startsWith("linear.") &&
-      !LINEAR_OPERATIONS[
-        operation.slice("linear.".length) as LinearOperation
-      ].document
-        .trimStart()
-        .startsWith("mutation"))
-);
+// The typed helpers the widget calls: help-center answers, known-issue search
+// and the legacy ticket kind. Widget dispatch allows a helper's bound path only
+// when it is in WIDGET_PATHS, so that is what the support audits check.
+const WIDGET_HELPER_OPERATIONS = [
+  "help.search",
+  "linear.RelatedIssues",
+  "linear.RouteIssue",
+];
 const unbound = new Set(unboundOperations(bindings));
+const helperPaths: readonly string[] = audited
+  ? WIDGET_PATHS
+  : manifest.toolkit.paths;
 for (const operation of audited
   ? WIDGET_HELPER_OPERATIONS
   : REQUIRED_HELPER_OPERATIONS) {
   if (
     unbound.has(operation) ||
-    !manifest.toolkit.paths.includes(bindings[operation]?.path ?? "")
+    !helperPaths.includes(bindings[operation]?.path ?? "")
   ) {
     console.log(`MISSING or unselected helper binding: ${operation}`);
     failures += 1;
