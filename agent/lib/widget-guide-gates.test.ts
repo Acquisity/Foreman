@@ -61,6 +61,7 @@ test("a gate that opens with a heading leaves the section before it ungated", ()
       "",
       "## Texts and Call Tasks in Sequences",
       `Note: ${OPT_IN_NOTE}`,
+      "",
       "With phone calling on, a sequence can also hold **Text** steps.",
       "(End of the part that is only on workspaces where it has been turned on.)",
       "",
@@ -68,29 +69,47 @@ test("a gate that opens with a heading leaves the section before it ungated", ()
   );
 });
 
-test("a gate that opens with an accordion puts its note inside the accordion", () => {
-  // Shaped like crm/calling-a-list.mdx at Acquisity 51877a5e20c (ENG-24517).
+test("every section in a gate carries the note, not only the first", () => {
+  // Shaped like crm/calling-and-texting.mdx at Acquisity 51877a5e20c (ENG-24517).
   const mdx = [
-    "  </Accordion>",
-    '  <FeatureGate feature="parallel_dialer">',
-    '  <Accordion title="Someone Rang Me Back (Missed Callbacks)">',
-    "    Their name shows under **Missed callbacks**.",
-    "  </Accordion>",
-    "  </FeatureGate>",
+    '<FeatureGate feature="phone_calling">',
+    "## Power Dialer",
+    "Call a list one person after another.",
+    "",
+    "## Power Dialer Setup Check",
+    "Check your number before you start.",
+    "</FeatureGate>",
   ].join("\n");
   assert.equal(
     spellOutOptInGates(mdx, OPT_IN),
     [
-      "  </Accordion>",
-      "  ",
-      '<Accordion title="Someone Rang Me Back (Missed Callbacks)">',
+      "",
+      "## Power Dialer",
       `Note: ${OPT_IN_NOTE}`,
-      "Their name shows under **Missed callbacks**.",
-      "  </Accordion>",
+      "Call a list one person after another.",
+      "",
+      "## Power Dialer Setup Check",
+      `Note: ${OPT_IN_NOTE}`,
+      "Check your number before you start.",
       "(End of the part that is only on workspaces where it has been turned on.)",
       "",
     ].join("\n")
   );
+});
+
+test("an accordion's heading in a gate carries the note", () => {
+  // crm/calling-a-list.mdx at Acquisity 51877a5e20c, after stripMdx turns the
+  // accordion into a heading (ENG-24517).
+  const out = spellOutOptInGates(
+    '<FeatureGate feature="parallel_dialer">\n#### Someone Rang Me Back\n\n    Their name shows under **Missed callbacks**.\n  </FeatureGate>',
+    OPT_IN
+  );
+  assert.ok(
+    out.includes(
+      `#### Someone Rang Me Back\nNote: ${OPT_IN_NOTE}\n\n    Their name`
+    )
+  );
+  assert.ok(!out.startsWith("\nNote:"));
 });
 
 test("a not gate says its text is for workspaces without the feature", () => {

@@ -10,14 +10,15 @@ const FEATURE_GATE =
   /<FeatureGate\s+feature="([^"]+)"(\s+not)?\s*>([\s\S]*?)<\/FeatureGate>/gu;
 const PAGE_FEATURES = /^features:\s*\[([^\]]*)\]/mu;
 const FEATURE_KEY = /[a-z0-9_]+/gu;
-const LEADING_HEADING = /^(?:#{1,6}[ \t][^\n]*|<Accordion\b[^>]*>)/u;
+const HEADING = /^ {0,3}#{1,6}[ \t].*$/mu;
+const HEADINGS = new RegExp(HEADING.source, "gmu");
 
 /**
  * MDX with each opt-in `<FeatureGate>` section spelled out: its text is opened
  * with OPT_IN_NOTE and closed with an end marker, so the condition stays with
- * exactly that text. When the text opens with a heading or an accordion, the
- * note goes under it, or it would read as the end of the section before
- * (ENG-24517). A `not` gate shows its text only where the feature is
+ * exactly that text. The note goes under every heading in the text, not above
+ * the first, or it reads as the end of the section before and misses the
+ * sections after (ENG-24517). A `not` gate shows its text only where the feature is
  * off, and says so. Any other gate is left for the MDX strip.
  */
 export const spellOutOptInGates = (
@@ -31,10 +32,11 @@ export const spellOutOptInGates = (
         return gate;
       }
       const note = not ? OPT_OUT_NOTE : OPT_IN_NOTE;
-      const text = inner.trim();
-      const heading = text.match(LEADING_HEADING)?.[0] ?? "";
-      const body = text.slice(heading.length).trim();
-      return `\n${heading && `${heading}\n`}Note: ${note}\n${body}\n(End of the part that is ${note.charAt(0).toLowerCase()}${note.slice(1, -1)}.)\n`;
+      const text = inner
+        .trim()
+        .replace(HEADINGS, (heading) => `${heading.trim()}\nNote: ${note}`);
+      const opening = text.search(HEADING) === 0 ? "" : `Note: ${note}\n`;
+      return `\n${opening}${text}\n(End of the part that is ${note.charAt(0).toLowerCase()}${note.slice(1, -1)}.)\n`;
     }
   );
 
