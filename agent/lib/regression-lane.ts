@@ -196,7 +196,9 @@ const windowBoundaries = async (
  * it: no commit dated inside the window may be a shallow boundary. A shallow
  * clone is fetched back past the window, then deepened a bounded number of
  * times; anything still unproven is a failure, so a thin clone can never
- * invent an introducing commit or read as "nothing changed".
+ * invent an introducing commit or read as "nothing changed". Each fetch skips
+ * git's auto maintenance, whose detached gc rewrites the shallow list while
+ * the next deepen reads it ("shallow file has changed since we read it").
  */
 export async function ensureHistory(
   shell: Shell,
@@ -221,7 +223,7 @@ export async function ensureHistory(
   const fetched = await shell(
     git(
       worktree,
-      `fetch --quiet --shallow-since=${quote(margin)} ${quote(remote)} ${readCommit}`
+      `fetch --quiet --no-auto-maintenance --shallow-since=${quote(margin)} ${quote(remote)} ${readCommit}`
     )
   );
   const shallow = await shell(
@@ -251,7 +253,7 @@ export async function ensureHistory(
     const deepened = await shell(
       git(
         worktree,
-        `fetch --quiet --deepen=${DEEPEN_BY} ${quote(remote)} ${readCommit}`
+        `fetch --quiet --no-auto-maintenance --deepen=${DEEPEN_BY} ${quote(remote)} ${readCommit}`
       )
     );
     if (deepened.exitCode !== 0) {
