@@ -7,7 +7,7 @@
  * triage handling is the only primary-feature authority. Nothing here reads a
  * symptom, a title, a repository, or an environment variable, and a project
  * that is not listed stays unscoped and the case is not recorded. A ticketless
- * Intercom or Slack case has no project, so the model names a live area
+ * Slack case has no project, so the model names a live area
  * directly; the enum is the bound, and a memory row's bucket routes nothing.
  * Retrieval never consults this mapping.
  *
@@ -159,7 +159,7 @@ export const isLinearSource = (sourceIssueId: string): boolean =>
  * correct tools; it lives here so neither tool module imports the other.
  */
 export const NO_FEATURE_REASON =
-  "The case has no owning product area, so it is not recorded and the investigation itself stands. A Linear-sourced case takes its area only from a mapped Linear project. A ticketless Intercom or Slack case needs a live product area in primaryFeatureKey and ignores any project id.";
+  "The case has no owning product area, so it is not recorded and the investigation itself stands. A Linear-sourced case takes its area only from a mapped Linear project. A ticketless Slack case needs a live product area in primaryFeatureKey and ignores any project id.";
 
 /**
  * The primary feature a case write files under, or null when it has none.
@@ -168,7 +168,7 @@ export const NO_FEATURE_REASON =
  * The shape of the source id decides the authority, not which fields the
  * model chose to send. A Linear ticket resolves only through its mapped
  * project, so it cannot pick its own bucket by omitting the project id. A
- * ticketless Intercom or Slack source has no project, so the model's key
+ * ticketless Slack source has no project, so the model's key
  * stands, bounded to the live areas: a planned area has no customer-impact
  * analogies to file, and a case there would be found by nothing.
  */

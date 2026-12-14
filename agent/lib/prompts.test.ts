@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { SUPPORT_DELEGATION_LABEL } from "./support/instructions.js";
 
 // The retained Linear attachment credential is initialized by constants.ts.
 process.env.LINEAR_CONNECTOR = "linear/foreman-agent";
@@ -34,19 +33,6 @@ describe("composePrompt", () => {
 
   it("uses the general prompt by default", () => {
     assert.equal(composePrompt(), GENERAL_PROMPT);
-  });
-
-  it("identifies delegated support work and passes its evidence context without root delivery responsibilities", () => {
-    assert.ok(
-      GENERAL_PROMPT.includes(
-        `For scheduled support delegation, begin the child message with "${SUPPORT_DELEGATION_LABEL}", include the question, relevant source identifiers and existing findings, and require read-only evidence returned to the parent.`
-      )
-    );
-    assert.ok(
-      GENERAL_PROMPT.includes(
-        "The root keeps the investigation journal, Linear writes, and Slack delivery."
-      )
-    );
   });
 
   it("limits the Slack wording skill to the two intake channels and requester replies", () => {

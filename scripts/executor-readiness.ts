@@ -1,7 +1,17 @@
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
-import { executorOrigin } from "../agent/lib/executor/endpoint.js";
+import {
+  missingTools,
+  toolsByApp,
+  unboundOperations,
+} from "../agent/lib/executor/catalog-check.js";
+import {
+  appToolNames,
+  inventorySchema,
+  readApi,
+} from "../agent/lib/executor/metadata.js";
 import { REQUIRED_HELPER_OPERATIONS } from "../agent/lib/executor/operations.js";
+import { WIDGET_PATHS } from "../agent/lib/widget-catalog.js";
 
 const root = new URL("../.github/executor/", import.meta.url);
 const flagged = ["widget", "support"].find((flag) =>
@@ -49,12 +59,24 @@ for (const path of widget?.toolkit.paths ?? []) {
     failures += 1;
   }
 }
-for (const operation of REQUIRED_HELPER_OPERATIONS) {
+// The typed helpers the widget calls: help-center answers, known-issue search
+// and the legacy ticket kind. Widget dispatch allows a helper's bound path only
+// when it is in WIDGET_PATHS, so that is what the support audits check.
+const WIDGET_HELPER_OPERATIONS = [
+  "help.search",
+  "linear.RelatedIssues",
+  "linear.RouteIssue",
+];
+const unbound = new Set(unboundOperations(bindings));
+const helperPaths: readonly string[] = audited
+  ? WIDGET_PATHS
+  : manifest.toolkit.paths;
+for (const operation of audited
+  ? WIDGET_HELPER_OPERATIONS
+  : REQUIRED_HELPER_OPERATIONS) {
   if (
-    !(
-      bindings[operation] &&
-      manifest.toolkit.paths.includes(bindings[operation].path)
-    )
+    unbound.has(operation) ||
+    !helperPaths.includes(bindings[operation]?.path ?? "")
   ) {
     console.log(`MISSING or unselected helper binding: ${operation}`);
     failures += 1;
@@ -72,39 +94,9 @@ for (const operation of REQUIRED_HELPER_OPERATIONS) {
   }
 }
 
-const inventorySchema = z.object({
-  apps: z.array(z.object({ id: z.string(), slug: z.string() })),
-});
-const toolPageSchema = z.object({
-  items: z.array(z.object({ name: z.string() })),
-  next: z.string().optional(),
-});
-
 // Executor v2 scoped connections are readable only from a signed-in browser,
 // so this checks that every selected path names an installed app and tool;
 // each connection's app, account and tool selection is checked in the dashboard.
-/** One metadata read as the token's owner; never provider credentials or tool calls. */
-const readApi = async (
-  token: string,
-  organization: string,
-  path: string
-): Promise<unknown> => {
-  const response = await fetch(
-    `${executorOrigin()}/api/organizations/${encodeURIComponent(organization)}${path}`,
-    {
-      headers: { Authorization: `Bearer ${token}` },
-      redirect: "error",
-      signal: AbortSignal.timeout(20_000),
-    }
-  );
-  if (!response.ok) {
-    throw new Error(
-      `Executor configuration read failed: HTTP ${response.status}`
-    );
-  }
-  return response.json();
-};
-
 if (process.argv.includes("--live")) {
   const token = process.env.EXECUTOR_API_TOKEN;
   const organization = process.env.EXECUTOR_ORGANIZATION;
@@ -115,13 +107,7 @@ if (process.argv.includes("--live")) {
   }
   const api = (path: string) => readApi(token, organization, path);
   const { apps } = inventorySchema.parse(await api("/inventory"));
-  const expected = new Map<string, Set<string>>();
-  for (const path of manifest.toolkit.paths) {
-    const dot = path.indexOf(".");
-    const tools = expected.get(path.slice(0, dot)) ?? new Set<string>();
-    tools.add(path.slice(dot + 1));
-    expected.set(path.slice(0, dot), tools);
-  }
+  const expected = toolsByApp(manifest.toolkit.paths);
   for (const [slug, tools] of expected) {
     const app = apps.find((item) => item.slug === slug);
     if (!app) {
@@ -129,31 +115,9 @@ if (process.argv.includes("--live")) {
       failures += 1;
       continue;
     }
-    const installed = new Set<string>();
-    const seen = new Set<string>();
-    const readPage = async (cursor?: string): Promise<void> => {
-      // A repeated cursor would page forever; stop and report the app instead.
-      if (cursor !== undefined) {
-        if (seen.has(cursor)) {
-          throw new Error(`Executor repeated a tool page cursor for ${slug}.`);
-        }
-        seen.add(cursor);
-      }
-      const page = toolPageSchema.parse(
-        await api(
-          `/apps/${encodeURIComponent(app.id)}/tools${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`
-        )
-      );
-      for (const item of page.items) {
-        installed.add(item.name);
-      }
-      if (page.next) {
-        await readPage(page.next);
-      }
-    };
     // biome-ignore lint/performance/noAwaitInLoops: one app at a time bounds operator API load.
-    await readPage();
-    const absent = [...tools].filter((tool) => !installed.has(tool));
+    const installed = await appToolNames(api, app.id);
+    const absent = missingTools(tools, installed);
     console.log(
       `${absent.length ? "FAIL" : "PASS"} ${manifest.toolkit.slug}: ${slug} (${tools.size - absent.length}/${tools.size} tools)`
     );

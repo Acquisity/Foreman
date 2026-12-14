@@ -122,9 +122,9 @@ test("casePayloadSchema", async (t) => {
           ...payload,
           linearProjectId: undefined,
           primaryFeatureKey: "cold_email",
-          sourceIssueId: "intercom:215475639279561",
+          sourceIssueId: "slack:C0BLFDUN6Q7/1787771700.647079",
           sourceIssueUrl:
-            "https://app.intercom.com/a/inbox/ls8uffkp/inbox/admin/10774253/conversation/215475639279561",
+            "https://acquisity.slack.com/archives/C0BLFDUN6Q7/p1787771700647079",
         }).success,
         true
       );
@@ -247,23 +247,15 @@ test("casePayloadSchema", async (t) => {
 });
 
 test("SOURCE_ISSUE_ID_PATTERN", async (t) => {
-  await t.test(
-    "accepts a Linear ticket, an Intercom conversation, or a Slack thread",
-    () => {
-      for (const id of [
-        "ENG-12345",
-        "intercom:215475639279561",
-        "slack:C0BCV1WBR42/1787771700.647079",
-      ]) {
-        assert.ok(SOURCE_ISSUE_ID_PATTERN.test(id), id);
-      }
+  await t.test("accepts a Linear ticket or a Slack thread", () => {
+    for (const id of ["ENG-12345", "slack:C0BCV1WBR42/1787771700.647079"]) {
+      assert.ok(SOURCE_ISSUE_ID_PATTERN.test(id), id);
     }
-  );
+  });
 
   await t.test("rejects anything that is not a stable source identity", () => {
     for (const id of [
-      "intercom:",
-      "intercom:abc",
+      "intercom:215475639279561",
       "slack:C0BCV1WBR42",
       "slack:general/1787771700.647079",
       "slack:C0BCV1WBR42/1787771700",

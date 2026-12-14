@@ -9,7 +9,6 @@ export const EXECUTOR_NAMESPACES = {
   "Help Center": ["foreman-help-api"],
   Inngest: ["inngest", "foreman-inngest-api"],
   Instantly: ["foreman-instantly-api"],
-  Intercom: ["intercom"],
   Jam: ["jam-foreman"],
   Linear: [
     "linear-foreman",

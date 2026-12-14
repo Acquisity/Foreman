@@ -92,43 +92,6 @@ Eve 0.83.2 update (ENG-16246): still open. No release from 0.82.0 through 0.83.2
 
 Status: Resolved in 0.70.3 for instrumentation providers; still open on 0.81.1 for hooks.
 
-## Per-session MCP connection URL selection (resolved in Foreman)
-
-Checked against eve 0.44.0.
-
-Ordinary Foreman workflows retain one shared Executor toolkit. ENG-13601 introduces an explicit scheduled-support exception. Eve 0.44 requires a static `McpClientConnectionDefinition.url`, so that job denies the general MCP connection and uses an authored operation dispatcher to the support toolkit. Its helpers select the same endpoint from the framework-owned initiator identity. This preserved existing interactive discovery and gave support Linear writes a durable journal.
-
-Eve 0.47.4 (a0c33dc) added `defineDynamic` connections with explicit stable instance keys for authenticated definitions. The former static-URL restriction is historical. Foreman retains its support dispatcher because selected operations, delegated write denial and durable Linear journal recovery are still required; replacing it with a dynamic connection alone would not preserve those behaviors. Eve 0.81.1 still supports dynamic connections.
-
-Status: Resolved in 0.47.4.
-
-
-## Durable per-run cancellation for support schedules
-
-Checked against Eve 0.44.0 for ENG-13601 and corrected for ENG-13724. A custom channel cannot fail a turn from its event handlers: `callAdapterEventHandler` in `node_modules/eve/dist/src/channel/adapter.js` catches every adapter handler error and logs it as "adapter event handler threw — event swallowed", so the run continues. Only an authored hook throw fails the turn, because `dispatchStreamEventHooks` in `node_modules/eve/dist/src/context/hook-lifecycle.js` awaits handlers with no catch. The channel's `SessionHandle` exposes identity and continuation rekeying, not cancellation or a durable timer, and the cross-channel send options do not accept per-run resource limits. Support therefore applies an eighteen-minute deadline and a ceiling of 150 model steps from a `step.started` hook, twenty-minute provider-write leases, and the existing provider/sandbox deadlines. This bounds work at the available boundaries; it is not a promise to interrupt one silent model call or the Connect SDK exactly at eighteen minutes. No detached timeout or polling workflow is used to simulate that guarantee.
-
-ENG-13737 update: support runs use conversation sessions so background results can return. Normal parent-turn completion does not settle a claim. The public `defineState` counter enforces 150 total root steps across turns, preserving the original eighteen-minute deadline. Public input/authorization hooks prevent unattended root and child waits. Root turn failures use auth and terminal session failures use persisted channel claim state. An unfinished first intake gets the existing notice on a later claim after its twenty-minute lease expires; pending outboxes reconcile first. Dormant sessions use Eve's default thirty-day lifetime from creation. These changes do not create a durable wall-clock interruption for a silent provider call.
-
-Eve 0.81.1 update: since 0.68.0 a hook that throws no longer fails the turn; eve logs the error and continues, so the thrown bound above enforced nothing after that release. Eve 0.68.0 also added `ctx.cancel()` for hooks, which resolves the cancellation need: the support hook now logs one bounded `support.run_bound` line and cancels the turn, which ends with `turn.cancelled`, and the support channel settles a root cancel the same way as a root failure. A custom channel still cannot fail a turn from its event handlers, but a hook can cancel one.
-
-Proposal: expose a runtime-owned per-run deadline on channel sends that cancels model calls, delegated work and token resolution durably.
-
-Eve 0.83.2 update (ENG-16246): still open. No release from 0.82.0 through 0.83.2 changes this.
-
-Status: Resolved in 0.68.0 for cancelling a turn from a hook; the runtime-owned per-run deadline is still open on 0.81.1.
-
-## Register receive-only channels
-
-Checked against eve 0.44.0 after ENG-13601's first production intake tick. The compiler emits channel entries from HTTP routes, so `routes: []` omits a receive-only channel from the runtime catalog. Cross-channel dispatch also falls back to a route fingerprint when bundled module references differ. Foreman's support channel therefore carries one inert GET route that always returns 404, allowing registration without exposing session creation. A compiled-manifest regression test checks that the channel survives compilation.
-
-ENG-13737 upgrade: retain the inert route and verify it in `channelRoutes.effective` of the compiled manifest. This upgrade does not remove the receive-only registration safeguard or expose an HTTP session-creation endpoint.
-
-Proposal: compile receive-only channels independently of routes and resolve cross-channel targets by durable channel identity.
-
-Eve 0.83.2 update (ENG-16246): still open. No release from 0.82.0 through 0.83.2 changes this.
-
-Status: Still open on 0.81.1. The 0.81.1 compiled manifest still carries channels only through `channelRoutes`, and `agent/lib/support/channel-registration.test.ts` still checks the inert route.
-
 ## Author-controlled background task reporting
 
 Superseded by eve 0.69 tasks: the reporting instruction, delivery policy and `<eve-empty-delivery/>` are gone, results arrive in the same held turn, and Foreman uses eve's `no_reply` tool for an empty scheduled report.
