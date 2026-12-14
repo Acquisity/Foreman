@@ -1465,7 +1465,7 @@ const whenPersonAnswers = (
   return schedule ? { officeSchedule: schedule } : {};
 };
 
-/** An owner or admin's words about inboxes start the Google-suspension read (ENG-24454). */
+/** Words about inboxes start the Google-suspension read alongside the guide draft (ENG-24454). */
 const readSuspensionFor = (
   scope: WidgetContext,
   ask: WidgetAsk,
