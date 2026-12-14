@@ -935,3 +935,72 @@ test("ENG-19547: the gate gives a Slack reply on a ticket Fixy owns to Fixy, wit
     "only Slack replies reach Fixy, so a support inbox note stays with Foreman"
   );
 });
+
+test("ENG-24459: posts nothing to the requester while Fixy works the ticket, and answers once Fixy's part is over", async (t) => {
+  const posted: string[] = [];
+  let state = { name: "Todo", type: "unstarted" };
+  t.mock.method(globalThis, "fetch", (_url: unknown, init?: RequestInit) => {
+    const request = JSON.parse(String(init?.body));
+    if (request.query.includes("IssueComments")) {
+      return Promise.resolve(
+        Response.json({
+          data: {
+            issue: {
+              comments: {
+                nodes: [{ ...anchor, parent: null, user: { id: "aaron", name: "Aaron" } }],
+                pageInfo: { endCursor: null, hasNextPage: false },
+              },
+            },
+          },
+        })
+      );
+    }
+    if (request.query.includes("mutation RequesterReply")) {
+      posted.push(request.variables.input.body);
+      return Promise.resolve(
+        Response.json({
+          data: {
+            commentCreate: {
+              comment: { id: "created", url: "https://linear.app/comment" },
+              success: true,
+            },
+          },
+        })
+      );
+    }
+    return Promise.resolve(
+      Response.json({
+        data: {
+          issue: {
+            id: "issue",
+            identifier: "ENG-1",
+            labels: { nodes: [{ name: "fixy" }] },
+            project: null,
+            state,
+          },
+          viewer: { displayName: "foreman", id: FOREMAN, url: "u" },
+        },
+      })
+    );
+  });
+  const message = "A person needs to make this decision.";
+  for (const open of [
+    { name: "Todo", type: "unstarted" },
+    { name: "In Progress", type: "started" },
+    { name: "Duplicate", type: "canceled" },
+  ]) {
+    state = open;
+    await assert.rejects(
+      replyToRequester("ENG-1", message, "test-token"),
+      /Fixy is working this ticket/u,
+      `${open.name}: Fixy answers the requester`
+    );
+  }
+  assert.deepEqual(posted, []);
+  state = { name: "Done", type: "completed" };
+  assert.equal(
+    (await replyToRequester("ENG-1", message, "test-token")).posted,
+    true
+  );
+  assert.deepEqual(posted, [message]);
+});
