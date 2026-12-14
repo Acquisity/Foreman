@@ -1,18 +1,7 @@
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
 import { acquisityOrigin } from "./acquisity-origin.js";
-
-function setEnv(context: TestContext, name: string, value: string) {
-  const previous = process.env[name];
-  process.env[name] = value;
-  context.after(() => {
-    if (previous === undefined) {
-      delete process.env[name];
-    } else {
-      process.env[name] = previous;
-    }
-  });
-}
+import { setEnv } from "./env.fixture.js";
 
 const configure = (context: TestContext, value: string) =>
   setEnv(context, "ACQUISITY_ORIGIN", value);

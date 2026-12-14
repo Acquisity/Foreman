@@ -13,6 +13,7 @@ import {
 } from "./widget-chat.js";
 import { GUIDE_CITATION } from "./widget-guide-cache.js";
 import { PRODUCT_GUIDE } from "./widget-product-guide.js";
+import type { GoogleSuspended } from "./widget-suspended-inboxes.js";
 
 const TRY_AGAIN = /try your message again/u;
 const WHO_CAN = /\n## Who can do what\n([\s\S]*?)\n## /u;
@@ -152,6 +153,65 @@ test("the team's schedule reaches the guide writer in the app's note only when t
       customer
     )[0].content.includes("support team's hours")
   );
+});
+
+test("the Google-suspended counts reach the guide writer, with other errors and named inboxes apart, only when the app read some", () => {
+  const customer = { canInvestigate: true, role: "owner", workspace: "w" };
+  const none = { other: [], suspended: [] };
+  const system = (googleSuspended?: GoogleSuspended) =>
+    chatMessages(
+      { latest: "my inboxes are in error" },
+      googleSuspended ? { ...customer, googleSuspended } : customer
+    )[0].content;
+  const all = system({ domains: 6, inboxes: 18, named: none, otherErrors: 0 });
+  assert.ok(
+    all.includes(
+      "Google suspended the inboxes on 6 of its domains (18 inboxes)"
+    )
+  );
+  assert.ok(!all.includes("in Error now on its other domains"));
+  assert.ok(!all.includes("googleSuspended"));
+  const mixed = system({ domains: 1, inboxes: 0, named: none, otherErrors: 1 });
+  assert.ok(mixed.includes("on 1 of its domains in a sweep"));
+  assert.ok(
+    mixed.includes("also has 1 inbox in Error now on its other domains")
+  );
+  const unknown = system({
+    domains: 1,
+    inboxes: 2,
+    named: none,
+    otherErrors: null,
+  });
+  assert.ok(!unknown.includes("in Error now on its other domains"));
+  const elsewhere = system({
+    domains: 1,
+    inboxes: 2,
+    named: { other: ["alive.co"], suspended: [] },
+    otherErrors: 0,
+  });
+  assert.ok(
+    elsewhere.includes(
+      "Of what the customer named, alive.co is not on those domains"
+    )
+  );
+  assert.ok(elsewhere.includes("unless they say they already reconnected it"));
+  const one = system({
+    domains: 2,
+    inboxes: 6,
+    named: { other: ["b.co"], suspended: ["a.co"] },
+    otherErrors: null,
+  });
+  const swapped = system({
+    domains: 2,
+    inboxes: 6,
+    named: { other: ["a.co"], suspended: ["b.co"] },
+    otherErrors: null,
+  });
+  assert.notEqual(one, swapped);
+  assert.ok(one.includes("b.co is not on those domains"));
+  assert.ok(one.includes("a.co is on those domains."));
+  assert.ok(swapped.includes("a.co is not on those domains"));
+  assert.ok(!system().includes("Google suspended"));
 });
 
 test("a failed model call is a short ask to send again", async () => {
