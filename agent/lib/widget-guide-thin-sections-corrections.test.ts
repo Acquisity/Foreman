@@ -20,6 +20,7 @@ const DENIED_OWN_PROVIDER_FIX = [
   "- No need to fix it in your own email provider: ask support chat.",
   "- Don't try to fix it in your own email provider; ask the support chat.",
   '- "Error": if "Reconnect" is absent, fix in your email provider or ask support chat.',
+  '- "Error": if "Reconnect" is absent, fix it in your own email provider or ask support chat.',
 ];
 
 // Thin lines are main's at cc61890a and Foreman#585's at 4605a28d (Acquisity
