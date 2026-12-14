@@ -30,7 +30,7 @@ import {
 } from "../widget-support-report.js";
 
 import { executorAuth } from "./auth.js";
-import { FOREMAN_TOOLKIT_SLUG } from "./endpoint.js";
+import { type ExecutorToolkit, FOREMAN_TOOLKIT_SLUG } from "./endpoint.js";
 import { ExecutorError, executorTransport } from "./transport.js";
 
 export type ProviderContext = Pick<ToolContext, "abortSignal" | "getToken"> &
@@ -39,7 +39,7 @@ export type ExecutorOutcome = Awaited<
   ReturnType<typeof executorTransport.call>
 >;
 
-const LINEAR_TICKET_PATH = "linear-foreman.save_issue";
+export const LINEAR_TICKET_PATH = "linear-foreman.save_issue";
 const LINEAR_TICKET_MAX_BYTES = 64 * 1024;
 
 /** The Foreman Linear agent: delegating a ticket to it opens Foreman's triage session. */
@@ -316,6 +316,19 @@ export async function invokeProvider(
     await policy.complete(key, result, "failed");
   }
   return result;
+}
+
+/** Each app's installed tools as this lane's own bot sees them (ENG-24466). Metadata only, no session. */
+export async function readLaneTools(
+  ctx: Pick<ProviderContext, "abortSignal" | "getToken">,
+  lane: ExecutorToolkit,
+  slugs: string[]
+) {
+  const { token } = await ctx.getToken(executorAuth(lane));
+  return executorTransport.appTools(
+    { signal: ctx.abortSignal, token, toolkit: lane },
+    slugs
+  );
 }
 
 export async function describeProvider(ctx: ProviderContext, path: string) {
