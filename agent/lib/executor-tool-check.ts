@@ -274,13 +274,13 @@ export const checkLanes = async (
   return [...findings, ...lanes.flat()];
 };
 
-/** Where the ticket goes: production files the real one; the Preview proof passes the sandbox team. */
+/** Where the ticket goes. Production files the real one; tests and the sandbox proof pass their own. */
 export interface TicketTarget {
   labels: string[];
   projectId?: string;
   teamKey: string;
 }
-export const PRODUCTION_TARGET: TicketTarget = {
+const PRODUCTION_TARGET: TicketTarget = {
   labels: [BUG_LABEL, "fixy"],
   projectId: FOREMAN_PROJECT_ID,
   teamKey: "ENG",

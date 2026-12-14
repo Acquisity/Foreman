@@ -1,6 +1,5 @@
 import { REQUIRED_HELPER_OPERATIONS } from "./operations.js";
 
-/** Splits `app.tool.path` at its first dot. */
 export const splitPath = (path: string) => {
   const dot = path.indexOf(".");
   return { app: path.slice(0, dot), tool: path.slice(dot + 1) };
@@ -16,7 +15,6 @@ export const toolsByApp = (paths: Iterable<string>) => {
   return byApp;
 };
 
-/** The wanted tools an app no longer has. */
 export const missingTools = (
   wanted: Iterable<string>,
   installed: Iterable<string>

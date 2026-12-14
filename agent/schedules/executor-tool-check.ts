@@ -6,7 +6,6 @@ import { ExecutorError } from "../lib/executor/transport.js";
 import { checkLanes, reportFindings } from "../lib/executor-tool-check.js";
 import { scheduleDisabled } from "../lib/schedule-switch.js";
 
-/** Both lanes' reads and the ticket write. */
 const CHECK_TIMEOUT_MS = 240_000;
 
 /**
