@@ -166,7 +166,7 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
       /How your emails sign off/u,
       ...SETTINGS_LABELS,
       /\bAsk first\b[^.;\n]*\b(?:other three|others|all three|the rest)\b|\b(?:other three|others|all three|the rest)\b[^.;\n]*\bAsk first\b/iu,
-      /\bEnter\b/u,
+      /\b(?:press(?:ing)?|hit(?:ting)?) Enter\b|\bEnter\b[^.;\n]*\b(?:box(?:es)?|saves?|thresholds?)\b/iu,
     ],
     requireSummary: { cannot: [/\bEmail sending\b/iu] },
     slugs: ["cold-email-agent/settings"],

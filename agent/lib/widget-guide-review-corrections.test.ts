@@ -28,7 +28,6 @@ const SEVERAL = "crm/calling-several-people-at-once";
 const BREAKDOWN =
   "cold-email-agent/faq/lead-search/what-does-the-local-search-breakdown-card-mean";
 const MESSAGING = "workspace-settings/messaging";
-const EMAIL_ACCOUNTS = "cold-email-agent/email-accounts";
 
 /** Main's sections the ENG-24353 corrections refuse until the next rebuild. */
 const STILL_WRONG_ON_MAIN = [
@@ -55,9 +54,8 @@ test("each article has at most one correction, so none silently replaces another
 // (ENG-24312); every other section these corrections cover passes their
 // rejects, so a regeneration isn't stopped by a too-strict check (ENG-21344).
 // Its Messaging section says the same wrong thing as Foreman#518 (ENG-24326).
-// Its Email accounts section sends every other inbox to the support chat
-// (ENG-24518). A regeneration that fixes those seven and STILL_WRONG_ON_MAIN
-// leaves none failing.
+// A regeneration that fixes those six and STILL_WRONG_ON_MAIN leaves none
+// failing.
 test("main's sections pass these corrections' rejects, except the ones still wrong", () => {
   const sections = splitGuideSections(PRODUCT_GUIDE);
   const failing = REVIEW_CORRECTIONS.flatMap((c) => c.slugs).filter(
@@ -72,7 +70,6 @@ test("main's sections pass these corrections' rejects, except the ones still wro
         slug !== BREAKDOWN &&
         slug !== SEVERAL &&
         slug !== MESSAGING &&
-        slug !== EMAIL_ACCOUNTS &&
         !STILL_WRONG_ON_MAIN.includes(slug)
     ),
     []

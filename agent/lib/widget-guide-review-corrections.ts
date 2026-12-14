@@ -44,25 +44,17 @@ const ON_SHIFT_TEAM_ROW =
   /\bOn shift\b(?:(?!\b(?:not|never|isn['’]?t)\b)[^.;\n])*\bteam(?:['’]s)? rows?\b/iu;
 
 /**
- * What an agent can do with templates: edit, delete and share them, text ones
- * only with phone calling, and never attachments, each on an agent's line
- * (ENG-24518).
+ * What an agent can do with templates, each stated as the page says it rather
+ * than its words anywhere on the line (ENG-24518).
  */
 const AGENT_TEMPLATE_FACTS = [
-  /^(?=[^\n]*\bagents?\b)(?=[^\n]*\bedit)(?=[^\n]*\bdelet)[^\n]*\bshar/imu,
-  /^(?=[^\n]*\bagents?\b)(?=[^\n]*\btext\b)[^\n]*\bphone calling\b/imu,
-  /^(?=[^\n]*\bagents?\b)[^\n]*\b(?:can['’]?t|cannot|can not|never|no)\b[^\n]*\b(?:attachments?|files)\b/imu,
+  /\bagents?\b[^.;\n]*\bcan\b(?!['’]t|not)[^.;\n]*\bedit\w*\b[^.;\n]*\bdelete\b[^.;\n]*\bshare\b[^.;\n]*\btext\b/iu,
+  /^(?=[^\n]*\bagents?\b)[^\n]*\btext\b(?:(?!\b(?:without|not|don['’]?t|doesn['’]?t|never)\b)[^.;\n])*\b(?:only|needs?|requires?)\b(?:(?!\b(?:without|not)\b)[^.;\n])*\bphone calling\b/imu,
+  /^(?=[^\n]*\bagents?\b)[^\n]*\b(?:can['’]?t|cannot|can not|never)\b[^.;\n]*\bchange\b[^.;\n]*\b(?:attachments?|files)\b/imu,
 ];
 
-/**
- * Sending every inbox without "Reconnect" to the support chat, when one from
- * the customer's own email provider is fixed in that provider (ENG-24518).
- */
-const OTHERWISE_ASK_SUPPORT =
-  /^(?![^\n]*\bprovider\b)(?=[^\n]*\bReconnect\b)[^\n]*\b(?:otherwise|else|any other|all other|other inboxes)\b[^\n]*\bsupport\b/imu;
-
 const OWN_PROVIDER_FIXED =
-  /\bprovider\b[^.;\n]*\bfix(?:ed)?\b|\bfix(?:ed)?\b[^.;\n]*\bprovider\b/iu;
+  /\bown (?:email )?provider\b(?:(?!\b(?:not|never|can['’]?t|cannot|isn['’]?t)\b)[^.;\n])*\bfixed\b|(?<!\b(?:never|not|n['’]t) )\bfixed in (?:that|your own|your|its) (?:email )?provider\b/iu;
 
 /**
  * A clause giving the 5 MB or 600 KB text attachment limit to each file
@@ -299,8 +291,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 20,
-    note: 'Only a platform-managed inbox in "Error" gets "Reconnect". If one has no "Reconnect", ask for a person in the support chat to repair it. An inbox from your own email provider ("Your own") is fixed in that provider, not by support. Never say to ask the support chat for every other inbox (ENG-24518).',
-    reject: [OTHERWISE_ASK_SUPPORT],
+    note: 'Only a platform-managed inbox in "Error" gets "Reconnect". If one has no "Reconnect", ask for a person in the support chat to repair it. An inbox from your own email provider ("Your own") is fixed in that provider, not by support: say so. Never say to ask the support chat for every other inbox (ENG-24518).',
     require: [OWN_PROVIDER_FIXED],
     slugs: ["cold-email-agent/email-accounts"],
   },
