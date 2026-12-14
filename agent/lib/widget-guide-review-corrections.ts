@@ -53,8 +53,9 @@ const AGENT_TEMPLATE_FACTS = [
   /^(?=[^\n]*\bagents?\b)[^\n]*\b(?:can['’]?t|cannot|can not|never)\b(?:(?!\bbut\b|\bcan\b(?!['’]t|not))[^.;\n])*\bchange\b[^.;\n]*\b(?:attachments?|files)\b/imu,
 ];
 
-const OWN_PROVIDER_FIXED =
-  /\bown (?:email )?provider\b(?:(?!\b(?:not|never|can['’]?t|cannot|isn['’]?t)\b)[^.;\n])*\bfixed\b|(?<!\b(?:never|not) |n['’]t )\bfixed in (?:that|your own|your|its) (?:email )?provider\b/iu;
+/** An inbox from the customer's own email provider is fixed there (ENG-24518). */
+export const OWN_PROVIDER_FIXED =
+  /\bown (?:email )?provider\b(?:(?!\b(?:not|never|can['’]?t|cannot|isn['’]?t)\b)[^.;\n])*\bfixed\b|(?<!\b(?:never|not) |n['’]t )\bfix(?:ed)?(?: it)? in (?:that|your own|your|its) (?:email )?provider\b/iu;
 
 /**
  * A clause giving the 5 MB or 600 KB text attachment limit to each file

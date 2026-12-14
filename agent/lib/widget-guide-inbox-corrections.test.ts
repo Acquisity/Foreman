@@ -153,6 +153,7 @@ test("a dropped warmup score pauses the inbox from campaigns, not the inbox", ()
     "- Score drops: pause the inbox from all campaigns, keep warmup on, recheck in 5-7 days.",
     "- Score drops. Pause the inbox from all campaigns. Leave warmup running. Check again in 5–7 days.",
     "- Score drops: pause campaign sends, leave warmup running.",
+    '- "Error": "Reconnect", else support chat for a platform-managed inbox; an inbox from your own email provider is fixed in that provider.',
     "- Do not pause the inbox. Pause it from all campaigns and keep warmup running.",
     "- Pause sending from the inbox and keep warmup running.",
     "- Don't pause the inbox. Pause it from all campaigns and keep warmup running.",

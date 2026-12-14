@@ -1,6 +1,9 @@
 import type { GuideLimits } from "./widget-guide-cache.js";
 import { RECORD_SUMMARY_CORRECTIONS } from "./widget-guide-record-summary-corrections.js";
-import { REVIEW_CORRECTIONS } from "./widget-guide-review-corrections.js";
+import {
+  OWN_PROVIDER_FIXED,
+  REVIEW_CORRECTIONS,
+} from "./widget-guide-review-corrections.js";
 import { HELP_CENTRE_SLIP_CORRECTIONS } from "./widget-guide-slip-corrections.js";
 import {
   CALLING_SUMMARY_LIMITS,
@@ -752,8 +755,10 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   },
   { reject: DFY_KEPT_OUT, slugs: ["cold-email-agent/faq/email-accounts"] },
   {
-    note: "When the warm-up score drops, pause the inbox from all campaigns and leave warmup running. Never say to pause the inbox itself: a paused inbox stops warmup too.",
+    keepWords: 20,
+    note: 'When the warm-up score drops, pause the inbox from all campaigns and leave warmup running. Never say to pause the inbox itself: a paused inbox stops warmup too. On the "Error" step: "Reconnect"; if it has none, a platform-managed inbox goes to a person in the support chat, and an inbox from your own email provider is fixed in that provider. Never send every inbox without "Reconnect" to the support chat (ENG-24522).',
     reject: PAUSE_INBOX_ITSELF,
+    require: [OWN_PROVIDER_FIXED],
     slugs: ["cold-email-agent/email-accounts/warmup"],
   },
   {
