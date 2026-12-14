@@ -272,13 +272,6 @@ export async function invokeProvider(
   );
 }
 
-export async function describeProvider(ctx: ProviderContext, path: string) {
-  const policy = widgetOperationPolicy(ctx);
-  // Describing a dispatcher is permitted; operation arguments are checked only when called.
-  policy?.describe(path);
-  return executorTransport.describe(await connection(ctx, policy), path);
-}
-
 /** Where each kind of widget ticket lands, and who holds it, beside the team every one shares. */
 const TRIAGED = {
   ...WIDGET_TICKET_OWNER,

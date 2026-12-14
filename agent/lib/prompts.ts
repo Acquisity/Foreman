@@ -76,7 +76,6 @@ export function composePrompt(options: PromptOptions = {}): string {
     MODEL_SWAPS,
     REPLIES,
     NOTES,
-    ...(options.instructions ? [options.instructions] : []),
   ].join("\n\n");
 }
 export const GENERAL_PROMPT = composePrompt();

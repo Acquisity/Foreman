@@ -58,8 +58,9 @@ for (const path of widget?.toolkit.paths ?? []) {
     failures += 1;
   }
 }
+// Helper bindings run on the root lane, so only its manifest must select them.
 const unbound = new Set(unboundOperations(bindings));
-for (const operation of REQUIRED_HELPER_OPERATIONS) {
+for (const operation of audited ? [] : REQUIRED_HELPER_OPERATIONS) {
   if (
     unbound.has(operation) ||
     !manifest.toolkit.paths.includes(bindings[operation]?.path ?? "")

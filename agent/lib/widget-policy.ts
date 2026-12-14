@@ -164,7 +164,6 @@ export function widgetOperationPolicy(ctx: ProviderContext) {
         assertWidgetPath(path);
       }
     },
-    describe: assertWidgetPath,
     toolkit: WIDGET_TOOLKIT as typeof WIDGET_TOOLKIT,
   };
 }

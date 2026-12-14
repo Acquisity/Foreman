@@ -33,7 +33,6 @@ export function sessionLane(
     broadExecutor: true,
     customer: false,
     discovery: EXECUTOR_DISCOVERY,
-    instructions: "",
     memory: !isFrontDoor(current),
     repository: true,
   };

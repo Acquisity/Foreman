@@ -342,18 +342,7 @@ async function executeExecutorRequest(
   return outcome.execution.value;
 }
 
-function describeExecutorOperation(ctx: ExecutorRequestContext, path: string) {
-  if (!OPERATION_PATH.test(path) || path.startsWith("executor.")) {
-    throw new ExecutorError("invalid_operation_binding");
-  }
-  return executeExecutor(
-    ctx,
-    `return await tools.search.describe({paths:[${JSON.stringify(path)}]});`
-  );
-}
-
 /** Internal wire adapter. Only dispatch.ts and transport tests may import this value. */
 export const executorTransport = {
   call: invokeExecutor,
-  describe: describeExecutorOperation,
 };

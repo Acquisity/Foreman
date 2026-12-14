@@ -718,8 +718,8 @@ describe("capability report", () => {
       );
     }
     // No loss on the admitted side: the repository lane carries every authored
-    // tool except tools exclusive to scheduled support, plus the declared
-    // critic.
+    // tool except the widget, triage-replay and migration-ticket tools listed
+    // below, plus the declared critic.
     const entries = (
       lane: (typeof CAPABILITY_LANES)[number],
       kind: string,

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { after, describe, it } from "node:test";
 import type { ExecutorToolkit } from "./executor/endpoint.js";
 import { REQUIRED_HELPER_OPERATIONS } from "./executor/operations.js";
@@ -43,7 +44,7 @@ const NOW = new Date("2026-12-14T06:20:00Z");
 const RECONNECT_LINE =
   /`foreman` lane, `sentry-foreman`: its account's sign-in has lapsed and needs reconnecting in Executor \(same account, same method\)\. Foreman calls `sentry-foreman\.get_issue_details` \(binding `sentry\.issueDetails`\)\./u;
 const GROUPED_LINE =
-  /^- `foreman-support` lane, the widget catalog: calls \d+ tools `planetscale-org` no longer has \(of its 2\): /u;
+  /^- `foreman-support` lane, a fixed caller: calls \d+ tools `planetscale-org` no longer has \(of its 2\): /u;
 const NOT_CONFIRMED = /did not confirm the ticket's creation/u;
 const LABEL_UNSAVED = /ENG-1 was saved without its label\./u;
 const HEALTHY_ROOT = {
@@ -107,7 +108,7 @@ describe("laneFindings", () => {
     const support = [
       "planetscale-org.planetscale_execute_read_query",
       "planetscale-org.planetscale_list_branches",
-    ].map((path) => ({ path, source: "the widget catalog" }));
+    ].map((path) => ({ path, source: "a fixed caller" }));
     const findings = laneFindings(SUPPORT, support, {
       "planetscale-org": { tools: ["execute_read_query", "get_branch"] },
     });
@@ -196,6 +197,57 @@ describe("laneFindings", () => {
         (finding) => finding.kind === "app" && [finding.app, finding.code]
       ),
       [["foreman-stripe-api", "app_missing"]]
+    );
+  });
+
+  it("keeps the support toolkit manifest to exactly what the widget calls", () => {
+    const manifest = JSON.parse(
+      readFileSync(
+        new URL(
+          "../../.github/executor/support-toolkit-manifest.json",
+          import.meta.url
+        ),
+        "utf8"
+      )
+    ) as { toolkit: { paths: string[] } };
+    assert.deepEqual(
+      [...manifest.toolkit.paths].sort(),
+      [...new Set(expectedPaths({})[SUPPORT].map(({ path }) => path))].sort()
+    );
+  });
+
+  it("checks the support bot's own access to the widget's ticket write and Inngest read", () => {
+    const support = expectedPaths({})[SUPPORT];
+    const findings = laneFindings(SUPPORT, support, {
+      ...Object.fromEntries(
+        [...new Set(support.map(({ path }) => path.split(".")[0] ?? ""))]
+          .filter((app) => app !== "inngest" && app !== "linear-foreman")
+          .map((app) => [
+            app,
+            {
+              tools: support
+                .filter(({ path }) => path.startsWith(`${app}.`))
+                .map(({ path }) => path.slice(app.length + 1)),
+            },
+          ])
+      ),
+      inngest: { tools: ["get_run"] },
+      "linear-foreman": { tools: ["get_issue"] },
+    });
+    assert.deepEqual(
+      findings
+        .filter(
+          (finding) =>
+            finding.kind === "tool" &&
+            (finding.tool === "list_runs" || finding.tool === "save_issue")
+        )
+        .map(
+          (finding) => finding.kind === "tool" && [finding.tool, finding.source]
+        ),
+      [
+        ["save_issue", "widget ticket filing"],
+        ["list_runs", "the widget's bug report"],
+      ]
     );
   });
 

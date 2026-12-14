@@ -29,7 +29,11 @@ import {
 } from "./linear-issue-fields.js";
 import { BUG_LABEL, SUPPORT_OWNER } from "./owner-map.js";
 import { WIDGET_PATHS } from "./widget-catalog.js";
-import { POSTHOG_READ, RECORDING_READS } from "./widget-policy.js";
+import {
+  INNGEST_READ,
+  POSTHOG_READ,
+  RECORDING_READS,
+} from "./widget-policy.js";
 import { linearAppRequest } from "./widget-ticket-followup.js";
 
 export const TICKET_TITLE =
@@ -86,10 +90,10 @@ export const expectedPaths = (
   ],
   [SUPPORT_TOOLKIT]: [
     ...WIDGET_PATHS.map((path) => ({ path, source: "the widget catalog" })),
-    ...[...Object.values(RECORDING_READS), POSTHOG_READ].map(({ path }) => ({
-      path,
-      source: "the widget's bug report",
-    })),
+    { path: LINEAR_TICKET_PATH, source: "widget ticket filing" },
+    ...[...Object.values(RECORDING_READS), POSTHOG_READ, INNGEST_READ].map(
+      ({ path }) => ({ path, source: "the widget's bug report" })
+    ),
   ],
 });
 
@@ -272,7 +276,7 @@ const impact = (findings: Finding[]) =>
 
 export const ticketDescription = (findings: Finding[], checkedAt: Date) =>
   [
-    "**Background:** Foreman calls company tools through fixed Executor names: the deployed `EXECUTOR_OPERATION_BINDINGS`, its ticket write, the support lane's catalog and the widget's bug-report reads. Its daily `executor-tool-check` schedule lists, as each lane's own bot, the tools of every app that lane reaches, and compares (ENG-24466).",
+    "**Background:** Foreman calls company tools through fixed Executor names: the deployed `EXECUTOR_OPERATION_BINDINGS`, its ticket write, and the support widget's catalog, ticket write and bug-report reads. Its daily `executor-tool-check` schedule lists, as each lane's own bot, the tools of every app that lane reaches, and compares (ENG-24466).",
     `**What's happening:** on ${checkedAt.toISOString().slice(0, 10)} the check found:\n\n${findingLines(findings).join("\n")}`,
     "**What should happen:** every name Foreman calls is installed and bound, and every app each lane's bot reaches lists its tools.",
     `**Who it hits and how bad:** ${impact(findings)}`,
