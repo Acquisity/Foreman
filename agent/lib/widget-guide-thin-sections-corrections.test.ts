@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { failedChecks } from "./widget-guide-corrections.js";
 
 const EMAIL_ACCOUNTS = "cold-email-agent/email-accounts";
+const WARMUP = "cold-email-agent/email-accounts/warmup";
 const SETTINGS = "cold-email-agent/settings";
 const MESSAGING = "workspace-settings/messaging";
 
@@ -12,6 +13,15 @@ const missing = (slug: string, ...lines: string[]) =>
   failedChecks(slug, section(slug, ...lines))
     .filter((c) => c.kind === "missing")
     .map((c) => String(c.pattern));
+
+// A denial or a vague either-or in the page's own "fix it in" wording (ENG-24522).
+const DENIED_OWN_PROVIDER_FIX = [
+  "- You cannot fix it in your own email provider; ask support chat.",
+  "- No need to fix it in your own email provider: ask support chat.",
+  "- Don't try to fix it in your own email provider; ask the support chat.",
+  '- "Error": if "Reconnect" is absent, fix in your email provider or ask support chat.',
+  '- "Error": if "Reconnect" is absent, fix it in your own email provider or ask support chat.',
+];
 
 // Thin lines are main's at cc61890a and Foreman#585's at 4605a28d (Acquisity
 // 9a253bd39545); the wrong ones reword a fact into its opposite. Right lines
@@ -23,6 +33,7 @@ test("Email accounts asks for the own-provider fix until a line says it", () => 
     "- An inbox from your own email provider is never fixed in that provider.",
     "- The platform provider is fixed.",
     "- An inbox from your own email provider isn't fixed in that provider.",
+    ...DENIED_OWN_PROVIDER_FIX,
   ]) {
     assert.equal(missing(EMAIL_ACCOUNTS, line).length, 1, line);
   }
@@ -40,6 +51,27 @@ test("Email accounts asks for the own-provider fix until a line says it", () => 
       [],
       lines.join("\n")
     );
+  }
+});
+
+// The wrong line is main's at d096f5bb (Acquisity 9a253bd39545). The first
+// right line rewrites it; the second is warmup.mdx:89 at Acquisity main on 14
+// Dec 2026 (ENG-24522).
+test("Inbox warmup asks for the own-provider fix until a line says it", () => {
+  for (const line of [
+    '- No warm-up emails: "Paused": "Turn on"; "Warm-up" switch; "Error": "Reconnect", else support chat.',
+    '- "Error": "Reconnect"; your own provider can\'t fix it, so ask the support chat.',
+    "- An inbox from your own email provider isn't fixed in that provider.",
+    "- Don't fix it in your own email provider; ask the support chat.",
+    ...DENIED_OWN_PROVIDER_FIX,
+  ]) {
+    assert.equal(missing(WARMUP, line).length, 1, line);
+  }
+  for (const line of [
+    '- No warm-up emails: "Paused": "Turn on"; "Warm-up" switch; "Error": "Reconnect", or support chat for a platform-managed inbox without it; an inbox from your own email provider is fixed in that provider.',
+    '- "Error": "Reconnect". If it isn\'t there, fix it in your own email provider if you connected it from there; otherwise ask for a person in the support chat.',
+  ]) {
+    assert.deepEqual(failedChecks(WARMUP, section(WARMUP, line)), [], line);
   }
 });
 

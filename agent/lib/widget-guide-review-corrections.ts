@@ -54,7 +54,16 @@ const AGENT_TEMPLATE_FACTS = [
 ];
 
 const OWN_PROVIDER_FIXED =
-  /\bown (?:email )?provider\b(?:(?!\b(?:not|never|can['’]?t|cannot|isn['’]?t)\b)[^.;\n])*\bfixed\b|(?<!\b(?:never|not) |n['’]t )\bfixed in (?:that|your own|your|its) (?:email )?provider\b/iu;
+  /\bown (?:email )?provider\b(?:(?!\b(?:not|never|can['’]?t|cannot|isn['’]?t)\b)[^.;\n])*\bfixed\b|(?<!\b(?:never|not|cannot) |n['’]t )\bfixed in (?:that|your own|your|its) (?:email )?provider\b|(?<!\b(?:never|not|cannot|to) |n['’]t )\bfix it in your own (?:email )?provider\b(?![^.;\n]*\bor\b[^.;\n]*\bsupport\b)/iu;
+
+/**
+ * Pausing the inbox itself, which stops its warmup, where the Help Centre says
+ * to pause it from campaigns and leave warmup running (ENG-22613).
+ */
+const PAUSE_INBOX_ITSELF = [
+  /(?<!(?:\bnot|\bnever|n[’']t)\s)\bpause (?:the |this |that |those |these |your )?(?:inbox(?:es)?|it|them)\b(?!\s+(?:\w+\s+){0,2}(?:from|in)\s+(?:all\s+|every\s+|its\s+|their\s+|the\s+)?campaigns?\b)/iu,
+  /(?<!(?:\bnot|\bnever|n[’']t)\s)\bpause\b(?!\s+(?:\w+\s+){0,3}(?:from|in)\s+(?:all\s+|every\s+|its\s+|their\s+|the\s+)?campaigns?\b|\s+(?:campaigns?|sending|sends)\b)[^.;{\n]*\b(?:keep|leave)\b[^.;{\n]*\bwarm-?up\b/iu,
+];
 
 /**
  * A clause giving the 5 MB or 600 KB text attachment limit to each file
@@ -294,5 +303,12 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     note: 'Only a platform-managed inbox in "Error" gets "Reconnect". If one has no "Reconnect", ask for a person in the support chat to repair it. An inbox from your own email provider ("Your own") is fixed in that provider, not by support: say so. Never say to ask the support chat for every other inbox (ENG-24518).',
     require: [OWN_PROVIDER_FIXED],
     slugs: ["cold-email-agent/email-accounts"],
+  },
+  {
+    keepWords: 20,
+    note: 'When the warm-up score drops, pause the inbox from all campaigns and leave warmup running. Never say to pause the inbox itself: a paused inbox stops warmup too. On the "Error" step: "Reconnect"; if it has none, a platform-managed inbox goes to a person in the support chat, and an inbox from your own email provider is fixed in that provider. Never send every inbox without "Reconnect" to the support chat (ENG-24522).',
+    reject: PAUSE_INBOX_ITSELF,
+    require: [OWN_PROVIDER_FIXED],
+    slugs: ["cold-email-agent/email-accounts/warmup"],
   },
 ];
