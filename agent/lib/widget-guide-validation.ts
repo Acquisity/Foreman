@@ -105,9 +105,9 @@ export const SHRUNK_SHARE = 0.8;
 const QUOTED = /"([^"\n]*?[^"\n.,;:!?])[.,;:!?]*"/gu;
 const quotedLabels = (text: string) =>
   new Set([...text.matchAll(QUOTED)].map((m) => m[1]));
-const ROLES = ["Owner", "Admin", "Member", "Client"] as const;
+export const ROLES = ["Owner", "Admin", "Member", "Client"] as const;
 /** A role as the docs name one, capitalised, so "deal owner" is not a role. */
-const roleNamed = (text: string, role: string) =>
+export const roleNamed = (text: string, role: string) =>
   new RegExp(String.raw`\b${role}s?\b`, "u").test(text);
 
 /** Each section's fact lines, without its heading and "Get here:" line. */

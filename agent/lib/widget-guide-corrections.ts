@@ -4,6 +4,7 @@ import {
   splitGuideLimits,
 } from "./widget-guide-cache.js";
 import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
+import { ROLES, roleNamed } from "./widget-guide-validation.js";
 
 const bySlug = new Map(
   GUIDE_CORRECTIONS.flatMap((c) => c.slugs.map((slug) => [slug, c] as const))
@@ -176,14 +177,73 @@ export interface SummaryOutcome {
   short: Set<string>;
 }
 
+/** Main's summary lines and this run's finished sections, by article. */
+export interface PreviousSummary {
+  limits: ReadonlyMap<string, GuideLimits>;
+  sections: ReadonlyMap<string, string>;
+}
+
+const summaryWords = (line: string) =>
+  new Set(
+    line
+      .replace(GUIDE_CITATION, "")
+      .toLowerCase()
+      .match(/[a-z0-9]+/gu) ?? []
+  );
+
+/** A rewrite keeping at least this share of main's line's words is that line. */
+const SAME_LINE_SHARE = 0.75;
+
+/**
+ * Roles a main summary line names that its rewrite drops while the article's
+ * section still names them, as "All agents" lost "or you're a Member"
+ * (ENG-24548). A line's rewrite is the article's kept line sharing the most of
+ * its words, at least three quarters; a line with none was rewritten or
+ * removed, and isn't judged.
+ */
+export function droppedSummaryRoles(
+  slug: string,
+  now: GuideLimits,
+  previous: PreviousSummary
+): string[] {
+  const was = previous.limits.get(slug);
+  const section = previous.sections.get(slug) ?? "";
+  const lines = [...now.who, ...now.cannot];
+  return [...(was?.who ?? []), ...(was?.cannot ?? [])].flatMap((line) => {
+    const words = summaryWords(line);
+    let best = { line: "", share: 0 };
+    for (const candidate of lines) {
+      const kept = summaryWords(candidate);
+      const share =
+        [...words].filter((word) => kept.has(word)).length / words.size;
+      if (share > best.share) {
+        best = { line: candidate, share };
+      }
+    }
+    if (best.share < SAME_LINE_SHARE) {
+      return [];
+    }
+    return ROLES.filter(
+      (role) =>
+        roleNamed(line, role) &&
+        roleNamed(section, role) &&
+        !roleNamed(best.line, role)
+    ).map(
+      (role) => `${slug} summary line dropped role: ${role} (main: ${line})`
+    );
+  });
+}
+
 /**
  * A role and limit summary split by article, its lines refused by a
- * correction dropped, and checked for the facts a correction requires. The
- * generator asks again while `missing` has any, and keeps the last try.
+ * correction dropped, and checked for the facts a correction requires and
+ * the roles main's lines name. The generator asks again while `missing` has
+ * any, and keeps the last try.
  */
 export function summaryOutcome(
   text: string,
-  slugs: readonly string[]
+  slugs: readonly string[],
+  previous?: PreviousSummary
 ): SummaryOutcome {
   const { dropped, limits } = splitGuideLimits(text, slugs);
   const outcome: SummaryOutcome = {
@@ -202,6 +262,11 @@ export function summaryOutcome(
         (line) => `  summary line refused by a correction: ${line}`
       )
     );
+    const lostRoles = previous ? droppedSummaryRoles(slug, kept, previous) : [];
+    outcome.missing.push(...lostRoles);
+    if (lostRoles.length) {
+      outcome.short.add(slug);
+    }
     const wanted = bySlug.get(slug)?.requireSummary ?? {};
     for (const part of ["who", "cannot"] as const) {
       const lines = kept[part].join("\n");
@@ -223,12 +288,13 @@ export function summaryOutcome(
 export function checkSummary(
   text: string,
   slugs: readonly string[],
-  last: boolean
+  last: boolean,
+  previous?: PreviousSummary
 ): SummaryOutcome {
   if (!text.startsWith("## Who can do what")) {
     throw new Error('summary does not start with "## Who can do what"');
   }
-  const outcome = summaryOutcome(text, slugs);
+  const outcome = summaryOutcome(text, slugs, previous);
   if (outcome.missing.length && !last) {
     throw new Error(`summary refused: ${outcome.missing.join("; ")}`);
   }

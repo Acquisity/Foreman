@@ -47,6 +47,7 @@ import {
   guideCallKey,
   guideLimitsCitations,
   joinGuideLimits,
+  mainSummaryLimits,
   parseGuideCache,
   previousSummaryNote,
   reusedArticleSection,
@@ -60,6 +61,7 @@ import {
   correctionNotes,
   correctionPath,
   describeCheck,
+  droppedSummaryRoles,
   failedChecks,
   refusedSections,
   refuseSummaryLines,
@@ -852,6 +854,10 @@ const limitsKey = (slug: string) =>
     ...correctionKeyInputs(slug)
   );
 const summarised = new Map<string, GuideLimits>();
+const previousSummary = {
+  limits: mainSummaryLimits(MAIN_GUIDE, slugs),
+  sections: finished,
+};
 const stale = slugs.filter((slug) => {
   const text = cachedGuideText(
     productGuideCache,
@@ -859,8 +865,13 @@ const stale = slugs.filter((slug) => {
     values.full ?? false
   );
   const stored: GuideLimits | undefined = text && JSON.parse(text);
-  // A stored summary a newer check refuses a line of is written again.
-  if (stored && !refuseSummaryLines(stored).refused.length) {
+  // A stored summary a newer check refuses a line of, or that drops a role
+  // main's line names, is written again.
+  if (
+    stored &&
+    !refuseSummaryLines(stored).refused.length &&
+    !droppedSummaryRoles(slug, stored, previousSummary).length
+  ) {
     summarised.set(slug, stored);
     return false;
   }
@@ -896,7 +907,7 @@ if (stale.length) {
         false
       ),
     (text, last) => {
-      outcome = checkSummary(text, stale, last);
+      outcome = checkSummary(text, stale, last, previousSummary);
       return text;
     }
   );
