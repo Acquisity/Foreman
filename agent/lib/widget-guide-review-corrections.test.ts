@@ -643,6 +643,18 @@ test("Managing Campaigns hides Campaign brief and Settings from Client users and
       badLaunch
     );
   }
+  assert.deepEqual(
+    sectionProblems(
+      CAMPAIGN,
+      section(
+        CAMPAIGN,
+        TABS,
+        '- Client users don\'t see "Settings" or "Campaign brief", but they can still see "Analytics".',
+        launch
+      )
+    ),
+    []
+  );
   for (const hidesOther of [
     '- Client users don\'t see any campaign tab, including "Settings".',
     '- Client users can\'t see "Analytics", "Campaign brief" or "Settings".',
@@ -662,6 +674,7 @@ test("Managing Campaigns hides Campaign brief and Settings from Client users and
     '- Client users see every tab except "Settings".',
     '- Client users see every campaign tab but "Settings". Client users don\'t see "Campaign brief" or "Settings".',
     '- Client users see all tabs except the "Settings" tab.',
+    '- Client users see every campaign tab except "Settings" ("Campaign brief" is also not shown in some workspaces).',
   ]) {
     assert.equal(
       claims(
