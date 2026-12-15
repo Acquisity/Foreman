@@ -85,6 +85,11 @@ test("a claim that turns a fact around isn't taken for it", () => {
     "- With the agent off, it stops adding leads and building new campaigns while a third or more can't send; leads or campaigns you ask for still go through. It restarts once a daily check finds fewer than a third not sending, or you mark the alert as fixed.",
     "- If the cold email agent is on: while a third or more can't send, it stops adding leads and building new campaigns. Leads or campaigns you ask for are held back too. It restarts once a daily check finds fewer than a third not sending, or you mark the alert as fixed.",
     "- If the cold email agent is on: while a third or more can't send, it stops adding leads and building new campaigns. Leads or a new campaign you ask the agent for are still held back. It restarts once a daily check finds fewer than a third not sending, or you mark the alert as fixed.",
+    ...[
+      "aren't exempt",
+      "don't go through",
+      "are held back, never blocked",
+    ].map((outcome) => PAUSE.join("\n").replace("aren't held back", outcome)),
   ]) {
     assert.equal(missing(STATUSES, ...KEPT, line).length, 1, line);
   }
@@ -92,8 +97,14 @@ test("a claim that turns a fact around isn't taken for it", () => {
     "an inbox you connected from your own email provider is fixed in that provider, otherwise ask for a person in the support chat",
     "it can be fixed in your email provider or you can ask support chat"
   );
-  assert.notEqual(eitherOr, STATUSES);
-  assert.equal(missing(eitherOr, ...KEPT, ...PAUSE).length, 1);
+  const noSupport = STATUSES.replace(
+    ", otherwise ask for a person in the support chat",
+    ""
+  ).replace('"Warming up";', '"Warming up" (past 3 weeks, support chat);');
+  for (const statuses of [eitherOr, noSupport]) {
+    assert.notEqual(statuses, STATUSES);
+    assert.equal(missing(statuses, ...KEPT, ...PAUSE).length, 1, statuses);
+  }
 });
 
 const CITE = `{${HEALTH}}`;
@@ -106,6 +117,7 @@ test("a summary line on the pause or Error needs the whole rule", () => {
     `- The agent stops adding leads when a third or more can't send; it restarts once a daily check finds fewer than a third aren't sending or you mark the alert fixed. ${CITE}`,
     `- When an email account shows "Error" and no "Reconnect" button appears, it can't be fixed from there; fix it in your email provider or ask the support chat. ${CITE}`,
     `- No "Reconnect" on an "Error" inbox: contact your email provider or the support chat. ${CITE}`,
+    `- No "Reconnect" on an "Error" inbox: fix it in your own email provider or ask the support chat. ${CITE}`,
   ];
   const right = [
     WHOLE_PAUSE,

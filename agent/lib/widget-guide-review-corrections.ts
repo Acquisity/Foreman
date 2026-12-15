@@ -56,7 +56,8 @@ const AGENT_TEMPLATE_FACTS = [
 const OWN_PROVIDER_FIXED =
   /\bown (?:email )?provider\b(?:(?!\b(?:not|never|can['’]?t|cannot|isn['’]?t)\b)[^.;\n])*\bfixed\b|(?<!\b(?:never|not|cannot) |n['’]t )\bfixed in (?:that|your own|your|its) (?:email )?provider\b|(?<!\b(?:never|not|cannot|to) |n['’]t )\bfix it in your own (?:email )?provider\b(?![^.;\n]*\bor\b[^.;\n]*\bsupport\b)/iu;
 
-const OWNER_ROUTE = String.raw`\b(?:own (?:email )?provider|connected\b[^.;\n]*\b(?:yourself|from there)|you connected|platform-managed|Acquisity set up)\b`;
+const BY_INBOX = String.raw`\b(?:connected\b[^.;\n]*\b(?:yourself|from there)|you connected|platform-managed|Acquisity set up)\b`;
+const OWNER_ROUTE = String.raw`(?:\bown (?:email )?provider\b|${BY_INBOX})`;
 const EITHER_OR = String.raw`\bprovider\b[^.;\n]*\bor\b[^.;\n]*\bsupport\b`;
 
 /**
@@ -64,17 +65,18 @@ const EITHER_OR = String.raw`\bprovider\b[^.;\n]*\bor\b[^.;\n]*\bsupport\b`;
  * support chat with no word of which inbox goes where (ENG-24587).
  */
 const PROVIDER_OR_SUPPORT = new RegExp(
-  String.raw`^(?![^\n]*${OWNER_ROUTE})[^\n]*${EITHER_OR}`,
+  String.raw`^(?![^\n]*${BY_INBOX})[^\n]*${EITHER_OR}`,
   "imu"
 );
 
 /**
  * The Health page's Error row: one line says which inboxes their own
- * provider fixes and sends the rest to support, never one either-or
- * (ENG-24587).
+ * provider fixes and, in the same breath, sends the rest to support, never
+ * one either-or (ENG-24587). Brackets bound it, so another status's support
+ * line doesn't count.
  */
 const ERROR_ROUTE_BY_INBOX = new RegExp(
-  String.raw`^(?=[^\n]*${OWNER_ROUTE})(?![^\n]*${EITHER_OR})[^\n]*\bsupport\b`,
+  String.raw`^(?![^\n]*${EITHER_OR})[^\n]*?(?:${OWNER_ROUTE}[^()\n]*?\bsupport\b|\bsupport\b[^()\n]*?${OWNER_ROUTE})`,
   "imu"
 );
 
@@ -83,8 +85,9 @@ const TRIGGER = String.raw`\b(?:(?:a|one) third or more|at least (?:a|one) third
 const STOPS_LEADS = String.raw`\b(?:stops?|pauses?|halts?)\b[^.;\n]*\badd(?:ing)? (?:new )?leads\b|\badds no (?:new )?leads\b`;
 const STOPS_CAMPAIGNS = String.raw`\b(?:stops?|pauses?|halts?)\b[^.;\n]*\b(?:build|creat|start|mak)\w* (?:any )?new campaigns?\b|\b(?:builds?|creates?|starts?|makes?) no new campaigns?\b`;
 const ASKED_FOR = String.raw`\b(?:you ask(?: (?:the )?agent)? for|asked[- ]for|you request\w*|requested)\b`;
-const GOES_THROUGH = String.raw`\b(?:aren['’]?t|are not|isn['’]?t|is not|not|never)\s+(?:held back|paused|blocked|stopped|affected)\b|\bstill\s+(?:go|goes|get|gets|run|runs|happen|happens)\b|\bgo(?:es)? through\b|\bunaffected\b|\bexempt\b`;
-const ASKED_EXEMPT = String.raw`(?:^|[.;])(?=[^.;\n]*${ASKED_FOR})(?=[^.;\n]*\bleads?\b)(?=[^.;\n]*\bcampaigns?\b)(?=[^.;\n]*(?:${GOES_THROUGH}))`;
+const NEGATED = String.raw`(?<!\b(?:not|never)\s|n['’]t\s)`;
+const GOES_THROUGH = String.raw`\b(?:aren['’]?t|are not|isn['’]?t|is not|not|never)\s+(?:held back|paused|blocked|stopped|affected)\b|\bstill\s+(?:go|goes|get|gets|run|runs|happen|happens)\b|${NEGATED}\bgo(?:es)? through\b|${NEGATED}\bunaffected\b|${NEGATED}\bexempt\b`;
+const ASKED_EXEMPT = String.raw`(?:^|[.;])(?=[^.;\n]*${ASKED_FOR})(?=[^.;\n]*\bleads?\b)(?=[^.;\n]*\bcampaigns?\b)(?![^.;\n]*${NEGATED}\bheld back\b)(?=[^.;\n]*(?:${GOES_THROUGH}))`;
 const FEWER_THAN_A_THIRD = String.raw`\b(?:(?:fewer|less) than|under|below) (?:a|one) third\b`;
 const DAILY_RESTART = String.raw`\bdaily\b[^.;\n]*${FEWER_THAN_A_THIRD}|${FEWER_THAN_A_THIRD}[^.;\n]*\bdaily\b`;
 const ALERT_FIXED = String.raw`\bmark\w*\b[^.;\n]*\balert\b[^.;\n]*\bfixed\b|\balert\b[^.;\n]*\bmarked (?:as )?fixed\b`;
