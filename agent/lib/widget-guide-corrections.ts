@@ -183,13 +183,9 @@ export interface PreviousSummary {
   sections: ReadonlyMap<string, string>;
 }
 
+const WORDS = /[a-z0-9]+/gu;
 const summaryWords = (line: string) =>
-  new Set(
-    line
-      .replace(GUIDE_CITATION, "")
-      .toLowerCase()
-      .match(/[a-z0-9]+/gu) ?? []
-  );
+  new Set(line.replace(GUIDE_CITATION, "").toLowerCase().match(WORDS) ?? []);
 
 /** A rewrite keeping at least this share of main's line's words is that line. */
 const SAME_LINE_SHARE = 0.75;
