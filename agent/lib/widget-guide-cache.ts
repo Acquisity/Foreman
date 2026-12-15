@@ -233,23 +233,38 @@ export const guideLimitsCitations = (limits: GuideLimits): string[] =>
 export const joinGuideLimits = (limits: readonly GuideLimits[]): string =>
   `${WHO}\n\n${limits.flatMap((l) => l.who).join("\n")}\n\n${CANNOT}\n\n${limits.flatMap((l) => l.cannot).join("\n")}`;
 
+/** Main's summary lines and this run's finished sections, by article. */
+export interface PreviousSummary {
+  limits: ReadonlyMap<string, GuideLimits>;
+  sections: ReadonlyMap<string, string>;
+}
+
 /**
- * The summary lines main's guide has for the articles being summarised again
- * (only its summary: article bullets below it can cite a slug too),
- * so a rewrite keeps each exception and condition they carried (ENG-23810).
- * Empty when main has none for them.
+ * Main's summary lines by article (only its summary, since article bullets
+ * below it can cite a slug too), with this run's finished sections.
  */
-export function previousSummaryNote(
+export function previousSummary(
   mainGuide: string,
-  stale: readonly string[],
-  slugs: readonly string[]
-): string {
+  slugs: readonly string[],
+  sections: ReadonlyMap<string, string>
+): PreviousSummary {
   const end = mainGuide.indexOf("\n## Articles\n");
   const summary = mainGuide.slice(
     Math.max(0, mainGuide.indexOf(WHO)),
     end < 0 ? undefined : end
   );
-  const { limits } = splitGuideLimits(summary, slugs);
+  return { limits: splitGuideLimits(summary, slugs).limits, sections };
+}
+
+/**
+ * The summary lines main's guide has for the articles being summarised again,
+ * so a rewrite keeps each exception and condition they carried (ENG-23810).
+ * Empty when main has none for them.
+ */
+export function previousSummaryNote(
+  limits: ReadonlyMap<string, GuideLimits>,
+  stale: readonly string[]
+): string {
   const lines = stale.flatMap((slug) => {
     const was = limits.get(slug);
     return was ? [...was.who, ...was.cannot] : [];
