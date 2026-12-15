@@ -29,7 +29,7 @@ const BREAKDOWN =
   "cold-email-agent/faq/lead-search/what-does-the-local-search-breakdown-card-mean";
 const MESSAGING = "workspace-settings/messaging";
 
-/** Main's sections the ENG-24353 corrections refuse until the next rebuild. */
+/** Main's sections the ENG-24353 and ENG-24553 corrections refuse until the next rebuild. */
 const STILL_WRONG_ON_MAIN = [
   "crm/keeping-your-numbers-healthy",
   "ai-consultant/acquisity-agent/automations",
@@ -595,12 +595,27 @@ test("Managing Campaigns hides only Settings from Client users and says Cancel l
   const client = '- Client users don\'t see "Settings".';
   for (const launch of [
     '- "Cancel launch": stays Draft; "Pause campaign" stops sending.',
+    '- "Cancel launch" keeps it Draft, "Pause campaign" stops sending.',
+    '- Header: "Pause campaign" stops sending, "Cancel launch" keeps it Draft.',
     '- "Cancel launch" stops the queued launch.',
   ]) {
     assert.equal(
       sectionProblems(CAMPAIGN, section(CAMPAIGN, TABS, client, launch)).length,
       1,
       launch
+    );
+  }
+  const launch = '- "Cancel launch" stops the queued launch; stays Draft.';
+  for (const hidesMore of [
+    '- Client users don\'t see any campaign tab, including "Settings".',
+    '- Client users can\'t see "Analytics", "Leads" or "Settings".',
+    '- Client users can open nothing but "Settings".',
+  ]) {
+    assert.equal(
+      sectionProblems(CAMPAIGN, section(CAMPAIGN, TABS, hidesMore, launch))
+        .length,
+      1,
+      hidesMore
     );
   }
 });

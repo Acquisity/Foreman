@@ -206,8 +206,8 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
       /^[^\n]*\bTabs?\b[^\n]*"Settings"\s*\((?:not for|hidden from|except(?: for)?) Client users?\)/imu,
     ],
     require: [
-      /\bClient users?\b[^.;\n]*(?:\b(?:don['’]?t|do not|can['’]?t|cannot|never)\s+see\b[^.;\n]*"?Settings\b|\b(?:except|but)\s+(?:the\s+)?"?Settings\b)/iu,
-      /\bCancel launch\b[^.;\n]*\b(?:stop|cancel)|\b(?:stop|cancel)\w*[^.;\n]*\bCancel launch\b/iu,
+      /\bClient users?\b[^.;\n]*(?:\b(?:don['’]?t|do not|can['’]?t|cannot|never)\s+see\s+(?:the\s+)?(?:header buttons (?:or|and)\s+(?:the\s+)?)?"?Settings\b|\bevery\s+(?:\w+\s+)?tab\s+(?:except|but)\s+(?:the\s+)?"?Settings\b)/iu,
+      /\bCancel launch\b[^.;,\n]*\b(?:stop|cancel)|\b(?:stop|cancel)\w*[^.;,\n]*\bCancel launch\b/iu,
       /\bCancel launch\b[^\n]*\bDraft\b/iu,
     ],
     slugs: ["cold-email-agent/campaigns/managing-campaigns"],
