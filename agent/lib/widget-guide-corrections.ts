@@ -228,12 +228,15 @@ export function droppedSummaryRoles(
   const section = previous.sections.get(slug) ?? "";
   const lines = [...now.who, ...now.cannot];
   const rewrites = was.map((line) => rewriteOf(line, lines));
-  const added = lines.filter((line) => !rewrites.includes(line)).join("\n");
+  const added = lines.filter((line) => !rewrites.includes(line));
+  // A citation such as {workspace-settings/members} names no role.
+  const kept = (rewrite: string) =>
+    [rewrite, ...added].join("\n").replace(GUIDE_CITATION, "");
   return was.flatMap((line, i) => {
     const rewrite = rewrites[i];
     return rewrite === undefined
       ? []
-      : droppedRoles(line, section, `${rewrite}\n${added}`, true).map(
+      : droppedRoles(line, section, kept(rewrite), true).map(
           (role) => `${slug} summary line dropped role: ${role} (main: ${line})`
         );
   });

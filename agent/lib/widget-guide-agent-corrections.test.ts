@@ -256,7 +256,7 @@ test("Keep going summary lines must name their exceptions when they say it goes 
           '- The "Cold Email Agent" tab in "Agent permissions" is for Owners and Admins, and Clients don\'t see the page.'
         ),
         cite("- The Acquisity Agent's setting is yours alone."),
-        ALL_AGENTS_TAB,
+        ALL_AGENTS_MAIN,
         cite(
           "- The Cold Email Agent setting is shared with your team; only Owners and Admins change it."
         ),
@@ -541,7 +541,7 @@ test("the role summary must keep the Cold Email Agent tab's roles and Clients no
   const own = [
     "- The Acquisity Agent's setting is yours alone.",
     "- The Cold Email Agent setting is shared with your team; only Owners and Admins change it.",
-    '- On the "All agents" tab, picking a preset leaves the Cold Email Agent alone if you\'re a Member.',
+    "- The \"All agents\" preset leaves the Cold Email Agent alone when it isn't set up yet, is off or paused, isn't in your plan, or you're a Member.",
   ];
   const missingWho = (who: string[]) =>
     summaryOutcome(summary([...who, ...own].map(cite), []), [
@@ -682,37 +682,27 @@ test("a summary line that drops a role main's line names is asked for again", ()
   );
 });
 
-test("the All agents lines must keep every case, and Members for non-owners", () => {
+test("both All agents lines must keep every case, Members included", () => {
   const missing = (who: string[], cannot: string[]) =>
     summaryOutcome(summary(who, cannot), [PERMISSIONS]).missing.filter((m) =>
       m.includes("All agents")
     ).length;
-  assert.equal(missing([ALL_AGENTS_TAB], [ALL_AGENTS_MAIN]), 0);
-  assert.equal(
-    missing(
-      [ALL_AGENTS_TAB.replace("Member", "member")],
-      [ALL_AGENTS_MAIN.replace("Member", "member")]
-    ),
-    0
-  );
-  assert.equal(missing([ALL_AGENTS_TAB], [ALL_AGENTS_607]), 1);
+  const lower = ALL_AGENTS_MAIN.replace("Member", "member");
+  assert.equal(missing([ALL_AGENTS_MAIN], [ALL_AGENTS_MAIN]), 0);
+  assert.equal(missing([lower], [lower]), 0);
+  assert.equal(missing([ALL_AGENTS_MAIN], [ALL_AGENTS_607]), 1);
+  // Main's Member-only line isn't the list non-owners are told.
+  assert.equal(missing([ALL_AGENTS_TAB], [ALL_AGENTS_MAIN]), 1);
   for (const dropped of [
     "isn't set up yet, ",
     "is off or paused, ",
+    "off or ",
     "isn't in your plan, ",
   ]) {
-    assert.equal(
-      missing([ALL_AGENTS_TAB], [ALL_AGENTS_MAIN.replace(dropped, "")]),
-      1,
-      dropped
-    );
+    const line = ALL_AGENTS_MAIN.replace(dropped, "");
+    assert.equal(missing([line], [ALL_AGENTS_MAIN]), 1, dropped);
+    assert.equal(missing([ALL_AGENTS_MAIN], [line]), 1, dropped);
   }
-  assert.equal(
-    missing([ALL_AGENTS_TAB], [ALL_AGENTS_MAIN.replace("off or ", "")]),
-    1
-  );
-  // The full list in "What Acquisity cannot do" isn't repeated to non-owners.
-  assert.equal(missing([], [ALL_AGENTS_MAIN]), 1);
 });
 
 // Lines from regeneration 3da90035 and its parent, whose roles were kept
@@ -767,6 +757,20 @@ test("a rewrite keeping a role in lowercase, a split line, and a short line are 
       `- A sole Owner can't change their own role until another Owner exists. {${MEMBERS}}`,
     ]),
     []
+  );
+  // A citation's lowercase slug names no role.
+  const settings = `- Members view settings only. {${MEMBERS}}`;
+  assert.deepEqual(
+    droppedSummaryRoles(
+      MEMBERS,
+      { cannot: [], who: [settings.replace("Members", "Clients")] },
+      {
+        ...previous,
+        limits: new Map([[MEMBERS, { cannot: [], who: [settings] }]]),
+        sections: new Map([[MEMBERS, section(MEMBERS, "- Members view.")]]),
+      }
+    ),
+    [`${MEMBERS} summary line dropped role: Member (main: ${settings})`]
   );
   // Regeneration e0ae0cf6 split main's Billing line in three.
   const billing = {
