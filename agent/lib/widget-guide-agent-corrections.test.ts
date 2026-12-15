@@ -558,7 +558,7 @@ test("the role summary must keep the Cold Email Agent tab's roles and Clients no
       '- The "Cold Email Agent" tab is for Owners, Admins; Clients don\'t see "Agent permissions".',
     ]),
     []
-  );  // Foreman#605's line names the roles before the tab, and the check flagged it
+  ); // Foreman#605's line names the roles before the tab, and the check flagged it
   // on #508, #582, #597 and #605 (ENG-24544).
   assert.deepEqual(
     missingWho([
