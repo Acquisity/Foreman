@@ -200,6 +200,19 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: ["cold-email-agent/campaigns/managing-campaigns/ai-agent"],
   },
   {
+    keepWords: 15,
+    note: 'Client users see every campaign tab but "Settings": say in a sentence of its own that Client users don\'t see "Settings". Never put "(not for Client users)" after the tab list, which reads as if they see no tab. "Cancel launch" stops the queued launch and the campaign stays a Draft: say both. Keep that Client users don\'t see the header buttons (ENG-24553).',
+    reject: [
+      /^[^\n]*\bTabs?\b[^\n]*"Settings"\s*\((?:not for|hidden from|except(?: for)?) Client users?\)/imu,
+    ],
+    require: [
+      /\bClient users?\b[^.;\n]*\b(?:don['’]?t|do not|can['’]?t|cannot|never)\s+see\s+(?:the\s+)?"?Settings\b/iu,
+      /\bCancel launch\b[^\n]*\bstop|\bstop[^\n]*\bCancel launch\b/iu,
+      /\bCancel launch\b[^\n]*\bDraft\b/iu,
+    ],
+    slugs: ["cold-email-agent/campaigns/managing-campaigns"],
+  },
+  {
     keepWords: 30,
     note: 'The "Status" filter has "Now" (current status) or "At any time" (current or any earlier status) at the top: say it whenever you describe filtering by status. Keep "Delete all" in the toolbar line. List all eleven skip reasons: duplicates in the file, already in another campaign in this workspace, already emailed in an earlier campaign, behind a company email filter, on the do-not-contact list, on the cold email blocklist, no email address, a broken email address, failed email verification, missing required info, and already in this campaign or weren\'t uploaded.',
     require: [
