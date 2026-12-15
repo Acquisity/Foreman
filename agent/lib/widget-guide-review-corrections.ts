@@ -56,33 +56,63 @@ const AGENT_TEMPLATE_FACTS = [
 const OWN_PROVIDER_FIXED =
   /\bown (?:email )?provider\b(?:(?!\b(?:not|never|can['’]?t|cannot|isn['’]?t)\b)[^.;\n])*\bfixed\b|(?<!\b(?:never|not|cannot) |n['’]t )\bfixed in (?:that|your own|your|its) (?:email )?provider\b|(?<!\b(?:never|not|cannot|to) |n['’]t )\bfix it in your own (?:email )?provider\b(?![^.;\n]*\bor\b[^.;\n]*\bsupport\b)/iu;
 
+const OWNER_ROUTE = String.raw`\b(?:own (?:email )?provider|connected\b[^.;\n]*\b(?:yourself|from there)|you connected|platform-managed|Acquisity set up)\b`;
+const EITHER_OR = String.raw`\bprovider\b[^.;\n]*\bor\b[^.;\n]*\bsupport\b`;
+
 /**
  * A summary line sending an inbox in "Error" to its email provider or the
  * support chat with no word of which inbox goes where (ENG-24587).
  */
-const PROVIDER_OR_SUPPORT =
-  /^(?![^\n]*\b(?:connected\b[^.;\n]*\bfrom there|yourself|platform-managed|Acquisity set up)\b)[^\n]*\bin (?:your|the|its) (?:own )?(?:email )?provider\b[^.;\n]*\bor\b[^.;\n]*\bsupport\b/imu;
+const PROVIDER_OR_SUPPORT = new RegExp(
+  String.raw`^(?![^\n]*${OWNER_ROUTE})[^\n]*${EITHER_OR}`,
+  "imu"
+);
 
+/**
+ * The Health page's Error row: one line says which inboxes their own
+ * provider fixes and sends the rest to support, never one either-or
+ * (ENG-24587).
+ */
+const ERROR_ROUTE_BY_INBOX = new RegExp(
+  String.raw`^(?=[^\n]*${OWNER_ROUTE})(?![^\n]*${EITHER_OR})[^\n]*\bsupport\b`,
+  "imu"
+);
+
+const AGENT_ON = String.raw`\b(?:if|when|while|with|only)\b(?:(?!\boff\b)[^.;\n])*\bagent\b(?:['’]s)?\s+(?:is\s+)?(?:turned\s+|switched\s+)?on\b`;
+const TRIGGER = String.raw`\b(?:(?:a|one) third or more|at least (?:a|one) third)\b`;
+const STOPS_LEADS = String.raw`\b(?:stops?|pauses?|halts?)\b[^.;\n]*\badd(?:ing)? (?:new )?leads\b|\badds no (?:new )?leads\b`;
+const STOPS_CAMPAIGNS = String.raw`\b(?:stops?|pauses?|halts?)\b[^.;\n]*\b(?:build|creat|start|mak)\w* (?:any )?new campaigns?\b|\b(?:builds?|creates?|starts?|makes?) no new campaigns?\b`;
+const ASKED_FOR = String.raw`\b(?:you ask(?: (?:the )?agent)? for|asked[- ]for|you request\w*|requested)\b`;
+const GOES_THROUGH = String.raw`\b(?:aren['’]?t|are not|isn['’]?t|is not|not|never)\s+(?:held back|paused|blocked|stopped|affected)\b|\bstill\s+(?:go|goes|get|gets|run|runs|happen|happens)\b|\bgo(?:es)? through\b|\bunaffected\b|\bexempt\b`;
+const ASKED_EXEMPT = String.raw`(?:^|[.;])(?=[^.;\n]*${ASKED_FOR})(?=[^.;\n]*\bleads?\b)(?=[^.;\n]*\bcampaigns?\b)(?=[^.;\n]*(?:${GOES_THROUGH}))`;
 const FEWER_THAN_A_THIRD = String.raw`\b(?:(?:fewer|less) than|under|below) (?:a|one) third\b`;
+const DAILY_RESTART = String.raw`\bdaily\b[^.;\n]*${FEWER_THAN_A_THIRD}|${FEWER_THAN_A_THIRD}[^.;\n]*\bdaily\b`;
 const ALERT_FIXED = String.raw`\bmark\w*\b[^.;\n]*\balert\b[^.;\n]*\bfixed\b|\balert\b[^.;\n]*\bmarked (?:as )?fixed\b`;
 
 /**
- * The cold email agent's pause while a third or more inboxes can't send, as
- * health-and-troubleshooting.mdx states it: only with the agent on, it also
- * stops new campaigns, asked-for leads and campaigns go through, and the two
- * ways it starts again (ENG-24587).
+ * The cold email agent's pause, as health-and-troubleshooting.mdx states it:
+ * only with the agent on, while a third or more inboxes can't send it stops
+ * adding leads and building new campaigns, asked-for leads and campaigns go
+ * through, and it starts again after a daily check finds fewer than a third
+ * not sending or when the alert is marked fixed (ENG-24587).
  */
-const AGENT_PAUSE_FACTS = [
-  /\bagent\b(?:['’]s)?\s+(?:is\s+)?(?:turned\s+|switched\s+)?on\b(?!\s+(?:its|their|your|the|a)\b)/iu,
-  /(?:^|[.;])(?=[^.;\n]*\b(?:stops?|pauses?|halts?|no)\b)[^.;\n]*\bnew campaigns?\b/imu,
-  /(?:^|[.;])(?=[^.;\n]*\b(?:you ask(?: (?:the )?agent)? for|asked[- ]for|you request\w*|requested)\b)(?=[^.;\n]*(?:\b(?:aren['’]?t|are not|isn['’]?t|is not|not|never)\s+(?:held back|paused|blocked|stopped|affected)\b|\bstill\b|\bgo(?:es)? through\b|\bunaffected\b|\bexempt\b))/imu,
-  new RegExp(FEWER_THAN_A_THIRD, "iu"),
-  new RegExp(ALERT_FIXED, "iu"),
+const PAUSE_PARTS = [
+  AGENT_ON,
+  TRIGGER,
+  STOPS_LEADS,
+  STOPS_CAMPAIGNS,
+  ASKED_EXEMPT,
+  DAILY_RESTART,
+  ALERT_FIXED,
 ];
+const AGENT_PAUSE_FACTS = PAUSE_PARTS.map((part) => new RegExp(part, "imu"));
 
-/** A summary line on the pause that lacks either way it starts again. */
-const AGENT_PAUSE_NO_RESTART = new RegExp(
-  String.raw`^(?=[^\n]*\bthird\b)(?:(?![^\n]*${FEWER_THAN_A_THIRD})|(?![^\n]*(?:${ALERT_FIXED})))`,
+/**
+ * A summary line on the pause stands alone, so it lacking any part of the
+ * rule leaves the widget quoting half of it.
+ */
+const AGENT_PAUSE_PARTIAL = new RegExp(
+  String.raw`^(?=[^\n]*${TRIGGER})(?:${PAUSE_PARTS.map((part) => String.raw`(?![^\n]*(?:${part}))`).join("|")})`,
   "imu"
 );
 
@@ -165,14 +195,16 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 100,
-    note: 'Keep the burnt-inbox steps in order: remove the inbox from active campaigns (switching "Enabled" off also stops warmup); check the list, the copy, whether it sent before it was ready, and SPF, DKIM and DMARC; buy a pre-warmed inbox (fastest) or a DFY inbox; swap the inboxes on each affected campaign\'s "Settings" tab; let the old inbox rest for weeks, or cancel its domain in "Settings" > "Billing" > "Email domains and inboxes". Keep the whole cold email agent pause rule: only if the cold email agent is on, while a third or more inboxes can\'t send it stops adding leads and building new campaigns; leads or a new campaign you ask the agent for aren\'t held back; it starts again after a daily check finds fewer than a third not sending, or when you mark the alert as fixed. A summary line on the pause says both ways it starts again. On "Error" with no "Reconnect": an inbox you connected from your own email provider is fixed in that provider; otherwise ask for a person in the support chat. Never "fix it in your email provider or ask support" for every inbox (ENG-24587).',
-    rejectSummary: [AGENT_PAUSE_NO_RESTART, PROVIDER_OR_SUPPORT],
+    note: 'Keep the burnt-inbox steps in order: remove the inbox from active campaigns (switching "Enabled" off also stops warmup); check the list, the copy, whether it sent before it was ready, and SPF, DKIM and DMARC; buy a pre-warmed inbox (fastest) or a DFY inbox; swap the inboxes on each affected campaign\'s "Settings" tab; let the old inbox rest for weeks, or cancel its domain in "Settings" > "Billing" > "Email domains and inboxes". Keep the whole cold email agent pause rule: only if the cold email agent is on, while a third or more inboxes can\'t send it stops adding leads and building new campaigns; leads or a new campaign you ask the agent for aren\'t held back; it starts again after a daily check finds fewer than a third not sending, or when you mark the alert as fixed. Keep one line in the limits list with the whole pause rule: the agent on, a third or more, leads and new campaigns stopped, asked-for leads and campaigns going through, and both ways it starts again. On "Error" with no "Reconnect": an inbox you connected from your own email provider is fixed in that provider; otherwise ask for a person in the support chat. Never "fix it in your email provider or ask support" for every inbox (ENG-24587).',
+    rejectSummary: [AGENT_PAUSE_PARTIAL, PROVIDER_OR_SUPPORT],
     require: [
       /\bSettings"?\s+tab\b/iu,
       /\bweeks\b/iu,
       OWN_PROVIDER_FIXED,
+      ERROR_ROUTE_BY_INBOX,
       ...AGENT_PAUSE_FACTS,
     ],
+    requireSummary: { cannot: [new RegExp(TRIGGER, "iu")] },
     slugs: ["cold-email-agent/email-accounts/health-and-troubleshooting"],
   },
   {

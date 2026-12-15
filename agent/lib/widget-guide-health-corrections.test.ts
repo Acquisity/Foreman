@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   failedChecks,
   refuseSummaryLines,
+  summaryOutcome,
 } from "./widget-guide-corrections.js";
 
 const HEALTH = "cold-email-agent/email-accounts/health-and-troubleshooting";
@@ -39,7 +40,7 @@ const PAUSE = [
 
 test("Foreman#618's section lacks the pause rule's conditions and restart", () => {
   const lacks = missing(THIN_STATUSES, ...KEPT, THIN_PAUSE);
-  assert.equal(lacks.length, 6, lacks.join("\n"));
+  assert.equal(lacks.length, 7, lacks.join("\n"));
 });
 
 test("the Help Centre's pause rule and Error row pass", () => {
@@ -60,51 +61,76 @@ test("the Help Centre's pause rule and Error row pass", () => {
   );
 });
 
+// Each cuts one fact from PAUSE.
+const CUTS: [string, string][] = [
+  ["If the cold email agent is on, it", "It"],
+  ["While a third or more can't send, it", "It"],
+  ["adding leads and ", ""],
+  [" and building new campaigns", ""],
+  [" or a new campaign", ""],
+  ["a daily check finds ", ""],
+  [", or when you mark the alert as fixed", ""],
+];
+
 test("each pause fact is asked for until a line says it", () => {
-  const without = (dropped: string) =>
-    missing(
-      STATUSES,
-      ...KEPT,
-      ...PAUSE.map((line) => line.replace(dropped, ""))
-    ).length;
-  for (const dropped of [
-    "If the cold email agent is on, ",
-    " and building new campaigns",
-    " Leads or a new campaign you ask the agent for aren't held back.",
-    "fewer than a third not sending, or when ",
-    ", or when you mark the alert as fixed",
-  ]) {
-    assert.equal(without(dropped), 1, dropped);
+  for (const [cut, put] of CUTS) {
+    const lines = PAUSE.map((line) => line.replace(cut, put));
+    assert.notDeepEqual(lines, PAUSE, cut);
+    assert.equal(missing(STATUSES, ...KEPT, ...lines).length, 1, cut);
   }
 });
 
-test("a claim that turns a pause fact around isn't taken for it", () => {
+test("a claim that turns a fact around isn't taken for it", () => {
   for (const line of [
-    "- With the agent off, it stops adding leads and building new campaigns while a third or more can't send; leads you ask for still go through. It restarts once fewer than a third aren't sending, or you mark the alert as fixed.",
-    "- While a third or more can't send, it stops adding leads and building new campaigns. Leads or campaigns you ask for are held back too. It restarts once fewer than a third aren't sending, or you mark the alert as fixed. Only if the cold email agent is on.",
+    "- With the agent off, it stops adding leads and building new campaigns while a third or more can't send; leads or campaigns you ask for still go through. It restarts once a daily check finds fewer than a third not sending, or you mark the alert as fixed.",
+    "- If the cold email agent is on: while a third or more can't send, it stops adding leads and building new campaigns. Leads or campaigns you ask for are held back too. It restarts once a daily check finds fewer than a third not sending, or you mark the alert as fixed.",
+    "- If the cold email agent is on: while a third or more can't send, it stops adding leads and building new campaigns. Leads or a new campaign you ask the agent for are still held back. It restarts once a daily check finds fewer than a third not sending, or you mark the alert as fixed.",
   ]) {
     assert.equal(missing(STATUSES, ...KEPT, line).length, 1, line);
   }
+  const eitherOr = STATUSES.replace(
+    "an inbox you connected from your own email provider is fixed in that provider, otherwise ask for a person in the support chat",
+    "it can be fixed in your email provider or you can ask support chat"
+  );
+  assert.notEqual(eitherOr, STATUSES);
+  assert.equal(missing(eitherOr, ...KEPT, ...PAUSE).length, 1);
 });
 
 const CITE = `{${HEALTH}}`;
+const WHOLE_PAUSE = `- With the cold email agent on, it stops adding leads and building new campaigns while a third or more email accounts can't send, until a daily check finds fewer than a third not sending or you mark the alert as fixed; leads or a campaign you ask for still go through. ${CITE}`;
 
 test("a summary line on the pause or Error needs the whole rule", () => {
   const wrong = [
     `- The agent stops adding leads when a third or more of the email accounts can't send. ${CITE}`,
     `- With the cold email agent on, it stops adding leads while a third or more can't send, until a daily check finds fewer than a third not sending. ${CITE}`,
+    `- The agent stops adding leads when a third or more can't send; it restarts once a daily check finds fewer than a third aren't sending or you mark the alert fixed. ${CITE}`,
     `- When an email account shows "Error" and no "Reconnect" button appears, it can't be fixed from there; fix it in your email provider or ask the support chat. ${CITE}`,
+    `- No "Reconnect" on an "Error" inbox: contact your email provider or the support chat. ${CITE}`,
   ];
   const right = [
-    `- With the cold email agent on, it stops adding leads and building new campaigns while a third or more email accounts can't send, until a daily check finds fewer than a third not sending or you mark the alert as fixed. ${CITE}`,
+    WHOLE_PAUSE,
     `- With no "Reconnect" on an "Error" email account, fix it in your own email provider if you connected it from there; otherwise ask for a person in the support chat. ${CITE}`,
     `- Bulk "Turn on" works only for paused email accounts. ${CITE}`,
   ];
   assert.deepEqual(
     refuseSummaryLines({ cannot: [...wrong, ...right], who: [] }),
-    {
-      kept: { cannot: right, who: [] },
-      refused: wrong,
-    }
+    { kept: { cannot: right, who: [] }, refused: wrong }
   );
+});
+
+test("a summary whose pause line is refused is asked for again", () => {
+  const summary = (...lines: string[]) =>
+    summaryOutcome(
+      ["## Who can do what", "## What Acquisity cannot do", ...lines].join(
+        "\n"
+      ),
+      [HEALTH]
+    ).short.has(HEALTH);
+  assert.equal(
+    summary(
+      `- The agent stops adding leads when a third or more of the email accounts can't send. ${CITE}`
+    ),
+    true
+  );
+  assert.equal(summary(WHOLE_PAUSE), false);
 });
