@@ -56,6 +56,24 @@ const AGENT_TEMPLATE_FACTS = [
 const OWN_PROVIDER_FIXED =
   /\bown (?:email )?provider\b(?:(?!\b(?:not|never|can['’]?t|cannot|isn['’]?t)\b)[^.;\n])*\bfixed\b|(?<!\b(?:never|not|cannot) |n['’]t )\bfixed in (?:that|your own|your|its) (?:email )?provider\b|(?<!\b(?:never|not|cannot|to) |n['’]t )\bfix it in your own (?:email )?provider\b(?![^.;\n]*\bor\b[^.;\n]*\bsupport\b)/iu;
 
+/**
+ * Client users don't see a campaign's "Campaign brief" or "Settings" tab
+ * (cold-email-agent/campaigns/managing-campaigns): a line naming both as
+ * hidden, or a line giving them every tab but "Settings" alone (ENG-24564).
+ */
+const NOT_SEE = String.raw`\b(?:don['’]?t|do not|can['’]?t|cannot|never)\s+see\s+(?:the\s+)?`;
+const TAB_JOIN = String.raw`"?(?:\s+tabs?)?(?:,?\s+(?:or|and)\s+(?:the\s+)?|,\s+|\.\s+Client users?\s+${NOT_SEE})"?`;
+const BRIEF_AND_SETTINGS = String.raw`(?:"?Campaign brief${TAB_JOIN}Settings|"?Settings${TAB_JOIN}Campaign brief)\b`;
+const EVERY_TAB_BUT = String.raw`\b(?:every|all(?: the)?)\s+(?:\w+\s+)?tabs?\s+(?:except|but)\s+(?:the\s+)?`;
+const CLIENT_HIDDEN_TABS = new RegExp(
+  String.raw`\bClient users?\b[^.;\n]*(?:${NOT_SEE}(?:header buttons(?:,|\s+(?:or|and))\s+(?:the\s+)?)?|${EVERY_TAB_BUT})${BRIEF_AND_SETTINGS}`,
+  "iu"
+);
+const EVERY_TAB_BUT_SETTINGS = new RegExp(
+  String.raw`${EVERY_TAB_BUT}"?Settings\b(?!"?(?:\s+tabs?)?,?\s+(?:or|and)\s+(?:the\s+)?"?Campaign brief)`,
+  "iu"
+);
+
 /** Job title named as the one personal setting that differs by workspace (ENG-22419). */
 const JOB_TITLE_EXCEPTION =
   /\b(?:except|apart from|other than|but not|besides)\b[^.;\n]*\bjob title\b|\bjob title\b[^.;\n]*\b(?:is the|is an|the only) exception\b/iu;
@@ -201,12 +219,13 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 15,
-    note: 'Client users see every campaign tab but "Settings": say in a sentence of its own that Client users don\'t see "Settings". Never put "(not for Client users)" after the tab list, which reads as if they see no tab. "Cancel launch" stops the queued launch and the campaign stays a Draft: say both. Keep that Client users don\'t see the header buttons (ENG-24553).',
+    note: 'Client users don\'t see the "Campaign brief" or "Settings" tabs: say both in a sentence of its own, and never that they see every tab but "Settings" (ENG-24564). Never put "(not for Client users)" after the tab list, which reads as if they see no tab. "Cancel launch" stops the queued launch and the campaign stays a Draft: say both. Keep that Client users don\'t see the header buttons (ENG-24553).',
     reject: [
       /^[^\n]*\bTabs?\b[^\n]*"Settings"\s*\((?:not for|hidden from|except(?: for)?) Client users?\)/imu,
+      EVERY_TAB_BUT_SETTINGS,
     ],
     require: [
-      /\bClient users?\b[^.;\n]*(?:\b(?:don['’]?t|do not|can['’]?t|cannot|never)\s+see\s+(?:the\s+)?(?:header buttons (?:or|and)\s+(?:the\s+)?)?"?Settings\b|\bevery\s+(?:\w+\s+)?tab\s+(?:except|but)\s+(?:the\s+)?"?Settings\b)/iu,
+      CLIENT_HIDDEN_TABS,
       /\bCancel launch\b[^.;,\n]*\b(?<!")(?:stop|cancel)|\b(?<!")(?:stop|cancel)\w*[^.;,\n]*\bCancel launch\b/iu,
       /\bCancel launch\b[^\n]*\bDraft\b/iu,
     ],
