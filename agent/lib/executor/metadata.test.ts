@@ -79,14 +79,30 @@ it("lists every app the bot reaches but Executor's own, pages tools, and keeps a
   assert.ok(!asked.some((path) => path.startsWith("/apps/app_exec")));
 });
 
-it("reads an app again after the others when Executor timed out, dropped or 5xx'd its first read, but not after a refusal", async (t) => {
+it("reads an app once more after every other app when Executor timed out, dropped or 5xx'd it, and reports the second failure", async (t) => {
   const asked: string[] = [];
-  const failOnce: Record<string, () => Promise<Response>> = {
-    "/apps/app_blip/tools": () =>
-      Promise.resolve(new Response("{}", { status: 503 })),
+  const apps = [
+    { id: "app_slow", slug: "posthog-widget" },
+    { id: "app_drop", slug: "drop" },
+    { id: "app_down", slug: "down" },
+    { id: "app_gone", slug: "gone" },
+    { id: "app_odd", slug: "odd" },
+    { id: "app_sentry", slug: "sentry-foreman" },
+    { id: "app_late", slug: "late" },
+  ];
+  const once: Record<string, () => Promise<Response>> = {
     "/apps/app_drop/tools": () => Promise.reject(new TypeError("fetch failed")),
     "/apps/app_slow/tools": () =>
       Promise.reject(new DOMException("timed out", "TimeoutError")),
+  };
+  const always: Record<string, Response> = {
+    "/apps/app_down/tools": new Response("{}", { status: 503 }),
+    "/apps/app_gone/tools": new Response("{}", { status: 404 }),
+    "/apps/app_odd/tools": Response.json({ items: "not a list" }),
+    "/apps/app_sentry/tools": Response.json(
+      { _tag: "OAuthReconnectRequired" },
+      { status: 409 }
+    ),
   };
   t.mock.method(globalThis, "fetch", (input: string) => {
     const path = String(input).replace(
@@ -95,26 +111,16 @@ it("reads an app again after the others when Executor timed out, dropped or 5xx'
     );
     const first = !asked.includes(path);
     asked.push(path);
-    const fail = failOnce[path];
+    if (path === "/inventory") {
+      return Promise.resolve(Response.json({ apps }));
+    }
+    const fail = once[path];
     if (fail && first) {
       return fail();
     }
-    if (path === "/inventory") {
-      return Promise.resolve(
-        Response.json({
-          apps: [
-            { id: "app_blip", slug: "blip" },
-            { id: "app_drop", slug: "drop" },
-            { id: "app_slow", slug: "posthog-widget" },
-            { id: "app_sentry", slug: "sentry-foreman" },
-          ],
-        })
-      );
-    }
-    if (path === "/apps/app_sentry/tools") {
-      return Promise.resolve(
-        Response.json({ _tag: "OAuthReconnectRequired" }, { status: 409 })
-      );
+    const response = always[path];
+    if (response) {
+      return Promise.resolve(response.clone());
     }
     return Promise.resolve(
       Response.json(
@@ -125,18 +131,31 @@ it("reads an app again after the others when Executor timed out, dropped or 5xx'
   assert.deepEqual(
     await inventoryTools("bot-token", new AbortController().signal, "org"),
     {
-      blip: { tools: ["x"] },
+      down: { error: "http_error" },
       drop: { tools: ["x"] },
+      gone: { error: "http_error" },
+      late: { tools: ["x"] },
+      odd: { error: "ZodError" },
       "posthog-widget": { tools: ["x"] },
       "sentry-foreman": { error: "OAuthReconnectRequired" },
     }
   );
-  assert.equal(
-    asked.filter((path) => path === "/apps/app_sentry/tools").length,
-    1
+  const reads = (app: string) =>
+    asked.filter((path) => path === `/apps/${app}/tools`).length;
+  assert.deepEqual(
+    [
+      "app_slow",
+      "app_drop",
+      "app_down",
+      "app_gone",
+      "app_odd",
+      "app_sentry",
+    ].map(reads),
+    [2, 2, 2, 1, 1, 1]
   );
+  // The seventh app is in the second batch; the retries come after it.
   assert.ok(
-    asked.lastIndexOf("/apps/app_slow/tools") >
-      asked.indexOf("/apps/app_sentry/tools")
+    asked.indexOf("/apps/app_late/accounts/user") <
+      asked.lastIndexOf("/apps/app_slow/tools")
   );
 });
