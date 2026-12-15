@@ -212,10 +212,14 @@ const COLD_EMAIL_AGENT_CHANGED_BY_OWNERS = new RegExp(
   String.raw`^(?=[^\n]*\bCold Email Agent\b)[^\n]*(?:${ONLY_OWNERS_AND_ADMINS}${NO_OTHER_ROLE}${CHANGES}|${CHANGES}${NO_OTHER_ROLE}${ONLY_OWNERS_AND_ADMINS})`,
   "imu"
 );
-const COLD_EMAIL_AGENT_TAB = String.raw`(?:"Cold Email Agent"|\bCold Email Agent tab\b)`;
-/** The Cold Email Agent tab and Owners and Admins on one line, in either order (ENG-24544). */
+const COLD_EMAIL_AGENT_TAB = String.raw`(?:"Cold Email Agent"|\bCold Email Agent)\s+tab\b`;
+/**
+ * Owners and Admins said to see the Cold Email Agent tab, on one line in either
+ * order (ENG-24544). Named after the roles, it must be called the tab, so a line
+ * about who changes the "Cold Email Agent" setting doesn't count.
+ */
 const COLD_EMAIL_AGENT_TAB_FOR_OWNERS = new RegExp(
-  String.raw`^[^\n]*(?:${COLD_EMAIL_AGENT_TAB}[^\n]*${OWNERS_AND_ADMINS}|${OWNERS_AND_ADMINS}[^\n]*${COLD_EMAIL_AGENT_TAB})`,
+  String.raw`^[^\n]*(?:(?:"Cold Email Agent"|${COLD_EMAIL_AGENT_TAB})[^\n]*${OWNERS_AND_ADMINS}|${OWNERS_AND_ADMINS}[^\n]*${COLD_EMAIL_AGENT_TAB})`,
   "mu"
 );
 /** The "Acquisity Agent" tab said to be seen by you alone: its setting is (ENG-22702). */
