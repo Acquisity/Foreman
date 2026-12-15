@@ -29,11 +29,12 @@ const BREAKDOWN =
   "cold-email-agent/faq/lead-search/what-does-the-local-search-breakdown-card-mean";
 const MESSAGING = "workspace-settings/messaging";
 
-/** Main's sections the ENG-24353 and ENG-24553 corrections refuse until the next rebuild. */
+/** Main's sections the ENG-24353, ENG-24553 and ENG-24594 corrections refuse until the next rebuild. */
 const STILL_WRONG_ON_MAIN = [
   "crm/keeping-your-numbers-healthy",
   "ai-consultant/acquisity-agent/automations",
   "cold-email-agent/campaigns/managing-campaigns",
+  "workspace-settings/records-and-fields",
 ];
 
 const section = (slug: string, ...lines: string[]) =>
@@ -715,4 +716,42 @@ test("Managing Campaigns hides Campaign brief and Settings from Client users and
     ).missing,
     []
   );
+});
+
+// Foreman#620 shortened Outcomes to "shared call and meeting results", which
+// tells a workspace without calling it can log call outcomes; main has that
+// line until the next rebuild (ENG-24594).
+test("Records & fields gives call outcomes only to workspaces with calling", () => {
+  const RECORDS = "workspace-settings/records-and-fields";
+  const STATUS =
+    '- Status can\'t be deleted or archived. Meanings: "Do not contact" (blocks Acquisity emails, texts, calls; workflow email step doesn\'t check), "Customer".';
+  for (const line of [
+    '- "Outcomes": "Add outcome", shared call and meeting results.',
+    '- "Outcomes": results logged after calls and meetings.',
+    "- Outcomes are logged after a call or meeting.",
+    '- "Outcomes": "Add outcome". Shared call and meeting results.',
+    '- "Outcomes": "Add outcome"; logs results after calls and meetings.',
+  ]) {
+    assert.equal(
+      claims(RECORDS, section(RECORDS, STATUS, line)).length,
+      1,
+      line
+    );
+  }
+  for (const line of [
+    '- "Outcomes": "Add outcome".',
+    '- "Outcomes": "Add outcome", one shared list of results after meetings and, when the workspace has calling, after calls.',
+    "- **Outcomes** at the bottom of Records & fields is one shared list of results your team logs after a meeting, or after a call too when your workspace has calling, so reports line up. Click **Add outcome** to add one.",
+    '- "Outcomes": meeting results; call results too with calling.',
+  ]) {
+    assert.deepEqual(claims(RECORDS, section(RECORDS, STATUS, line)), [], line);
+  }
+  const wrong = `- Outcomes cover calls and meetings. {${RECORDS}}`;
+  const access = `- Only Owners and Admins can use Settings > Records & fields. {${RECORDS}}`;
+  const { kept, refused } = refuseSummaryLines({
+    cannot: [],
+    who: [wrong, access],
+  });
+  assert.deepEqual(refused, [wrong]);
+  assert.deepEqual(kept.who, [access]);
 });

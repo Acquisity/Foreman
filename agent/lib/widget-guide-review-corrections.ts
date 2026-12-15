@@ -76,6 +76,15 @@ const EVERY_TAB_BUT_SETTINGS = new RegExp(
   "iu"
 );
 
+/**
+ * A line about outcomes that names calls with no word of calling: outcomes
+ * follow a call only when the workspace has calling (ENG-24594). The whole
+ * line, since the guide's terse bullets split "Outcomes" from its gloss with
+ * "." or ";".
+ */
+const CALL_OUTCOMES_UNCONDITIONAL =
+  /^(?=[^\n]*\boutcomes?\b)(?=[^\n]*\bcalls?\b)(?![^\n]*\bcalling\b)/imu;
+
 /** Job title named as the one personal setting that differs by workspace (ENG-22419). */
 const JOB_TITLE_EXCEPTION =
   /\b(?:except|apart from|other than|but not|besides)\b[^.;\n]*\bjob title\b|\bjob title\b[^.;\n]*\b(?:is the|is an|the only) exception\b/iu;
@@ -384,5 +393,10 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     reject: PAUSE_INBOX_ITSELF,
     require: [OWN_PROVIDER_FIXED],
     slugs: ["cold-email-agent/email-accounts/warmup"],
+  },
+  {
+    note: 'Outcomes are one shared list of results the team logs after a meeting, and after a call too only when the workspace has calling. Never say outcomes cover calls without "when the workspace has calling" (ENG-24594).',
+    reject: [CALL_OUTCOMES_UNCONDITIONAL],
+    slugs: ["workspace-settings/records-and-fields"],
   },
 ];
