@@ -89,6 +89,19 @@ const lapsedAccount = async (
   return lapsed && `account_${lapsed.signIn.state}`;
 };
 
+/**
+ * A read Executor didn't answer in time, dropped, or failed with a 5xx or
+ * 429. On 15 Dec 2026 such blips turned both PostHog apps, and in one run 30
+ * apps, into findings that read cleanly minutes later (ENG-24616). A tagged
+ * refusal or a malformed answer is the app's own state, so it isn't retried.
+ */
+const passing = (error: unknown) =>
+  error instanceof ExecutorError
+    ? error.status !== undefined &&
+      (error.status >= 500 || error.status === 429)
+    : error instanceof Error &&
+      (error.name === "TimeoutError" || error.name === "TypeError");
+
 /** Executor's tag, or the error's name (`TimeoutError`, `ZodError`), never its message. */
 const failureCode = (error: unknown) => {
   if (error instanceof ExecutorError) {
@@ -111,6 +124,8 @@ export type AppTools = Record<
  * accounts on it isn't signed in. Executor's own app is visible to every
  * member and is never called, so it is left out.
  */
+type App = z.infer<typeof inventorySchema>["apps"][number];
+
 export const inventoryTools = async (
   token: string,
   signal: AbortSignal,
@@ -118,25 +133,43 @@ export const inventoryTools = async (
 ): Promise<AppTools> => {
   const read = (path: string) => readApi(token, organization, path, signal);
   const { apps } = inventorySchema.parse(await read("/inventory"));
-  const readApp = async ({ id, slug }: { id: string; slug: string }) => {
-    try {
-      const tools = await appToolNames(read, id);
-      const lapsed = await lapsedAccount(read, id);
-      return [slug, lapsed ? { account: lapsed, tools } : { tools }] as const;
-    } catch (error) {
-      // One slow or malformed app is that app's finding, never the lane's.
-      return [slug, { error: failureCode(error) }] as const;
-    }
+  const readApp = async ({ id }: App): Promise<AppTools[string]> => {
+    const tools = await appToolNames(read, id);
+    const lapsed = await lapsedAccount(read, id);
+    return lapsed ? { account: lapsed, tools } : { tools };
   };
   // Every app at once timed out five apps' 20s reads on the QA preview,
   // though each lists in 1 to 4s alone, so a few apps are read at a time.
-  const queue = apps.filter(({ slug }) => slug !== "executor");
-  const listed: (readonly [string, AppTools[string]])[] = [];
-  for (let at = 0; at < queue.length; at += APPS_AT_ONCE) {
-    listed.push(
-      // biome-ignore lint/performance/noAwaitInLoops: batches bound the load on Executor.
-      ...(await Promise.all(queue.slice(at, at + APPS_AT_ONCE).map(readApp)))
-    );
+  const readAll = async (queue: App[]) => {
+    const settled: PromiseSettledResult<AppTools[string]>[] = [];
+    for (let at = 0; at < queue.length; at += APPS_AT_ONCE) {
+      settled.push(
+        // biome-ignore lint/performance/noAwaitInLoops: batches bound the load on Executor.
+        ...(await Promise.allSettled(
+          queue.slice(at, at + APPS_AT_ONCE).map(readApp)
+        ))
+      );
+    }
+    return queue.map((app, at) => [app, settled[at]] as const);
+  };
+  const listed = new Map(
+    await readAll(apps.filter(({ slug }) => slug !== "executor"))
+  );
+  // An app a passing blip caught is read once more after every other app;
+  // a second failure is its finding.
+  const again = [...listed].flatMap(([app, result]) =>
+    result?.status === "rejected" && passing(result.reason) ? [app] : []
+  );
+  for (const [app, result] of await readAll(again)) {
+    listed.set(app, result);
   }
-  return Object.fromEntries(listed);
+  // One slow or malformed app is that app's finding, never the lane's.
+  return Object.fromEntries(
+    [...listed].map(([{ slug }, result]) => [
+      slug,
+      result?.status === "fulfilled"
+        ? result.value
+        : { error: failureCode(result?.reason) },
+    ])
+  );
 };
