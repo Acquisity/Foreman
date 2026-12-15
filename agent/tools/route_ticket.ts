@@ -4,7 +4,7 @@ import { z } from "zod";
 import { linearAuth } from "#lib/constants.js";
 import { executorClient } from "#lib/executor/client.js";
 import { questionsOnlyPolicy } from "#lib/github/approval.js";
-import { fileHelpTopic } from "#lib/help-topic-gap.js";
+import { fileHelpTopic, helpTopicSchema } from "#lib/help-topic-gap.js";
 import { LINEAR_ISSUE_ID_PATTERN } from "#lib/investigation-memory/scope.js";
 import { recordJoin } from "#lib/known-issue-gate.js";
 import { masterCreatedAfter } from "#lib/linear-api.js";
@@ -27,7 +27,6 @@ import {
 } from "#lib/triage-log.js";
 import { isTriageReplay } from "#lib/triage-replay/mode.js";
 import { isStatusFollowUp } from "#lib/trust.js";
-import { GAP_AREAS } from "#lib/widget-capability-gaps.js";
 
 const identifier = z.string().trim().regex(LINEAR_ISSUE_ID_PATTERN);
 const LINEAR_TIMEOUT_MS = 15_000;
@@ -222,18 +221,7 @@ export default defineTool({
     duplicateOf: identifier
       .optional()
       .describe("Mark this ticket a duplicate of that issue."),
-    helpTopic: z
-      .object({
-        area: z.enum(GAP_AREAS),
-        question: z
-          .string()
-          .trim()
-          .min(3)
-          .max(160)
-          .describe(
-            "What the customer wanted to do, in general lower-case words starting 'how to', with no names, addresses, links or numbers, such as 'how to change the booking link in emails'. Reuse an open how-to Docs gap's words exactly when it is the same question."
-          ),
-      })
+    helpTopic: helpTopicSchema
       .optional()
       .describe(
         "The topic of a how-to question decided User Error, counted on its Docs gap ticket."

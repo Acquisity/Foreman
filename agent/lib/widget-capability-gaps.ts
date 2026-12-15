@@ -60,7 +60,7 @@ export interface CapabilityGap {
   reason?: string;
   /**
    * `reply`: the extraction pass read it from what the reply said it could not check.
-   * `triage`: a how-to question Foreman's triage closed as user error (ENG-23845).
+   * `triage`: a how-to question Foreman answered (ENG-23845).
    */
   source: "code" | "investigator" | "reply" | "triage";
 }
@@ -345,7 +345,7 @@ export interface GapOccurrence {
   runId: string;
 }
 
-/** Where one filing saw the gap: a widget conversation, or a ticket triage closed (ENG-23845). */
+/** Where one filing saw the gap: a widget conversation, or a how-to ticket Foreman answered (ENG-23845). */
 export type GapSeen =
   | Pick<GapOccurrence, "conversationId" | "runId">
   | { runId: string; ticket: string };
@@ -426,7 +426,7 @@ const FOUND_BY = {
   reply:
     "the extraction pass, from what a reply told the customer it couldn't check",
   // Fixy's gap triage (bot/linear/src/gap-triage.ts) holds a ticket with this wording until three tickets have asked.
-  triage: "Foreman's triage, from a how-to question it closed as user error",
+  triage: "Foreman's triage, from a how-to question it answered",
 } as const;
 
 const TRIAGE_FOUND_BY = `Found by: ${FOUND_BY.triage}`;
@@ -436,7 +436,7 @@ const INTRO = {
   reply:
     "The support chat tells customers it can't check something in this area, so they wait for the team instead of getting an answer.",
   triage:
-    "Customers keep asking how to do this, and triage closes each question as user error: the Help Centre or the screen covers it, but they don't find it.",
+    "Customers keep asking how to do this, and Foreman answers each one from the Help Centre or the screen, which cover it, but they don't find it.",
 } as const;
 
 /** Whether the gap names no one fact: a reply's facts that named workspace data, or a read that failed. */
@@ -494,7 +494,7 @@ export const gapDescription = (gap: CapabilityGap) => {
   return [
     `**Background:** ${introOf(gap)}`,
     `**What we want:** ${WANT[kind]}`,
-    `**Why:** Each comment below ${triage ? "names one closed ticket that asked" : `links one support conversation that hit this${general(gap) ? ", with what its reply couldn't check" : ""}`}.`,
+    `**Why:** Each comment below ${triage ? "names one ticket that asked" : `links one support conversation that hit this${general(gap) ? ", with what its reply couldn't check" : ""}`}.`,
     ["**How it should work:**", HOW[kind]].join("\n\n"),
     "+++ For whoever builds it",
     triage ? TRIAGE_NOTE : CONVERSATIONS_NOTE,
@@ -529,9 +529,11 @@ const gapChatUrl = (conversationId: string) => {
 const GAP_CHAT_TITLE = "Support conversation";
 
 const OCCURRENCE = "Seen in [support conversation](";
-const TICKET_OCCURRENCE = "Seen in closed ticket ";
+const TICKET_OCCURRENCE = "Seen in ticket ";
 /** How a comment named its conversation before the link, with the Foreman run after it. */
 const LEGACY_OCCURRENCE = "Seen in support conversation ";
+/** How a how-to ticket's comment read while only triage's closed tickets were counted. */
+const LEGACY_TICKET_OCCURRENCE = "Seen in closed ticket ";
 const seenId = (seen: GapSeen) =>
   "ticket" in seen ? seen.ticket : seen.conversationId;
 const seenAs = (seen: GapSeen) =>
@@ -539,7 +541,9 @@ const seenAs = (seen: GapSeen) =>
     ? `${TICKET_OCCURRENCE}${seen.ticket}`
     : `${OCCURRENCE}${gapChatUrl(seen.conversationId)})`;
 const legacySeenAs = (seen: GapSeen) =>
-  `${"ticket" in seen ? TICKET_OCCURRENCE : LEGACY_OCCURRENCE}${seenId(seen)} `;
+  "ticket" in seen
+    ? `${LEGACY_TICKET_OCCURRENCE}${seen.ticket}.`
+    : `${LEGACY_OCCURRENCE}${seen.conversationId} `;
 const COULD_NOT_CHECK = " Couldn't check: ";
 const TRAILING_STOP = /\.$/u;
 const occurrenceBody = (gap: CapabilityGap, seen: GapSeen) =>
@@ -624,9 +628,12 @@ interface Found {
 
 const occurrences = (comments: readonly { body: string }[]) =>
   comments.filter(({ body }) =>
-    [OCCURRENCE, TICKET_OCCURRENCE, LEGACY_OCCURRENCE].some((prefix) =>
-      body.startsWith(prefix)
-    )
+    [
+      OCCURRENCE,
+      TICKET_OCCURRENCE,
+      LEGACY_OCCURRENCE,
+      LEGACY_TICKET_OCCURRENCE,
+    ].some((prefix) => body.startsWith(prefix))
   ).length;
 
 export type GapFiling =
@@ -821,7 +828,7 @@ export async function fileCapabilityGap(
     }
     const count = occurrences(open.comments.nodes) + Number(added);
     const description = open.description ?? "";
-    // A how-to ticket waits for three closed tickets (ENG-23845); a gap from
+    // A how-to ticket waits for three tickets (ENG-23845); a gap from
     // a conversation with the same title makes it a gap to judge now.
     const promoted =
       gap.source !== "triage" && description.includes(TRIAGE_FOUND_BY)

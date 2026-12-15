@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fileHelpTopic } from "./help-topic-gap.js";
+import { countHelpTopic, fileHelpTopic } from "./help-topic-gap.js";
 import { fileCapabilityGap } from "./widget-capability-gaps.js";
 import { fakeLinear } from "./widget-capability-gaps-fixtures.js";
 
 const COUNT_THREE = /^- Conversations: 3$/mu;
+const COUNT_TWO = /^- Conversations: 2$/mu;
 const FOUND_BY_TRIAGE =
-  /^- Found by: Foreman's triage, from a how-to question it closed as user error$/mu;
+  /^- Found by: Foreman's triage, from a how-to question it answered$/mu;
 const RERUNS_CONVERSATIONS = /reruns the check/u;
 const { signal } = new AbortController();
 
@@ -61,9 +62,9 @@ test("three how-to tickets triage closed on one topic leave one Docs gap counted
   assert.deepEqual(
     issue?.comments.map((c) => c.body),
     [
-      "Seen in closed ticket ENG-101.",
-      "Seen in closed ticket ENG-102.",
-      "Seen in closed ticket ENG-103.",
+      "Seen in ticket ENG-101.",
+      "Seen in ticket ENG-102.",
+      "Seen in ticket ENG-103.",
     ]
   );
 });
@@ -134,4 +135,68 @@ test("a SAN how-to counts on SAN, and a cancelled turn is rethrown rather than c
     )
   );
   assert.deepEqual(routed.warnings, []);
+});
+
+test("a comment written as 'Seen in closed ticket' still counts toward the topic", async () => {
+  const linear = fakeLinear();
+  const file: typeof fileCapabilityGap = (filed, seen, abort, _request, team) =>
+    fileCapabilityGap(filed, seen, abort, linear.request as never, team);
+  const topic = { area: "account" as const, question: "how to add a teammate" };
+  await countHelpTopic(
+    topic,
+    { identifier: "ENG-1", warnings: [] },
+    "s",
+    signal,
+    file
+  );
+  const [issue] = linear.issues;
+  assert.ok(issue?.comments[0]);
+  issue.comments[0].body = "Seen in closed ticket ENG-1.";
+  await countHelpTopic(
+    topic,
+    { identifier: "ENG-2", warnings: [] },
+    "s",
+    signal,
+    file
+  );
+  assert.equal(linear.issues.length, 1);
+  assert.match(issue.description, COUNT_TWO);
+});
+
+test("a triage replay checks the question and writes nothing", async () => {
+  const prior = process.env.TRIAGE_REPLAY;
+  process.env.TRIAGE_REPLAY = "1";
+  try {
+    const refused = { identifier: "ENG-3", warnings: [] as string[] };
+    const file = () => Promise.reject(new Error("a replay must not file"));
+    assert.deepEqual(
+      await countHelpTopic(
+        { area: "account", question: "how to invite Sam" },
+        refused,
+        "s",
+        signal,
+        file
+      ),
+      {}
+    );
+    assert.equal(refused.warnings.length, 1);
+    const general = { identifier: "ENG-3", warnings: [] as string[] };
+    assert.deepEqual(
+      await countHelpTopic(
+        { area: "account", question: "how to add a teammate" },
+        general,
+        "s",
+        signal,
+        file
+      ),
+      {}
+    );
+    assert.deepEqual(general.warnings, []);
+  } finally {
+    if (prior === undefined) {
+      delete process.env.TRIAGE_REPLAY;
+    } else {
+      process.env.TRIAGE_REPLAY = prior;
+    }
+  }
 });

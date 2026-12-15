@@ -37,7 +37,7 @@ When the report asks how to do something, or whether something is meant to work 
 1. `find_help_article` with the feature and the action in the product's own words, then read the article body: `prepare_repository` with `Acquisity/Acquisity` and `read_file` at the path it returns.
 2. Only when the article does not explain how the feature works, a few targeted `grep` and `read_file` reads of the product code.
 3. Send the answer with `reply_to_requester`.
-4. Hand the ticket to Fixy as in step 6 with `lanes: ["question"]`, `whatHappened` the question, `expected` what they wanted to do, no steps, and your answer in one line in `notes`. Fixy closes it. Do not change its state or assignee.
+4. Hand the ticket to Fixy as in step 6 with `lanes: ["question"]`, `whatHappened` the question, `expected` what they wanted to do, no steps, your answer in one line in `notes`, and `helpTopic`: the area and the question in general lower-case words starting "how to", with no names, addresses, links or numbers. It counts the question on that topic's Docs gap ticket, so the team sees a page or screen many customers miss (ENG-23845). First call `find_related_issues` once with `scope: "duplicates"` and the question: when it finds an open `The Help Centre doesn't explain how to …` ticket for the same question, reuse its area and words exactly, so repeats count on one ticket. Fixy closes it. Do not change its state or assignee.
 
 A report that says something went wrong is not a how-to: an error, missing or wrong data, a send or sync that did not happen, or "isn't working". It is a real report even when it may turn out to be user error. Fixy decides that, so go on to step 4.
 

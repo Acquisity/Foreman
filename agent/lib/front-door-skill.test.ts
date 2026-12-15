@@ -93,6 +93,7 @@ test("money asks go to billing, and errors are real reports for Fixy", () => {
   assert.ok(howTo.includes("Fixy decides that"));
   // Fixy closes question-lane tickets; Foreman writes no state.
   assert.ok(howTo.includes('`lanes: ["question"]`'));
+  assert.ok(howTo.includes("`helpTopic`"));
   assert.ok(howTo.includes("Do not change its state or assignee."));
   assert.ok(!howTo.includes("Canceled"));
 });
