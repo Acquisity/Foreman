@@ -379,3 +379,66 @@ test("main's support sections and the Help Centre's wording pass every hard chec
     []
   );
 });
+
+const CONNECT = "ai-consultant/acquisity-agent/connect-claude-or-chatgpt";
+
+// The first wrong summary line and the section are Foreman#619's at afc2e43
+// (Acquisity 228c4faf293a); the second summary line is a rewording. Right
+// lines are the Help Centre page at that commit (ENG-24590).
+test("ChatGPT's admins and owners are never written as a bare Business role", () => {
+  const wrong = [
+    `- Connecting ChatGPT is for Business admins/owners only. {${CONNECT}}`,
+    `- Only Business owners or admins can connect ChatGPT. {${CONNECT}}`,
+  ];
+  const right = [
+    `- On ChatGPT Business, only the ChatGPT workspace's admins and owners can add Acquisity; on Enterprise or Edu, a ChatGPT admin can give you permission. {${CONNECT}}`,
+    `- Adding Acquisity in ChatGPT Business is for ChatGPT Business admins and owners. {${CONNECT}}`,
+    `- ChatGPT's Business admins and owners add it. {${CONNECT}}`,
+    `- Connecting ChatGPT suits small business owners on a Business plan. {${CONNECT}}`,
+    `- Using Acquisity from Claude or ChatGPT is for Owner, Admin or Member only; Client users can't. {${CONNECT}}`,
+  ];
+  assert.deepEqual(refusedLines([...wrong, ...right]), wrong);
+  const slipped = section(
+    CONNECT,
+    '- ChatGPT (web; Business, Enterprise, Edu; Business admins/owners only): "Plugins" > "Add custom MCP server"; "OAuth".',
+    '- Sign-in: one workspace or "All my workspaces"; "Read-only" or "Full access"; "Allow".',
+    '- Disconnect: "Connected apps" > "Disconnect".'
+  );
+  assert.deepEqual(
+    failedChecks(CONNECT, slipped).map((c) => c.kind),
+    ["claim", "missing", "missing", "missing"]
+  );
+});
+
+test("the connect page's own wording and the last good section pass its hard checks", () => {
+  const article = section(
+    CONNECT,
+    "This needs a ChatGPT Business, Enterprise or Edu plan, on ChatGPT in your web browser. On Business, only admins and owners can add it. On Enterprise or Edu, an admin can give you permission.",
+    "2. Choose one workspace, or **All my workspaces**.",
+    "Long jobs your assistant started keep running while it stays connected, even past an hour. Changes to comments and to email or text templates are the exception: they're refused once the hourly access your assistant queued them with runs out, though your assistant can renew that access without you signing in again. Disconnecting stops most of them before their next step. Deleting all of a campaign's leads from your sending platform is the exception: once it has started, it finishes."
+  );
+  assert.deepEqual(failedChecks(CONNECT, article), []);
+  const reworded = section(
+    CONNECT,
+    "- An admin can give you permission on Enterprise or Edu.",
+    '- Sign-in: "All my workspaces".',
+    "- Most jobs stop before their next step when you disconnect; once it has started, a delete of all of a campaign's leads finishes."
+  );
+  assert.deepEqual(failedChecks(CONNECT, reworded), []);
+  // Main's section at 15b42cac, before Foreman#619.
+  const lastGood = section(
+    CONNECT,
+    'Get here: "Settings" > "API Keys"',
+    "- Only on workspaces where it has been turned on.",
+    '- No API key needed. Owner, Admin or Member only; Client users can\'t. Owners/Admins copy "MCP server address" under "Connect an AI assistant (MCP)"; Members ask them.',
+    '- Claude: "Customize" > "Connectors" > "+ Add" > "Add custom connector"; "Sign in now"; "Register automatically". Free plan: one custom connector.',
+    '- ChatGPT (Business, Enterprise, Edu; web): "Plugins" > "Add custom MCP server"; "OAuth".',
+    '- Sign-in: choose one workspace or "All my workspaces", "Read-only" or "Full access", "Allow".',
+    '- "Full access" never includes payments; ignores "Agent Permissions". Neither level reads texts; needs API key with "Text conversations".',
+    '- Disconnect: "Connected apps" > "Disconnect".'
+  );
+  assert.deepEqual(
+    failedChecks(CONNECT, lastGood).filter((c) => c.kind === "claim"),
+    []
+  );
+});
