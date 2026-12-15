@@ -64,12 +64,15 @@ const OWN_PROVIDER_FIXED =
  */
 const EVERY_TAB_BUT = String.raw`\b(?:every|all(?: the)?)\s+(?:\w+\s+)?tabs?\s+(?:except|but)\s+(?:the\s+)?`;
 const TAB_JOIN = String.raw`"?(?:\s+tabs?)?\s*\(?\s*(?:,|\b(?:and|or)\b)\s*(?:the\s+)?"?`;
+const BRIEF_LISTED = String.raw`Campaign brief\b(?!"?\s+(?:tab\s+)?(?:is|isn['’]?t|are|aren['’]?t)\b)`;
+const BEFORE_BUT = String.raw`(?:(?!\bbut\b)[^.;\n])*`;
+const OTHER_TAB = String.raw`\b(?:Analytics|AI Agent|Leads|Sequence)\b`;
 const CLIENT_HIDDEN_TABS = new RegExp(
-  String.raw`\bClient users?\b[^\n]*?\b(?:don['’]?t|do not|can['’]?t|cannot|never)\s+see\b(?!(?:(?!\bbut\b)[^.;\n])*\b(?:Analytics|AI Agent|Leads|Sequence)\b)(?=[^\n]*\bCampaign brief\b)(?=[^\n]*\bSettings\b)|\bClient users?\b[^.;\n]*${EVERY_TAB_BUT}(?:"?Settings${TAB_JOIN}Campaign brief|"?Campaign brief${TAB_JOIN}Settings)\b|(?:^|[.;])(?=[^.;\n]*\bCampaign brief\b)(?=[^.;\n]*\bSettings\b)[^.;\n]*\b(?:hidden from|not (?:shown|visible) to) Client users?\b`,
+  String.raw`\bClient users?\b[^\n]*?\b(?:don['’]?t|do not|can['’]?t|cannot|never)\s+see\b(?!${BEFORE_BUT}${OTHER_TAB})(?=(?:(?!\bbut\b)[^\n])*\bCampaign brief\b)(?=(?:(?!\bbut\b)[^\n])*\bSettings\b)|\bClient users?\b[^.;\n]*${EVERY_TAB_BUT}(?:"?Settings${TAB_JOIN}${BRIEF_LISTED}|"?Campaign brief${TAB_JOIN}Settings\b)(?!${BEFORE_BUT}${OTHER_TAB})|(?:^|[.;])(?=[^.;\n]*\bCampaign brief\b)(?=[^.;\n]*\bSettings\b)[^.;\n]*\b(?:hidden from|not (?:shown|visible) to) Client users?\b`,
   "imu"
 );
 const EVERY_TAB_BUT_SETTINGS = new RegExp(
-  String.raw`${EVERY_TAB_BUT}"?Settings\b(?!${TAB_JOIN}Campaign brief)`,
+  String.raw`${EVERY_TAB_BUT}"?Settings\b(?!${TAB_JOIN}${BRIEF_LISTED})`,
   "iu"
 );
 

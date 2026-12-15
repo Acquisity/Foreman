@@ -661,6 +661,8 @@ test("Managing Campaigns hides Campaign brief and Settings from Client users and
     '- Client users can open nothing but "Settings".',
     '- Client users don\'t see "Settings".',
     '- Client users don\'t see the header buttons or "Settings".',
+    '- Client users don\'t see "Settings", but they can still see "Campaign brief" and "Analytics".',
+    '- Client users see every campaign tab except "Settings", "Campaign brief", and "Analytics".',
     '- Tabs: "Campaign brief", "Settings". Client users don\'t see "Settings".',
   ]) {
     assert.equal(
@@ -675,6 +677,7 @@ test("Managing Campaigns hides Campaign brief and Settings from Client users and
     '- Client users see every campaign tab but "Settings". Client users don\'t see "Campaign brief" or "Settings".',
     '- Client users see all tabs except the "Settings" tab.',
     '- Client users see every campaign tab except "Settings" ("Campaign brief" is also not shown in some workspaces).',
+    '- Client users see every campaign tab except "Settings" (and "Campaign brief" is also not shown in some workspaces).',
   ]) {
     assert.equal(
       claims(
