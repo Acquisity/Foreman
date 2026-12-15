@@ -187,7 +187,7 @@ const APP_PROBLEMS: Record<string, string> = {
   app_missing: "the lane's bot can't reach this app any more",
   OAuthReconnectRequired: RECONNECT,
   TimeoutError:
-    "its tools didn't list within 20 seconds for the lane's bot, so Foreman's calls to it are likely timing out too",
+    "the lane's bot's last read of its tools or sign-in state timed out, after one earlier failed read when the check had time to read it again, so Foreman's calls to it are likely timing out too",
 };
 
 const findingLine = (finding: Finding): string => {

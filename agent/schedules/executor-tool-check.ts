@@ -6,7 +6,11 @@ import { ExecutorError } from "../lib/executor/transport.js";
 import { checkLanes, reportFindings } from "../lib/executor-tool-check.js";
 import { scheduleDisabled } from "../lib/schedule-switch.js";
 
-const CHECK_TIMEOUT_MS = 240_000;
+// The reads get most of the 240s, and the ticket write keeps its own budget,
+// so a slow Executor that uses up the reads, a second pass included, still
+// reports itself (ENG-24616).
+const READ_TIMEOUT_MS = 190_000;
+const REPORT_TIMEOUT_MS = 50_000;
 
 /**
  * Reads both lanes as their own bots, with no model turn. Only Production
@@ -14,7 +18,7 @@ const CHECK_TIMEOUT_MS = 240_000;
  * can never touch the real ticket or start Fixy's run.
  */
 const runCheck = async (): Promise<void> => {
-  const signal = AbortSignal.timeout(CHECK_TIMEOUT_MS);
+  const signal = AbortSignal.timeout(READ_TIMEOUT_MS);
   const ctx = appProviderContext(signal);
   const findings = await checkLanes(async (lane) =>
     inventoryTools((await ctx.getToken(executorAuth(lane))).token, signal)
@@ -31,7 +35,10 @@ const runCheck = async (): Promise<void> => {
     );
     return;
   }
-  const { filed, identifier } = await reportFindings(findings, signal);
+  const { filed, identifier } = await reportFindings(
+    findings,
+    AbortSignal.timeout(REPORT_TIMEOUT_MS)
+  );
   console.info(
     `Executor tool check: ${findings.length} findings; ${filed ? "filed" : "updated"} ${identifier}.`
   );
