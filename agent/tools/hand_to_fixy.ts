@@ -357,7 +357,6 @@ export const handToFixy = async (
   count: typeof countHelpTopic = countHelpTopic
 ): Promise<HandToFixyResult> => {
   const result = await handOver(input, session, linear, env, signal, checks);
-  // An answered how-to is counted on its topic's Docs gap once Fixy has it (ENG-23845).
   if (!(result.success && input.helpTopic) || result.replayed) {
     return result;
   }
@@ -412,7 +411,7 @@ const handOver = async (
     checks,
     (id) => readChain(linear, id)
   );
-  signal?.throwIfAborted();
+  signal.throwIfAborted();
   if (gate.refusal) {
     return refusal(ticket.identifier, gate.refusal);
   }
@@ -521,7 +520,7 @@ const handOver = async (
       success: true,
     };
   } catch (error) {
-    signal?.throwIfAborted();
+    signal.throwIfAborted();
     return refusal(
       ticket.identifier,
       `The handoff comment is written, but the ${FIXY_LABEL} label could not be confirmed. Check the ticket before retrying. ` +
