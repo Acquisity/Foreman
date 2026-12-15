@@ -955,8 +955,9 @@ Each article below opens with "Get here:", the path to the page it describes.
 - Billing checks by the agent when finding problems are for Owners and Admins only. {ai-consultant/acquisity-agent/find-and-report-problems}
 - Using Acquisity from Claude or ChatGPT is for Owner, Admin or Member only; Client users can't. {ai-consultant/acquisity-agent/connect-claude-or-chatgpt}
 - Copying the "MCP server address" under "Connect an AI assistant (MCP)" in "Settings" > "API Keys" is for Owners and Admins; a Member asks one of them for it. {ai-consultant/acquisity-agent/connect-claude-or-chatgpt}
-- Connecting ChatGPT is for Business admins/owners only. {ai-consultant/acquisity-agent/connect-claude-or-chatgpt}
-- Some changes made with "Full access" need an Owner or Admin. {ai-consultant/acquisity-agent/connect-claude-or-chatgpt}
+- Adding Acquisity in ChatGPT is set by the ChatGPT plan, not the Acquisity role: on Business, only the ChatGPT workspace's admins and owners can add it. {ai-consultant/acquisity-agent/connect-claude-or-chatgpt}
+- On ChatGPT Enterprise or Edu, a ChatGPT admin can give a person permission to add Acquisity. {ai-consultant/acquisity-agent/connect-claude-or-chatgpt}
+- With "Full access", changing AI SDR settings, Brain memories and AI SDR questions needs an Owner or Admin. {ai-consultant/acquisity-agent/connect-claude-or-chatgpt}
 - The Cold Email Agent, AI SDR and Growth Plan Creator don't read the view-only Offer Creator results; the agents read the Acquisity Brain, for everyone except Clients. {offer-creator/faq/how-does-my-offer-connect-to-email-campaigns-and-the-ai}
 - Client users don't see the "Campaign brief" or "Settings" tabs of a campaign. {cold-email-agent/campaigns/managing-campaigns}
 - Client users don't see the header actions "Launch campaign", "Pause campaign", "Resume campaign", "Restart sending", or the "More campaign actions" menu ("Duplicate campaign", "Delete campaign"). {cold-email-agent/campaigns/managing-campaigns}
@@ -1295,6 +1296,7 @@ Each article below opens with "Get here:", the path to the page it describes.
 - "Full access" never includes payments. {ai-consultant/acquisity-agent/connect-claude-or-chatgpt}
 - "Full access" ignores "Agent Permissions". {ai-consultant/acquisity-agent/connect-claude-or-chatgpt}
 - Neither "Read-only" nor "Full access" reads texts; that needs an API key with "Text conversations". {ai-consultant/acquisity-agent/connect-claude-or-chatgpt}
+- Long jobs the assistant started keep running while it stays connected, except changes to comments and to email or text templates, which are refused once the hourly access they were queued with runs out unless the assistant renews it. {ai-consultant/acquisity-agent/connect-claude-or-chatgpt}
 - The AI Consultant can state features that don't exist. {ai-consultant/faq/the-ai-consultant-said-something-is-possible-but-it-isnt}
 - Without the Agent, the AI Consultant only advises; use Campaigns, AI SDR or Sites to act. {ai-consultant/faq/what-can-the-ai-consultant-do-vs-what-should-i-ask-support}
 - Support and the AI Consultant can't see each other's chats; paste text into the support chat. {ai-consultant/faq/what-can-the-ai-consultant-do-vs-what-should-i-ask-support}
@@ -3081,13 +3083,14 @@ Get here: In the left sidebar, click "Chat"
 ### Use Acquisity From Claude or ChatGPT {slug: ai-consultant/acquisity-agent/connect-claude-or-chatgpt}
 Get here: "Settings" > "API Keys"
 - Only on workspaces where it has been turned on.
-- No API key needed. Owner, Admin or Member only, not Client users. Owners/Admins copy "MCP server address" under "Connect an AI assistant (MCP)"; Members ask them.
+- No API key needed. Owner, Admin, Member only, not Client users. Owners/Admins copy "MCP server address" under "Connect an AI assistant (MCP)"; Members ask them.
 - Claude: "Customize" > "Connectors" > "+ Add" > "Add custom connector"; "Sign in now"; "Register automatically". Free plan: one custom connector.
-- ChatGPT (web; Business, Enterprise, Edu; Business admins/owners only): "Plugins" > "Add custom MCP server"; "OAuth".
-- Sign-in: one workspace or "All my workspaces"; "Read-only" or "Full access"; "Allow".
-- "Full access" can spend credits, send emails, never payments; ignores "Agent Permissions"; some changes need Owner/Admin.
+- ChatGPT (web; Business, Enterprise, Edu): "Plugins" > "Add custom MCP server"; "OAuth". Business: only ChatGPT workspace admins/owners add it. Enterprise/Edu: a ChatGPT admin can give permission.
+- Sign-in: one workspace or "All my workspaces"; "Read-only" (look up only) or "Full access"; "Allow".
+- "Full access" can spend credits and send emails, never payments; ignores "Agent Permissions"; AI SDR settings, Brain memories, AI SDR questions need Owner/Admin.
 - Neither level reads texts; needs API key with "Text conversations".
-- Disconnect: "Connected apps" > "Disconnect".
+- Change access: reconnect. Disconnect: "Connected apps" > "Disconnect".
+- Long jobs keep running while connected; comment and email/text template changes are refused once hourly access runs out unless renewed; disconnecting stops most; deleting all a campaign's leads finishes once started.
 
 ### Frequently Asked Questions {slug: ai-consultant/faq}
 Get here: Click "Chat" in the Home/Chat toggle at the top of the left sidebar.
