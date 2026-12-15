@@ -48,6 +48,7 @@ import {
   guideLimitsCitations,
   joinGuideLimits,
   parseGuideCache,
+  previousSummary,
   previousSummaryNote,
   reusedArticleSection,
   splitGuideSections,
@@ -62,7 +63,7 @@ import {
   describeCheck,
   failedChecks,
   refusedSections,
-  refuseSummaryLines,
+  reusableSummary,
   summaryOutcome,
 } from "../agent/lib/widget-guide-corrections.js";
 import {
@@ -852,6 +853,7 @@ const limitsKey = (slug: string) =>
     ...correctionKeyInputs(slug)
   );
 const summarised = new Map<string, GuideLimits>();
+const onMain = previousSummary(MAIN_GUIDE, slugs, finished);
 const stale = slugs.filter((slug) => {
   const text = cachedGuideText(
     productGuideCache,
@@ -859,8 +861,7 @@ const stale = slugs.filter((slug) => {
     values.full ?? false
   );
   const stored: GuideLimits | undefined = text && JSON.parse(text);
-  // A stored summary a newer check refuses a line of is written again.
-  if (stored && !refuseSummaryLines(stored).refused.length) {
+  if (stored && reusableSummary(slug, stored, onMain)) {
     summarised.set(slug, stored);
     return false;
   }
@@ -890,13 +891,13 @@ if (stale.length) {
               "About 2,000 words in total.",
               "Write nothing for an article that states no role limit or unsupported thing."
             ),
-        `${whole ? body : stale.map((slug) => finished.get(slug)).join("\n\n")}${stale.flatMap(reviewNote).join("")}${previousSummaryNote(MAIN_GUIDE, stale, slugs)}`,
+        `${whole ? body : stale.map((slug) => finished.get(slug)).join("\n\n")}${stale.flatMap(reviewNote).join("")}${previousSummaryNote(onMain.limits, stale)}`,
         LIMITS_MAX_TOKENS,
         LIMITS_MODEL,
         false
       ),
     (text, last) => {
-      outcome = checkSummary(text, stale, last);
+      outcome = checkSummary(text, stale, last, onMain);
       return text;
     }
   );

@@ -332,9 +332,17 @@ test("ENG-24404 role lines that muddle who changes an agent setting are refused"
 });
 
 test("ENG-24404 who lines must say whose each agent setting is and who switches the backup host on", () => {
+  // Required since ENG-24548; these fixtures predate it.
+  const allAgents =
+    "- The \"All agents\" preset leaves the Cold Email Agent alone when it isn't set up yet, is off or paused, isn't in your plan, or you're a Member.";
   const short = (slug: string, who: string[]) =>
     summaryOutcome(
-      ["## Who can do what", ...who.map((l) => `${l} {${slug}}`)].join("\n"),
+      [
+        "## Who can do what",
+        ...[...who, ...(slug === PERMISSIONS ? [allAgents] : [])].map(
+          (l) => `${l} {${slug}}`
+        ),
+      ].join("\n"),
       [slug]
     ).missing.filter((gap) => gap.includes('("who")'));
   const clients = '- Client users don\'t see "Agent permissions".';

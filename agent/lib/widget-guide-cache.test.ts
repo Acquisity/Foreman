@@ -11,6 +11,7 @@ import {
   guideLimitsCitations,
   joinGuideLimits,
   parseGuideCache,
+  previousSummary,
   previousSummaryNote,
   reusedArticleSection,
   splitGuideLimits,
@@ -435,12 +436,27 @@ test("a stale article's summary call carries its lines from main, with their exc
 ## What Acquisity cannot do
 
 - A draft whose numbers aren't in its source isn't saved, except a "Tone of voice" draft {slug: a}.
-- No undo {slug: c}.`;
-  const note = previousSummaryNote(main, ["a", "b"], ["a", "b", "c"]);
+- No undo {slug: c}.
+
+## Articles
+
+### A {slug: a}
+- An article bullet citing {a}.`;
+  const sections = new Map([["a", "### A {slug: a}"]]);
+  const previous = previousSummary(main, ["a", "b", "c"], sections);
+  assert.equal(previous.sections, sections);
+  const note = previousSummaryNote(previous.limits, ["a", "b"]);
   assert.ok(note.includes("- Only owners bill {slug: b}."));
   assert.ok(note.includes('except a "Tone of voice" draft {slug: a}.'));
   assert.ok(!note.includes("No undo"));
-  assert.equal(previousSummaryNote(main, ["d"], ["a", "b", "c", "d"]), "");
+  assert.ok(!note.includes("An article bullet"));
+  assert.equal(
+    previousSummaryNote(
+      previousSummary(main, ["a", "b", "c", "d"], sections).limits,
+      ["d"]
+    ),
+    ""
+  );
 });
 
 test("each try is told whether it is the last, so the last can think less", async () => {
