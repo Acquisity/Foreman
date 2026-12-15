@@ -205,3 +205,22 @@ test("Email accounts asks for the panel's contact-support note", () => {
     assert.deepEqual(failed(EMAIL_ACCOUNTS, kept, `- ${line}`), [], line);
   }
 });
+
+// The doubled line is Foreman#597's (Acquisity bc553b3f3e17) (ENG-24534).
+test("Calling and texting refuses the Transcripts default said twice", () => {
+  for (const line of [
+    '- Transcripts: they are off unless an owner or admin turns them on. Owners and admins decide on the "Team calls" tab whether calls get a written transcript. "Call transcripts" is off by default. Each transcript has a cost, so it is only made after calls once an owner or admin turns it on.',
+    '- Transcripts: "Call transcripts" is off by default. Each transcript has a cost, so it is only made after calls once an owner or admin turns it on.',
+    '- Transcripts are off until an owner or admin turns them on. "Call transcripts" is off by default.',
+    "- Transcripts are off unless an owner or admin turns them on.\n- Call transcripts are disabled by default.",
+  ]) {
+    assert.equal(claims(CALLING, line).length, 1, line);
+  }
+  for (const line of [
+    '- Transcripts: owners and admins turn on "Call transcripts" on the "Team calls" tab. It is off by default, and each transcript has a cost.',
+    "- Transcripts are off until an owner or admin turns them on, and each one has a cost.",
+    '- Suggested outcome (when call transcripts are on).\n- Transcripts: "Call transcripts" is off by default and costs per transcript.',
+  ]) {
+    assert.deepEqual(claims(CALLING, line), [], line);
+  }
+});
