@@ -716,3 +716,39 @@ test("Managing Campaigns hides Campaign brief and Settings from Client users and
     []
   );
 });
+
+// Foreman#620 shortened Outcomes to "shared call and meeting results", which
+// tells a workspace without calling it can log call outcomes (ENG-24594).
+test("Records & fields gives call outcomes only to workspaces with calling", () => {
+  const RECORDS = "workspace-settings/records-and-fields";
+  const STATUS =
+    '- Status can\'t be deleted or archived. Meanings: "Do not contact" (blocks Acquisity emails, texts, calls; workflow email step doesn\'t check), "Customer".';
+  for (const line of [
+    '- "Outcomes": "Add outcome", shared call and meeting results.',
+    '- "Outcomes": results logged after calls and meetings.',
+    "- Outcomes are logged after a call or meeting.",
+  ]) {
+    assert.equal(
+      claims(RECORDS, section(RECORDS, STATUS, line)).length,
+      1,
+      line
+    );
+  }
+  for (const line of [
+    '- "Outcomes": "Add outcome".',
+    '- "Outcomes": "Add outcome", one shared list of results after meetings and, when the workspace has calling, after calls.',
+    "- **Outcomes** at the bottom of Records & fields is one shared list of results your team logs after a meeting, or after a call too when your workspace has calling, so reports line up. Click **Add outcome** to add one.",
+    '- "Outcomes": meeting results; call results too with calling.',
+  ]) {
+    assert.deepEqual(claims(RECORDS, section(RECORDS, STATUS, line)), [], line);
+  }
+  const { kept, refused } = refuseSummaryLines({
+    cannot: [],
+    who: [
+      `- Outcomes cover calls and meetings. {${RECORDS}}`,
+      `- Only Owners and Admins can use Settings > Records & fields. {${RECORDS}}`,
+    ],
+  });
+  assert.equal(refused.length, 1);
+  assert.equal(kept.who.length, 1);
+});
