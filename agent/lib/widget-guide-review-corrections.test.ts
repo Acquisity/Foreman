@@ -29,10 +29,11 @@ const BREAKDOWN =
   "cold-email-agent/faq/lead-search/what-does-the-local-search-breakdown-card-mean";
 const MESSAGING = "workspace-settings/messaging";
 
-/** Main's sections the ENG-24353 corrections refuse until the next rebuild. */
+/** Main's sections the ENG-24353 and ENG-24553 corrections refuse until the next rebuild. */
 const STILL_WRONG_ON_MAIN = [
   "crm/keeping-your-numbers-healthy",
   "ai-consultant/acquisity-agent/automations",
+  "cold-email-agent/campaigns/managing-campaigns",
 ];
 
 const section = (slug: string, ...lines: string[]) =>
@@ -241,7 +242,7 @@ test("the facts the review found still dropped are asked for", () => {
     [
       "crm/calling-a-list",
       '- Skipped: "Already a customer", "Called recently".',
-      '- Save any changes first. Check the Caller ID and ring time. In another tab the next call waits unless "Keep calling when I switch tabs" is on. Who gets skipped: "Already a customer", "Called recently", people you can\'t call right now.',
+      '- Save any changes first. Check the Caller ID and ring time. In another tab the next call waits unless "Keep calling when I switch tabs" is on. Who gets skipped: "Already a customer", "Called recently", people you can\'t call right now. Owners and admins pick a team in the "Team" menu, or "Whole workspace".',
     ],
     [
       "ai-consultant/acquisity-agent/memories",
@@ -518,4 +519,108 @@ test("the 5 MB and 600 KB text attachment limits are totals, not per file", () =
     ),
     []
   );
+});
+
+// The Owners and admins line is Foreman#597's (Acquisity bc553b3f3e17); the
+// bold lead-ins are calling-a-list.mdx's there, not labels in the app (ENG-24534).
+test("Start calling a list asks for Whole workspace and refuses the Help Centre's lead-ins quoted", () => {
+  const LIST = "crm/calling-a-list";
+  const kept = [
+    '- Save any changes first. Check the Caller ID and ring time. In another tab the next call waits unless "Keep calling when I switch tabs" is on.',
+    '- Who gets skipped: "Already a customer", "Called recently", people you can\'t call right now.',
+  ];
+  const thin = section(
+    LIST,
+    ...kept,
+    '- Which outcomes a list shows: "Settings" > "Calling", per team. Pick the "Team" menu.'
+  );
+  const right = section(
+    LIST,
+    ...kept,
+    '- Which outcomes a list shows: "Settings" > "Calling", per team. Pick the team in the "Team" menu at the top, or "Whole workspace".'
+  );
+  assert.equal(sectionProblems(LIST, thin).length, 1);
+  assert.deepEqual(sectionProblems(LIST, right), []);
+  for (const lead of [
+    '"Which outcomes a calling list shows"',
+    '"Which team you are editing"',
+  ]) {
+    assert.equal(
+      claims(LIST, `${right}\n- ${lead}: "Settings" > "Calling".`).length,
+      1,
+      lead
+    );
+  }
+});
+
+// Wrong lines are Foreman#608's (Acquisity 144cb3d7c7a5), still on main
+// until the next regeneration; right lines are from the regenerations run
+// with this correction. The Help Centre hides only "Settings" from Client
+// users, and "Cancel launch" stops the queued launch (ENG-24553).
+test("Managing Campaigns hides only Settings from Client users and says Cancel launch stops the launch", () => {
+  const CAMPAIGN = "cold-email-agent/campaigns/managing-campaigns";
+  const TABS =
+    '- Tabs: "Analytics", "AI Agent", "Leads", "Sequence", "Settings".';
+  const wrong = section(
+    CAMPAIGN,
+    '- Tabs: "Analytics", "AI Agent", "Leads", "Sequence", "Settings" (not for Client users).',
+    '- "Cancel launch": stays Draft.'
+  );
+  assert.equal(claims(CAMPAIGN, wrong).length, 1);
+  assert.equal(sectionProblems(CAMPAIGN, wrong).length, 3);
+  for (const lines of [
+    [
+      TABS,
+      '- Client users don\'t see "Settings".',
+      '- "Cancel launch" stops a queued launch; campaign stays Draft.',
+    ],
+    [
+      TABS,
+      '- Client users see every tab except "Settings".',
+      '- "Cancel launch" cancels the queued launch; stays Draft.',
+    ],
+    [
+      TABS,
+      '- Client users see every campaign tab but "Settings".',
+      '- "Cancel launch" stops the queued launch; stays Draft.',
+    ],
+    [
+      TABS,
+      '- Client users don\'t see the header buttons or "Settings".',
+      '- "Queued to launch": "Cancel launch" stops it; stays Draft.',
+    ],
+  ]) {
+    assert.deepEqual(
+      sectionProblems(CAMPAIGN, section(CAMPAIGN, ...lines)),
+      [],
+      lines.join(" ")
+    );
+  }
+  const client = '- Client users don\'t see "Settings".';
+  for (const launch of [
+    '- "Cancel launch": stays Draft; "Pause campaign" stops sending.',
+    '- "Cancel launch" keeps it Draft, "Pause campaign" stops sending.',
+    '- Header: "Pause campaign" stops sending, "Cancel launch" keeps it Draft.',
+    '- "Cancel launch" or "Cancel setup"; campaign stays Draft.',
+    '- "Cancel launch" stops the queued launch.',
+  ]) {
+    assert.equal(
+      sectionProblems(CAMPAIGN, section(CAMPAIGN, TABS, client, launch)).length,
+      1,
+      launch
+    );
+  }
+  const launch = '- "Cancel launch" stops the queued launch; stays Draft.';
+  for (const hidesMore of [
+    '- Client users don\'t see any campaign tab, including "Settings".',
+    '- Client users can\'t see "Analytics", "Leads" or "Settings".',
+    '- Client users can open nothing but "Settings".',
+  ]) {
+    assert.equal(
+      sectionProblems(CAMPAIGN, section(CAMPAIGN, TABS, hidesMore, launch))
+        .length,
+      1,
+      hidesMore
+    );
+  }
 });

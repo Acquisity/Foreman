@@ -107,8 +107,33 @@ const quotedLabels = (text: string) =>
   new Set([...text.matchAll(QUOTED)].map((m) => m[1]));
 const ROLES = ["Owner", "Admin", "Member", "Client"] as const;
 /** A role as the docs name one, capitalised, so "deal owner" is not a role. */
-const roleNamed = (text: string, role: string) =>
-  new RegExp(String.raw`\b${role}s?\b`, "u").test(text);
+const roleNamed = (text: string, role: string, flags = "u") =>
+  new RegExp(String.raw`\b${role}s?\b`, flags).test(text);
+
+/**
+ * Roles `before` and the article `source` both name that `after` lacks.
+ * Summary lines pass `anyCase` for `before` and `after`, since they may write
+ * "owners and admins"; the source must still name the role capitalised.
+ */
+export const droppedRoles = (
+  before: string,
+  source: string,
+  after: string,
+  anyCase = false
+): string[] => {
+  const flags = anyCase ? "iu" : "u";
+  return ROLES.filter(
+    (role) =>
+      roleNamed(before, role, flags) &&
+      roleNamed(source, role) &&
+      !roleNamed(after, role, flags)
+  );
+};
+
+const ROLE_NAMES = /\b(?:owner|admin|member|client)s?\b/giu;
+/** Text without the role names, so a line is matched on what it says. */
+export const withoutRoles = (text: string): string =>
+  text.replace(ROLE_NAMES, "");
 
 /** Each section's fact lines, without its heading and "Get here:" line. */
 function factLines(text: string): Map<string, string> {
@@ -162,12 +187,7 @@ export function answerLosses(
       ...[...quotedLabels(main)].filter(
         (label) => source.includes(label) && !kept.has(label)
       ),
-      ...ROLES.filter(
-        (role) =>
-          roleNamed(main, role) &&
-          roleNamed(source, role) &&
-          !roleNamed(facts, role)
-      ).map((role) => `role: ${role}`),
+      ...droppedRoles(main, source, facts).map((role) => `role: ${role}`),
     ];
     return [
       {

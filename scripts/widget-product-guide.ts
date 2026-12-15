@@ -48,6 +48,7 @@ import {
   guideLimitsCitations,
   joinGuideLimits,
   parseGuideCache,
+  previousSummary,
   previousSummaryNote,
   reusedArticleSection,
   splitGuideSections,
@@ -62,7 +63,7 @@ import {
   describeCheck,
   failedChecks,
   refusedSections,
-  refuseSummaryLines,
+  reusableSummary,
   summaryOutcome,
 } from "../agent/lib/widget-guide-corrections.js";
 import {
@@ -318,7 +319,9 @@ function stripMdx(source: string): {
   const front = source.match(FRONTMATTER);
   const field = (name: string) => frontmatterField(front?.[1] ?? "", name);
   const body = spellOutOptInGates(
-    source.slice(front?.[0].length ?? 0),
+    source
+      .slice(front?.[0].length ?? 0)
+      .replace(/<Accordion\s+title="([^"]*)"[^>]*>/gu, "\n#### $1\n"),
     GUIDE_SIDEBAR.optInFeatures
   )
     .replace(/^(import|export) .*$/gmu, "")
@@ -330,7 +333,6 @@ function stripMdx(source: string): {
       (_, title, href, summary) =>
         `- ${title} (${href})${summary ? `: ${summary}` : ""}`
     )
-    .replace(/<Accordion\s+title="([^"]*)"[^>]*>/gu, "\n#### $1\n")
     .replace(/<Tab\s+value="([^"]*)"[^>]*>/gu, "\n$1:\n")
     .replace(/<Callout(?:\s+[^>]*)?>/gu, "\nNote: ")
     .replace(/<\/?[A-Z][A-Za-z.]*[^>]*>/gu, "")
@@ -851,6 +853,7 @@ const limitsKey = (slug: string) =>
     ...correctionKeyInputs(slug)
   );
 const summarised = new Map<string, GuideLimits>();
+const onMain = previousSummary(MAIN_GUIDE, slugs, finished);
 const stale = slugs.filter((slug) => {
   const text = cachedGuideText(
     productGuideCache,
@@ -858,8 +861,7 @@ const stale = slugs.filter((slug) => {
     values.full ?? false
   );
   const stored: GuideLimits | undefined = text && JSON.parse(text);
-  // A stored summary a newer check refuses a line of is written again.
-  if (stored && !refuseSummaryLines(stored).refused.length) {
+  if (stored && reusableSummary(slug, stored, onMain)) {
     summarised.set(slug, stored);
     return false;
   }
@@ -889,13 +891,13 @@ if (stale.length) {
               "About 2,000 words in total.",
               "Write nothing for an article that states no role limit or unsupported thing."
             ),
-        `${whole ? body : stale.map((slug) => finished.get(slug)).join("\n\n")}${stale.flatMap(reviewNote).join("")}${previousSummaryNote(MAIN_GUIDE, stale, slugs)}`,
+        `${whole ? body : stale.map((slug) => finished.get(slug)).join("\n\n")}${stale.flatMap(reviewNote).join("")}${previousSummaryNote(onMain.limits, stale)}`,
         LIMITS_MAX_TOKENS,
         LIMITS_MODEL,
         false
       ),
     (text, last) => {
-      outcome = checkSummary(text, stale, last);
+      outcome = checkSummary(text, stale, last, onMain);
       return text;
     }
   );

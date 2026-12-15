@@ -96,6 +96,6 @@ The `## Fixy handoff` comment marks an earlier handoff. Do not restart anything.
 
 - A reply in the requester's Slack thread while Fixy is still working the ticket: Fixy's run gets it directly, so post nothing to the requester and end the session with one short line.
 - A reply in the requester's Slack thread once Fixy's part is over (Done, Canceled other than Duplicate, or To Code Review, In Code Review, To QA, In QA or Ready to Merge): answer it with `reply_to_requester` from Fixy's closing comment (Fixy McFixerson's newest top-level comment on the ticket, not a reply under the `Slack thread connected in` comment) (ENG-19978), in a few plain lines. Say only what that comment and the ticket show; when they don't answer the question, say the team will follow up rather than guess. Change no state.
-- A question from the requester anywhere else: answer briefly with `reply_to_requester`, from what the ticket already says.
+- A question from the requester anywhere else: answer briefly with `reply_to_requester`, from what the ticket already says. While Fixy is still working the ticket, Fixy answers in its Slack thread and `reply_to_requester` posts nothing there (ENG-24459).
 - A new detail Fixy needs that did not come from that Slack thread, such as the workspace, a step, or when it started: call `hand_to_fixy` again with everything known, so it updates the handoff comment. Do not change the ticket's state or assignee, and do not remove or re-add labels.
 - Nothing new: end the session with one short line.

@@ -72,6 +72,21 @@ const BRAIN_ROLE = String.raw`\b(?:[Oo]wners?|[Aa]dmins?|[Mm]embers?|[Aa]nyone|[
 const BRAIN_CONDITION = String.raw`[^\n]*(?:\b[Ww]here\b[^\n]{0,60}?\bturned on\b|\bAcquisity Agent layout\b|\b[Ww]ith(?:out)? the Acquisity Agent,)`;
 
 /**
+ * Members said to "still" save changes beside an Owners and Admins limit,
+ * without naming both "Details" and "Just you" (ENG-22419).
+ */
+const MEMBERS_STILL_SAVE_UNNAMED =
+  /^(?!(?=[^\n]*\bDetails\b)(?=[^\n]*\bJust you\b))(?=[^\n]*\b(?:only|limited)\b[^\n]*\bOwners\b)[^\n]*\bMembers\b[^.;\n]*\bstill\b[^.;\n]*\bsaves? changes\b/imu;
+
+/** The agent said never to pause a campaign itself, without Agent mode's bounce pause (ENG-22419). */
+const NEVER_PAUSES_ITSELF =
+  /^(?![^\n]*\b(?:Agent mode|bounce)\b)[^\n]*\b(?:doesn['’]?t|does not|never|won['’]?t|will not) pauses?\b[^.;\n]*\b(?:by itself|on its own)\b/iu;
+
+/** "Show 7 actions" said with its count varying by group (ENG-22419). */
+const SHOW_GROUP_ACTIONS =
+  /\bhowever many\b|\b(?:each|a|the) group['’]s (?:own )?(?:count|number)\b/iu;
+
+/**
  * A line about the kind of campaign or an agent-built campaign's start that
  * drops the Agent mode version it belongs to (ENG-22370).
  */
@@ -97,6 +112,17 @@ const CAMPAIGN_BRIEF_FACTS = [
   /"On phone calls"[^\n]*\b(?:ask|stress)\b/iu,
 ];
 
+/** The settings page's labels a regeneration dropped (ENG-24518). */
+const SETTINGS_LABELS = [
+  /Your guarantee/u,
+  /Other customers you can name/u,
+  /\bBlocked\b/u,
+  /\bOriginal\b/u,
+  /Keep edits and refresh version/u,
+  /Discard edits/u,
+  /Waiting for you/u,
+];
+
 /**
  * Corrections for the Help Centre facts the guide reviews from 29 Nov to
  * 4 Dec 2026 (ENG-23810's sub-issues) and later ones found dropped or garbled.
@@ -116,8 +142,9 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["ai-consultant/acquisity-agent/memories"],
   },
   {
-    note: 'A draft whose words and numbers aren\'t in its source isn\'t saved, except a "Tone of voice" draft, which may reword its source: only its numbers and any currency beside them must be there. A summary line about drafts and their source says that exception. A draft campaign made through the public API needs only who you sell to and what you sell, not your job title: say so next to the job-title rule. AI SDR replies never sign with your job title; the owner\'s title is used only to name them as the host of a call. Never call that an exception to signing. Only the three tabs, "Waiting for you", "Let your own AI fill this in", memories and drafts belong to the Acquisity Agent layout; "Proof and how you sound" and "How it books calls" are each turned on separately, so never put them under the Acquisity Agent layout. Most workspaces don\'t have that layout, and there Owners, Admins and Members all open the Brain and save changes, so start every role line about one of its parts (the tabs, "Your business", "Just you", "Waiting for you", "Let your own AI fill this in", the connected AI, the AI SDR\'s unanswered questions, mailbox drafts, the older-setup draft) with "Where turned on", and when you say everyone sees and edits the same Brain, say in the same line that with the Acquisity Agent layout only "Your business" is limited to Owners and Admins: never suggest Members lose the right to edit the Brain on workspaces with the Acquisity Agent, since Owners, Admins and Members all open it and save changes (ENG-24353). The older-setup draft runs only if the workspace finished the older cold email setup and its Brain is still empty. The AI SDR\'s unanswered questions also show in "Teach Acquisity about your business", not only when you ask the Acquisity Agent. What you paste from your own AI waits as suggestions, but what a connected AI saves goes into "Your business" right away. The AI SDR knowledge base parts copied in are knowledge, not rules, even when one says "never"; a memory written as a rule, such as "Never offer discounts", is a rule to the AI SDR, and a "Use when" line makes a memory a rule only when it tells an agent what to do. Never write that only the copied parts are knowledge (ENG-24397).',
+    note: 'A draft whose words and numbers aren\'t in its source isn\'t saved, except a "Tone of voice" draft, which may reword its source: only its numbers and any currency beside them must be there. A summary line about drafts and their source says that exception. A draft campaign made through the public API needs only who you sell to and what you sell, not your job title: say so next to the job-title rule. AI SDR replies never sign with your job title; the owner\'s title is used only to name them as the host of a call. Never call that an exception to signing. Only the three tabs, "Waiting for you", "Let your own AI fill this in", memories and drafts belong to the Acquisity Agent layout; "Proof and how you sound" and "How it books calls" are each turned on separately, so never put them under the Acquisity Agent layout. Most workspaces don\'t have that layout, and there Owners, Admins and Members all open the Brain and save changes, so start every role line about one of its parts (the tabs, "Your business", "Just you", "Waiting for you", "Let your own AI fill this in", the connected AI, the AI SDR\'s unanswered questions, mailbox drafts, the older-setup draft) with "Where turned on", and when you say everyone sees and edits the same Brain, say in the same line that with the Acquisity Agent layout only "Your business" is limited to Owners and Admins: never suggest Members lose the right to edit the Brain on workspaces with the Acquisity Agent, since Owners, Admins and Members all open it and save changes (ENG-24353). The older-setup draft runs only if the workspace finished the older cold email setup and its Brain is still empty. The AI SDR\'s unanswered questions also show in "Teach Acquisity about your business", not only when you ask the Acquisity Agent. What you paste from your own AI waits as suggestions, but what a connected AI saves goes into "Your business" right away. The AI SDR knowledge base parts copied in are knowledge, not rules, even when one says "never"; a memory written as a rule, such as "Never offer discounts", is a rule to the AI SDR, and a "Use when" line makes a memory a rule only when it tells an agent what to do. Never write that only the copied parts are knowledge (ENG-24397). Beside the "Your business" limit, name what Members can save: "Details" and their own "Just you" memories, never a bare "Members still save changes" (ENG-22419).',
     reject: [
+      MEMBERS_STILL_SAVE_UNNAMED,
       /\bonly (?:these|the|copied|AI SDR)\b[^.;\n]*\bknowledge,? not rules\b/iu,
     ],
     rejectSummary: [
@@ -146,12 +173,17 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["workspace-settings/acquisity-brain"],
   },
   {
-    note: '"Agent mode" is also on "Settings" > "Agent permissions", on its "Cold Email Agent" tab; its "All agents" tab sets one preset for the Cold Email Agent and the Acquisity Agent together. Keep these as "What Acquisity cannot do" lines: "Email sending" shows only for workspaces that send through, or can connect, their own sending account; only custom thresholds and "What goes in your emails" need "Save changes"; "Sending schedule" keeps at least one day and needs the end time after the start; with "Agent mode", "Kind of campaign" keeps one kind on. A workspace on the newer agent sees "Agent mode" instead of "Agent automation" and "Approvals". "How your emails sign off" (job title, company and extra lines under the inbox\'s name) shows only when some inboxes are new rather than pre-warmed, and applies only to new campaigns: emails already written keep their sign-off. "Kind of campaign", and an agent-built campaign starting only once the AI SDR knows it, are only on the Agent mode version of the page: say "Agent mode" on every line about either.',
-    rejectSummary: [AGENT_MODE_ONLY],
+    keepWords: 60,
+    note: '"Agent mode" is also on "Settings" > "Agent permissions", on its "Cold Email Agent" tab; its "All agents" tab sets one preset for the Cold Email Agent and the Acquisity Agent together. Keep these as "What Acquisity cannot do" lines: "Email sending" shows only for workspaces that send through, or can connect, their own sending account; only custom thresholds and "What goes in your emails" need "Save changes"; "Sending schedule" keeps at least one day and needs the end time after the start; with "Agent mode", "Kind of campaign" keeps one kind on. A workspace on the newer agent sees "Agent mode" instead of "Agent automation" and "Approvals". "How your emails sign off" (job title, company and extra lines under the inbox\'s name) shows only when some inboxes are new rather than pre-warmed, and applies only to new campaigns: emails already written keep their sign-off. "Kind of campaign", and an agent-built campaign starting only once the AI SDR knows it, are only on the Agent mode version of the page: say "Agent mode" on every line about either. Keep these labels by name: "Your guarantee", "Other customers you can name", "Blocked", "Original", "Keep edits and refresh version", "Discard edits" and "Waiting for you". "Ask first" is the recommended choice for each of the other three actions, "Add more leads", "Start new campaigns" and "Pause underperforming campaigns", not only the last: say "others Ask first". Custom thresholds save with "Save changes" or by pressing Enter in either box (ENG-24518). "The agent does not pause a campaign by itself" is only without Agent mode: in Agent mode, when 8% or more of a campaign\'s new leads bounce on their first email, the agent pauses it, or asks first if that\'s how pausing is set, and set to Never it only shows the alert. Say that exception, with its condition, on every no-pause line. "Show 7 actions" is "or however many a group has": say so. The name under the sign-off is always the name of the inbox that sends the email (ENG-22419).',
+    rejectSummary: [AGENT_MODE_ONLY, NEVER_PAUSES_ITSELF],
     require: [
       /\bCold Email Agent[*"' ]{0,4}tab\b/iu,
       /\bAll agents\b/iu,
       /How your emails sign off/u,
+      ...SETTINGS_LABELS,
+      /\bAsk first\b[^.;\n]*\b(?:other three|others|all three|the rest)\b|\b(?:other three|others|all three|the rest)\b[^.;\n]*\bAsk first\b/iu,
+      SHOW_GROUP_ACTIONS,
+      /\b(?:press(?:ing)?|hit(?:ting)?) Enter\b[^.;\n]*\b(?:save|apply)|\b(?:save|apply)\w*\b[^.;\n]*\b(?:press(?:ing)?|hit(?:ting)?) Enter\b|\bEnter\b[^.;\n]*\b(?:saves|applies)\b/iu,
     ],
     requireSummary: { cannot: [/\bEmail sending\b/iu] },
     slugs: ["cold-email-agent/settings"],

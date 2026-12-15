@@ -44,6 +44,55 @@ const ON_SHIFT_TEAM_ROW =
   /\bOn shift\b(?:(?!\b(?:not|never|isn['’]?t)\b)[^.;\n])*\bteam(?:['’]s)? rows?\b/iu;
 
 /**
+ * What an agent can do with templates, each stated as the page says it rather
+ * than its words anywhere on the line (ENG-24518).
+ */
+const AGENT_TEMPLATE_FACTS = [
+  /\bagents?\b[^.;\n]*\bcan\b(?!['’]t|not)[^.;\n]*\bedit\w*\b[^.;\n]*\bdelete\b[^.;\n]*\bshare\b (?:email (?:and|or|&) )?text\b/iu,
+  /^(?=[^\n]*\bagents?\b)[^\n]*\btext\b(?:(?!\b(?:without|not|don['’]?t|doesn['’]?t|never)\b)[^.;\n])*\b(?:only|needs?|requires?)\b(?:(?!\b(?:without|not)\b)[^.;\n])*\bphone calling\b/imu,
+  /^(?=[^\n]*\bagents?\b)[^\n]*\b(?:can['’]?t|cannot|can not|never)\b(?:(?!\bbut\b|\bcan\b(?!['’]t|not))[^.;\n])*\bchange\b[^.;\n]*\b(?:attachments?|files)\b/imu,
+];
+
+const OWN_PROVIDER_FIXED =
+  /\bown (?:email )?provider\b(?:(?!\b(?:not|never|can['’]?t|cannot|isn['’]?t)\b)[^.;\n])*\bfixed\b|(?<!\b(?:never|not|cannot) |n['’]t )\bfixed in (?:that|your own|your|its) (?:email )?provider\b|(?<!\b(?:never|not|cannot|to) |n['’]t )\bfix it in your own (?:email )?provider\b(?![^.;\n]*\bor\b[^.;\n]*\bsupport\b)/iu;
+
+/** Job title named as the one personal setting that differs by workspace (ENG-22419). */
+const JOB_TITLE_EXCEPTION =
+  /\b(?:except|apart from|other than|but not|besides)\b[^.;\n]*\bjob title\b|\bjob title\b[^.;\n]*\b(?:is the|is an|the only) exception\b/iu;
+
+/** The settings panel's own word for an Error inbox it can't reconnect (ENG-22419). */
+const PANEL_SAYS_CONTACT_SUPPORT =
+  /\b(?:can['’]?t|cannot) be reconnected\b[^.;\n]*\bsupport\b|\bpanel\b[^.;\n]*\b(?:contact|ask) support\b/iu;
+
+/** The scope the page gives "Everyone": what you are allowed to see. */
+const EVERYONE_SCOPE = String.raw`\b(?:allowed to see|you (?:can|may) see)\b`;
+
+/** "Everyone" said to be only for people who see every conversation (ENG-22419). */
+const EVERYONE_SEE_ALL_ONLY = new RegExp(
+  String.raw`^(?![^\n]*${EVERYONE_SCOPE})(?=[^\n]*\bEveryone\b)[^\n]*\bonly\b[^\n]*\bsee every conversation\b`,
+  "mu"
+);
+
+const EVERYONE_ALLOWED = new RegExp(
+  String.raw`\bEveryone"?[^\n]*${EVERYONE_SCOPE}`,
+  "u"
+);
+
+const UNASSIGNED_NOTE =
+  '"Unassigned" shows only to people who can see every conversation: owners, admins and anyone else whose role sees every conversation. Never say it is for admins. "Everyone" is every conversation in the workspace you are allowed to see, for every role that has it: never say "Everyone" is only for people who see every conversation (ENG-22419).';
+const UNASSIGNED_FOR_ADMINS =
+  /^(?![^\n]*\b(?:owners?|anyone|everyone)\b)[^\n]*\bUnassigned\b[^.;\n]*\bfor admins\b/imu;
+
+/**
+ * Pausing the inbox itself, which stops its warmup, where the Help Centre says
+ * to pause it from campaigns and leave warmup running (ENG-22613).
+ */
+const PAUSE_INBOX_ITSELF = [
+  /(?<!(?:\bnot|\bnever|n[’']t)\s)\bpause (?:the |this |that |those |these |your )?(?:inbox(?:es)?|it|them)\b(?!\s+(?:\w+\s+){0,2}(?:from|in)\s+(?:all\s+|every\s+|its\s+|their\s+|the\s+)?campaigns?\b)/iu,
+  /(?<!(?:\bnot|\bnever|n[’']t)\s)\bpause\b(?!\s+(?:\w+\s+){0,3}(?:from|in)\s+(?:all\s+|every\s+|its\s+|their\s+|the\s+)?campaigns?\b|\s+(?:campaigns?|sending|sends)\b)[^.;{\n]*\b(?:keep|leave)\b[^.;{\n]*\bwarm-?up\b/iu,
+];
+
+/**
  * A clause giving the 5 MB or 600 KB text attachment limit to each file
  * rather than the whole text, with no word of a total (ENG-24349).
  */
@@ -76,7 +125,8 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: ["crm/faq/how-do-i-keep-personal-emails-out-of-my-crm"],
   },
   {
-    note: "When you disconnect a connected account, you choose whether to keep the emails it already copied into your CRM or remove them. Say that next to the disconnect line.",
+    note: "When you disconnect a connected account, you choose whether to keep the emails it already copied into your CRM or remove them. Say that next to the disconnect line. Personal settings follow you across all workspaces except your job title, which you can set differently in each workspace: say that exception in the line that says settings follow you (ENG-22419).",
+    require: [JOB_TITLE_EXCEPTION],
     slugs: ["account-settings"],
   },
   {
@@ -124,11 +174,18 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: ["onboarding"],
   },
   {
-    note: '"Unassigned" shows only to people who can see every conversation: owners, admins and anyone else whose role sees every conversation. Never say it is for admins.',
-    reject: [
-      /^(?![^\n]*\b(?:owners?|anyone|everyone)\b)[^\n]*\bUnassigned\b[^.;\n]*\bfor admins\b/imu,
-    ],
-    slugs: ["crm/conversations", "crm/conversations-mine"],
+    note: `${UNASSIGNED_NOTE} "Unassigned" is shown only in some workspaces: say so.`,
+    reject: [UNASSIGNED_FOR_ADMINS],
+    rejectSummary: [EVERYONE_SEE_ALL_ONLY],
+    require: [EVERYONE_ALLOWED, /\bsome workspaces\b/iu],
+    slugs: ["crm/conversations"],
+  },
+  {
+    note: UNASSIGNED_NOTE,
+    reject: [UNASSIGNED_FOR_ADMINS],
+    rejectSummary: [EVERYONE_SEE_ALL_ONLY],
+    require: [EVERYONE_ALLOWED],
+    slugs: ["crm/conversations-mine"],
   },
   {
     keepWords: 60,
@@ -141,6 +198,19 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
       /\bAutopilot\b[^\n]*\bRun automatically\b|\bRun automatically\b[^\n]*\bAutopilot\b/u,
     ],
     slugs: ["cold-email-agent/campaigns/managing-campaigns/ai-agent"],
+  },
+  {
+    keepWords: 15,
+    note: 'Client users see every campaign tab but "Settings": say in a sentence of its own that Client users don\'t see "Settings". Never put "(not for Client users)" after the tab list, which reads as if they see no tab. "Cancel launch" stops the queued launch and the campaign stays a Draft: say both. Keep that Client users don\'t see the header buttons (ENG-24553).',
+    reject: [
+      /^[^\n]*\bTabs?\b[^\n]*"Settings"\s*\((?:not for|hidden from|except(?: for)?) Client users?\)/imu,
+    ],
+    require: [
+      /\bClient users?\b[^.;\n]*(?:\b(?:don['’]?t|do not|can['’]?t|cannot|never)\s+see\s+(?:the\s+)?(?:header buttons (?:or|and)\s+(?:the\s+)?)?"?Settings\b|\bevery\s+(?:\w+\s+)?tab\s+(?:except|but)\s+(?:the\s+)?"?Settings\b)/iu,
+      /\bCancel launch\b[^.;,\n]*\b(?<!")(?:stop|cancel)|\b(?<!")(?:stop|cancel)\w*[^.;,\n]*\bCancel launch\b/iu,
+      /\bCancel launch\b[^\n]*\bDraft\b/iu,
+    ],
+    slugs: ["cold-email-agent/campaigns/managing-campaigns"],
   },
   {
     keepWords: 30,
@@ -207,7 +277,8 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    note: 'In a workspace with personal templates, "Duplicate" (makes your own personal copy) shows on every template, team and personal, and "Share with team" only on personal templates you can edit. The page\'s "show only when your workspace has personal templates" is about the workspace, not the template: without personal templates every template is a team template and neither option shows. Never say "Duplicate" is only on personal templates or that a team template can\'t be duplicated. A text template takes up to 10 files, with images up to 5 MB in total and other files up to 600 KB in total: the limits are for the whole text, never each file. Say "Duplicate" makes your own personal copy, and "Delete" leaves the text of messages already sent unchanged. Say "Duplicate" and "Share with team" show only when the workspace has personal templates, never that they need personal templates. Only an agent can\'t add an email template once the workspace has 1,000 of them: say "an agent". The email limit, 20 files and 20 MB in total, is for email template attachments: say "template" on that line (ENG-24353).',
+    keepWords: 30,
+    note: 'In a workspace with personal templates, "Duplicate" (makes your own personal copy) shows on every template, team and personal, and "Share with team" only on personal templates you can edit. The page\'s "show only when your workspace has personal templates" is about the workspace, not the template: without personal templates every template is a team template and neither option shows. Never say "Duplicate" is only on personal templates or that a team template can\'t be duplicated. A text template takes up to 10 files, with images up to 5 MB in total and other files up to 600 KB in total: the limits are for the whole text, never each file. Say "Duplicate" makes your own personal copy, and "Delete" leaves the text of messages already sent unchanged. Say "Duplicate" and "Share with team" show only when the workspace has personal templates, never that they need personal templates. Only an agent can\'t add an email template once the workspace has 1,000 of them: say "an agent". The email limit, 20 files and 20 MB in total, is for email template attachments: say "template" on that line (ENG-24353). On the agent line say all three: an agent can edit, delete and share email and text templates, it can use text templates only when the workspace has phone calling, and it can\'t add or change attachments (ENG-24518).',
     reject: [
       ...DUPLICATE_PERSONAL_ONLY,
       /\bDuplicate\b[^.;\n]*\bneeds? (?:your )?personal templates?\b/iu,
@@ -218,11 +289,15 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
       /^(?![^\n]*(?:\btemplates?\b|Attach files))[^\n]*\b20 files\b/iu,
       /^(?![^\n]*\bagents?\b)[^\n]*\b1,000\b/iu,
     ],
+    require: AGENT_TEMPLATE_FACTS,
     slugs: ["workspace-settings/messaging"],
   },
   {
-    keepWords: 60,
-    note: 'Put the skip reasons under the article\'s "Who gets skipped" heading, by name. Keep that people you can\'t call right now are skipped. Keep: "Save any changes first" to the saved view before "Power dialler"; on the start screen, check the Caller ID and the ring time before "Start calling". In another browser tab the next call waits until you come back, unless you turn on "Keep calling when I switch tabs", your own setting, off to begin with; typing, an open pop-up or an open text still hold it (ENG-22_370).',
+    keepWords: 70,
+    note: 'Put the skip reasons under the article\'s "Who gets skipped" heading, by name. Keep that people you can\'t call right now are skipped. Keep: "Save any changes first" to the saved view before "Power dialler"; on the start screen, check the Caller ID and the ring time before "Start calling". In another browser tab the next call waits until you come back, unless you turn on "Keep calling when I switch tabs", your own setting, off to begin with; typing, an open pop-up or an open text still hold it (ENG-22_370). For owners and admins, name the controls as the app shows them: "Settings" > "Calling", the "Team" menu at the top of that page, and its "Whole workspace" choice. The article\'s bold "Which outcomes a calling list shows" and "Which team you are editing" start its list items and are not labels in the app, so never quote them (ENG-24534).',
+    reject: [
+      /"Which (?:outcomes a calling list shows|team you are editing)"/iu,
+    ],
     require: [
       /Who gets skipped/iu,
       /\bsave (?:any |your )?changes first\b/iu,
@@ -231,6 +306,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
       /Keep calling when I switch tabs/u,
       CANT_CALL_NOW_SKIPPED,
       /\btab\b[^\n]*\bwaits?\b|\bwaits?\b[^\n]*\btab\b/iu,
+      /"Whole workspace"/u,
     ],
     slugs: ["crm/calling-a-list"],
   },
@@ -273,5 +349,18 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
       /^(?![^\n]*(?:\bschedul|\btrigger|\bon its own\b|\bpress))[^\n]*\bruns? as (?:the )?publisher\b/imu,
     ],
     slugs: ["ai-consultant/acquisity-agent/automations"],
+  },
+  {
+    keepWords: 35,
+    note: 'Only a platform-managed inbox in "Error" gets "Reconnect". If one has no "Reconnect", ask for a person in the support chat to repair it. An inbox from your own email provider ("Your own") is fixed in that provider, not by support: say so. Never say to ask the support chat for every other inbox (ENG-24518). When a platform-managed inbox in "Error" can\'t be reconnected from the app, its settings panel says to contact support: keep that (ENG-22419).',
+    require: [OWN_PROVIDER_FIXED, PANEL_SAYS_CONTACT_SUPPORT],
+    slugs: ["cold-email-agent/email-accounts"],
+  },
+  {
+    keepWords: 20,
+    note: 'When the warm-up score drops, pause the inbox from all campaigns and leave warmup running. Never say to pause the inbox itself: a paused inbox stops warmup too. On the "Error" step: "Reconnect"; if it has none, a platform-managed inbox goes to a person in the support chat, and an inbox from your own email provider is fixed in that provider. Never send every inbox without "Reconnect" to the support chat (ENG-24522).',
+    reject: PAUSE_INBOX_ITSELF,
+    require: [OWN_PROVIDER_FIXED],
+    slugs: ["cold-email-agent/email-accounts/warmup"],
   },
 ];
