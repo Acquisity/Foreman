@@ -379,3 +379,46 @@ test("main's support sections and the Help Centre's wording pass every hard chec
     []
   );
 });
+
+const CONNECT = "ai-consultant/acquisity-agent/connect-claude-or-chatgpt";
+
+// Wrong lines are Foreman#619's at afc2e43 (Acquisity 228c4faf293a); right
+// lines are the Help Centre page at that commit (ENG-24590).
+test("ChatGPT's admins and owners are never written as a bare Business role", () => {
+  const wrong = [
+    `- Connecting ChatGPT is for Business admins/owners only. {${CONNECT}}`,
+    `- Only Business owners or admins can connect ChatGPT. {${CONNECT}}`,
+  ];
+  const right = [
+    `- On ChatGPT Business, only the ChatGPT workspace's admins and owners can add Acquisity; on Enterprise or Edu, a ChatGPT admin can give you permission. {${CONNECT}}`,
+    `- Adding Acquisity in ChatGPT Business is for ChatGPT Business admins and owners. {${CONNECT}}`,
+    `- Using Acquisity from Claude or ChatGPT is for Owner, Admin or Member only; Client users can't. {${CONNECT}}`,
+  ];
+  assert.deepEqual(refusedLines([...wrong, ...right]), wrong);
+  const slipped = section(
+    CONNECT,
+    '- ChatGPT (web; Business, Enterprise, Edu; Business admins/owners only): "Plugins" > "Add custom MCP server"; "OAuth".',
+    '- Sign-in: one workspace or "All my workspaces"; "Read-only" or "Full access"; "Allow".',
+    '- Disconnect: "Connected apps" > "Disconnect".'
+  );
+  assert.deepEqual(
+    failedChecks(CONNECT, slipped).map((c) => c.kind),
+    ["claim", "missing", "missing", "missing"]
+  );
+});
+
+test("the connect page's own wording and main's section pass its hard checks", () => {
+  const article = section(
+    CONNECT,
+    "This needs a ChatGPT Business, Enterprise or Edu plan, on ChatGPT in your web browser. On Business, only admins and owners can add it. On Enterprise or Edu, an admin can give you permission.",
+    "Choose one workspace, or **All my workspaces**.",
+    "Long jobs your assistant started keep running while it stays connected, even past an hour. Disconnecting stops most of them before their next step. Deleting all of a campaign's leads from your sending platform is the exception: once it has started, it finishes."
+  );
+  assert.deepEqual(failedChecks(CONNECT, article), []);
+  const committed = splitGuideSections(PRODUCT_GUIDE).get(CONNECT);
+  assert.ok(committed);
+  assert.deepEqual(
+    failedChecks(CONNECT, committed).filter((c) => c.kind === "claim"),
+    []
+  );
+});
