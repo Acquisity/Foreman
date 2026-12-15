@@ -551,3 +551,31 @@ test("Start calling a list asks for Whole workspace and refuses the Help Centre'
     );
   }
 });
+
+// Wrong lines are Foreman#608's (Acquisity 144cb3d7c7a5); right lines are
+// main's at d44da053. The Help Centre hides only "Settings" from Client users,
+// and "Cancel launch" stops the queued launch (ENG-24553).
+test("Managing Campaigns hides only Settings from Client users and says Cancel launch stops the launch", () => {
+  const CAMPAIGN = "cold-email-agent/campaigns/managing-campaigns";
+  const wrong = section(
+    CAMPAIGN,
+    '- Tabs: "Analytics", "AI Agent", "Leads", "Sequence", "Settings" (not for Client users).',
+    '- "Cancel launch": stays Draft.'
+  );
+  const right = section(
+    CAMPAIGN,
+    '- Tabs: "Analytics", "AI Agent", "Leads", "Sequence", "Settings". Client users don\'t see "Settings".',
+    '- Header (not for Client users): "Launch campaign", "Pause campaign".',
+    '- "Cancel launch" stops launch; stays Draft.'
+  );
+  assert.equal(claims(CAMPAIGN, wrong).length, 1);
+  assert.equal(sectionProblems(CAMPAIGN, wrong).length, 3);
+  assert.deepEqual(sectionProblems(CAMPAIGN, right), []);
+  assert.deepEqual(
+    sectionProblems(
+      CAMPAIGN,
+      splitGuideSections(PRODUCT_GUIDE).get(CAMPAIGN) ?? ""
+    ),
+    []
+  );
+});
