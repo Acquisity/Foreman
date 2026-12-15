@@ -89,14 +89,20 @@ it("reads an app once more after every other app when Executor timed out, droppe
     { id: "app_odd", slug: "odd" },
     { id: "app_sentry", slug: "sentry-foreman" },
     { id: "app_late", slug: "late" },
+    { id: "app_reconnect", slug: "reconnect" },
   ];
   const once: Record<string, () => Promise<Response>> = {
+    "/apps/app_down/tools": () =>
+      Promise.resolve(new Response("{}", { status: 503 })),
     "/apps/app_drop/tools": () => Promise.reject(new TypeError("fetch failed")),
+    "/apps/app_reconnect/tools": () =>
+      Promise.resolve(
+        Response.json({ _tag: "OAuthReconnectRequired" }, { status: 503 })
+      ),
     "/apps/app_slow/tools": () =>
       Promise.reject(new DOMException("timed out", "TimeoutError")),
   };
   const always: Record<string, Response> = {
-    "/apps/app_down/tools": new Response("{}", { status: 503 }),
     "/apps/app_gone/tools": new Response("{}", { status: 404 }),
     "/apps/app_odd/tools": Response.json({ items: "not a list" }),
     "/apps/app_sentry/tools": Response.json(
@@ -118,6 +124,9 @@ it("reads an app once more after every other app when Executor timed out, droppe
     if (fail && first) {
       return fail();
     }
+    if (path === "/apps/app_down/tools") {
+      return Promise.reject(new DOMException("timed out", "TimeoutError"));
+    }
     const response = always[path];
     if (response) {
       return Promise.resolve(response.clone());
@@ -131,12 +140,13 @@ it("reads an app once more after every other app when Executor timed out, droppe
   assert.deepEqual(
     await inventoryTools("bot-token", new AbortController().signal, "org"),
     {
-      down: { error: "http_error" },
+      down: { error: "TimeoutError" },
       drop: { tools: ["x"] },
       gone: { error: "http_error" },
       late: { tools: ["x"] },
       odd: { error: "ZodError" },
       "posthog-widget": { tools: ["x"] },
+      reconnect: { error: "OAuthReconnectRequired" },
       "sentry-foreman": { error: "OAuthReconnectRequired" },
     }
   );
@@ -157,5 +167,31 @@ it("reads an app once more after every other app when Executor timed out, droppe
   assert.ok(
     asked.indexOf("/apps/app_late/accounts/user") <
       asked.lastIndexOf("/apps/app_slow/tools")
+  );
+});
+
+it("reads nothing again once the check's own deadline has passed", async (t) => {
+  const asked: string[] = [];
+  t.mock.method(globalThis, "fetch", (input: string) => {
+    const path = String(input).replace(
+      `${executorOrigin()}/api/organizations/org`,
+      ""
+    );
+    asked.push(path);
+    if (path === "/inventory") {
+      return Promise.resolve(
+        Response.json({ apps: [{ id: "app_slow", slug: "slow" }] })
+      );
+    }
+    return Promise.reject(new DOMException("timed out", "TimeoutError"));
+  });
+  const deadline = new AbortController();
+  deadline.abort();
+  assert.deepEqual(await inventoryTools("bot-token", deadline.signal, "org"), {
+    slow: { error: "TimeoutError" },
+  });
+  assert.equal(
+    asked.filter((path) => path === "/apps/app_slow/tools").length,
+    1
   );
 });

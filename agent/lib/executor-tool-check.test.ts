@@ -126,7 +126,7 @@ describe("laneFindings", () => {
           "stripe-foreman": { error: "TimeoutError" },
         })
       )[0]?.includes(
-        "the lane's bot couldn't read it on two tries, the last one timing out"
+        "a read of its tools or sign-in state timed out for the lane's bot"
       )
     );
   });

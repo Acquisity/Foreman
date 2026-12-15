@@ -91,14 +91,16 @@ const lapsedAccount = async (
 };
 
 /**
- * A read Executor didn't answer in time, dropped, or failed with a 5xx.
- * On 15 Dec 2026 such blips turned both PostHog apps, and in one run 30
+ * A read Executor didn't answer in time, dropped, or failed with an untagged
+ * 5xx. On 15 Dec 2026 such blips turned both PostHog apps, and in one run 30
  * apps, into findings that read cleanly minutes later (ENG-24616). A tagged
  * refusal or a malformed answer is the app's own state, so it isn't retried.
  */
 const passing = (error: unknown) =>
   error instanceof ExecutorError
-    ? error.status !== undefined && error.status >= 500
+    ? error.code === "http_error" &&
+      error.status !== undefined &&
+      error.status >= 500
     : error instanceof Error &&
       (error.name === "TimeoutError" || error.name === "TypeError");
 
@@ -155,9 +157,9 @@ export const inventoryTools = async (
   const first = await readAll(apps.filter(({ slug }) => slug !== "executor"));
   // An app a passing blip caught is read once more after every other app;
   // a second failure is its finding.
-  const blipped = first.filter(
-    (result) => "error" in result && passing(result.error)
-  );
+  const blipped = signal.aborted
+    ? []
+    : first.filter((result) => "error" in result && passing(result.error));
   const again = await readAll(blipped.map(({ app }) => app));
   return Object.fromEntries(
     [...first.filter((result) => !blipped.includes(result)), ...again].map(
