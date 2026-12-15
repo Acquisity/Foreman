@@ -554,13 +554,15 @@ test("Start calling a list asks for Whole workspace and refuses the Help Centre'
 });
 
 // Wrong lines are Foreman#608's (Acquisity 144cb3d7c7a5), still on main
-// until the next regeneration; right lines are from the regenerations run
-// with this correction. The Help Centre hides only "Settings" from Client
-// users, and "Cancel launch" stops the queued launch (ENG-24553).
-test("Managing Campaigns hides only Settings from Client users and says Cancel launch stops the launch", () => {
+// until the next regeneration, and Foreman#612's (Acquisity 4a9645818ff6).
+// Right lines are #612's own and hand-written variants of the Help Centre's
+// sentence. It hides "Campaign brief" and "Settings" from Client users
+// (ENG-24564), and "Cancel launch" stops the queued launch (ENG-24553).
+test("Managing Campaigns hides Campaign brief and Settings from Client users and says Cancel launch stops the launch", () => {
   const CAMPAIGN = "cold-email-agent/campaigns/managing-campaigns";
   const TABS =
-    '- Tabs: "Analytics", "AI Agent", "Leads", "Sequence", "Settings".';
+    '- Tabs, in order: "Analytics", "AI Agent", "Leads", "Sequence", "Campaign brief" (not in some workspaces), "Settings".';
+  const launch = '- "Cancel launch" stops the queued launch; stays Draft.';
   const wrong = section(
     CAMPAIGN,
     '- Tabs: "Analytics", "AI Agent", "Leads", "Sequence", "Settings" (not for Client users).',
@@ -571,23 +573,53 @@ test("Managing Campaigns hides only Settings from Client users and says Cancel l
   for (const lines of [
     [
       TABS,
-      '- Client users don\'t see "Settings".',
+      '- Client users don\'t see "Campaign brief". Client users don\'t see "Settings".',
+      '- "Queued to launch": "Cancel launch" stops it; campaign stays Draft.',
+    ],
+    [
+      TABS,
+      '- Client users don\'t see the "Campaign brief" or "Settings" tabs.',
       '- "Cancel launch" stops a queued launch; campaign stays Draft.',
     ],
     [
       TABS,
-      '- Client users see every tab except "Settings".',
+      '- Client users see every tab except "Campaign brief" and "Settings".',
       '- "Cancel launch" cancels the queued launch; stays Draft.',
     ],
     [
       TABS,
-      '- Client users see every campaign tab but "Settings".',
-      '- "Cancel launch" stops the queued launch; stays Draft.',
+      '- Client users see every campaign tab but "Settings" and "Campaign brief".',
+      launch,
     ],
     [
       TABS,
-      '- Client users don\'t see the header buttons or "Settings".',
-      '- "Queued to launch": "Cancel launch" stops it; stays Draft.',
+      '- Client users don\'t see the header buttons, "Settings" or "Campaign brief".',
+      launch,
+    ],
+    [
+      TABS,
+      '- Client users don\'t see "Settings". They don\'t see "Campaign brief" either.',
+      launch,
+    ],
+    [
+      TABS,
+      '- Client users don\'t see "Campaign brief" (not in some workspaces) or "Settings".',
+      launch,
+    ],
+    [
+      TABS,
+      '- The "Campaign brief" and "Settings" tabs are hidden from Client users.',
+      launch,
+    ],
+    [
+      TABS,
+      '- Client users see every tab except "Settings" (and "Campaign brief").',
+      launch,
+    ],
+    [
+      TABS,
+      '- Client users see every campaign tab except "Settings", "Campaign brief".',
+      launch,
     ],
   ]) {
     assert.deepEqual(
@@ -596,8 +628,8 @@ test("Managing Campaigns hides only Settings from Client users and says Cancel l
       lines.join(" ")
     );
   }
-  const client = '- Client users don\'t see "Settings".';
-  for (const launch of [
+  const client = '- Client users don\'t see "Campaign brief" or "Settings".';
+  for (const badLaunch of [
     '- "Cancel launch": stays Draft; "Pause campaign" stops sending.',
     '- "Cancel launch" keeps it Draft, "Pause campaign" stops sending.',
     '- Header: "Pause campaign" stops sending, "Cancel launch" keeps it Draft.',
@@ -605,22 +637,82 @@ test("Managing Campaigns hides only Settings from Client users and says Cancel l
     '- "Cancel launch" stops the queued launch.',
   ]) {
     assert.equal(
-      sectionProblems(CAMPAIGN, section(CAMPAIGN, TABS, client, launch)).length,
-      1,
-      launch
-    );
-  }
-  const launch = '- "Cancel launch" stops the queued launch; stays Draft.';
-  for (const hidesMore of [
-    '- Client users don\'t see any campaign tab, including "Settings".',
-    '- Client users can\'t see "Analytics", "Leads" or "Settings".',
-    '- Client users can open nothing but "Settings".',
-  ]) {
-    assert.equal(
-      sectionProblems(CAMPAIGN, section(CAMPAIGN, TABS, hidesMore, launch))
+      sectionProblems(CAMPAIGN, section(CAMPAIGN, TABS, client, badLaunch))
         .length,
       1,
-      hidesMore
+      badLaunch
     );
   }
+  assert.deepEqual(
+    sectionProblems(
+      CAMPAIGN,
+      section(
+        CAMPAIGN,
+        TABS,
+        '- Client users don\'t see "Settings" or "Campaign brief", but they can still see "Analytics".',
+        launch
+      )
+    ),
+    []
+  );
+  for (const hidesOther of [
+    '- Client users don\'t see any campaign tab, including "Settings".',
+    '- Client users can\'t see "Analytics", "Campaign brief" or "Settings".',
+    '- Client users can open nothing but "Settings".',
+    '- Client users don\'t see "Settings".',
+    '- Client users don\'t see the header buttons or "Settings".',
+    '- Client users don\'t see "Settings", but they can still see "Campaign brief" and "Analytics".',
+    '- Client users see every campaign tab except "Settings", "Campaign brief", and "Analytics".',
+    '- Tabs: "Campaign brief", "Settings". Client users don\'t see "Settings".',
+  ]) {
+    assert.equal(
+      sectionProblems(CAMPAIGN, section(CAMPAIGN, TABS, hidesOther, launch))
+        .length,
+      1,
+      hidesOther
+    );
+  }
+  for (const everyButSettings of [
+    '- Client users see every tab except "Settings".',
+    '- Client users see every campaign tab but "Settings". Client users don\'t see "Campaign brief" or "Settings".',
+    '- Client users see all tabs except the "Settings" tab.',
+    '- Client users see every campaign tab except "Settings" ("Campaign brief" is also not shown in some workspaces).',
+    '- Client users see every campaign tab except "Settings" (and "Campaign brief" is also not shown in some workspaces).',
+  ]) {
+    assert.equal(
+      claims(
+        CAMPAIGN,
+        section(CAMPAIGN, TABS, client, everyButSettings, launch)
+      ).length,
+      1,
+      everyButSettings
+    );
+  }
+  const summary = (...who: string[]) =>
+    [
+      "## Who can do what",
+      ...who.map((line) => `${line} {${CAMPAIGN}}`),
+      "## What Acquisity cannot do",
+    ].join("\n");
+  const pr612 = [
+    '- Client users see every campaign tab except "Settings". Client users don\'t see "Settings".',
+    '- Client users don\'t see the campaign header buttons ("Launch campaign", "Pause campaign", "Resume campaign", "Restart sending") or the "More campaign actions" menu ("Duplicate campaign", "Delete campaign").',
+    '- Client users don\'t see the "Campaign brief" tab, and it is also not shown in some workspaces.',
+  ];
+  const thin = summaryOutcome(summary(...pr612), [CAMPAIGN]);
+  assert.deepEqual(thin.kept.get(CAMPAIGN)?.who, [
+    `${pr612[1]} {${CAMPAIGN}}`,
+    `${pr612[2]} {${CAMPAIGN}}`,
+  ]);
+  assert.equal(thin.missing.length, 1);
+  assert.deepEqual(
+    summaryOutcome(
+      summary(
+        ...pr612.slice(1),
+        '- Client users don\'t see the "Campaign brief" or "Settings" tabs.'
+      ),
+      [CAMPAIGN]
+    ).missing,
+    []
+  );
 });
