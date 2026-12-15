@@ -29,11 +29,12 @@ const BREAKDOWN =
   "cold-email-agent/faq/lead-search/what-does-the-local-search-breakdown-card-mean";
 const MESSAGING = "workspace-settings/messaging";
 
-/** Main's sections the ENG-24353 and ENG-24553 corrections refuse until the next rebuild. */
+/** Main's sections the ENG-24353, ENG-24553 and ENG-24594 corrections refuse until the next rebuild. */
 const STILL_WRONG_ON_MAIN = [
   "crm/keeping-your-numbers-healthy",
   "ai-consultant/acquisity-agent/automations",
   "cold-email-agent/campaigns/managing-campaigns",
+  "workspace-settings/records-and-fields",
 ];
 
 const section = (slug: string, ...lines: string[]) =>
@@ -718,7 +719,8 @@ test("Managing Campaigns hides Campaign brief and Settings from Client users and
 });
 
 // Foreman#620 shortened Outcomes to "shared call and meeting results", which
-// tells a workspace without calling it can log call outcomes (ENG-24594).
+// tells a workspace without calling it can log call outcomes; main has that
+// line until the next rebuild (ENG-24594).
 test("Records & fields gives call outcomes only to workspaces with calling", () => {
   const RECORDS = "workspace-settings/records-and-fields";
   const STATUS =
