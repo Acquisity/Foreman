@@ -554,10 +554,10 @@ test("Start calling a list asks for Whole workspace and refuses the Help Centre'
 });
 
 // Wrong lines are Foreman#608's (Acquisity 144cb3d7c7a5), still on main
-// until the next regeneration, and Foreman#612's (Acquisity 4a9645818ff6);
-// right lines are from the regenerations run with these corrections. The Help
-// Centre hides "Campaign brief" and "Settings" from Client users (ENG-24564),
-// and "Cancel launch" stops the queued launch (ENG-24553).
+// until the next regeneration, and Foreman#612's (Acquisity 4a9645818ff6).
+// Right lines are #612's own and hand-written variants of the Help Centre's
+// sentence. It hides "Campaign brief" and "Settings" from Client users
+// (ENG-24564), and "Cancel launch" stops the queued launch (ENG-24553).
 test("Managing Campaigns hides Campaign brief and Settings from Client users and says Cancel launch stops the launch", () => {
   const CAMPAIGN = "cold-email-agent/campaigns/managing-campaigns";
   const TABS =
@@ -594,6 +594,31 @@ test("Managing Campaigns hides Campaign brief and Settings from Client users and
     [
       TABS,
       '- Client users don\'t see the header buttons, "Settings" or "Campaign brief".',
+      launch,
+    ],
+    [
+      TABS,
+      '- Client users don\'t see "Settings". They don\'t see "Campaign brief" either.',
+      launch,
+    ],
+    [
+      TABS,
+      '- Client users don\'t see "Campaign brief" (not in some workspaces) or "Settings".',
+      launch,
+    ],
+    [
+      TABS,
+      '- The "Campaign brief" and "Settings" tabs are hidden from Client users.',
+      launch,
+    ],
+    [
+      TABS,
+      '- Client users see every tab except "Settings" (and "Campaign brief").',
+      launch,
+    ],
+    [
+      TABS,
+      '- Client users see every campaign tab except "Settings", "Campaign brief".',
       launch,
     ],
   ]) {
@@ -647,10 +672,31 @@ test("Managing Campaigns hides Campaign brief and Settings from Client users and
       everyButSettings
     );
   }
-  const who = [
-    `- Client users see every campaign tab except "Settings". Client users don't see "Settings". {${CAMPAIGN}}`,
-    `- Client users don't see the "Campaign brief" tab, and it is also not shown in some workspaces. {${CAMPAIGN}}`,
-    `- Client users don't see the "Settings" tab of a campaign. {${CAMPAIGN}}`,
+  const summary = (...who: string[]) =>
+    [
+      "## Who can do what",
+      ...who.map((line) => `${line} {${CAMPAIGN}}`),
+      "## What Acquisity cannot do",
+    ].join("\n");
+  const pr612 = [
+    '- Client users see every campaign tab except "Settings". Client users don\'t see "Settings".',
+    '- Client users don\'t see the campaign header buttons ("Launch campaign", "Pause campaign", "Resume campaign", "Restart sending") or the "More campaign actions" menu ("Duplicate campaign", "Delete campaign").',
+    '- Client users don\'t see the "Campaign brief" tab, and it is also not shown in some workspaces.',
   ];
-  assert.deepEqual(refuseSummaryLines({ cannot: [], who }).refused, [who[0]]);
+  const thin = summaryOutcome(summary(...pr612), [CAMPAIGN]);
+  assert.deepEqual(thin.kept.get(CAMPAIGN)?.who, [
+    `${pr612[1]} {${CAMPAIGN}}`,
+    `${pr612[2]} {${CAMPAIGN}}`,
+  ]);
+  assert.equal(thin.missing.length, 1);
+  assert.deepEqual(
+    summaryOutcome(
+      summary(
+        ...pr612.slice(1),
+        '- Client users don\'t see the "Campaign brief" or "Settings" tabs.'
+      ),
+      [CAMPAIGN]
+    ).missing,
+    []
+  );
 });

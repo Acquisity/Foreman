@@ -58,19 +58,17 @@ const OWN_PROVIDER_FIXED =
 
 /**
  * Client users don't see a campaign's "Campaign brief" or "Settings" tab
- * (cold-email-agent/campaigns/managing-campaigns): a line naming both as
- * hidden, or a line giving them every tab but "Settings" alone (ENG-24564).
+ * (cold-email-agent/campaigns/managing-campaigns): a line hiding both and no
+ * other tab, or a clause giving them every tab but "Settings" alone
+ * (ENG-24564).
  */
-const NOT_SEE = String.raw`\b(?:don['’]?t|do not|can['’]?t|cannot|never)\s+see\s+(?:the\s+)?`;
-const TAB_JOIN = String.raw`"?(?:\s+tabs?)?(?:,?\s+(?:or|and)\s+(?:the\s+)?|,\s+|\.\s+Client users?\s+${NOT_SEE})"?`;
-const BRIEF_AND_SETTINGS = String.raw`(?:"?Campaign brief${TAB_JOIN}Settings|"?Settings${TAB_JOIN}Campaign brief)\b`;
 const EVERY_TAB_BUT = String.raw`\b(?:every|all(?: the)?)\s+(?:\w+\s+)?tabs?\s+(?:except|but)\s+(?:the\s+)?`;
 const CLIENT_HIDDEN_TABS = new RegExp(
-  String.raw`\bClient users?\b[^.;\n]*(?:${NOT_SEE}(?:header buttons(?:,|\s+(?:or|and))\s+(?:the\s+)?)?|${EVERY_TAB_BUT})${BRIEF_AND_SETTINGS}`,
-  "iu"
+  String.raw`\bClient users?\b[^\n]*?(?:\b(?:don['’]?t|do not|can['’]?t|cannot|never)\s+see\b|${EVERY_TAB_BUT})(?![^.;\n]*\b(?:Analytics|AI Agent|Leads|Sequence)\b)(?=[^\n]*\bCampaign brief\b)(?=[^\n]*\bSettings\b)|(?:^|[.;])(?=[^.;\n]*\bCampaign brief\b)(?=[^.;\n]*\bSettings\b)[^.;\n]*\b(?:hidden from|not (?:shown|visible) to) Client users?\b`,
+  "imu"
 );
 const EVERY_TAB_BUT_SETTINGS = new RegExp(
-  String.raw`${EVERY_TAB_BUT}"?Settings\b(?!"?(?:\s+tabs?)?,?\s+(?:or|and)\s+(?:the\s+)?"?Campaign brief)`,
+  String.raw`${EVERY_TAB_BUT}"?Settings\b(?![^.;\n]*\bCampaign brief\b)`,
   "iu"
 );
 
@@ -229,6 +227,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
       /\bCancel launch\b[^.;,\n]*\b(?<!")(?:stop|cancel)|\b(?<!")(?:stop|cancel)\w*[^.;,\n]*\bCancel launch\b/iu,
       /\bCancel launch\b[^\n]*\bDraft\b/iu,
     ],
+    requireSummary: { who: [CLIENT_HIDDEN_TABS] },
     slugs: ["cold-email-agent/campaigns/managing-campaigns"],
   },
   {
