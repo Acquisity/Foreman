@@ -577,8 +577,12 @@ test("Managing Campaigns hides only Settings from Client users and says Cancel l
     [
       TABS,
       '- Client users see every tab except "Settings".',
-      '- Client users see every campaign tab but "Settings".',
       '- "Cancel launch" cancels the queued launch; stays Draft.',
+    ],
+    [
+      TABS,
+      '- Client users see every campaign tab but "Settings".',
+      '- "Cancel launch" stops the queued launch; stays Draft.',
     ],
     [
       TABS,
@@ -597,6 +601,7 @@ test("Managing Campaigns hides only Settings from Client users and says Cancel l
     '- "Cancel launch": stays Draft; "Pause campaign" stops sending.',
     '- "Cancel launch" keeps it Draft, "Pause campaign" stops sending.',
     '- Header: "Pause campaign" stops sending, "Cancel launch" keeps it Draft.',
+    '- "Cancel launch" or "Cancel setup"; campaign stays Draft.',
     '- "Cancel launch" stops the queued launch.',
   ]) {
     assert.equal(
