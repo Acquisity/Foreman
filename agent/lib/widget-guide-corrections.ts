@@ -1,10 +1,11 @@
 import {
   GUIDE_CITATION,
   type GuideLimits,
+  type PreviousSummary,
   splitGuideLimits,
 } from "./widget-guide-cache.js";
 import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
-import { ROLES, roleNamed } from "./widget-guide-validation.js";
+import { droppedRoles, withoutRoles } from "./widget-guide-validation.js";
 
 const bySlug = new Map(
   GUIDE_CORRECTIONS.flatMap((c) => c.slugs.map((slug) => [slug, c] as const))
@@ -177,58 +178,82 @@ export interface SummaryOutcome {
   short: Set<string>;
 }
 
-/** Main's summary lines and this run's finished sections, by article. */
-export interface PreviousSummary {
-  limits: ReadonlyMap<string, GuideLimits>;
-  sections: ReadonlyMap<string, string>;
-}
-
 const WORDS = /[a-z0-9]+/gu;
 const summaryWords = (line: string) =>
-  new Set(line.replace(GUIDE_CITATION, "").toLowerCase().match(WORDS) ?? []);
+  new Set(
+    withoutRoles(line.replace(GUIDE_CITATION, "")).toLowerCase().match(WORDS) ??
+      []
+  );
+const share = (of: Set<string>, within: Set<string>) =>
+  [...of].filter((word) => within.has(word)).length / of.size;
 
-/** A rewrite keeping at least this share of main's line's words is that line. */
+/** Lines sharing at least this share of each other's words are one line. */
 const SAME_LINE_SHARE = 0.75;
+
+/**
+ * The line among `lines` sharing the most of `line`'s words both ways, if it
+ * shares at least SAME_LINE_SHARE.
+ */
+function rewriteOf(line: string, lines: readonly string[]): string | undefined {
+  const words = summaryWords(line);
+  let rewrite: string | undefined;
+  let best = SAME_LINE_SHARE;
+  for (const candidate of lines) {
+    const kept = summaryWords(candidate);
+    const score = Math.min(share(words, kept), share(kept, words));
+    if (score >= best) {
+      rewrite = candidate;
+      best = score;
+    }
+  }
+  return rewrite;
+}
 
 /**
  * Roles a main summary line names that its rewrite drops while the article's
  * section still names them, as "All agents" lost "or you're a Member"
- * (ENG-24548). A line's rewrite is the article's kept line sharing the most of
- * its words, at least three quarters; a line with none was rewritten or
- * removed, and isn't judged.
+ * (ENG-24548). A line's rewrite is the article's kept line sharing the most
+ * of its words other than role names, at least three quarters both ways; a
+ * line with none was rewritten or removed, and isn't judged. A role a new
+ * line names, one that rewrites none of main's lines, counts as kept, since
+ * that is where a split line puts it; another rewrite naming it doesn't.
  */
 export function droppedSummaryRoles(
   slug: string,
   now: GuideLimits,
   previous: PreviousSummary
 ): string[] {
-  const was = previous.limits.get(slug);
+  const was = [
+    ...(previous.limits.get(slug)?.who ?? []),
+    ...(previous.limits.get(slug)?.cannot ?? []),
+  ];
   const section = previous.sections.get(slug) ?? "";
   const lines = [...now.who, ...now.cannot];
-  return [...(was?.who ?? []), ...(was?.cannot ?? [])].flatMap((line) => {
-    const words = summaryWords(line);
-    let best = { line: "", share: 0 };
-    for (const candidate of lines) {
-      const kept = summaryWords(candidate);
-      const share =
-        [...words].filter((word) => kept.has(word)).length / words.size;
-      if (share > best.share) {
-        best = { line: candidate, share };
-      }
-    }
-    if (best.share < SAME_LINE_SHARE) {
-      return [];
-    }
-    return ROLES.filter(
-      (role) =>
-        roleNamed(line, role) &&
-        roleNamed(section, role) &&
-        !roleNamed(best.line, role)
-    ).map(
-      (role) => `${slug} summary line dropped role: ${role} (main: ${line})`
-    );
+  const rewrites = was.map((line) => rewriteOf(line, lines));
+  const added = lines.filter((line) => !rewrites.includes(line)).join("\n");
+  return was.flatMap((line, i) => {
+    const rewrite = rewrites[i];
+    return rewrite === undefined
+      ? []
+      : droppedRoles(line, section, `${rewrite}\n${added}`, true).map(
+          (role) => `${slug} summary line dropped role: ${role} (main: ${line})`
+        );
   });
 }
+
+/**
+ * Whether a stored summary can be reused: a newer check refuses none of its
+ * lines, and it drops no role main's lines name.
+ */
+export const reusableSummary = (
+  slug: string,
+  stored: GuideLimits,
+  previous: PreviousSummary
+): boolean =>
+  !(
+    refuseSummaryLines(stored).refused.length ||
+    droppedSummaryRoles(slug, stored, previous).length
+  );
 
 /**
  * A role and limit summary split by article, its lines refused by a

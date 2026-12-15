@@ -4,7 +4,9 @@ import { articleWords, batchWords } from "./widget-guide-allowance.js";
 import { checkedGuideCall } from "./widget-guide-cache.js";
 import {
   checkSummary,
+  droppedSummaryRoles,
   refuseSummaryLines,
+  reusableSummary,
   sectionProblems,
   summaryOutcome,
 } from "./widget-guide-corrections.js";
@@ -242,10 +244,10 @@ test("Keep going summary lines must name their exceptions when they say it goes 
     outcome.log,
     bad.map((line) => `  summary line refused by a correction: ${line}`)
   );
-  assert.equal(outcome.missing.length, 8);
+  assert.equal(outcome.missing.length, 9);
   assert.ok(outcome.missing.some((m) => ALWAYS_ASKS.test(m)));
   const empty = summaryOutcome(summary([], []), [PERMISSIONS]);
-  assert.equal(empty.missing.length, 12);
+  assert.equal(empty.missing.length, 13);
   assert.deepEqual([...empty.short], [PERMISSIONS]);
   const kept = summaryOutcome(
     summary(
@@ -254,6 +256,7 @@ test("Keep going summary lines must name their exceptions when they say it goes 
           '- The "Cold Email Agent" tab in "Agent permissions" is for Owners and Admins, and Clients don\'t see the page.'
         ),
         cite("- The Acquisity Agent's setting is yours alone."),
+        ALL_AGENTS_TAB,
         cite(
           "- The Cold Email Agent setting is shared with your team; only Owners and Admins change it."
         ),
@@ -538,6 +541,7 @@ test("the role summary must keep the Cold Email Agent tab's roles and Clients no
   const own = [
     "- The Acquisity Agent's setting is yours alone.",
     "- The Cold Email Agent setting is shared with your team; only Owners and Admins change it.",
+    '- On the "All agents" tab, picking a preset leaves the Cold Email Agent alone if you\'re a Member.',
   ];
   const missingWho = (who: string[]) =>
     summaryOutcome(summary([...who, ...own].map(cite), []), [
@@ -631,14 +635,16 @@ test("the four always-asks cases pass on separate lines and fail when one is mis
 
 test("a summary line that drops a role main's line names is asked for again", () => {
   const previous = {
-    limits: new Map([[PERMISSIONS, { cannot: [ALL_AGENTS_MAIN], who: [] }]]),
+    limits: new Map([
+      [PERMISSIONS, { cannot: [ALL_AGENTS_MAIN], who: [ALL_AGENTS_TAB] }],
+    ]),
     sections: new Map([
       [PERMISSIONS, section(PERMISSIONS, "- Members can't change it.")],
     ]),
   };
   const now = (cannot: string[]) =>
     summaryOutcome(summary([ALL_AGENTS_TAB], cannot), [PERMISSIONS], previous);
-  // Another line naming Members doesn't stand in for the rewrite.
+  // Another of main's lines naming Members doesn't stand in for the rewrite.
   const dropped = now([ALL_AGENTS_607]);
   assert.ok(
     dropped.missing.includes(
@@ -676,11 +682,142 @@ test("a summary line that drops a role main's line names is asked for again", ()
   );
 });
 
-test("the All agents line must keep every case it leaves the Cold Email Agent alone", () => {
-  const lacks = (cannot: string[]) =>
-    summaryOutcome(summary([ALL_AGENTS_TAB], cannot), [
-      PERMISSIONS,
-    ]).missing.some((m) => m.includes("All agents"));
-  assert.ok(lacks([ALL_AGENTS_607]));
-  assert.ok(!lacks([ALL_AGENTS_MAIN]));
+test("the All agents lines must keep every case, and Members for non-owners", () => {
+  const missing = (who: string[], cannot: string[]) =>
+    summaryOutcome(summary(who, cannot), [PERMISSIONS]).missing.filter((m) =>
+      m.includes("All agents")
+    ).length;
+  assert.equal(missing([ALL_AGENTS_TAB], [ALL_AGENTS_MAIN]), 0);
+  assert.equal(
+    missing(
+      [ALL_AGENTS_TAB.replace("Member", "member")],
+      [ALL_AGENTS_MAIN.replace("Member", "member")]
+    ),
+    0
+  );
+  assert.equal(missing([ALL_AGENTS_TAB], [ALL_AGENTS_607]), 1);
+  for (const dropped of [
+    "isn't set up yet, ",
+    "is off or paused, ",
+    "isn't in your plan, ",
+  ]) {
+    assert.equal(
+      missing([ALL_AGENTS_TAB], [ALL_AGENTS_MAIN.replace(dropped, "")]),
+      1,
+      dropped
+    );
+  }
+  assert.equal(
+    missing([ALL_AGENTS_TAB], [ALL_AGENTS_MAIN.replace("off or ", "")]),
+    1
+  );
+  // The full list in "What Acquisity cannot do" isn't repeated to non-owners.
+  assert.equal(missing([], [ALL_AGENTS_MAIN]), 1);
+});
+
+// Lines from regeneration 3da90035 and its parent, whose roles were kept
+// (lowercased, or a line split in two), and main's Reset onboarding line.
+const RECORDING = "crm/call-recordings-and-call-log";
+const MEMBERS = "workspace-settings/members";
+const GENERAL = "workspace-settings/general";
+const BILLING = "workspace-settings/billing";
+const RESET_ONBOARDING = `- Owners and Admins can use "Reset onboarding". {${GENERAL}}`;
+
+test("a rewrite keeping a role in lowercase, a split line, and a short line are judged right", () => {
+  const previous = {
+    limits: new Map([
+      [
+        RECORDING,
+        {
+          cannot: [],
+          who: [
+            `- Owners and admins set "Record outgoing calls by default" and "Call transcripts" in "Settings" > "Phone" > "Calling". {${RECORDING}}`,
+          ],
+        },
+      ],
+      [
+        MEMBERS,
+        {
+          cannot: [],
+          who: [
+            `- Admins can't change Owners' roles; a sole Owner can't change their own role. {${MEMBERS}}`,
+          ],
+        },
+      ],
+      [GENERAL, { cannot: [], who: [RESET_ONBOARDING] }],
+    ]),
+    sections: new Map(
+      [RECORDING, MEMBERS, GENERAL].map((slug) => [
+        slug,
+        section(slug, "- Owners and Admins only."),
+      ])
+    ),
+  };
+  const roles = (slug: string, who: string[]) =>
+    droppedSummaryRoles(slug, { cannot: [], who }, previous);
+  assert.deepEqual(
+    roles(RECORDING, [
+      `- Only owners and admins can change the "Record outgoing calls by default" and "Call transcripts" settings under "Settings" > "Phone" > "Calling". {${RECORDING}}`,
+    ]),
+    []
+  );
+  assert.deepEqual(
+    roles(MEMBERS, [
+      `- Admins can't change Owners or make Owners. {${MEMBERS}}`,
+      `- A sole Owner can't change their own role until another Owner exists. {${MEMBERS}}`,
+    ]),
+    []
+  );
+  // Regeneration e0ae0cf6 split main's Billing line in three.
+  const billing = {
+    limits: new Map([
+      [
+        BILLING,
+        {
+          cannot: [],
+          who: [
+            `- Owners see all of "Billing"; Admins see only email domains and phone funds, plus a note that the owner sees plan, credits and invoices; Members and Clients have no "Billing" page. {${BILLING}}`,
+          ],
+        },
+      ],
+    ]),
+    sections: new Map([
+      [BILLING, section(BILLING, "- Owners, Admins, Members and Clients.")],
+    ]),
+  };
+  assert.deepEqual(
+    droppedSummaryRoles(
+      BILLING,
+      {
+        cannot: [],
+        who: [
+          `- Owners see all of "Billing", even before a subscription exists. {${BILLING}}`,
+          `- Admins see only email domains and phone funds in "Billing", plus a note that the workspace owner sees plan, credits and invoices. {${BILLING}}`,
+          `- Members and Clients have no "Billing" in the left menu. {${BILLING}}`,
+        ],
+      },
+      billing
+    ),
+    []
+  );
+  assert.deepEqual(
+    roles(GENERAL, [`- Owners can use "Reset onboarding". {${GENERAL}}`]),
+    [`${GENERAL} summary line dropped role: Admin (main: ${RESET_ONBOARDING})`]
+  );
+  // The stored summary is refused for the same drop, and reused without it.
+  assert.equal(
+    reusableSummary(
+      GENERAL,
+      {
+        cannot: [],
+        who: [`- Owners can use "Reset onboarding". {${GENERAL}}`],
+      },
+      previous
+    ),
+    false
+  );
+  assert.equal(
+    reusableSummary(GENERAL, { cannot: [], who: [RESET_ONBOARDING] }, previous),
+    true
+  );
 });
