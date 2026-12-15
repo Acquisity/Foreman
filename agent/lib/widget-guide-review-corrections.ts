@@ -77,11 +77,13 @@ const EVERY_TAB_BUT_SETTINGS = new RegExp(
 );
 
 /**
- * A clause about outcomes that names calls with no word of calling: outcomes
- * follow a call only when the workspace has calling (ENG-24594).
+ * A line about outcomes that names calls with no word of calling: outcomes
+ * follow a call only when the workspace has calling (ENG-24594). The whole
+ * line, since the guide's terse bullets split "Outcomes" from its gloss with
+ * "." or ";".
  */
 const CALL_OUTCOMES_UNCONDITIONAL =
-  /(?:^|[.;])(?=[^.;\n]*\boutcomes?\b)(?=[^.;\n]*\bcalls?\b)(?![^.;\n]*\bcalling\b)/imu;
+  /^(?=[^\n]*\boutcomes?\b)(?=[^\n]*\bcalls?\b)(?![^\n]*\bcalling\b)/imu;
 
 /** Job title named as the one personal setting that differs by workspace (ENG-22419). */
 const JOB_TITLE_EXCEPTION =

@@ -727,6 +727,8 @@ test("Records & fields gives call outcomes only to workspaces with calling", () 
     '- "Outcomes": "Add outcome", shared call and meeting results.',
     '- "Outcomes": results logged after calls and meetings.',
     "- Outcomes are logged after a call or meeting.",
+    '- "Outcomes": "Add outcome". Shared call and meeting results.',
+    '- "Outcomes": "Add outcome"; logs results after calls and meetings.',
   ]) {
     assert.equal(
       claims(RECORDS, section(RECORDS, STATUS, line)).length,
@@ -742,13 +744,12 @@ test("Records & fields gives call outcomes only to workspaces with calling", () 
   ]) {
     assert.deepEqual(claims(RECORDS, section(RECORDS, STATUS, line)), [], line);
   }
+  const wrong = `- Outcomes cover calls and meetings. {${RECORDS}}`;
+  const access = `- Only Owners and Admins can use Settings > Records & fields. {${RECORDS}}`;
   const { kept, refused } = refuseSummaryLines({
     cannot: [],
-    who: [
-      `- Outcomes cover calls and meetings. {${RECORDS}}`,
-      `- Only Owners and Admins can use Settings > Records & fields. {${RECORDS}}`,
-    ],
+    who: [wrong, access],
   });
-  assert.equal(refused.length, 1);
-  assert.equal(kept.who.length, 1);
+  assert.deepEqual(refused, [wrong]);
+  assert.deepEqual(kept.who, [access]);
 });
