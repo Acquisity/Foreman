@@ -178,12 +178,11 @@ export interface SummaryOutcome {
   short: Set<string>;
 }
 
+/** A citation such as {workspace-settings/members} names no role. */
+const uncited = (text: string) => text.replace(GUIDE_CITATION, "");
 const WORDS = /[a-z0-9]+/gu;
 const summaryWords = (line: string) =>
-  new Set(
-    withoutRoles(line.replace(GUIDE_CITATION, "")).toLowerCase().match(WORDS) ??
-      []
-  );
+  new Set(withoutRoles(uncited(line)).toLowerCase().match(WORDS) ?? []);
 const share = (of: Set<string>, within: Set<string>) =>
   [...of].filter((word) => within.has(word)).length / of.size;
 
@@ -229,14 +228,12 @@ export function droppedSummaryRoles(
   const lines = [...now.who, ...now.cannot];
   const rewrites = was.map((line) => rewriteOf(line, lines));
   const added = lines.filter((line) => !rewrites.includes(line));
-  // A citation such as {workspace-settings/members} names no role.
-  const kept = (rewrite: string) =>
-    [rewrite, ...added].join("\n").replace(GUIDE_CITATION, "");
+  const kept = (rewrite: string) => uncited([rewrite, ...added].join("\n"));
   return was.flatMap((line, i) => {
     const rewrite = rewrites[i];
     return rewrite === undefined
       ? []
-      : droppedRoles(line, section, kept(rewrite), true).map(
+      : droppedRoles(uncited(line), section, kept(rewrite), true).map(
           (role) => `${slug} summary line dropped role: ${role} (main: ${line})`
         );
   });

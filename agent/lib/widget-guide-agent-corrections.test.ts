@@ -772,6 +772,21 @@ test("a rewrite keeping a role in lowercase, a split line, and a short line are 
     ),
     [`${MEMBERS} summary line dropped role: Member (main: ${settings})`]
   );
+  // Main's own line may write the role in lowercase (crm/people on main).
+  const assign = `- Auto-assign for new leads ("Settings" > "Lead assignment") is set by owners and admins; members can view only. {crm/people}`;
+  assert.deepEqual(
+    droppedSummaryRoles(
+      "crm/people",
+      { cannot: [], who: [assign.replace("members", "clients")] },
+      {
+        limits: new Map([["crm/people", { cannot: [], who: [assign] }]]),
+        sections: new Map([
+          ["crm/people", section("crm/people", "- Members can view only.")],
+        ]),
+      }
+    ),
+    [`crm/people summary line dropped role: Member (main: ${assign})`]
+  );
   // Regeneration e0ae0cf6 split main's Billing line in three.
   const billing = {
     limits: new Map([

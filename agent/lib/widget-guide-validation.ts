@@ -111,21 +111,24 @@ const roleNamed = (text: string, role: string, flags = "u") =>
   new RegExp(String.raw`\b${role}s?\b`, flags).test(text);
 
 /**
- * Roles `before` and the article `source` both name that `after` lacks. A
- * summary line passes `anyCase`, since it may write "owners and admins".
+ * Roles `before` and the article `source` both name that `after` lacks.
+ * Summary lines pass `anyCase` for `before` and `after`, since they may write
+ * "owners and admins"; the source must still name the role capitalised.
  */
 export const droppedRoles = (
   before: string,
   source: string,
   after: string,
   anyCase = false
-): string[] =>
-  ROLES.filter(
+): string[] => {
+  const flags = anyCase ? "iu" : "u";
+  return ROLES.filter(
     (role) =>
-      roleNamed(before, role) &&
+      roleNamed(before, role, flags) &&
       roleNamed(source, role) &&
-      !roleNamed(after, role, anyCase ? "iu" : "u")
+      !roleNamed(after, role, flags)
   );
+};
 
 const ROLE_NAMES = /\b(?:owner|admin|member|client)s?\b/giu;
 /** Text without the role names, so a line is matched on what it says. */
