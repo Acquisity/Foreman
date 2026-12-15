@@ -124,6 +124,13 @@ const SETTINGS_LABELS = [
 ];
 
 /**
+ * "Business admins/owners" with no "ChatGPT" before it, which a customer reads
+ * as their Acquisity role (ENG-24590).
+ */
+const BARE_BUSINESS_ADMINS =
+  /(?<!\bChatGPT\s+)\bBusiness\s+(?:admins?|owners?)\b/iu;
+
+/**
  * Corrections for the Help Centre facts the guide reviews from 29 Nov to
  * 4 Dec 2026 (ENG-23810's sub-issues) and later ones found dropped or garbled.
  * Each has a note, and a check only where one can catch the wrong claim alone.
@@ -287,8 +294,15 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    note: 'Members can connect too: only copying the address from "API Keys" is for Owners and Admins, so a Member gets it from one of them. At sign-in you choose one workspace or "All my workspaces".',
-    require: [/All my workspaces/u],
+    keepWords: 40,
+    note: 'Members can connect too: only copying the address from "API Keys" is for Owners and Admins, so a Member gets it from one of them. At sign-in you choose one workspace or "All my workspaces". Who adds Acquisity in ChatGPT is set by the ChatGPT plan, not the Acquisity role: on Business only the ChatGPT workspace\'s admins and owners can add it, and on Enterprise or Edu a ChatGPT admin can give a person permission. Say both, and never "Business admins/owners" without "ChatGPT" (ENG-24590). Keep what happens to long jobs the assistant started: they keep running while it stays connected; disconnecting stops most of them before their next step; deleting all of a campaign\'s leads from the sending platform finishes once it has started.',
+    reject: [BARE_BUSINESS_ADMINS],
+    require: [
+      /All my workspaces/u,
+      /\b(?:Enterprise|Edu)\b[^\n]*\bpermission\b/iu,
+      /\bdisconnect\w*\b[^\n]*\bmost\b/iu,
+      /\bdelet\w*\b[^\n]*\bleads\b[^\n]*\bfinish/iu,
+    ],
     slugs: ["ai-consultant/acquisity-agent/connect-claude-or-chatgpt"],
   },
   {
