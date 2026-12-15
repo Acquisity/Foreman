@@ -24,7 +24,8 @@ const KEPT = [
 // Foreman#618's lines (ENG-24587).
 const THIN_STATUSES =
   '- Statuses: "Active"; "Paused" (you stopped it); "Error" ("Reconnect" shows only here; if absent, fix in your email provider or ask support chat); "Warming up" (DFY, 2 weeks, can send campaigns; past 3 weeks, support chat); "Verifying"; "Status unknown" (recheck). Filter "Has errors".';
-const THIN_PAUSE = "- Agent stops adding leads when a third or more can't send.";
+const THIN_PAUSE =
+  "- Agent stops adding leads when a third or more can't send.";
 
 // Written to the paragraph after the status filters in
 // health-and-troubleshooting.mdx and its Error row, at Acquisity 8fcd845d6be2.
@@ -33,7 +34,7 @@ const STATUSES =
 const PAUSE = [
   "- If the cold email agent is on, it checks inboxes daily and sends one alert counting paused or Error inboxes.",
   "- While a third or more can't send, it stops adding leads and building new campaigns. Leads or a new campaign you ask the agent for aren't held back.",
-  '- It starts again after a daily check finds fewer than a third not sending, or when you mark the alert as fixed.',
+  "- It starts again after a daily check finds fewer than a third not sending, or when you mark the alert as fixed.",
 ];
 
 test("Foreman#618's section lacks the pause rule's conditions and restart", () => {
@@ -42,7 +43,10 @@ test("Foreman#618's section lacks the pause rule's conditions and restart", () =
 });
 
 test("the Help Centre's pause rule and Error row pass", () => {
-  assert.deepEqual(failedChecks(HEALTH, section(STATUSES, ...KEPT, ...PAUSE)), []);
+  assert.deepEqual(
+    failedChecks(HEALTH, section(STATUSES, ...KEPT, ...PAUSE)),
+    []
+  );
   assert.deepEqual(
     failedChecks(
       HEALTH,
@@ -57,20 +61,20 @@ test("the Help Centre's pause rule and Error row pass", () => {
 });
 
 test("each pause fact is asked for until a line says it", () => {
-  const without = (dropped: RegExp) =>
+  const without = (dropped: string) =>
     missing(
       STATUSES,
       ...KEPT,
       ...PAUSE.map((line) => line.replace(dropped, ""))
     ).length;
   for (const dropped of [
-    /If the cold email agent is on, /u,
-    / and building new campaigns/u,
-    / Leads or a new campaign you ask the agent for aren't held back\./u,
-    /fewer than a third not sending, or when /u,
-    /, or when you mark the alert as fixed/u,
+    "If the cold email agent is on, ",
+    " and building new campaigns",
+    " Leads or a new campaign you ask the agent for aren't held back.",
+    "fewer than a third not sending, or when ",
+    ", or when you mark the alert as fixed",
   ]) {
-    assert.equal(without(dropped), 1, String(dropped));
+    assert.equal(without(dropped), 1, dropped);
   }
 });
 
@@ -96,8 +100,11 @@ test("a summary line on the pause or Error needs the whole rule", () => {
     `- With no "Reconnect" on an "Error" email account, fix it in your own email provider if you connected it from there; otherwise ask for a person in the support chat. ${CITE}`,
     `- Bulk "Turn on" works only for paused email accounts. ${CITE}`,
   ];
-  assert.deepEqual(refuseSummaryLines({ cannot: [...wrong, ...right], who: [] }), {
-    kept: { cannot: right, who: [] },
-    refused: wrong,
-  });
+  assert.deepEqual(
+    refuseSummaryLines({ cannot: [...wrong, ...right], who: [] }),
+    {
+      kept: { cannot: right, who: [] },
+      refused: wrong,
+    }
+  );
 });
