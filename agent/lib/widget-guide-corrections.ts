@@ -223,10 +223,8 @@ export function droppedSummaryRoles(
   now: GuideLimits,
   previous: PreviousSummary
 ): string[] {
-  const was = [
-    ...(previous.limits.get(slug)?.who ?? []),
-    ...(previous.limits.get(slug)?.cannot ?? []),
-  ];
+  const main = previous.limits.get(slug);
+  const was = main ? [...main.who, ...main.cannot] : [];
   const section = previous.sections.get(slug) ?? "";
   const lines = [...now.who, ...now.cannot];
   const rewrites = was.map((line) => rewriteOf(line, lines));
