@@ -559,6 +559,30 @@ test("the role summary must keep the Cold Email Agent tab's roles and Clients no
     ]),
     []
   );
+  // Foreman#605's line names the roles before the tab, and the check flagged it
+  // on #508, #582, #597 and #605 (ENG-24544).
+  for (const tab of [
+    '- The Cold Email Agent setting is one setting shared with your team; only Owners and Admins can see and change it, and only they see the "Cold Email Agent" tab.',
+    "- Only Owners and Admins see the Cold Email Agent tab.",
+    "- The Cold Email Agent tab is for Admins and Owners.",
+  ]) {
+    assert.deepEqual(
+      missingWho([tab, "- Client users don't see it."]),
+      [],
+      tab
+    );
+  }
+  for (const notTab of [
+    '- Only Owners see the "Cold Email Agent" tab, and Admins change other tabs.',
+    '- Only Owners and Admins can change the shared "Cold Email Agent" setting.',
+    '- The shared "Cold Email Agent" setting can be changed only by Admins and Owners.',
+  ]) {
+    assert.equal(
+      missingWho([notTab, "- Client users don't see it."]).length,
+      1,
+      notTab
+    );
+  }
 });
 
 // Foreman#483, #487 and #506 wrote the four always-asks cases one per line, and

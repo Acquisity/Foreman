@@ -212,6 +212,16 @@ const COLD_EMAIL_AGENT_CHANGED_BY_OWNERS = new RegExp(
   String.raw`^(?=[^\n]*\bCold Email Agent\b)[^\n]*(?:${ONLY_OWNERS_AND_ADMINS}${NO_OTHER_ROLE}${CHANGES}|${CHANGES}${NO_OTHER_ROLE}${ONLY_OWNERS_AND_ADMINS})`,
   "imu"
 );
+const COLD_EMAIL_AGENT_TAB = String.raw`(?:"Cold Email Agent"|\bCold Email Agent)\s+tab\b`;
+/**
+ * Owners and Admins said to see the Cold Email Agent tab, on one line (ENG-24544).
+ * Named as the tab, either order counts; the bare quoted name counts only before
+ * "Owners and Admins", so a line about who changes the setting doesn't.
+ */
+const COLD_EMAIL_AGENT_TAB_FOR_OWNERS = new RegExp(
+  String.raw`^[^\n]*(?:"Cold Email Agent"[^\n]*\bOwners?(?:,| and| or| &|\/)\s*Admins?\b|${COLD_EMAIL_AGENT_TAB}[^\n]*${OWNERS_AND_ADMINS}|${OWNERS_AND_ADMINS}[^\n]*${COLD_EMAIL_AGENT_TAB})`,
+  "mu"
+);
 /** The "Acquisity Agent" tab said to be seen by you alone: its setting is (ENG-22702). */
 const ACQUISITY_TAB_ONLY_YOU =
   /"Acquisity Agent" tab\b(?![^.;\n]*\b(?:settings?|rows?|presets?)\b)[^.;\n]*\b(?:only you|for you only|you only|visible to you|seen only by you)\b/iu;
@@ -886,7 +896,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
         ACQUISITY_AGENT_OWN,
         COLD_EMAIL_AGENT_SHARED,
         COLD_EMAIL_AGENT_CHANGED_BY_OWNERS,
-        /"Cold Email Agent"[^\n]*\bOwners?(?:,| and| or| &|\/)\s*Admins?\b/u,
+        COLD_EMAIL_AGENT_TAB_FOR_OWNERS,
         /\b(?:hidden from|not (?:for|shown to)) Clients?\b|\bClients?\b[^.;\n]*\b(?:don['’]?t|do not|can['’]?t|cannot|never)\s+(?:see|open|access|view)\b/iu,
       ],
     },
