@@ -575,6 +575,7 @@ test("the role summary must keep the Cold Email Agent tab's roles and Clients no
   for (const notTab of [
     '- Only Owners see the "Cold Email Agent" tab, and Admins change other tabs.',
     '- Only Owners and Admins can change the shared "Cold Email Agent" setting.',
+    '- The shared "Cold Email Agent" setting can be changed only by Admins and Owners.',
   ]) {
     assert.equal(
       missingWho([notTab, "- Client users don't see it."]).length,
