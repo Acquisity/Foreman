@@ -19,6 +19,7 @@ import {
   isQuestionsOnlySession,
   questionsOnlyPolicy,
 } from "#lib/github/approval.js";
+import { countHelpTopic, helpTopicSchema } from "#lib/help-topic-gap.js";
 import { LINEAR_ISSUE_ID_PATTERN } from "#lib/investigation-memory/scope.js";
 import {
   type GateResult,
@@ -128,6 +129,11 @@ export const handToFixyInputSchema = z
       .describe(
         "What the requester expected to happen, one line. For billing, the outcome they want."
       ),
+    helpTopic: helpTopicSchema
+      .optional()
+      .describe(
+        "For an answered how-to (lanes: question only), the question's topic, counted on its Docs gap ticket once the handoff is written."
+      ),
     issue: z
       .string()
       .trim()
@@ -208,6 +214,12 @@ export const handToFixyInputSchema = z
     (input) =>
       !input.lanes.includes("eng") || input.stepsToReproduce.length > 0,
     { message: "An eng handoff needs stepsToReproduce." }
+  )
+  .refine(
+    (input) =>
+      !input.helpTopic ||
+      (input.lanes.length === 1 && input.lanes[0] === "question"),
+    { message: 'helpTopic is only for an answered how-to: lanes ["question"].' }
   );
 
 export type HandToFixyInput = z.infer<typeof handToFixyInputSchema>;
@@ -216,6 +228,8 @@ export interface HandToFixyResult {
   alreadyHandedOff: boolean;
   commentId: string | null;
   fixyNotified: boolean;
+  /** The Docs gap an answered how-to was counted on. */
+  helpGap?: string;
   issue: string;
   labelAdded: boolean;
   /** Replay only: the labels a real handoff would add. */
@@ -338,8 +352,31 @@ export const handToFixy = async (
   session: HandoffSession,
   linear: LinearCall,
   env: NodeJS.ProcessEnv = process.env,
-  signal?: AbortSignal,
-  checks: () => Record<string, KnownIssueCheck> = () => ({})
+  signal: AbortSignal = new AbortController().signal,
+  checks: () => Record<string, KnownIssueCheck> = () => ({}),
+  count: typeof countHelpTopic = countHelpTopic
+): Promise<HandToFixyResult> => {
+  const result = await handOver(input, session, linear, env, signal, checks);
+  // An answered how-to is counted on its topic's Docs gap once Fixy has it (ENG-23845).
+  if (!(result.success && input.helpTopic) || result.replayed) {
+    return result;
+  }
+  const help = await count(
+    input.helpTopic,
+    { identifier: result.issue, warnings: result.warnings },
+    session.id,
+    signal
+  );
+  return { ...result, ...help };
+};
+
+const handOver = async (
+  input: HandToFixyInput,
+  session: HandoffSession,
+  linear: LinearCall,
+  env: NodeJS.ProcessEnv,
+  signal: AbortSignal,
+  checks: () => Record<string, KnownIssueCheck>
 ): Promise<HandToFixyResult> => {
   const { issue } = input;
   if (!isFixyTriageIssue(issue, env)) {
@@ -596,6 +633,10 @@ export default defineTool({
     alreadyHandedOff: z.boolean(),
     commentId: z.string().nullable(),
     fixyNotified: z.boolean(),
+    helpGap: z
+      .string()
+      .optional()
+      .describe("The Docs gap ticket this how-to was counted on."),
     issue: z.string(),
     labelAdded: z.boolean(),
     labels: z.array(z.string()).optional(),

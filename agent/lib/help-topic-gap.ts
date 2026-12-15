@@ -1,29 +1,36 @@
-// A how-to question triage closes as User Error is counted on its topic's
-// Docs gap ticket (ENG-23845), so a page or screen that keeps confusing
-// customers reaches Fixy's daily gap triage once three tickets have asked.
+// A how-to question Foreman answers is counted on its topic's Docs gap ticket
+// (ENG-23845), so a page or screen that keeps confusing customers reaches
+// Fixy's daily gap triage once three tickets have asked. The front door
+// answers a how-to and hands it to Fixy as a question (hand_to_fixy); the
+// triage skill closes one as User Error (route_ticket).
+import { z } from "zod";
 import { isTriageReplay } from "./triage-replay/mode.js";
 import {
   type CapabilityGap,
   fileCapabilityGap,
-  type GAP_AREAS,
+  GAP_AREAS,
   generalFact,
 } from "./widget-capability-gaps.js";
 
-export interface HelpTopic {
-  area: (typeof GAP_AREAS)[number];
-  question: string;
-}
+export const helpTopicSchema = z.object({
+  area: z.enum(GAP_AREAS),
+  question: z
+    .string()
+    .trim()
+    .min(3)
+    .max(160)
+    .describe(
+      "What the customer wanted to do, in general lower-case words starting 'how to', with no names, addresses, links or numbers, product names in lower case too, such as 'how to change the booking link in emails'. Reuse an open how-to Docs gap's words exactly when it is the same question."
+    ),
+});
+
+export type HelpTopic = z.infer<typeof helpTopicSchema>;
 
 const CLOSED = new Set(["Canceled", "Done"]);
 const NOT_COUNTED = "helpTopic was not counted:";
 
-/**
- * Counts the routed ticket's how-to topic on its Docs gap, in the ticket's own
- * team so a SAN test never counts on ENG, and returns that gap, or adds a
- * warning saying why it wasn't counted. Only a cancelled turn throws. A triage
- * replay checks the topic but writes nothing.
- */
-export async function fileHelpTopic(
+/** route_ticket's count: only a User Error how-to the route closed. */
+export function fileHelpTopic(
   topic: HelpTopic | undefined,
   classification: string | null | undefined,
   routed: { identifier: string; state?: string; warnings: string[] },
@@ -31,13 +38,32 @@ export async function fileHelpTopic(
   signal: AbortSignal,
   file: typeof fileCapabilityGap = fileCapabilityGap
 ): Promise<{ helpGap?: string }> {
-  if (!topic) {
-    return {};
-  }
-  if (classification !== "User Error" || !CLOSED.has(routed.state ?? "")) {
+  if (
+    topic &&
+    (classification !== "User Error" || !CLOSED.has(routed.state ?? ""))
+  ) {
     routed.warnings.push(
       `${NOT_COUNTED} only a how-to that triage decided as User Error and this call closed Canceled or Done is counted.`
     );
+    return Promise.resolve({});
+  }
+  return countHelpTopic(topic, routed, runId, signal, file);
+}
+
+/**
+ * Counts the ticket's how-to topic on its Docs gap, in the ticket's own team
+ * so a SAN test never counts on ENG, and returns that gap, or adds a warning
+ * saying why it wasn't counted. Only a cancelled turn throws. A triage replay
+ * checks the topic but writes nothing.
+ */
+export async function countHelpTopic(
+  topic: HelpTopic | undefined,
+  routed: { identifier: string; warnings: string[] },
+  runId: string,
+  signal: AbortSignal,
+  file: typeof fileCapabilityGap = fileCapabilityGap
+): Promise<{ helpGap?: string }> {
+  if (!topic) {
     return {};
   }
   const fact = generalFact(topic.question);

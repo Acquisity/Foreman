@@ -6,7 +6,7 @@ import { fakeLinear } from "./widget-capability-gaps-fixtures.js";
 
 const COUNT_THREE = /^- Conversations: 3$/mu;
 const FOUND_BY_TRIAGE =
-  /^- Found by: Foreman's triage, from a how-to question it closed as user error$/mu;
+  /^- Found by: Foreman's triage, from a how-to question it answered$/mu;
 const RERUNS_CONVERSATIONS = /reruns the check/u;
 const { signal } = new AbortController();
 
@@ -61,9 +61,9 @@ test("three how-to tickets triage closed on one topic leave one Docs gap counted
   assert.deepEqual(
     issue?.comments.map((c) => c.body),
     [
-      "Seen in closed ticket ENG-101.",
-      "Seen in closed ticket ENG-102.",
-      "Seen in closed ticket ENG-103.",
+      "Seen in ticket ENG-101.",
+      "Seen in ticket ENG-102.",
+      "Seen in ticket ENG-103.",
     ]
   );
 });

@@ -829,6 +829,68 @@ describe("hand_to_fixy", () => {
     ]);
   });
 
+  it("counts an answered how-to's topic once the handoff is written, and only for a question handoff (ENG-23845)", async () => {
+    const { stepsToReproduce: _steps, ...noSteps } = input;
+    const question = {
+      ...noSteps,
+      helpTopic: {
+        area: "account" as const,
+        question: "how to add a teammate",
+      },
+      lanes: ["question" as const],
+      stepsToReproduce: [],
+    };
+    const counted: unknown[] = [];
+    const count = (
+      topic: unknown,
+      routed: { identifier: string; warnings: string[] },
+      runId: string
+    ) => {
+      counted.push({ identifier: routed.identifier, runId, topic });
+      return Promise.resolve({ helpGap: "SAN-900" });
+    };
+    const linear = fakeLinear();
+    const result = await handToFixy(
+      question,
+      root,
+      linear.linear,
+      ENV,
+      undefined,
+      undefined,
+      count
+    );
+    assert.equal(result.success, true);
+    assert.equal(result.helpGap, "SAN-900");
+    assert.deepEqual(counted, [
+      { identifier: "SAN-145", runId: "session-1", topic: question.helpTopic },
+    ]);
+    assert.ok(linear.state.labels.some((label) => label.name === "fixy"));
+
+    const refused = await handToFixy(
+      { ...question, issue: "ENG-1" },
+      root,
+      linear.linear,
+      ENV,
+      undefined,
+      undefined,
+      count
+    );
+    assert.equal(refused.success, false);
+    assert.equal(counted.length, 1);
+
+    assert.equal(handToFixyInputSchema.safeParse(question).success, true);
+    for (const lanes of [["eng"], ["question", "billing"]]) {
+      assert.equal(
+        handToFixyInputSchema.safeParse({
+          ...input,
+          helpTopic: question.helpTopic,
+          lanes,
+        }).success,
+        false
+      );
+    }
+  });
+
   it("needs exactly one of workspaceId and workspaceUnknown, and a source for reportedAt", () => {
     const { workspaceId: _, ...noWorkspace } = input;
     assert.equal(handToFixyInputSchema.safeParse(noWorkspace).success, false);
