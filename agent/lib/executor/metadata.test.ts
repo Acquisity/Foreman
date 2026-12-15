@@ -195,3 +195,25 @@ it("reads nothing again once the check's own deadline has passed", async (t) => 
     1
   );
 });
+
+it("keeps the first failure when the deadline cuts the second read off", async (t) => {
+  const deadline = new AbortController();
+  let reads = 0;
+  t.mock.method(globalThis, "fetch", (input: string) => {
+    if (String(input).endsWith("/inventory")) {
+      return Promise.resolve(
+        Response.json({ apps: [{ id: "app_down", slug: "down" }] })
+      );
+    }
+    reads += 1;
+    if (reads === 1) {
+      return Promise.reject(new TypeError("fetch failed"));
+    }
+    deadline.abort();
+    return Promise.reject(new DOMException("timed out", "TimeoutError"));
+  });
+  assert.deepEqual(await inventoryTools("bot-token", deadline.signal, "org"), {
+    down: { error: "TypeError" },
+  });
+  assert.equal(reads, 2);
+});

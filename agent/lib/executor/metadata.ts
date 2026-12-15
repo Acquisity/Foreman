@@ -160,7 +160,12 @@ export const inventoryTools = async (
   const blipped = signal.aborted
     ? []
     : first.filter((result) => "error" in result && passing(result.error));
-  const again = await readAll(blipped.map(({ app }) => app));
+  const retried = await readAll(blipped.map(({ app }) => app));
+  // A retry the check's deadline cut off proves nothing, so the first failure stands.
+  const again = blipped.map((earlier, at) => {
+    const second = retried[at];
+    return second && !("error" in second && signal.aborted) ? second : earlier;
+  });
   return Object.fromEntries(
     [...first.filter((result) => !blipped.includes(result)), ...again].map(
       (result) => [
