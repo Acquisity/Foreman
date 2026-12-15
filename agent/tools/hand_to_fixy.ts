@@ -357,7 +357,7 @@ export const handToFixy = async (
   count: typeof countHelpTopic = countHelpTopic
 ): Promise<HandToFixyResult> => {
   const result = await handOver(input, session, linear, env, signal, checks);
-  if (!(result.success && input.helpTopic) || result.replayed) {
+  if (!(result.success && input.helpTopic)) {
     return result;
   }
   const help = await count(

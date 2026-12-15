@@ -532,6 +532,8 @@ const OCCURRENCE = "Seen in [support conversation](";
 const TICKET_OCCURRENCE = "Seen in ticket ";
 /** How a comment named its conversation before the link, with the Foreman run after it. */
 const LEGACY_OCCURRENCE = "Seen in support conversation ";
+/** How a how-to ticket's comment read while only triage's closed tickets were counted. */
+const LEGACY_TICKET_OCCURRENCE = "Seen in closed ticket ";
 const seenId = (seen: GapSeen) =>
   "ticket" in seen ? seen.ticket : seen.conversationId;
 const seenAs = (seen: GapSeen) =>
@@ -539,7 +541,9 @@ const seenAs = (seen: GapSeen) =>
     ? `${TICKET_OCCURRENCE}${seen.ticket}`
     : `${OCCURRENCE}${gapChatUrl(seen.conversationId)})`;
 const legacySeenAs = (seen: GapSeen) =>
-  `${"ticket" in seen ? TICKET_OCCURRENCE : LEGACY_OCCURRENCE}${seenId(seen)} `;
+  "ticket" in seen
+    ? `${LEGACY_TICKET_OCCURRENCE}${seen.ticket}.`
+    : `${LEGACY_OCCURRENCE}${seen.conversationId} `;
 const COULD_NOT_CHECK = " Couldn't check: ";
 const TRAILING_STOP = /\.$/u;
 const occurrenceBody = (gap: CapabilityGap, seen: GapSeen) =>
@@ -624,9 +628,12 @@ interface Found {
 
 const occurrences = (comments: readonly { body: string }[]) =>
   comments.filter(({ body }) =>
-    [OCCURRENCE, TICKET_OCCURRENCE, LEGACY_OCCURRENCE].some((prefix) =>
-      body.startsWith(prefix)
-    )
+    [
+      OCCURRENCE,
+      TICKET_OCCURRENCE,
+      LEGACY_OCCURRENCE,
+      LEGACY_TICKET_OCCURRENCE,
+    ].some((prefix) => body.startsWith(prefix))
   ).length;
 
 export type GapFiling =
