@@ -33,6 +33,7 @@ const MESSAGING = "workspace-settings/messaging";
 const STILL_WRONG_ON_MAIN = [
   "crm/keeping-your-numbers-healthy",
   "ai-consultant/acquisity-agent/automations",
+  "cold-email-agent/campaigns/managing-campaigns",
 ];
 
 const section = (slug: string, ...lines: string[]) =>
@@ -552,30 +553,54 @@ test("Start calling a list asks for Whole workspace and refuses the Help Centre'
   }
 });
 
-// Wrong lines are Foreman#608's (Acquisity 144cb3d7c7a5); right lines are
-// main's at d44da053. The Help Centre hides only "Settings" from Client users,
-// and "Cancel launch" stops the queued launch (ENG-24553).
+// Wrong lines are Foreman#608's (Acquisity 144cb3d7c7a5), still on main
+// until the next regeneration; right lines are from the regenerations run
+// with this correction. The Help Centre hides only "Settings" from Client
+// users, and "Cancel launch" stops the queued launch (ENG-24553).
 test("Managing Campaigns hides only Settings from Client users and says Cancel launch stops the launch", () => {
   const CAMPAIGN = "cold-email-agent/campaigns/managing-campaigns";
+  const TABS =
+    '- Tabs: "Analytics", "AI Agent", "Leads", "Sequence", "Settings".';
   const wrong = section(
     CAMPAIGN,
     '- Tabs: "Analytics", "AI Agent", "Leads", "Sequence", "Settings" (not for Client users).',
     '- "Cancel launch": stays Draft.'
   );
-  const right = section(
-    CAMPAIGN,
-    '- Tabs: "Analytics", "AI Agent", "Leads", "Sequence", "Settings". Client users don\'t see "Settings".',
-    '- Header (not for Client users): "Launch campaign", "Pause campaign".',
-    '- "Cancel launch" stops launch; stays Draft.'
-  );
   assert.equal(claims(CAMPAIGN, wrong).length, 1);
   assert.equal(sectionProblems(CAMPAIGN, wrong).length, 3);
-  assert.deepEqual(sectionProblems(CAMPAIGN, right), []);
-  assert.deepEqual(
-    sectionProblems(
-      CAMPAIGN,
-      splitGuideSections(PRODUCT_GUIDE).get(CAMPAIGN) ?? ""
-    ),
-    []
-  );
+  for (const lines of [
+    [
+      TABS,
+      '- Client users don\'t see "Settings".',
+      '- "Cancel launch" stops a queued launch; campaign stays Draft.',
+    ],
+    [
+      TABS,
+      '- Client users see every tab except "Settings".',
+      '- Client users see every campaign tab but "Settings".',
+      '- "Cancel launch" cancels the queued launch; stays Draft.',
+    ],
+    [
+      TABS,
+      '- Client users don\'t see the header buttons or "Settings".',
+      '- "Queued to launch": "Cancel launch" stops it; stays Draft.',
+    ],
+  ]) {
+    assert.deepEqual(
+      sectionProblems(CAMPAIGN, section(CAMPAIGN, ...lines)),
+      [],
+      lines.join(" ")
+    );
+  }
+  const client = '- Client users don\'t see "Settings".';
+  for (const launch of [
+    '- "Cancel launch": stays Draft; "Pause campaign" stops sending.',
+    '- "Cancel launch" stops the queued launch.',
+  ]) {
+    assert.equal(
+      sectionProblems(CAMPAIGN, section(CAMPAIGN, TABS, client, launch)).length,
+      1,
+      launch
+    );
+  }
 });
