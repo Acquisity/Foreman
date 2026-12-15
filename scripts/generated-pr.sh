@@ -34,6 +34,15 @@ case "$command" in
       gh api -X POST "repos/$GITHUB_REPOSITORY/pulls" -f title="$title" -f head="$branch" -f base=main -F body=@"$body" --jq .html_url
     fi
     ;;
+  contains-main)
+    if git merge-base --is-ancestor HEAD "refs/remotes/origin/$branch"; then
+      echo yes
+    else
+      status=$?
+      [[ "$status" == 1 ]] || exit "$status"
+      echo no
+    fi
+    ;;
   open)
     open_pr "$branch" number
     ;;
@@ -53,7 +62,7 @@ case "$command" in
     pnpm exec tsx scripts/generated-pr-ticket.ts --kind "$3" --pr "$url"
     ;;
   *)
-    echo "Usage: generated-pr.sh publish|open|close|ticket <branch> ..." >&2
+    echo "Usage: generated-pr.sh publish|contains-main|open|close|ticket <branch> ..." >&2
     exit 2
     ;;
 esac
