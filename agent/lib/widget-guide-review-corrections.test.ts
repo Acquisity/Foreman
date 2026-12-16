@@ -904,6 +904,7 @@ test("a meeting-times summary line may not say the AI SDR asks prospects for tim
     ASKS_640,
     ASKS_MAIN,
     "- With no slot in 60 days and no booking link, the AI SDR asks the prospect to share times.",
+    "- No slot in the 14-day or 60-day search, so it asks prospects for their times.",
   ].map(cited);
   const right = [
     PAUSES_640,
@@ -932,11 +933,53 @@ test("a meeting-times summary without the 60-day pause line is asked for again",
       [ASKING_TIMES]
     ).missing.length;
   assert.equal(missing(ASKS_640), 1);
+  assert.equal(
+    missing(
+      '- If no slot fits in 60 days, the AI SDR pauses and alerts "No meeting times available".'
+    ),
+    1
+  );
   assert.equal(missing(ASKS_640, PAUSES_640), 0);
+  assert.equal(
+    missing(
+      '- After a 60-day search with no booking link saved, the AI SDR pauses and alerts "No meeting times available".'
+    ),
+    0
+  );
   assert.equal(
     missing(
       '- When no meeting times are available after searching up to 60 days and the booking link fallback, the AI SDR pauses and alerts "No meeting times available".'
     ),
     0
   );
+});
+
+const INTEGRATIONS =
+  "account-settings/faq/can-i-connect-acquisity-to-claude-zapier-slack-or-ghl";
+
+// Foreman#640's integrations section dropped that MCP and the public APIs
+// reach the Cold Email Agent, so Claude reads as reaching only the CRM
+// (ENG-24674).
+test("the integrations section says MCP covers the Cold Email Agent", () => {
+  const kinds = (...lines: string[]) =>
+    failedChecks(INTEGRATIONS, section(INTEGRATIONS, ...lines)).map(
+      (check) => check.kind
+    );
+  assert.deepEqual(
+    kinds(
+      "- Claude: yes, via MCP. No native Zapier, Slack, GoHighLevel, Salesforce, HubSpot or Pipedrive integration.",
+      "- Developers can build connections with the Cold Email API (campaigns, leads, results, webhooks) or CRM REST API (can send texts).",
+      '- CSV export: "Export" in CRM People, Companies, Deals, Meetings ("More" on last two). Import: CRM, Cold Email Agent campaigns.'
+    ),
+    ["missing"]
+  );
+  assert.deepEqual(
+    kinds(
+      "Acquisity offers public REST APIs and MCP connections for CRM records and the **Cold Email Agent**:"
+    ),
+    []
+  );
+  const committed = splitGuideSections(PRODUCT_GUIDE).get(INTEGRATIONS);
+  assert.ok(committed);
+  assert.deepEqual(failedChecks(INTEGRATIONS, committed), []);
 });

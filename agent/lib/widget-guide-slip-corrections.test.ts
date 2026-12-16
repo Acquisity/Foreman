@@ -455,15 +455,20 @@ test("the AI SDR settings section says Guests never pay is under Show advanced s
     );
   assert.deepEqual(
     missing(
+      'Everything else is under "Show advanced settings" at the bottom. Advanced settings start hidden each time you open the page.',
       '**Advanced settings ("Show advanced settings")**',
       "*Guest fee*",
       '- Prospects you invite onto a podcast or interview often ask whether being a guest costs anything. Turn on "Guests never pay" and the AI SDR tells them it\'s free, instead of handing the question to you. It saves straight away.'
     ),
     ["missing"]
   );
+  const under =
+    "Prospects you invite onto a podcast or interview often ask whether being a guest costs anything. Under **Show advanced settings**, turn on **Guests never pay** and the AI SDR tells them it's free, instead of handing the question to you.";
+  assert.deepEqual(missing(under), ["missing"]);
   assert.deepEqual(
     missing(
-      "Prospects you invite onto a podcast or interview often ask whether being a guest costs anything. Under **Show advanced settings**, turn on **Guests never pay** and the AI SDR tells them it's free, instead of handing the question to you."
+      "Everything else is under **Show advanced settings** at the bottom.",
+      under
     ),
     []
   );

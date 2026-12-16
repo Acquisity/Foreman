@@ -245,11 +245,18 @@ export const TEXT_LIMIT_PER_FILE =
  * offer slots" isn't a denial of asking.
  */
 const ASKS_FOR_TIMES_WHEN_NONE_FREE =
-  /^(?=[^\n]*\b(?:14|60) days\b)(?![^\n]*\bpaus)(?![^\n]*\b(?:doesn['’]?t|does not|never|won['’]?t)\b(?:(?!\boffer)[^\n.;,])*\bask)[^\n]*\bask(?:s|ing)?\s+(?:the\s+)?(?:prospects?|them)\s+(?:for|to share)\b[^\n]*\btimes?\b/iu;
+  /^(?=[^\n]*\b(?:14|60)[- ]days?\b)(?![^\n]*\bpaus)(?![^\n]*\b(?:doesn['’]?t|does not|never|won['’]?t)\b(?:(?!\boffer)[^\n.;,])*\bask)[^\n]*\bask(?:s|ing)?\s+(?:the\s+)?(?:prospects?|them)\s+(?:for|to share)\b[^\n]*\btimes?\b/iu;
 
-/** The pause after 60 days with no booking link, as its own summary line. */
+/**
+ * The pause after 60 days, on a line that names the booking link it comes
+ * after, so a customer with a saved link isn't told it pauses (ENG-24674).
+ */
 const PAUSES_AFTER_60_DAYS =
-  /^(?=[^\n]*\b60 days\b)(?=[^\n]*\bpaus)[^\n]*No meeting times available/imu;
+  /^(?=[^\n]*\b60[- ]days?\b)(?=[^\n]*\bpaus)(?=[^\n]*\b(?:booking )?link\b)[^\n]*No meeting times available/imu;
+
+/** MCP and the public APIs reach the Cold Email Agent, not only CRM records (ENG-24674). */
+const MCP_COVERS_COLD_EMAIL_AGENT =
+  /\bMCP\b[^\n]*\bCold Email Agent\b|\bCold Email Agent\b[^\n]*\bMCP\b/u;
 
 /**
  * Corrections for the Help Centre facts Foreman#518's reviews found dropped or
@@ -542,6 +549,14 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     requireSummary: { cannot: [PAUSES_AFTER_60_DAYS] },
     slugs: [
       "ai-sdr/faq/scheduling-calendar/why-is-the-ai-sdr-asking-prospects-for-their-times-instead-of-offering-slots",
+    ],
+  },
+  {
+    keepWords: 20,
+    note: 'Public REST APIs and MCP cover CRM records and the "Cold Email Agent": MCP connects Claude, Codex and Cursor to Cold Email Agent tools and supported CRM records. Keep that on one line naming MCP and the Cold Email Agent, so nobody reads Claude as reaching only the CRM (ENG-24674).',
+    require: [MCP_COVERS_COLD_EMAIL_AGENT],
+    slugs: [
+      "account-settings/faq/can-i-connect-acquisity-to-claude-zapier-slack-or-ghl",
     ],
   },
 ];
