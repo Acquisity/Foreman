@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { section, wrongClaims } from "./widget-guide-corrections.fixture.js";
+import {
+  correctionKeyInputs,
+  refuseSummaryLines,
+} from "./widget-guide-corrections.js";
+
+const SLUG = "ai-sdr/setup";
+const claims = (...lines: string[]) =>
+  wrongClaims(SLUG, section(SLUG, ...lines)).map((c) => String(c.pattern));
+
+// Foreman#648's ai-sdr/setup lines at ec952e4 (Acquisity 5728ecbbbd4a), which
+// state both sides of the zoom_cloud_recording_sync gate for every workspace.
+const ALL_OFF =
+  '- Recording: personal link uses your own Zoom settings; with "Zoom" they don\'t apply. By default auto recording is off: host clicks "Record" in Zoom. Cloud recording needs a paid Zoom plan.';
+const ALL_ON =
+  '- If an owner or admin turns on "Record Zoom meetings" ("Settings" > "Meetings" > "Recording"), later bookings record to cloud. Hosts need paid Zoom and may need to reconnect ("Some hosts must reconnect", "A host cannot record in Zoom"); until then auto recording is off, but "Record" still works.';
+
+test("Foreman#648's recording lines are refused, each for the side of the gate it drops", () => {
+  const off = claims(ALL_OFF);
+  const on = claims(ALL_ON);
+  assert.equal(off.length, 1);
+  assert.equal(on.length, 1);
+  assert.notDeepEqual(off, on);
+  assert.equal(
+    claims(
+      ALL_OFF,
+      ALL_ON,
+      "- A Zoom admin's locked auto recording setting overrides this."
+    ).length,
+    2
+  );
+});
+
+test("recording lines that keep the workspace condition pass", () => {
+  const right = [
+    '- Only on workspaces where it has been turned on: an owner or admin can turn on "Record Zoom meetings" in "Settings" > "Meetings" > "Recording", and later bookings record to the cloud.',
+    '- "Record Zoom meetings" ("Settings" > "Meetings" > "Recording") is only on workspaces where it has been turned on. Hosts may need to reconnect ("Some hosts must reconnect"); until then automatic recording is off, but "Record" still works.',
+    '- Where "Record Zoom meetings" isn\'t turned on for the workspace, meetings are created with automatic recording off: the host clicks "Record" in Zoom.',
+    '- On workspaces where it has not been turned on, auto recording is off; the host clicks "Record" in Zoom once the meeting starts.',
+    '- On workspaces without that setting, Acquisity creates Zoom meetings with automatic recording off; the host clicks "Record" in Zoom once the meeting starts.',
+    '- Elsewhere, automatic recording is off and the host clicks "Record" in Zoom.',
+    '- Otherwise, automatic recording is turned off: the host clicks "Record".',
+    '- With your personal link, your own Zoom recording settings apply; with "Zoom" they don\'t.',
+    "- A Zoom admin's locked automatic recording setting overrides this.",
+    "- Cloud recording needs a paid Zoom plan.",
+  ];
+  for (const line of right) {
+    assert.deepEqual(claims(line), [], line);
+  }
+});
+
+test("a summary line naming the setting without the condition is dropped", () => {
+  const wrong = [
+    `- A Zoom admin's locked auto recording setting overrides the "Record Zoom meetings" setting. {${SLUG}}`,
+    `- Owners and admins can turn on "Record Zoom meetings" in "Settings" > "Meetings" > "Recording". {${SLUG}}`,
+  ];
+  const right = [
+    `- "Record Zoom meetings" is only on workspaces where it has been turned on; a Zoom admin's locked auto recording setting overrides it. {${SLUG}}`,
+    `- Cloud recording needs a paid Zoom plan. {${SLUG}}`,
+    `- With the "Zoom" meeting link type, your own Zoom recording settings don't apply (they apply only with a personal link). {${SLUG}}`,
+    `- Up to 5 calendar accounts can be connected. {${SLUG}}`,
+  ];
+  assert.deepEqual(
+    refuseSummaryLines({ cannot: [...wrong, ...right], who: [] }).refused,
+    wrong
+  );
+});
+
+test("the correction goes into ai-sdr/setup's cache key, so the next run redoes it", () => {
+  assert.equal(correctionKeyInputs(SLUG).length, 1);
+});
