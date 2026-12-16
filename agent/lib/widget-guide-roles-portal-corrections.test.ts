@@ -74,6 +74,8 @@ test("other true wordings of the reassign rule count", () => {
     "- Clients can reassign only ones they created.",
     "- Clients can't reassign one they didn't create.",
     "- Clients may not reassign one they didn't create.",
+    "- Clients aren't allowed to reassign one they didn't create.",
+    "- Clients can't change a task unless they created it, and they're not able to reassign one they didn't create.",
   ]) {
     assert.deepEqual(
       missingFacts(
@@ -150,6 +152,8 @@ test("a line saying less, or the opposite, doesn't count as the fact", () => {
     "- Clients can reassign a task they didn't create.",
     "- Clients can reassign one they didn't create.",
     "- Clients can't change a task unless they created it or it's assigned to them, but may reassign one they didn't create.",
+    "- Clients can't change a task unless they created it or it's assigned to them, but are allowed to reassign one they didn't create.",
+    "- Clients can't change a task unless they created it, yet they're able to reassign one they didn't create.",
     // "Only one" reads as a count, not as which tasks.
     "- Clients can only reassign one they created.",
     "- Clients can't change a task unless they created it. They can reassign one they didn't create.",
