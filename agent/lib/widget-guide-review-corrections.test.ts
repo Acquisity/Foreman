@@ -888,17 +888,26 @@ test("true lines about Lines at once pass the drop check, and the drop near the 
 
 // Foreman#637's summary line put the limit's "at or below 3%" where the pause
 // condition goes, so a reader takes it as pausing under 3% (ENG-24670).
+const PAUSED_637 =
+  '- The "2 at once" and "3 at once" choices are greyed when you need more ready numbers than you have, when the dropped-call limit has them "Paused" (dropped calls kept at or below 3% of people who answered in the last 30 days), or when "we couldn\'t check dropped calls" (close and reopen the start screen in a few minutes).';
+const PAUSED_RIGHT =
+  '- The "2 at once" and "3 at once" choices are greyed when you need more ready numbers than you have, when "Paused" (dropped calls over 3% of answered people in 30 days), or when "we couldn\'t check dropped calls" (reopen the start screen in a few minutes).';
+
 test("a Paused summary line must give the over-3% condition, not the limit's at-or-below", () => {
   const cited = (line: string) => `${line} {${SEVERAL}}`;
   const wrong = [
-    '- The "2 at once" and "3 at once" choices are greyed when you need more ready numbers than you have, when the dropped-call limit has them "Paused" (dropped calls kept at or below 3% of people who answered in the last 30 days), or when "we couldn\'t check dropped calls" (close and reopen the start screen in a few minutes).',
+    PAUSED_637,
+    PAUSED_637.replace("in the last 30 days", "over the last 30 days"),
     '- "2 at once" and "3 at once" show "Paused" while dropped calls are under 3% of answered people.',
     '- Greyed "Paused": dropped calls at most 3% of people who answered in 30 days.',
+    '- Greyed "Paused" (dropped calls kept to 3% or less of people who answered).',
+    '- Greyed "Paused" (dropped calls kept to not more than 3%).',
   ].map(cited);
   const right = [
-    '- The "2 at once" and "3 at once" choices are greyed when you need more ready numbers than you have, when "Paused" (dropped calls over 3% of answered people in 30 days), or when "we couldn\'t check dropped calls" (reopen the start screen in a few minutes).',
+    PAUSED_RIGHT,
     '- "Paused" means ringing more people would push dropped calls over the limit, which keeps them at or below 3% of people who answered in the last 30 days.',
-    '- "Paused" choices come back as more people answer.',
+    '- "Paused" choices come back once dropped calls are back under 3%.',
+    '- "Paused" choices return when ringing more would keep dropped calls within 3%.',
     "- The Power Dialer calls 2 or 3 people at once only while at most 3% of the people who answered were dropped in the last 30 days.",
   ].map(cited);
   assert.deepEqual(
@@ -907,5 +916,28 @@ test("a Paused summary line must give the over-3% condition, not the limit's at-
       kept: { cannot: right, who: [] },
       refused: wrong,
     }
+  );
+});
+
+test("a summary whose only Paused line was refused is asked for again", () => {
+  const summary = (...cannot: string[]) =>
+    [
+      "## Who can do what",
+      "## What Acquisity cannot do",
+      ...cannot.map((line) => `${line} {${SEVERAL}}`),
+    ].join("\n");
+  const missing = (...cannot: string[]) =>
+    summaryOutcome(summary(...cannot), [SEVERAL]).missing.length;
+  assert.equal(missing(PAUSED_637), 1);
+  assert.equal(
+    missing("- If your saved choice is paused, none is selected."),
+    1
+  );
+  assert.equal(missing(PAUSED_637, PAUSED_RIGHT), 0);
+  assert.equal(
+    missing(
+      '- "Paused" on "2 at once" or "3 at once" means ringing that many would push dropped calls over the 3% limit.'
+    ),
+    0
   );
 });

@@ -41,13 +41,25 @@ const BACKS_UP_AS_PEOPLE_ANSWER = new RegExp(
   "imu"
 );
 
+/** Going over 3% or the dropped-call limit, so "over the last 30 days" doesn't count. */
+const OVER_LIMIT = String.raw`\b(?:over|above|exceed\w*|(?<!\bno |\bnot )more than)\s+(?:(?:the|that|your|its)\s+)?(?:3\s?%|(?:dropped-call\s+)?(?:limit|cap)\b)`;
+
 /**
  * A summary line giving "Paused" with the limit's own "at or below 3%" and no
  * word of going over it, which reads as pausing while drops are under 3%: the
- * pause comes when ringing more would push drops over 3% (ENG-24670).
+ * pause comes when ringing more would push drops over 3% (ENG-24670). A line
+ * about paused choices coming back may give the under-3% side.
  */
-const PAUSED_UNDER_LIMIT =
-  /^(?![^\n]*(?:\b(?:over|above|exceed\w*)\b|(?<!\bno )\bmore than\b))(?=[^\n]*\bPaused\b)[^\n]*\b(?:at or below|under|below|at most|no more than|up to|within)\s+3\s?%/imu;
+const PAUSED_UNDER_LIMIT = new RegExp(
+  String.raw`^(?![^\n]*(?:${OVER_LIMIT}|\b(?:come|comes|coming|came) back\b|\breturns?\b|\bresumes?\b))(?=[^\n]*\bPaused\b)[^\n]*(?:\b(?:at or below|under|below|at most|no more than|not more than|up to|within)\s+3\s?%|≤\s?3\s?%|\b3\s?%\s+or\s+(?:less|lower|fewer|under)\b)`,
+  "imu"
+);
+
+/** The limits summary's "Paused" line with the over-3% condition it pauses on. */
+const PAUSED_OVER_LIMIT = new RegExp(
+  String.raw`^(?=[^\n]*\bPaused\b)[^\n]*${OVER_LIMIT}`,
+  "imu"
+);
 
 /**
  * Each fact of "Why fewer people ring than you picked", tied to its effect on
@@ -421,6 +433,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     ],
     rejectSummary: [PAUSED_UNDER_LIMIT],
     require: FEWER_RING_FACTS,
+    requireSummary: { cannot: [PAUSED_OVER_LIMIT] },
     slugs: ["crm/calling-several-people-at-once"],
   },
   {
