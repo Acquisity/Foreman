@@ -25,6 +25,7 @@ import {
   SUMMARY_HEADING_NOTE,
   WINDOW_WITHOUT_MEETING_CONDITION,
 } from "./widget-guide-ticket-checks.js";
+import { ZOOM_RECORDING_CORRECTIONS } from "./widget-guide-zoom-recording-corrections.js";
 
 /**
  * Lines a guide regeneration got wrong that the Help Centre gets right
@@ -1034,4 +1035,5 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   ...REVIEW_CORRECTIONS,
   ...RECORD_SUMMARY_CORRECTIONS,
   ...PORTAL_RECORDINGS_CORRECTIONS,
+  ...ZOOM_RECORDING_CORRECTIONS,
 ];
