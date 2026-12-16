@@ -72,6 +72,7 @@ test("other bare paths and unconditioned roles are refused", () => {
     "- Other users require a role that allows recordings.",
     "- Without Roles & Permissions, members need a role to play recordings.",
     "- When Roles & Permissions is off, others need a role to see recordings.",
+    '- When "Roles & Permissions" is off, members need a role to play recordings.',
   ]) {
     assert.equal(wrongClaims(ROLES, section(ROLES, line)).length, 1, line);
   }
@@ -133,6 +134,7 @@ test("each article's section must keep its conditions", () => {
   );
   for (const line of [
     "- With Roles & Permissions on, others need a role to play recordings on a deal unless communication sharing is on.",
+    "- With Roles & Permissions on, others need a role to see and play recordings on a deal unless communication sharing is on.",
     "- Without Roles & Permissions, members need a role to play recordings. While communication sharing is on, anyone who can see the linked person or deal can play its recordings.",
   ]) {
     assert.equal(

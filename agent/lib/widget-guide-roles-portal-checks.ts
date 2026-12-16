@@ -77,7 +77,7 @@ export const BARE_PORTAL_URL =
 
 const RECORDINGS_LINE = String.raw`^(?=[^\n]*\b(?:recordings?|transcripts?|listen\w*)\b)`;
 /** Roles & Permissions named as on, not "without" it or with it off. */
-const ROLES_ON = String.raw`(?<!\b(?:without|no|not)\s(?:\w+\s)?)\bRoles (?:&|and) Permissions\b(?!\s+(?:is\s+)?(?:off|isn['’]?t|is not|disabled|turned off)\b)`;
+const ROLES_ON = String.raw`(?<!\b(?:without|no|not)\s(?:\w+\s)?"?)\bRoles (?:&|and) Permissions\b(?!"?\s+(?:is\s+)?(?:off|isn['’]?t|is not|disabled|turned off)\b)`;
 
 /**
  * Someone other than Owners and Admins needing a role to see recordings, in a
@@ -102,7 +102,7 @@ export const RECORDINGS_ACCESS = [
     "imu"
   ),
   new RegExp(
-    String.raw`${RECORDINGS_LINE}(?=[^\n]*\bsharing\b)(?=[^\n]*\bsee\w*\b[^\n]*\b(?:person|deal)\b)(?=[^\n]*\b(?:play|listen)\w*\b)`,
+    String.raw`${RECORDINGS_LINE}[^\n]*?(?:^|\.\s)(?=[^.\n]*\bsharing\b)(?=[^.\n]*\b(?:anyone|everyone|whoever|teammates?|people)\b[^.\n]*\bsee\w*\b[^.\n]*\b(?:person|deal)\b[^.\n]*\b(?:play|listen)\w*\b)`,
     "imu"
   ),
 ];
