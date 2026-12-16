@@ -559,10 +559,6 @@ const PAYMENTS_TAB_TIED_TO_STRIPE = new RegExp(
   "imu"
 );
 
-/**
- * Clients said not to see files others uploaded, where they only can't change
- * or remove them (ENG-23024).
- */
 /** Owners and Admins keeping full CRM access whatever their roles say (ENG-24677). */
 const OWNERS_ADMINS_FULL_ACCESS =
   /\b(?:Owners? and Admins?|Admins? and Owners?)\b[^.;\n]*\bfull access\b/iu;
@@ -592,6 +588,10 @@ const PORTAL_CHAT_SHARED = [
   /"Strategic Consultation"/u,
 ];
 
+/**
+ * Clients said not to see files others uploaded, where they only can't change
+ * or remove them (ENG-23024).
+ */
 const CLIENT_FILES_HIDDEN = new RegExp(
   CLAUSE +
     IN_CLAUSE(String.raw`\bclients?\b`) +
