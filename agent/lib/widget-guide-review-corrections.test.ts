@@ -781,7 +781,7 @@ test("the fewer-people-ring section is refused for the bare drop line and kept w
     ["drops too many of its own answers ", ""],
     ["within about 15 seconds ", ""],
     [" without being dropped", ""],
-    [" as more people answer without being dropped", ""],
+    [" as more people answer", ""],
     ["stays as you set it", "is a setting"],
     ["after its first 30 ", ""],
     ['"Now calling 2 at a time" (or 1)', "a notice"],
@@ -796,28 +796,38 @@ test("the fewer-people-ring section is refused for the bare drop line and kept w
   }
 });
 
-// Main's line is Foreman#632's, which kept the 15 seconds and lost what brings
-// the dialer back up (ENG-24656).
-test("going back up needs more people answering without being dropped, not just 15 seconds", () => {
-  const sections = splitGuideSections(PRODUCT_GUIDE);
-  const missing = (text: string) =>
-    failedChecks(SEVERAL, text).filter((c) => c.kind === "missing").length;
-  assert.equal(missing(sections.get(SEVERAL) ?? ""), 1);
-  const others = FEWER_RING.filter((line) => !line.includes("15 seconds"));
-  for (const line of [
-    "- It goes back up within about 15 seconds.",
-    "- Back up by itself within about 15 seconds as more people answer.",
-    "- Back up by itself within about 15 seconds without being dropped.",
+// Foreman#632's bullet, which kept the 15 seconds and lost what brings the
+// dialer back up, with its other facts on the same line (ENG-24656).
+const FEWER_RING_632 =
+  '- Under 2% dropped, everyone rings. From 2% the dialer rings at most 2, and from 2.8% one at a time, a little sooner at 30%+ answered. It goes back up within about 15 seconds. "Lines at once" stays as set. Only if a session drops more than the limit (3% unless an admin set lower) after its first 30 answers does it lower by one and show "Now calling 2 at a time" (or 1). Reps can raise it again.';
+
+test("going back up needs more people answering without being dropped in the same sentence", () => {
+  const missing = (line: string) =>
+    failedChecks(SEVERAL, section(SEVERAL, line)).filter(
+      (c) => c.kind === "missing"
+    ).length;
+  assert.equal(missing(FEWER_RING_632), 1);
+  for (const [from, to] of [
+    [
+      "within about 15 seconds.",
+      "within about 15 seconds if calls aren't dropped.",
+    ],
+    ["stays as set.", "stays as set and is not dropped."],
   ]) {
-    assert.equal(missing(section(SEVERAL, ...others, line)), 1, line);
+    assert.equal(missing(FEWER_RING_632.replace(from, to)), 1, to);
   }
-  for (const line of [
-    "- It goes back up within about 15 seconds as more people answer without being dropped.",
-    "- When more people answer without being dropped, we go back up by ourselves, within about 15 seconds.",
-    "- Back up within about 15s once people answer and aren't dropped.",
-    "- Recovers on its own in about 15 seconds as answers come in that are not dropped.",
+  for (const recovery of [
+    "within about 15 seconds as more people answer without being dropped.",
+    "within about 15 seconds once people answer and aren't dropped.",
+    "within about 15 seconds as answers come in that are not dropped.",
+    "within about 15s as more answered calls don't get dropped.",
+    "within about 15 seconds while people answer and haven't been dropped.",
   ]) {
-    assert.equal(missing(section(SEVERAL, ...others, line)), 0, line);
+    assert.equal(
+      missing(FEWER_RING_632.replace("within about 15 seconds.", recovery)),
+      0,
+      recovery
+    );
   }
 });
 
