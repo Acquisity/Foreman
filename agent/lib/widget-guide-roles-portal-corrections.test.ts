@@ -93,7 +93,7 @@ test("other true wordings of the reassign rule count", () => {
 // each saying a Client can't "reassign one they didn't create" (ENG-24688).
 const REFUSED_49815296502 = [
   [
-    '- Without Roles & Permissions (default): Owners and Admins change everything; Members change every record.',
+    "- Without Roles & Permissions (default): Owners and Admins change everything; Members change every record.",
     `- Clients can't change a deal unless they own it or it has no owner, or change deal owners. They can't change a task unless they created it or it's assigned to them, or reassign one they didn't create. They can't change or remove others' notes or files, see or record payments, merge, send texts, or use "Sequences".`,
     '- Reach, only with Roles & Permissions on: "Own records", "Their team", "Workspace". No-owner records need "Workspace". Roles add up. Owners and Admins always keep full access.',
     '- "Link" follows linking reach; a disallowed link blocks saving.',
