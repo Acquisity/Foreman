@@ -66,7 +66,7 @@ const UNSUBSCRIBE_PREVIEW_ONLY = new RegExp(
  * may say the two facts on separate lines.
  */
 const UNSUBSCRIBE_PREVIEW_WITHOUT_SENT = new RegExp(
-  String.raw`^(?![\s\S]*(?:^|\n)[^\n]*?${UNSUBSCRIBE_LINE}[^\n]*(?:${SENT_EMAILS}))[\s\S]*(?:^|\n)${UNSUBSCRIBE_LINE}[^\n]*\bpreview`,
+  String.raw`^(?![\s\S]*(?:^|\n)${UNSUBSCRIBE_LINE}[^\n]*(?:${SENT_EMAILS}))[\s\S]*(?:^|\n)${UNSUBSCRIBE_LINE}[^\n]*\bpreview`,
   "iu"
 );
 
