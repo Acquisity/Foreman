@@ -136,7 +136,7 @@ const REFUSED_49815296502 = [
 test("the sections run 49815296502 refused pass", () => {
   for (const lines of REFUSED_49815296502) {
     assert.deepEqual(
-      failedChecks(ROLES, section(ROLES, ROLES_641[0], ...lines)),
+      failedChecks(ROLES, section(ROLES, ROLES_641[0], RECORDINGS, ...lines)),
       [],
       lines[1]
     );
