@@ -66,7 +66,6 @@ test("recording lines that keep the workspace condition pass", () => {
     SCOPED_ON,
     SCOPED_OFF,
     '- "Record Zoom meetings" ("Settings" > "Meetings" > "Recording") is only on workspaces where it has been turned on.',
-    '- Where "Record Zoom meetings" isn\'t turned on for the workspace, meetings are created with automatic recording off: the host clicks "Record" in Zoom.',
     '- On workspaces where it has not been turned on, auto recording is off; the host clicks "Record" in Zoom once the meeting starts.',
     '- Elsewhere, automatic recording is off and the host clicks "Record" in Zoom.',
     '- Otherwise, automatic recording is turned off: the host clicks "Record".',
@@ -98,6 +97,37 @@ test("a section that drops either side of the gate is asked again, then reported
   assert.equal(missing("- Cloud recording needs a paid Zoom plan.").length, 2);
 });
 
+test("a condition kept on the off side doesn't cover an unconditional setting line", () => {
+  const offLines = [
+    '- Recording: with "Zoom" your own settings don\'t apply. On workspaces without that setting, auto recording is off: host clicks "Record" in Zoom.',
+    '- Only on workspaces where it has not been turned on: auto recording is off and the host clicks "Record" in Zoom.',
+    '- Where "Record Zoom meetings" isn\'t turned on for the workspace, meetings are created with automatic recording off: the host clicks "Record" in Zoom.',
+  ];
+  for (const off of offLines) {
+    assert.equal(claims(off, ALL_ON).length, 1, off);
+  }
+});
+
+test("an on-side-only section with its own 'until then, recording is off' line is reported, not refused", () => {
+  const lines = [
+    '- Only on workspaces where it has been turned on: an owner or admin can turn on "Record Zoom meetings".',
+    "- Hosts need a paid Zoom plan and may need to reconnect first.",
+    '- Until then, their meetings are created with automatic recording off; "Record" still works.',
+  ];
+  assert.deepEqual(claims(...lines), []);
+  assert.equal(missing(...lines).length, 1);
+});
+
+test("the host's Record click counts in curly quotes", () => {
+  assert.deepEqual(
+    missing(
+      SCOPED_ON,
+      "- On workspaces without that setting, automatic recording is off: the host clicks “Record” in Zoom."
+    ),
+    []
+  );
+});
+
 test("a summary line naming the setting without the condition is dropped", () => {
   const wrong = [
     `- A Zoom admin's locked auto recording setting overrides the "Record Zoom meetings" setting. {${SLUG}}`,
@@ -110,6 +140,7 @@ test("a summary line naming the setting without the condition is dropped", () =>
     `- Cloud recording needs a paid Zoom plan. {${SLUG}}`,
     `- With the "Zoom" meeting link type, your own Zoom recording settings don't apply (they apply only with a personal link). {${SLUG}}`,
     `- Up to 5 calendar accounts can be connected. {${SLUG}}`,
+    `- Hosts can record Zoom meetings by clicking "Record" in Zoom. {${SLUG}}`,
   ];
   assert.deepEqual(
     refuseSummaryLines({ cannot: [...wrong, ...right], who: [] }).refused,

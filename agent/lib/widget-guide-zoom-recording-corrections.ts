@@ -1,6 +1,7 @@
 import type { GuideCorrection } from "./widget-guide-correction-data.js";
 
-const SETTING = String.raw`\bRecord Zoom meetings\b`;
+/** The setting's label, case and all, so "record Zoom meetings" in prose isn't it. */
+const SETTING = String.raw`(?-i:\bRecord Zoom meetings\b)`;
 
 /** Said of workspaces without the setting: the page's `not` gate. */
 const WITHOUT_IT = String.raw`(?:\bworkspaces? (?:without|that (?:don['’]t|do not) have)\b|\b(?:isn['’]t|is not|hasn['’]t been|has not been|not) (?:turned|switched) on\b|\belsewhere\b|\botherwise\b)`;
@@ -8,9 +9,11 @@ const WITHOUT_IT = String.raw`(?:\bworkspaces? (?:without|that (?:don['’]t|do 
 /**
  * Said of which workspaces have the setting. Every form names workspaces or
  * the setting being turned on, so "only in Settings" or "only for future
- * bookings" doesn't count.
+ * bookings" doesn't count, and none is the off side's own wording ("only on
+ * workspaces where it has not been turned on", "workspaces without"), which
+ * would let a kept off-side condition cover an unconditional setting line.
  */
-const ON_SOME_WORKSPACES = String.raw`(?:\bonly (?:on|in|for) (?:some |certain )?workspaces?\b|\bonly where\b[^\n]*\b(?:turned|switched|is) on\b|\bonly where on\b|\bworkspaces? (?:where|that have|with)\b[^\n]*\b(?:turned|switched) on\b|\b(?:some|certain) workspaces\b|\bnot (?:on |in )?(?:all|every) workspaces?\b|\bif your workspace has\b|\bworkspaces? (?:without|that (?:don['’]t|do not) have)\b|\b(?:isn['’]t|is not|hasn['’]t been|has not been|not) (?:turned|switched) on for (?:the|your|this|a) workspace\b)`;
+const ON_SOME_WORKSPACES = String.raw`(?:\bonly (?:on|in|for) (?:some |certain )?workspaces?\b(?! where (?:it )?(?:has not|hasn['’]t|is not|isn['’]t|was not|wasn['’]t)\b| without\b| that (?:don['’]t|do not)\b)|\bonly where (?:it['’]s |it is |it has been |the feature is |the setting is )?(?:turned |switched )?on\b|\bworkspaces? (?:where|that have|with) (?:it |the setting |the feature )?(?:has been |have been |is |was )?(?:turned|switched) on\b|\b(?:some|certain) workspaces\b|\bnot (?:on |in )?(?:all|every) workspaces?\b|\bif your workspace has\b)`;
 
 /** The start of the text checked: a whole section, or one summary line. */
 const START = String.raw`(?<![\s\S])`;
@@ -28,18 +31,20 @@ const SETTING_FOR_EVERY_WORKSPACE = new RegExp(
 );
 
 /**
- * Recording said to be off with nothing in the section saying that is only
- * where the setting isn't turned on. A line naming the setting, or a host who
- * still has to reconnect, is about workspaces that have it, so it's left out.
+ * Recording said to be off in a section that says nothing of which workspaces
+ * either side holds for. A section that scopes the setting is left to the
+ * require below, since its "until then, recording is off" lines are true
+ * where the setting is on; so are a line naming the setting and a host who
+ * still has to reconnect.
  */
 const RECORDING_OFF_FOR_EVERY_WORKSPACE = new RegExp(
-  String.raw`${START}(?![\s\S]*${WITHOUT_IT})[\s\S]*^(?![^\n]*(?:${SETTING}|\breconnect))[^\n]*\brecording\b[^\n]*\boff\b`,
+  String.raw`${START}(?![\s\S]*${WITHOUT_IT})(?![\s\S]*${ON_SOME_WORKSPACES})[\s\S]*^(?![^\n]*(?:${SETTING}|\breconnect))[^\n]*\brecording\b[^\n]*\boff\b`,
   "imu"
 );
 
 /** The host's own "Record" click, said of workspaces without the setting. */
 const MANUAL_RECORD_ELSEWHERE = new RegExp(
-  String.raw`${START}(?=[\s\S]*${WITHOUT_IT})[\s\S]*\bclicks? "?Record\b(?! Zoom meetings)`,
+  String.raw`${START}(?=[\s\S]*${WITHOUT_IT})[\s\S]*\bclicks? ["“]?Record\b(?! Zoom meetings)`,
   "iu"
 );
 
