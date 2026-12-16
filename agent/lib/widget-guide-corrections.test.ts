@@ -223,7 +223,7 @@ test("right wording for the same articles passes", () => {
 test("the Client Portal FAQs get the owner's Members path with no model call", () => {
   assert.equal(correctionPath(CLIENT_TOOL), '"Settings" > "Members"');
   assert.equal(correctionPath("client-portal/faq"), '"Settings" > "Members"');
-  assert.equal(correctionPath("client-portal"), undefined);
+  assert.notEqual(correctionPath("client-portal"), '"Settings" > "Members"');
   assert.deepEqual(correctionKeyInputs(CLIENT_TOOL), []);
 });
 

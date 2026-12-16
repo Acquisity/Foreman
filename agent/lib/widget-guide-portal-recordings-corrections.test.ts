@@ -5,6 +5,7 @@ import { section, wrongClaims } from "./widget-guide-corrections.fixture.js";
 import { correctionPath, summaryOutcome } from "./widget-guide-corrections.js";
 
 const PORTAL = "client-portal";
+const ADDRESS_PATH = /workspace address followed by \/client-portal/u;
 const ROLES = "crm/access-and-roles";
 const RECORDINGS = "crm/call-recordings-and-call-log";
 
@@ -16,15 +17,15 @@ const keptSummary = (slug: string, ...who: string[]) =>
 // Foreman#645's lines at Acquisity fd07b404b534 (ENG-24687): a bare
 // /client-portal, and a role for recordings with no Roles & Permissions.
 const PORTAL_645 = [
-  "- Owners and Admins open the Client Portal at /client-portal; the left sidebar \"Client Portal\" link is for Client users.",
+  '- Owners and Admins open the Client Portal at /client-portal; the left sidebar "Client Portal" link is for Client users.',
 ];
 const ROLES_645 =
-  "- Owners and Admins see all recordings and transcripts; others need a role that allows it. The \"SDR\" and \"SDR Manager\" templates exclude them.";
+  '- Owners and Admins see all recordings and transcripts; others need a role that allows it. The "SDR" and "SDR Manager" templates exclude them.';
 const ROLES_SECTION_645 =
-  "- Recordings and transcripts go together. Owners and Admins see all; others need a role allowing it. \"SDR\" and \"SDR Manager\" templates exclude them.";
+  '- Recordings and transcripts go together. Owners and Admins see all; others need a role allowing it. "SDR" and "SDR Manager" templates exclude them.';
 // Main's call recordings summary line, written from the same rule.
 const RECORDINGS_MAIN =
-  "- Owners and admins can always listen to call recordings; other users need a role that allows it (the \"SDR\" and \"SDR Manager\" templates exclude it) or communication sharing (never clients).";
+  '- Owners and admins can always listen to call recordings; other users need a role that allows it (the "SDR" and "SDR Manager" templates exclude it) or communication sharing (never clients).';
 
 test("Foreman#645's lines are refused", () => {
   assert.equal(wrongClaims(PORTAL, section(PORTAL, ...PORTAL_645)).length, 1);
@@ -44,7 +45,7 @@ test("Foreman#645's lines are refused", () => {
 
 test("the Help Centre's wordings are kept", () => {
   for (const line of [
-    "- Owners and Admins open the Client Portal at the workspace address + /client-portal; the sidebar \"Client Portal\" link is for Client users.",
+    '- Owners and Admins open the Client Portal at the workspace address + /client-portal; the sidebar "Client Portal" link is for Client users.',
     "- Owners and admins can preview it at the workspace address followed by /client-portal.",
     "- Owners and Admins preview the portal at your workspace address/client-portal.",
     "- The page lives at /dashboard/[organizationSlug]/client-portal.",
@@ -67,7 +68,7 @@ test("the Help Centre's wordings are kept", () => {
     ],
     [
       ROLES,
-      "- With Roles & Permissions on, a member's role sets which records they reach; records with no owner need \"Workspace\" reach.",
+      '- With Roles & Permissions on, a member\'s role sets which records they reach; records with no owner need "Workspace" reach.',
     ],
   ] as const) {
     assert.deepEqual(wrongClaims(slug, section(slug, line)), [], line);
@@ -76,8 +77,5 @@ test("the Help Centre's wordings are kept", () => {
 });
 
 test("the Client Portal's Get here names the workspace address", () => {
-  assert.match(
-    correctionPath(PORTAL) ?? "",
-    /workspace address followed by \/client-portal/u
-  );
+  assert.match(correctionPath(PORTAL) ?? "", ADDRESS_PATH);
 });

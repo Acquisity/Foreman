@@ -65,3 +65,23 @@ export const PORTAL_CHAT_SHARED = [
   /"Meetings & Next Steps"/u,
   /"Strategic Consultation"/u,
 ];
+
+/**
+ * A bare /client-portal for Owners and Admins: the Help Centre gives the
+ * workspace address followed by it (ENG-24687). A Get here line is skipped,
+ * since the correction sets that path, and so is the full route.
+ */
+export const BARE_PORTAL_URL =
+  /^(?!Get here:)[^\n]*?(?<!\b(?:address|URL)\b[^.;\n]*)(?<![\w\]])\/client-portal\b/imu;
+
+/**
+ * Someone other than Owners and Admins needing a role to see recordings, in a
+ * sentence that doesn't say it's only with Roles & Permissions on, on a line
+ * about recordings (ENG-24687).
+ */
+export const RECORDINGS_ROLE_UNCONDITIONED = new RegExp(
+  String.raw`^(?=[^\n]*\b(?:recordings?|transcripts?|listen\w*)\b)[^\n]*?(?:^|\.\s)` +
+    String.raw`(?![^.\n]*\bRoles (?:&|and) Permissions\b)` +
+    String.raw`(?=[^.\n]*\b(?:others?|other (?:users|people|members|teammates)|everyone else|anyone else)\b[^.\n]*\bneeds?\s+(?:a\s+)?role\b)`,
+  "imu"
+);
