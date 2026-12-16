@@ -907,15 +907,18 @@ test("a meeting-times summary line may not say the AI SDR asks prospects for tim
   ].map(cited);
   const right = [
     PAUSES_640,
-    "- No slot in 14 days fits, so it looks up to 60 days ahead, then sends your booking link, else pauses and alerts \"No meeting times available\".",
+    '- No slot in 14 days fits, so it looks up to 60 days ahead, then sends your booking link, else pauses and alerts "No meeting times available".',
     "- A calendar with no open slots in the next 14 days doesn't on its own make it ask prospects for their times.",
-    "- The AI SDR asks prospects for their times only when it couldn't read your calendar, after a \"No meeting times available\" alert, or when they ask for your booking link and none is saved.",
+    '- The AI SDR asks prospects for their times only when it couldn\'t read your calendar, after a "No meeting times available" alert, or when they ask for your booking link and none is saved.',
     "- The AI SDR skips 24, 25, 26 December, 31 December and 1 January when proposing times, unless the prospect names that exact date.",
   ].map(cited);
-  assert.deepEqual(refuseSummaryLines({ cannot: [...wrong, ...right], who: [] }), {
-    kept: { cannot: right, who: [] },
-    refused: wrong,
-  });
+  assert.deepEqual(
+    refuseSummaryLines({ cannot: [...wrong, ...right], who: [] }),
+    {
+      kept: { cannot: right, who: [] },
+      refused: wrong,
+    }
+  );
 });
 
 test("a meeting-times summary without the 60-day pause line is asked for again", () => {
