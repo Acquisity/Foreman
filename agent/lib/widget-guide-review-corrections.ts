@@ -12,14 +12,15 @@ const SECOND_PERSON_EDITABLE =
   /(?:^|[.;])(?=[^.;\n]*(?:Message when a second person answers|\bsecond(?:[- ]person| answerer)['’]?s? message\b))(?=[^.;\n]*\b(?:chang\w*|edit\w*|customi[sz]\w*|rewrite|Save message|\d+ characters)\b)(?![^.;\n]*\b(?:not|never|nobody|no one|cannot|can[’']?t|isn[’']?t|fixed|read-only)\b)/imu;
 
 /**
- * A clause saying the "Lines at once" setting drops near the limit, with no
- * negation and no word of the one session that dropped too many of its own
- * answers after its first 30: near the limit the dialer only rings fewer
- * people and leaves the rep's choice as set (ENG-24643). The label must follow
- * a quote or bold mark, so the "2 lines at once" choices don't count.
+ * A clause saying the "Lines at once" setting itself drops near the limit,
+ * with no negation and no word of the one session that dropped too many of its
+ * own answers after its first 30: near the limit the dialer only rings fewer
+ * people and leaves the rep's choice as set (ENG-24643). The drop word must sit
+ * next to the label, so "we reduce the number ringing" doesn't count, and the
+ * label must follow a quote or bold mark, so "2 lines at once" doesn't either.
  */
 const LINES_AT_ONCE_DROPS_NEAR_LIMIT =
-  /(?:^|[.;])(?=[^.;\n]*["“*]Lines at once)(?=[^.;\n]*\b(?:limit|near|close to|3%))(?=[^.;\n]*\b(?:drops?|lower(?:s|ed)?|reduc\w*|goes down|falls?)\b)(?![^.;\n]*(?:\b(?:not|never|session|first 30|30th|after 30|own answers)\b|n['’]t\b|\b(?:unchanged|stays? (?:as (?:you )?set|the same))\b))/imu;
+  /(?:^|[.;])(?=[^.;\n]*(?:["“*]Lines at once["”*]*\s+(?:\w+\s+){0,2}?(?:drops?|lowers?|goes down|falls?|is (?:lowered|reduced))\b|\b(?:drops?|lowers?|reduces?)\s+["“*]Lines at once))(?=[^.;\n]*\b(?:limit|near|close to|3%))(?![^.;\n]*(?:\b(?:not|never|session|first 30|30th|after 30|own answers)\b|n['’]t\b|\b(?:unchanged|stays? (?:as (?:you )?set|the same))\b))/imu;
 
 /**
  * Each fact of "Why fewer people ring than you picked", tied to its effect on

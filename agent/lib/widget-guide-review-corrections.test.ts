@@ -807,6 +807,7 @@ test("true lines about Lines at once pass the drop check, and the drop near the 
     ...mainBefore629,
     '- Near the limit, "Lines at once" does not drop; we ring fewer people.',
     'Near the limit, we reduce the number of people ringing while "Lines at once" stays unchanged.',
+    'Near the limit, we reduce the number of people ringing without changing "Lines at once".',
     '- A session that drops over 3% of its answers after 30 lowers "Lines at once" by one ("Now calling 2 at a time" or 1); raise it again any time.',
     '- "Lines at once": after a session\'s 30th answer, too many drops lower it by one.',
     '- Change "Lines at once" any time in "Caller ID, ring time and lines"; raise or lower it.',
@@ -819,6 +820,7 @@ test("true lines about Lines at once pass the drop check, and the drop near the 
     '- "Lines at once" drops near the limit and stays lower until you raise it.',
     '- "Lines at once" lowers near the 3% limit.',
     '- Close to the limit, "Lines at once" goes down to 2.',
+    'Near the limit we lower "Lines at once" to 2.',
   ]) {
     assert.equal(claims(SEVERAL, section(SEVERAL, line)).length, 1, line);
   }
