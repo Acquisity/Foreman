@@ -67,12 +67,16 @@ export const PORTAL_CHAT_SHARED = [
 ];
 
 /**
- * A bare /client-portal for Owners and Admins: the Help Centre gives the
+ * A bare /client-portal on a line about Owners, Admins or the preview, in a
+ * clause that doesn't name the workspace's address: the Help Centre gives the
  * workspace address followed by it (ENG-24687). A Get here line is skipped,
- * since the correction sets that path, and so is the full route.
+ * since the correction sets that path.
  */
 export const BARE_PORTAL_URL =
-  /^(?!Get here:)[^\n]*?(?<!\b(?:address|URL)\b[^.;\n]*)(?<![\w\]])\/client-portal\b/imu;
+  /^(?!Get here:)(?=[^\n]*\b(?:owners?|admins?|preview\w*)\b)[^\n]*?(?:^|[.;]\s)(?![^.;\n]*\b(?:workspace(?:['’]s)? (?:address|URL)|your workspace)\b)[^.;\n]*?(?<![\w\]>])\/client-portal\b/imu;
+
+const RECORDINGS_LINE = String.raw`^(?=[^\n]*\b(?:recordings?|transcripts?|listen\w*)\b)`;
+const ROLES_ON = String.raw`\bRoles (?:&|and) Permissions\b`;
 
 /**
  * Someone other than Owners and Admins needing a role to see recordings, in a
@@ -80,8 +84,28 @@ export const BARE_PORTAL_URL =
  * about recordings (ENG-24687).
  */
 export const RECORDINGS_ROLE_UNCONDITIONED = new RegExp(
-  String.raw`^(?=[^\n]*\b(?:recordings?|transcripts?|listen\w*)\b)[^\n]*?(?:^|\.\s)` +
-    String.raw`(?![^.\n]*\bRoles (?:&|and) Permissions\b)` +
-    String.raw`(?=[^.\n]*\b(?:others?|other (?:users|people|members|teammates)|everyone else|anyone else)\b[^.\n]*\bneeds?\s+(?:a\s+)?role\b)`,
+  String.raw`${RECORDINGS_LINE}[^\n]*?(?:^|\.\s)` +
+    String.raw`(?![^.\n]*${ROLES_ON})` +
+    String.raw`(?=[^.\n]*\b(?:others?|other (?:users|people|members|teammates)|everyone else|anyone else|members?|users|teammates|reps?)\b[^.\n]*\b(?:needs?|requires?|must have)\s+(?:a\s+)?(?:custom\s+)?role\b)`,
   "imu"
 );
+
+/**
+ * The recordings facts the Help Centre states: others need a role only with
+ * Roles & Permissions on, and while communication sharing is on anyone who
+ * can see the linked person or deal can play them (ENG-24687).
+ */
+export const RECORDINGS_ACCESS = [
+  new RegExp(
+    String.raw`${RECORDINGS_LINE}(?=[^\n]*${ROLES_ON})(?=[^\n]*\brole\b)`,
+    "imu"
+  ),
+  new RegExp(
+    String.raw`${RECORDINGS_LINE}(?=[^\n]*\b(?:communication )?sharing\b)(?=[^\n]*\b(?:person|deal)\b)`,
+    "imu"
+  ),
+];
+
+/** The portal preview at the workspace address followed by /client-portal. */
+export const PORTAL_PREVIEW_ADDRESS =
+  /\bworkspace(?:['’]s)? (?:address|URL)\b[^.;\n]*\/client-portal\b|\/client-portal\b[^.;\n]*\bworkspace(?:['’]s)? (?:address|URL)\b/iu;

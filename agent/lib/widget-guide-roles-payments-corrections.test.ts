@@ -94,6 +94,8 @@ const RIGHT_SECTIONS: [string, string[]][] = [
       "- Without Roles & Permissions, a Member sees and changes every record in the workspace, including teammates' records.",
       // The facts ENG-24677 requires, in the Help Centre's words.
       "- Owners and Admins always have full access, whatever their roles say. Clients can't change a task unless they created it or it is assigned to them, and can't reassign a task they didn't create.",
+      // The recordings facts ENG-24687 requires, in the Help Centre's words.
+      "- Owners and Admins see all recordings and transcripts. With Roles & Permissions on, others need a role that allows it. While communication sharing is on, anyone who can see the linked person or deal can play its recordings.",
     ],
   ],
   [

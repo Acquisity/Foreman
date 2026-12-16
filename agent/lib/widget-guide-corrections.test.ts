@@ -33,6 +33,8 @@ const RESET_FAQ =
   "workspace-settings/faq/billing-subscriptions/when-do-my-credits-reset";
 const MEET = "sales-call-analyzer/faq/can-i-use-google-meet-or-teams";
 
+const WORKSPACE_ADDRESS = /workspace address/u;
+
 test("every correction names an article the guide has", () => {
   for (const slug of GUIDE_CORRECTIONS.flatMap((c) => c.slugs)) {
     assert.ok(slug in PRODUCT_GUIDE_ARTICLES, slug);
@@ -223,7 +225,7 @@ test("right wording for the same articles passes", () => {
 test("the Client Portal FAQs get the owner's Members path with no model call", () => {
   assert.equal(correctionPath(CLIENT_TOOL), '"Settings" > "Members"');
   assert.equal(correctionPath("client-portal/faq"), '"Settings" > "Members"');
-  assert.notEqual(correctionPath("client-portal"), '"Settings" > "Members"');
+  assert.match(correctionPath("client-portal") ?? "", WORKSPACE_ADDRESS);
   assert.deepEqual(correctionKeyInputs(CLIENT_TOOL), []);
 });
 
@@ -483,6 +485,8 @@ test("the sections Foreman#370 got wrong are refused, the right ones pass", () =
         "- Client role sees stats, AI Account Manager chat, help cards; view-only.",
         // The chat ENG-24677 requires, in the Help Centre's words.
         '- Placeholder "Ask me about your campaigns, meetings, or strategy..."; help cards "Campaign Progress", "Meetings & Next Steps", "Strategic Consultation".',
+        // The preview address ENG-24687 requires, in the Help Centre's words.
+        "- Owners and Admins preview it at the workspace address followed by /client-portal.",
         '- Clients see "Dashboard", CRM (unless off), personal settings; campaigns/AI SDR only if partner enables; never workspace settings, "Members", "Billing", credits.'
       ),
     ],

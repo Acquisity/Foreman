@@ -4,13 +4,16 @@ import {
   BRAIN_OFFERS_NEW_TEXT,
   GAP_CORRECTIONS,
 } from "./widget-guide-gap-corrections.js";
+import {
+  PORTAL_RECORDINGS_CORRECTIONS,
+  RECORDINGS_NOTE,
+} from "./widget-guide-portal-recordings-corrections.js";
 import { RECORD_SUMMARY_CORRECTIONS } from "./widget-guide-record-summary-corrections.js";
 import { REVIEW_CORRECTIONS } from "./widget-guide-review-corrections.js";
 import {
-  BARE_PORTAL_URL,
   CLIENT_TASKS,
   OWNERS_ADMINS_FULL_ACCESS,
-  PORTAL_CHAT_SHARED,
+  RECORDINGS_ACCESS,
   RECORDINGS_ROLE_UNCONDITIONED,
 } from "./widget-guide-roles-portal-checks.js";
 import { HELP_CENTRE_SLIP_CORRECTIONS } from "./widget-guide-slip-corrections.js";
@@ -99,9 +102,6 @@ const CREDITS_CHECKS = {
     ),
   ],
 };
-
-const RECORDINGS_NOTE =
-  'Owners and Admins see every call recording and transcript. Others need a role that allows it only when Roles & Permissions is on: say "with Roles & Permissions on" in the same sentence as any line saying others need a role for recordings (ENG-24687).';
 
 const BILLING_PLANS = String.raw`\bBilling"?\s*(?:>|→)\s*"?View plans`;
 const OTHER_ROLES = String.raw`\b(?:admins?|members?|clients?|everyone|anyone|all (?:roles|users))\b`;
@@ -735,18 +735,6 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["account-settings/faq/i-didnt-receive-the-forgot-password-email"],
   },
   {
-    keepWords: 30,
-    note: 'Clients lose only workspace settings, "Members", "Billing" and credits. They keep personal settings (Profile, Appearance, Security, Availability, Email & Calendar, Conferencing), so say "workspace settings", never just "settings", and list personal settings whenever you list what Clients see. When campaigns are shared, the AI Account Manager\'s placeholder reads "Ask me about your campaigns, meetings, or strategy..." and its help cards are "Campaign Progress", "Meetings & Next Steps" and "Strategic Consultation": keep the placeholder and all three cards, as well as the placeholder for unshared campaigns (ENG-24677). Owners and Admins preview the portal at the workspace address followed by /client-portal: say "workspace address followed by /client-portal" every time, never a bare /client-portal (ENG-24687).',
-    path: 'In the left sidebar, click "Client Portal" (Owners and Admins: your workspace address followed by /client-portal)',
-    reject: [
-      BARE_PORTAL_URL,
-      /\b(?:never|no|not|can[’']?t|cannot|don[’']?t|doesn[’']?t)(?: (?:see|open|change|access|use|get|have))?(?: access to)?(?: (?:any|the))? "?settings\b/iu,
-      /^(?!#)(?![^{\n]*\bpersonal)[^{\n]*(?:\b(?:sees?|gets?) only\b|\bonly (?:sees?|gets?)\b)[^.;{\n]*"[^.;{\n]*,.*$/imu,
-    ],
-    require: PORTAL_CHAT_SHARED,
-    slugs: ["client-portal"],
-  },
-  {
     note: 'Anyone can top up AI Website Builder credits from the prompt. Only the "Settings" > "Billing" > "Buy credits" route is for workspace owners, so any line saying only owners buy credits names that route in the same sentence. The workspace limit is 300 generations per hour: keep "per hour" on both limits.',
     reject: [
       /(?:^|[.;])(?![^.;\n]*(?:\b(?:in|via|through|from|under|on) (?:the )?"?(?:Settings|Billing)\b|(?<!\()"Settings" >|(?<![("])\bSettings >))[^.;\n]*\bonly (?:workspace )?owners?\b[^.;\n]*\b(?:buy|top[- ]?up|purchase)/imu,
@@ -970,14 +958,9 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
       CLIENT_FILES_HIDDEN,
       RECORDINGS_ROLE_UNCONDITIONED,
     ],
-    require: [OWNERS_ADMINS_FULL_ACCESS, ...CLIENT_TASKS],
-    requireSummary: { who: [OWNERS_ADMINS_FULL_ACCESS] },
+    require: [OWNERS_ADMINS_FULL_ACCESS, ...CLIENT_TASKS, ...RECORDINGS_ACCESS],
+    requireSummary: { who: [OWNERS_ADMINS_FULL_ACCESS, ...RECORDINGS_ACCESS] },
     slugs: ["crm/access-and-roles"],
-  },
-  {
-    note: RECORDINGS_NOTE,
-    reject: [RECORDINGS_ROLE_UNCONDITIONED],
-    slugs: ["crm/call-recordings-and-call-log"],
   },
   {
     note: 'The AI SDR pauses bookings ("AI SDR bookings paused") when neither the campaign\'s call taker nor the workspace "Assigned Call Handler" has a calendar that can take bookings or a working Calendly or saved booking link. That includes an Assigned Call Handler who is set but has neither. Never say bookings pause only when no Assigned Call Handler is set.',
@@ -1050,4 +1033,5 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   ...HELP_CENTRE_SLIP_CORRECTIONS,
   ...REVIEW_CORRECTIONS,
   ...RECORD_SUMMARY_CORRECTIONS,
+  ...PORTAL_RECORDINGS_CORRECTIONS,
 ];
