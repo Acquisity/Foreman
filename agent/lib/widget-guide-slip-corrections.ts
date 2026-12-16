@@ -42,22 +42,32 @@ const BOX_COVERS_OTHER_CAMPAIGN = new RegExp(
 
 /**
  * Every email the campaign sends carrying the unsubscribe link: "each email
- * ends with", "every email the campaign sends", "ends each email with", "sent
- * emails" (ENG-24706).
+ * ends with", "every email the campaign sends", "ends each email with", "at the
+ * end of every outgoing email" (ENG-24706).
  */
-const SENT_EMAILS = String.raw`\b(?:each|every|all)\s+(?:\w+\s+){0,3}?emails?\s+(?:\w+\s+){0,4}?(?:sends?|sent|ends?|carr(?:y|ies)|includes?|gets?)\b|\bends?\s+(?:each|every|all)\s+(?:\w+\s+){0,2}?emails?\b|\bsent emails?\b`;
+const SENT_EMAILS = String.raw`\b(?:each|every|all)\s+(?:\w+\s+){0,3}?emails?\s+(?:\w+\s+){0,4}?(?:sends?|sent|ends?|carr(?:y|ies)|includes?|gets?)\b|\bends?\s+(?:each|every|all)\s+(?:\w+\s+){0,2}?emails?\b|\bat the end of (?:each|every|all)\s+(?:\w+\s+){0,2}?emails?\b`;
+const UNSUBSCRIBE_LINE = String.raw`(?=[^\n]*\bunsubscribe)`;
 const UNSUBSCRIBE_ON_SENT_EMAILS = new RegExp(
-  String.raw`^(?=[^\n]*\bunsubscribe)(?=[^\n]*(?:${SENT_EMAILS}))`,
+  String.raw`^${UNSUBSCRIBE_LINE}(?=[^\n]*(?:${SENT_EMAILS}))`,
   "imu"
 );
 /**
- * The unsubscribe link said to show in the "Sequence" preview, on a line that
- * never says the emails people get carry it, so it reads as preview only
- * (ENG-24706).
+ * The unsubscribe link said to show in the preview only, or not in sent
+ * emails, whatever else the line says (ENG-24706).
  */
 const UNSUBSCRIBE_PREVIEW_ONLY = new RegExp(
-  String.raw`^(?=[^\n]*\bunsubscribe)(?=[^\n]*\bpreview)(?![^\n]*(?:${SENT_EMAILS}))[^\n]*`,
+  String.raw`^${UNSUBSCRIBE_LINE}[^\n]*(?:\bonly\s+(?:\w+\s+){0,3}?(?:in|on)\s+(?:the\s+)?"?(?:Sequence|preview)\b|\bpreview"?\s+only\b|\b(?:never|not|no|isn['’]?t|aren['’]?t|don['’]?t|doesn['’]?t)\b[^.;\n]*\b(?:sent|outgoing|delivered|real)\s+emails?\b)`,
   "imu"
+);
+/**
+ * The link put in the "Sequence" preview with no line anywhere in the text
+ * saying sent emails carry it, so it reads as preview only (ENG-24706). No `m`
+ * flag: `^` is the start of the section or summary line checked, so a section
+ * may say the two facts on separate lines.
+ */
+const UNSUBSCRIBE_PREVIEW_WITHOUT_SENT = new RegExp(
+  String.raw`^(?![\s\S]*(?:^|\n)[^\n]*?${UNSUBSCRIBE_LINE}[^\n]*(?:${SENT_EMAILS}))[\s\S]*(?:^|\n)${UNSUBSCRIBE_LINE}[^\n]*\bpreview`,
+  "iu"
 );
 
 /**
@@ -341,9 +351,9 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    keepWords: 15,
-    note: 'Changing "Who takes the calls" only moves future bookings: a meeting already booked stays on the old salesperson\'s calendar, and you reassign it yourself in your calendar tool. Never say booked meetings can\'t be moved at all. With "Add a clickable unsubscribe link" on, every email the campaign sends ends with an "Unsubscribe" link: say so first, then that the "Sequence" preview shows it too and test emails leave it out. Never say it shows in the preview only (ENG-24706).',
-    reject: [UNSUBSCRIBE_PREVIEW_ONLY],
+    keepWords: 40,
+    note: 'Changing "Who takes the calls" only moves future bookings: a meeting already booked stays on the old salesperson\'s calendar, and you reassign it yourself in your calendar tool. Never say booked meetings can\'t be moved at all. With "Add a clickable unsubscribe link" on, each email the campaign sends ends with an "Unsubscribe" link: say so first, then that the "Sequence" preview shows it too and test emails leave it out. Never say it shows in the preview only. Keep both exceptions: an email that already has your own unsubscribe link gets no second one, and a campaign switched on before the line existed shows the switch on without it until you turn it off and on again (ENG-24706).',
+    reject: [UNSUBSCRIBE_PREVIEW_ONLY, UNSUBSCRIBE_PREVIEW_WITHOUT_SENT],
     require: [/\bcalendar tool\b/iu, UNSUBSCRIBE_ON_SENT_EMAILS],
     slugs: ["cold-email-agent/campaigns/managing-campaigns/options"],
   },
