@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { guideCallKey } from "./widget-guide-cache.js";
 import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
+import { section, wrongClaims } from "./widget-guide-corrections.fixture.js";
 import {
   batchProblems,
   batchRefusals,
@@ -31,9 +32,6 @@ const SPLIT =
 const RESET_FAQ =
   "workspace-settings/faq/billing-subscriptions/when-do-my-credits-reset";
 const MEET = "sales-call-analyzer/faq/can-i-use-google-meet-or-teams";
-
-const section = (slug: string, ...lines: string[]) =>
-  [`### Title {slug: ${slug}}`, ...lines].join("\n");
 
 test("every correction names an article the guide has", () => {
   for (const slug of GUIDE_CORRECTIONS.flatMap((c) => c.slugs)) {
@@ -475,7 +473,7 @@ test("the sections Foreman#370 got wrong are refused, the right ones pass", () =
     [SITE_CREDITS, section(SITE_CREDITS, "- Only owners can buy credits.")],
   ];
   for (const [slug, text] of wrong) {
-    assert.notDeepEqual(sectionProblems(slug, text), [], text);
+    assert.notDeepEqual(wrongClaims(slug, text), [], text);
   }
   const right: [string, string][] = [
     [
@@ -483,6 +481,8 @@ test("the sections Foreman#370 got wrong are refused, the right ones pass", () =
       section(
         PORTAL,
         "- Client role sees stats, AI Account Manager chat, help cards; view-only.",
+        // The chat ENG-24677 requires, in the Help Centre's words.
+        '- Placeholder "Ask me about your campaigns, meetings, or strategy..."; help cards "Campaign Progress", "Meetings & Next Steps", "Strategic Consultation".',
         '- Clients see "Dashboard", CRM (unless off), personal settings; campaigns/AI SDR only if partner enables; never workspace settings, "Members", "Billing", credits.'
       ),
     ],

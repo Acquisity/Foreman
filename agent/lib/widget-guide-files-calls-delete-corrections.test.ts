@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { section, wrongClaims } from "./widget-guide-corrections.fixture.js";
 import {
   correctionNotes,
   refuseSummaryLines,
@@ -14,9 +15,6 @@ const CANCEL =
 const OTHERS_FILES = /files someone else uploaded/u;
 const OUTCOME_AND_SUMMARY = /outcome and summary/u;
 const COVERS_OTHERS = /covers other workspaces/u;
-
-const section = (slug: string, ...lines: string[]) =>
-  [`### Title {slug: ${slug}}`, ...lines].join("\n");
 
 // Wrong lines are Foreman#492's at 3890ba0b (ENG-23024), or the same claim
 // reworded. Right lines are #492's and main's other lines for these articles
@@ -61,7 +59,7 @@ test("a section carrying a wrong claim is refused", () => {
       "- Owner deleting the workspace also cancels domains, inboxes, phone numbers, and plan.",
     ],
   ] as const) {
-    assert.notDeepEqual(sectionProblems(slug, section(slug, line)), [], line);
+    assert.notDeepEqual(wrongClaims(slug, section(slug, line)), [], line);
   }
 });
 
@@ -77,6 +75,8 @@ const RIGHT_SECTIONS: [string, string[]][] = [
       "- By default, Owner and Admin do everything. Members see and change every record. Clients can't change others' deals, tasks or files, merge, text, or use Sequences.",
       "- Change or remove files someone else uploaded.",
       "- A Client can browse the CRM, but some actions are held back.",
+      // The facts ENG-24677 requires, in the Help Centre's words.
+      "- Owners and Admins always have full access, whatever their roles say. Clients can't change a task unless they created it or it is assigned to them, and can't reassign a task they didn't create.",
     ],
   ],
   [

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { section, wrongClaims } from "./widget-guide-corrections.fixture.js";
 import {
   correctionNotes,
   correctionPath,
@@ -27,9 +28,6 @@ const DNS = "cold-email-agent/email-accounts/domain-provisioning";
 const POWER_DIALLER = /"Power dialler"/u;
 const PEOPLE_OR_DEALS = /"People" or "Deals"/u;
 const CALLING_NOW = /Calling now/u;
-
-const section = (slug: string, ...lines: string[]) =>
-  [`### Title {slug: ${slug}}`, ...lines].join("\n");
 
 // Wrong lines are Foreman#492's at f8f1c443 (ENG-22976), main's guide at
 // 044f5022 where the same claim is already there, or the same claim reworded.
@@ -119,10 +117,6 @@ const WRONG_SECTIONS: [string, string][] = [
   ],
 ];
 
-/** A one-line section's wrong claims, not the facts it is too short to hold. */
-const wrongClaims = (slug: string, text: string) =>
-  failedChecks(slug, text).filter((check) => check.kind === "claim");
-
 test("a section carrying the wrong claim is refused", () => {
   for (const [slug, line] of WRONG_SECTIONS) {
     assert.equal(wrongClaims(slug, section(slug, line)).length, 1, line);
@@ -160,6 +154,8 @@ const RIGHT_SECTIONS: [string, string[]][] = [
       "- By default, Owner and Admin do everything. Members see and change every record. Clients can't change others' deals, tasks or files, merge, text, or use Sequences.",
       "- Change a deal unless they own it or it has no owner, and change who owns a deal.",
       "- Client can't: change deals they don't own (unowned ones are fine) or a deal's owner.",
+      // The facts ENG-24677 requires, in the Help Centre's words.
+      "- Owners and Admins always have full access, whatever their roles say. Clients can't change a task unless they created it or it is assigned to them, and can't reassign a task they didn't create.",
     ],
   ],
   [
