@@ -760,7 +760,7 @@ test("Records & fields gives call outcomes only to workspaces with calling", () 
 // fewer people ring than you picked" (ENG-24643).
 const FEWER_RING = [
   "- Near the 3% limit we ring fewer: at most 2 from 2% dropped, one at a time from 2.8%, a little sooner if 30% or more answer.",
-  "- Back up by itself within about 15 seconds as more people answer.",
+  "- Back up by itself within about 15 seconds as more people answer without being dropped.",
   '- Your choice in "Lines at once" stays as you set it.',
   '- Exception: a session that drops too many of its own answers after its first 30 lowers it by one and shows "Now calling 2 at a time" (or 1). Raise it again any time.',
 ];
@@ -780,6 +780,8 @@ test("the fewer-people-ring section is refused for the bare drop line and kept w
     ["a little sooner if ", ""],
     ["drops too many of its own answers ", ""],
     ["within about 15 seconds ", ""],
+    [" without being dropped", ""],
+    [" as more people answer without being dropped", ""],
     ["stays as you set it", "is a setting"],
     ["after its first 30 ", ""],
     ['"Now calling 2 at a time" (or 1)', "a notice"],
@@ -791,6 +793,31 @@ test("the fewer-people-ring section is refused for the bare drop line and kept w
       (c) => c.kind === "missing"
     );
     assert.equal(missing.length, 1, fact);
+  }
+});
+
+// Main's line is Foreman#632's, which kept the 15 seconds and lost what brings
+// the dialer back up (ENG-24656).
+test("going back up needs more people answering without being dropped, not just 15 seconds", () => {
+  const sections = splitGuideSections(PRODUCT_GUIDE);
+  const missing = (text: string) =>
+    failedChecks(SEVERAL, text).filter((c) => c.kind === "missing").length;
+  assert.equal(missing(sections.get(SEVERAL) ?? ""), 1);
+  const others = FEWER_RING.filter((line) => !line.includes("15 seconds"));
+  for (const line of [
+    "- It goes back up within about 15 seconds.",
+    "- Back up by itself within about 15 seconds as more people answer.",
+    "- Back up by itself within about 15 seconds without being dropped.",
+  ]) {
+    assert.equal(missing(section(SEVERAL, ...others, line)), 1, line);
+  }
+  for (const line of [
+    "- It goes back up within about 15 seconds as more people answer without being dropped.",
+    "- When more people answer without being dropped, we go back up by ourselves, within about 15 seconds.",
+    "- Back up within about 15s once people answer and aren't dropped.",
+    "- Recovers on its own in about 15 seconds as answers come in that are not dropped.",
+  ]) {
+    assert.equal(missing(section(SEVERAL, ...others, line)), 0, line);
   }
 });
 
