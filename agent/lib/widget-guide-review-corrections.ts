@@ -12,20 +12,28 @@ const SECOND_PERSON_EDITABLE =
   /(?:^|[.;])(?=[^.;\n]*(?:Message when a second person answers|\bsecond(?:[- ]person| answerer)['’]?s? message\b))(?=[^.;\n]*\b(?:chang\w*|edit\w*|customi[sz]\w*|rewrite|Save message|\d+ characters)\b)(?![^.;\n]*\b(?:not|never|nobody|no one|cannot|can[’']?t|isn[’']?t|fixed|read-only)\b)/imu;
 
 /**
- * A line saying "Lines at once" drops with no word of the one session that
- * dropped too many of its own answers after its first 30: near the limit the
- * dialer rings fewer people and leaves the rep's choice as set (ENG-24643).
+ * A clause saying the "Lines at once" setting drops near the limit, with no
+ * negation and no word of the one session that dropped too many of its own
+ * answers after its first 30: near the limit the dialer only rings fewer
+ * people and leaves the rep's choice as set (ENG-24643). The label must follow
+ * a quote or bold mark, so the "2 lines at once" choices don't count.
  */
 const LINES_AT_ONCE_DROPS_NEAR_LIMIT =
-  /^(?![^\n]*\b(?:first 30|own answers|stays?)\b)(?=[^\n]*Lines at once)[^\n]*\b(?:drops?|lower(?:s|ed)?|reduc\w*|goes down)\b/imu;
+  /(?:^|[.;])(?=[^.;\n]*["“*]Lines at once)(?=[^.;\n]*\b(?:limit|near|close to|3%))(?=[^.;\n]*\b(?:drops?|lower(?:s|ed)?|reduc\w*|goes down|falls?)\b)(?![^.;\n]*(?:\b(?:not|never|session|first 30|30th|after 30|own answers)\b|n['’]t\b|\bstays? as (?:you )?set\b))/imu;
 
-/** The steps that ring fewer people, and the "Lines at once" exception (ENG-24643). */
+/**
+ * Each fact of "Why fewer people ring than you picked", tied to its effect on
+ * one line, so a stray number elsewhere in the section doesn't stand in for it
+ * (ENG-24643).
+ */
 const FEWER_RING_FACTS = [
-  /\b2%/u,
-  /\b2\.8%/u,
-  /\b30%/u,
-  /\b15 seconds\b/iu,
-  /\bfirst 30\b/iu,
+  /^(?=[^\n]*\b2%)(?=[^\n]*\b(?:at most 2|2 at (?:once|a time)|2 people)\b)/imu,
+  /^(?=[^\n]*\b2\.8%)(?=[^\n]*\b(?:one|1) at a time\b)/imu,
+  /^(?=[^\n]*\b30%)(?=[^\n]*\b(?:answer\w*|sooner|earlier)\b)/imu,
+  /^(?=[^\n]*\b15\s?(?:s|secs?|seconds)\b)(?=[^\n]*\b(?:back up|by itself|on its own|goes up|recover\w*)\b)/imu,
+  /^(?=[^\n]*Lines at once)(?=[^\n]*\b(?:stays?|unchanged|keeps?)\b)/imu,
+  /^(?=[^\n]*\bfirst 30\b)(?=[^\n]*\b(?:session|too many)\b)/imu,
+  /Now calling 2 at a time/u,
   /\braise\w*\b[^\n]*\bagain\b/iu,
 ];
 

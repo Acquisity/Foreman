@@ -756,25 +756,64 @@ test("Records & fields gives call outcomes only to workspaces with calling", () 
   assert.deepEqual(kept.who, [access]);
 });
 
-// Foreman#629's line, distilled from Acquisity 1c1aff66b221's "Why fewer people
-// ring than you picked" (ENG-24643).
-test("the fewer-people-ring section keeps its steps and the Lines at once exception", () => {
-  const thin = section(
-    SEVERAL,
-    '- Over limit: "Lines at once" drops, "Now calling 2 at a time".'
-  );
-  assert.equal(claims(SEVERAL, thin).length, 1);
+// Wrong line is Foreman#629's; the facts are Acquisity 1c1aff66b221's "Why
+// fewer people ring than you picked" (ENG-24643).
+const FEWER_RING = [
+  "- Near the 3% limit we ring fewer: at most 2 from 2% dropped, one at a time from 2.8%, a little sooner if 30% or more answer.",
+  "- Back up by itself within about 15 seconds as more people answer.",
+  '- Your choice in "Lines at once" stays as you set it.',
+  '- Exception: a session that drops too many of its own answers after its first 30 lowers it by one and shows "Now calling 2 at a time" (or 1). Raise it again any time.',
+];
+
+test("the fewer-people-ring section is refused for the bare drop line and kept whole", () => {
+  const wrong =
+    '- Over limit: "Lines at once" drops, "Now calling 2 at a time".';
   assert.equal(
-    failedChecks(SEVERAL, thin).filter((c) => c.kind === "missing").length,
-    6
+    claims(SEVERAL, section(SEVERAL, ...FEWER_RING, wrong)).length,
+    1
   );
-  const full = section(
-    SEVERAL,
-    "- Near the 3% limit we ring fewer: at most 2 from 2% dropped, one at a time from 2.8%, a little sooner if 30% or more answer; back up by itself within about 15 seconds.",
-    '- "Lines at once" stays as you set it, except when a session drops too many of its own answers after its first 30: it drops by one and shows "Now calling 2 at a time" (or 1). Raise it again any time.'
-  );
-  assert.deepEqual(sectionProblems(SEVERAL, full), []);
+  assert.deepEqual(failedChecks(SEVERAL, section(SEVERAL, ...FEWER_RING)), []);
+  const facts: [string, string][] = [
+    ["at most 2 from 2% dropped, ", ""],
+    [", one at a time from 2.8%", ""],
+    [", a little sooner if 30% or more answer", ""],
+    ["within about 15 seconds ", ""],
+    ["stays as you set it", "is a setting"],
+    ["after its first 30 ", ""],
+    ['"Now calling 2 at a time" (or 1)', "a notice"],
+    ["Raise it again any time.", ""],
+  ];
+  for (const [fact, instead] of facts) {
+    const text = section(SEVERAL, ...FEWER_RING).replace(fact, instead);
+    const missing = failedChecks(SEVERAL, text).filter(
+      (c) => c.kind === "missing"
+    );
+    assert.equal(missing.length, 1, fact);
+  }
+});
+
+test("true lines about Lines at once pass the drop check, and the drop near the limit doesn't", () => {
+  const helpCentre =
+    "While you call, we slow down as your dropped calls get close to the 3% limit, so you never hit it and get stuck on one line. Under 2% of answered people dropped, we ring everyone you picked. From 2%, we ring at most 2 people at once, and from 2.8% one at a time. If many people answer your calls (30% or more), we slow down a little sooner, because more answers at once means more drops. When more people answer without being dropped, we go back up by ourselves, within about 15 seconds. Your choice in **Lines at once** stays as you set it. The one exception is a session that drops too many of its own answers after its first 30 (more than your workspace limit, 3% unless an admin set it lower): then we lower **Lines at once** by one and show **Now calling 2 at a time** (or 1). Raise it again whenever you like.";
+  const mainBefore629 = [
+    'Get here: "Settings" > "Phone & dialling" > "Power Dialer"',
+    '- Choose "1 at a time", "2 at once", "3 at once"; greyed if "You need" numbers, "Paused" (dropped calls over 3%), or "we couldn\'t check dropped calls".',
+    '- "Dropped" bar: 15 minutes; "Call back now", "After this call"; auto retry about 2 minutes.',
+  ];
   for (const line of [
+    helpCentre,
+    ...mainBefore629,
+    '- Near the limit, "Lines at once" does not drop; we ring fewer people.',
+    '- A session that drops over 3% of its answers after 30 lowers "Lines at once" by one ("Now calling 2 at a time" or 1); raise it again any time.',
+    '- "Lines at once": after a session\'s 30th answer, too many drops lower it by one.',
+    '- Change "Lines at once" any time in "Caller ID, ring time and lines"; raise or lower it.',
+    '- Calling screen: "One line at a time", "2 lines at once", "3 lines at once"; a lower choice near the limit rings fewer people.',
+  ]) {
+    assert.deepEqual(claims(SEVERAL, section(SEVERAL, line)), [], line);
+  }
+  for (const line of [
+    '- Over limit: "Lines at once" drops, "Now calling 2 at a time".',
+    '- "Lines at once" drops near the limit and stays lower until you raise it.',
     '- "Lines at once" lowers near the 3% limit.',
     '- Close to the limit, "Lines at once" goes down to 2.',
   ]) {
