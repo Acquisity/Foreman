@@ -120,7 +120,8 @@ test("Foreman#492's right sections and the Help Centre's own lines pass", () => 
         "- You can only pick 1: Ask an admin to add numbers.",
         "- A second answerer hears a fixed message (not editable). Pressing 9 adds them to do-not-contact.",
         '- Owners and admins can see "Message when a second person answers" on the "Team calls" tab. Nobody can change it: US calling rules set the words.',
-        '- If a second person answers while the rep is talking, they hear a short message and the rep gets a "Call back" task.'
+        '- If a second person answers while the rep is talking, they hear a short message and the rep gets a "Call back" task.',
+        '- Near the 3% limit we ring at most 2 from 2% dropped and 1 from 2.8%, sooner at 30% answered, and go back up within about 15 seconds. "Lines at once" drops only after a session\'s first 30 answers; raise it again any time.'
       ),
     ],
   ];

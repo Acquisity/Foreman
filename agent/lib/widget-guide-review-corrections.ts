@@ -12,6 +12,24 @@ const SECOND_PERSON_EDITABLE =
   /(?:^|[.;])(?=[^.;\n]*(?:Message when a second person answers|\bsecond(?:[- ]person| answerer)['’]?s? message\b))(?=[^.;\n]*\b(?:chang\w*|edit\w*|customi[sz]\w*|rewrite|Save message|\d+ characters)\b)(?![^.;\n]*\b(?:not|never|nobody|no one|cannot|can[’']?t|isn[’']?t|fixed|read-only)\b)/imu;
 
 /**
+ * A line saying "Lines at once" drops with no word of the one session that
+ * dropped too many of its own answers after its first 30: near the limit the
+ * dialer rings fewer people and leaves the rep's choice as set (ENG-24643).
+ */
+const LINES_AT_ONCE_DROPS_NEAR_LIMIT =
+  /^(?![^\n]*\b(?:first 30|own answers|stays?)\b)(?=[^\n]*Lines at once)[^\n]*\b(?:drops?|lower(?:s|ed)?|reduc\w*|goes down)\b/imu;
+
+/** The steps that ring fewer people, and the "Lines at once" exception (ENG-24643). */
+const FEWER_RING_FACTS = [
+  /\b2%/u,
+  /\b2\.8%/u,
+  /\b30%/u,
+  /\b15 seconds\b/iu,
+  /\bfirst 30\b/iu,
+  /\braise\w*\b[^\n]*\bagain\b/iu,
+];
+
+/**
  * A clause limiting "Duplicate" to personal templates: the limit follows it
  * before any word of sharing, or covers both ("Duplicate and Share with team",
  * "those two"), or says only personal templates can be duplicated. A limit on
@@ -358,8 +376,14 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: ["cold-email-agent/email-accounts/buying-inboxes"],
   },
   {
-    note: 'The message a second person hears ("Message when a second person answers") is the same for every workspace, and nobody can change it, because US calling rules set its words. Owners and admins can see it in "Settings" > "Phone & dialling", on the "Team calls" tab. Never say anyone can change, edit or save it, or give it a character limit or a "Save message" button. Never say only admins see it.',
-    reject: [SECOND_PERSON_ADMINS_ONLY, SECOND_PERSON_EDITABLE],
+    keepWords: 50,
+    note: 'The message a second person hears ("Message when a second person answers") is the same for every workspace, and nobody can change it, because US calling rules set its words. Owners and admins can see it in "Settings" > "Phone & dialling", on the "Team calls" tab. Never say anyone can change, edit or save it, or give it a character limit or a "Save message" button. Never say only admins see it. Keep "Why fewer people ring than you picked" whole: as dropped calls near the 3% limit, the dialer rings at most 2 people at once from 2% dropped and one at a time from 2.8%, a little sooner when 30% or more answer, and goes back up by itself within about 15 seconds as more people answer without being dropped. The rep\'s choice in "Lines at once" stays as set. Only when one session drops too many of its own answers after its first 30 does "Lines at once" drop by one, with "Now calling 2 at a time" (or 1), and the rep can raise it again. Never say "Lines at once" drops whenever the limit is near (ENG-24643).',
+    reject: [
+      SECOND_PERSON_ADMINS_ONLY,
+      SECOND_PERSON_EDITABLE,
+      LINES_AT_ONCE_DROPS_NEAR_LIMIT,
+    ],
+    require: FEWER_RING_FACTS,
     slugs: ["crm/calling-several-people-at-once"],
   },
   {

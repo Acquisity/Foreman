@@ -755,3 +755,29 @@ test("Records & fields gives call outcomes only to workspaces with calling", () 
   assert.deepEqual(refused, [wrong]);
   assert.deepEqual(kept.who, [access]);
 });
+
+// Foreman#629's line, distilled from Acquisity 1c1aff66b221's "Why fewer people
+// ring than you picked" (ENG-24643).
+test("the fewer-people-ring section keeps its steps and the Lines at once exception", () => {
+  const thin = section(
+    SEVERAL,
+    '- Over limit: "Lines at once" drops, "Now calling 2 at a time".'
+  );
+  assert.equal(claims(SEVERAL, thin).length, 1);
+  assert.equal(
+    failedChecks(SEVERAL, thin).filter((c) => c.kind === "missing").length,
+    6
+  );
+  const full = section(
+    SEVERAL,
+    "- Near the 3% limit we ring fewer: at most 2 from 2% dropped, one at a time from 2.8%, a little sooner if 30% or more answer; back up by itself within about 15 seconds.",
+    '- "Lines at once" stays as you set it, except when a session drops too many of its own answers after its first 30: it drops by one and shows "Now calling 2 at a time" (or 1). Raise it again any time.'
+  );
+  assert.deepEqual(sectionProblems(SEVERAL, full), []);
+  for (const line of [
+    '- "Lines at once" lowers near the 3% limit.',
+    '- Close to the limit, "Lines at once" goes down to 2.',
+  ]) {
+    assert.equal(claims(SEVERAL, section(SEVERAL, line)).length, 1, line);
+  }
+});
