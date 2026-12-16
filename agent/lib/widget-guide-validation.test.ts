@@ -5,6 +5,7 @@ import {
   answerWords,
   assertGuideSections,
   assertOwnAnswers,
+  bulletedFacts,
   frontmatterField,
   lostGround,
   plainDashes,
@@ -287,5 +288,37 @@ test("a retry that wins back most of main's labels is kept though it drops a few
   assert.equal(
     retryKeeps(first, { dropped: ["Call", "Text", "Phone"], now: 237 }),
     true
+  );
+});
+
+test("every fact line of a section is a list item, so the widget reads each fact as its own point (ENG-24702)", () => {
+  const distilled = [
+    "### Tasks and Notes {slug: crm/tasks-and-notes}",
+    'Get here: In the left sidebar, click "Tasks"',
+    'Tick completes ("Undo"); menu: "Mark open", "Mark completed".',
+    "**Bulk actions**",
+    "  Cmd/Ctrl-click to select.",
+    "- Already a bullet.",
+    "  - A nested bullet.",
+    '1. Click "New task".',
+    "",
+    "#### Notes {slug: crm/notes}",
+    "**Owners** can see every note.",
+  ].join("\n");
+  assert.equal(
+    bulletedFacts(distilled),
+    [
+      "### Tasks and Notes {slug: crm/tasks-and-notes}",
+      'Get here: In the left sidebar, click "Tasks"',
+      '- Tick completes ("Undo"); menu: "Mark open", "Mark completed".',
+      "**Bulk actions**",
+      "- Cmd/Ctrl-click to select.",
+      "- Already a bullet.",
+      "  - A nested bullet.",
+      '1. Click "New task".',
+      "",
+      "#### Notes {slug: crm/notes}",
+      "- **Owners** can see every note.",
+    ].join("\n")
   );
 });
