@@ -41,6 +41,26 @@ const BOX_COVERS_OTHER_CAMPAIGN = new RegExp(
 );
 
 /**
+ * Every email the campaign sends carrying the unsubscribe link: "each email
+ * ends with", "every email the campaign sends", "ends each email with", "sent
+ * emails" (ENG-24706).
+ */
+const SENT_EMAILS = String.raw`\b(?:each|every|all)\s+(?:\w+\s+){0,3}?emails?\s+(?:\w+\s+){0,4}?(?:sends?|sent|ends?|carr(?:y|ies)|includes?|gets?)\b|\bends?\s+(?:each|every|all)\s+(?:\w+\s+){0,2}?emails?\b|\bsent emails?\b`;
+const UNSUBSCRIBE_ON_SENT_EMAILS = new RegExp(
+  String.raw`^(?=[^\n]*\bunsubscribe)(?=[^\n]*(?:${SENT_EMAILS}))`,
+  "imu"
+);
+/**
+ * The unsubscribe link said to show in the "Sequence" preview, on a line that
+ * never says the emails people get carry it, so it reads as preview only
+ * (ENG-24706).
+ */
+const UNSUBSCRIBE_PREVIEW_ONLY = new RegExp(
+  String.raw`^(?=[^\n]*\bunsubscribe)(?=[^\n]*\bpreview)(?![^\n]*(?:${SENT_EMAILS}))[^\n]*`,
+  "imu"
+);
+
+/**
  * Outcomes as a per-team list: outcome names are the workspace's, and only a
  * calling list's choice, order and follow-ups are per team (ENG-24353).
  */
@@ -321,8 +341,10 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    note: "Changing \"Who takes the calls\" only moves future bookings: a meeting already booked stays on the old salesperson's calendar, and you reassign it yourself in your calendar tool. Never say booked meetings can't be moved at all.",
-    require: [/\bcalendar tool\b/iu],
+    keepWords: 15,
+    note: 'Changing "Who takes the calls" only moves future bookings: a meeting already booked stays on the old salesperson\'s calendar, and you reassign it yourself in your calendar tool. Never say booked meetings can\'t be moved at all. With "Add a clickable unsubscribe link" on, every email the campaign sends ends with an "Unsubscribe" link: say so first, then that the "Sequence" preview shows it too and test emails leave it out. Never say it shows in the preview only (ENG-24706).',
+    reject: [UNSUBSCRIBE_PREVIEW_ONLY],
+    require: [/\bcalendar tool\b/iu, UNSUBSCRIBE_ON_SENT_EMAILS],
     slugs: ["cold-email-agent/campaigns/managing-campaigns/options"],
   },
   {
