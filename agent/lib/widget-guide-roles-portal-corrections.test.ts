@@ -70,6 +70,12 @@ test("other true wordings of the reassign rule count", () => {
     "- Clients can't reassign a task created by someone else.",
     "- Clients can't reassign others' tasks.",
     "- Clients can reassign only tasks they created.",
+    "- Clients can't reassign one created by someone else.",
+    "- Clients can reassign only ones they created.",
+    "- Clients can't reassign one they didn't create.",
+    "- Clients may not reassign one they didn't create.",
+    "- Clients aren't allowed to reassign one they didn't create.",
+    "- Clients can't change a task unless they created it, and they're not able to reassign one they didn't create.",
   ]) {
     assert.deepEqual(
       missingFacts(
@@ -83,6 +89,43 @@ test("other true wordings of the reassign rule count", () => {
       ),
       [],
       line
+    );
+  }
+});
+
+// The three Access and Roles sections widget-guide run 49815296502 refused,
+// each saying a Client can't "reassign one they didn't create" (ENG-24688).
+const REFUSED_49815296502 = [
+  [
+    "- Without Roles & Permissions (default): Owners and Admins change everything; Members change every record.",
+    `- Clients can't change a deal unless they own it or it has no owner, or change deal owners. They can't change a task unless they created it or it's assigned to them, or reassign one they didn't create. They can't change or remove others' notes or files, see or record payments, merge, send texts, or use "Sequences".`,
+    '- Reach, only with Roles & Permissions on: "Own records", "Their team", "Workspace". No-owner records need "Workspace". Roles add up. Owners and Admins always keep full access.',
+    '- "Link" follows linking reach; a disallowed link blocks saving.',
+    "- Recordings and transcripts go together.",
+    '- Communication sharing (never Clients): "Settings" > "Messaging" > "Sharing" tab, Owners and Admins.',
+  ],
+  [
+    "- Who can do what: Owners and Admins always have full access, whatever their roles say. By default, Members change every record.",
+    `- Clients can't: change a deal unless they own it or it has no owner, or change its owner; change a task unless they created it or it's assigned to them, or reassign one they didn't create; change or remove others' notes or files; see payments; merge; text; use "Sequences".`,
+    '- Reach (only with Roles & Permissions): "Own records", "Their team", "Workspace". No-owner records need "Workspace". Roles add up.',
+    '- Sharing (never Clients; Owners and Admins): "Settings" > "Messaging" > "Sharing".',
+  ],
+  [
+    "- By default, Members change every record; Owners and Admins always keep full access, whatever their roles say.",
+    `- Clients can't change a deal unless they own it or it has no owner, or change owners; can't change a task unless they created it or it's assigned to them, or reassign one they didn't create; can't change or remove others' notes or files; can't see payments, merge, text, or use "Sequences".`,
+    '- Reach (only with Roles & Permissions): "Own records", "Their team", "Workspace". No-owner records need "Workspace".',
+    '- "Link" follows linking reach; blocked links stop saving.',
+    "- Recordings and transcripts go together.",
+    '- Sharing (never Clients): "Settings" > "Messaging" > "Sharing", Owners, Admins.',
+  ],
+];
+
+test("the sections run 49815296502 refused pass", () => {
+  for (const lines of REFUSED_49815296502) {
+    assert.deepEqual(
+      failedChecks(ROLES, section(ROLES, ROLES_641[0], ...lines)),
+      [],
+      lines[1]
     );
   }
 });
@@ -107,6 +150,14 @@ test("a line saying less, or the opposite, doesn't count as the fact", () => {
     "- Clients can reassign any task. Tasks created by the AI SDR are assigned to the deal owner.",
     "- Clients can only change and reassign tasks they created or are assigned.",
     "- Clients can reassign a task they didn't create.",
+    "- Clients can reassign one they didn't create.",
+    "- Clients can't change a task unless they created it or it's assigned to them, but may reassign one they didn't create.",
+    "- Clients can't change a task unless they created it or it's assigned to them, but are allowed to reassign one they didn't create.",
+    "- Clients can't change a task unless they created it, yet they're able to reassign one they didn't create.",
+    "- Clients can't change a task unless they created it or it's assigned to them, yet they're permitted to reassign one they didn't create.",
+    // "Only one" reads as a count, not as which tasks.
+    "- Clients can only reassign one they created.",
+    "- Clients can't change a task unless they created it. They can reassign one they didn't create.",
     "- Clients can't change a task unless they created it or it is assigned to them. They can reassign a task they didn't create.",
   ]) {
     assert.ok(

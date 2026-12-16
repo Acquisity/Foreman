@@ -17,18 +17,20 @@ export const OWNERS_ADMINS_FULL_ACCESS = new RegExp(
 );
 
 const THEY = String.raw`\b(?:they|them|their|Clients?)\b`;
-const CANT = String.raw`\b(?:can[’']?t|cannot|can not|never|unable to|not able to)\b`;
-const TASK = "(?:a |any |the )?tasks?";
+const CANT = String.raw`\b(?:can[’']?t|cannot|can not|may not|never|unable to|not able to|not allowed to|aren[’']?t allowed to)\b`;
+const TASK = "(?:(?:a |any |the )?tasks?|ones?)";
 
 /**
- * Reassigning tied to who created the task: "can't ... reassign a task they
- * didn't create", "can't reassign a task created by someone else", or
- * "reassign only tasks they created" with nothing else allowed.
+ * Reassigning tied to who created the task: "can't ... reassign a task (or
+ * one) they didn't create", "can't reassign a task created by someone else",
+ * or "reassign only tasks they created" with nothing else allowed. An earlier
+ * "can't" reaches "reassign" only through a list joiner, so "can't X, but are
+ * permitted to reassign one they didn't create" doesn't count.
  */
 const REASSIGN_ONLY_OWN = [
-  String.raw`${CANT}(?:(?!\bcan\b)[^.\n])*?\breassign\w*\s+${TASK}\s+(?:that\s+)?they\s+(?:didn[’']?t|did not|never)\s+creat`,
+  String.raw`${CANT}(?:(?:(?!\bcan\b)[^.\n])*?(?:\b(?:or|and|nor)\s+|[,:;]\s*))?\s*\breassign\w*\s+${TASK}\s+(?:that\s+)?they\s+(?:didn[’']?t|did not|never)\s+creat`,
   String.raw`${CANT}\s+reassign\w*\s+(?:${TASK}\s+(?:created by|from)\s+(?:someone|anyone|others?|another)|(?:others[’']?|someone else[’']s|another (?:user|person)[’']s)\s+tasks?)`,
-  String.raw`\b(?:reassign\w*\s+only|only\s+reassign\w*)\s+(?:the\s+)?tasks?\s+(?:that\s+)?they\s+created\b(?!\s+or\b)`,
+  String.raw`\b(?:reassign\w*\s+only|only\s+reassign\w*)\s+(?:(?:the\s+)?tasks?|ones)\s+(?:that\s+)?they\s+created\b(?!\s+or\b)`,
 ].join("|");
 
 /**
