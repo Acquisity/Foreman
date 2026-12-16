@@ -230,7 +230,7 @@ const RIGHT_SECTIONS: [string, string[]][] = [
 
 test("the Help Centre's own lines and the last good sections pass", () => {
   for (const [slug, lines] of RIGHT_SECTIONS) {
-    assert.deepEqual(sectionProblems(slug, section(slug, ...lines)), [], slug);
+    assert.deepEqual(wrongClaims(slug, section(slug, ...lines)), [], slug);
   }
 });
 

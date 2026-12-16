@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   correctionNotes,
+  failedChecks,
   refuseSummaryLines,
-  sectionProblems,
 } from "./widget-guide-corrections.js";
 
 const PAYMENTS = "crm/payments";
@@ -19,6 +19,10 @@ const ASSIGNED_CALL_HANDLER = /Assigned Call Handler/u;
 
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
+
+/** A short section's wrong claims, not the facts it is too short to hold. */
+const wrongClaims = (slug: string, text: string) =>
+  failedChecks(slug, text).filter((check) => check.kind === "claim");
 
 // Wrong lines are Foreman#492's at 68b45e74 (ENG-22986), or the same claim
 // reworded. Right lines are #492's other lines for these articles and the
@@ -71,7 +75,7 @@ test("a section carrying the wrong claim is refused", () => {
       '- No times offered ("AI SDR bookings paused") when no Assigned Call Handler is set.',
     ],
   ] as const) {
-    assert.equal(sectionProblems(slug, section(slug, line)).length, 1, line);
+    assert.equal(wrongClaims(slug, section(slug, line)).length, 1, line);
   }
 });
 
@@ -108,7 +112,7 @@ const RIGHT_SECTIONS: [string, string[]][] = [
 
 test("the Help Centre's own lines and #492's right lines pass", () => {
   for (const [slug, lines] of RIGHT_SECTIONS) {
-    assert.deepEqual(sectionProblems(slug, section(slug, ...lines)), [], slug);
+    assert.deepEqual(wrongClaims(slug, section(slug, ...lines)), [], slug);
   }
 });
 
@@ -152,7 +156,7 @@ const REWORDED: [string, string][] = [
 
 test("true rewordings of the corrected facts pass", () => {
   for (const [slug, line] of REWORDED) {
-    assert.deepEqual(sectionProblems(slug, section(slug, line)), [], line);
+    assert.deepEqual(wrongClaims(slug, section(slug, line)), [], line);
     assert.deepEqual(
       refuseSummaryLines({ cannot: [`${line} {${slug}}`], who: [] }).refused,
       [],
@@ -163,7 +167,7 @@ test("true rewordings of the corrected facts pass", () => {
 
 test("a section that scopes Members on another line passes", () => {
   assert.deepEqual(
-    sectionProblems(
+    wrongClaims(
       ROLES,
       section(
         ROLES,

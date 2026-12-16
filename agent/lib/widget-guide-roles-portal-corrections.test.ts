@@ -47,7 +47,8 @@ const PORTAL_RIGHT = section(
 
 test("Foreman#641's sections lack the facts it dropped", () => {
   assert.equal(missing(ROLES, ROLES_641).length, 3);
-  assert.equal(missing(PORTAL, PORTAL_641).length, 4);
+  // "Campaign Progress" stays, named only as hidden when campaigns aren't shared.
+  assert.equal(missing(PORTAL, PORTAL_641).length, 3);
 });
 
 test("sections written to the Help Centre keep every fact", () => {

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   correctionNotes,
+  failedChecks,
   refuseSummaryLines,
-  sectionProblems,
 } from "./widget-guide-corrections.js";
 
 const ROLES = "crm/access-and-roles";
@@ -17,6 +17,10 @@ const COVERS_OTHERS = /covers other workspaces/u;
 
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
+
+/** A short section's wrong claims, not the facts it is too short to hold. */
+const wrongClaims = (slug: string, text: string) =>
+  failedChecks(slug, text).filter((check) => check.kind === "claim");
 
 // Wrong lines are Foreman#492's at 3890ba0b (ENG-23024), or the same claim
 // reworded. Right lines are #492's and main's other lines for these articles
@@ -61,7 +65,7 @@ test("a section carrying a wrong claim is refused", () => {
       "- Owner deleting the workspace also cancels domains, inboxes, phone numbers, and plan.",
     ],
   ] as const) {
-    assert.notDeepEqual(sectionProblems(slug, section(slug, line)), [], line);
+    assert.notDeepEqual(wrongClaims(slug, section(slug, line)), [], line);
   }
 });
 
@@ -103,7 +107,7 @@ const RIGHT_SECTIONS: [string, string[]][] = [
 
 test("the Help Centre's own lines and #492's right lines pass", () => {
   for (const [slug, lines] of RIGHT_SECTIONS) {
-    assert.deepEqual(sectionProblems(slug, section(slug, ...lines)), [], slug);
+    assert.deepEqual(wrongClaims(slug, section(slug, ...lines)), [], slug);
   }
 });
 

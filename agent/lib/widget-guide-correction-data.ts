@@ -563,6 +563,35 @@ const PAYMENTS_TAB_TIED_TO_STRIPE = new RegExp(
  * Clients said not to see files others uploaded, where they only can't change
  * or remove them (ENG-23024).
  */
+/** Owners and Admins keeping full CRM access whatever their roles say (ENG-24677). */
+const OWNERS_ADMINS_FULL_ACCESS =
+  /\b(?:Owners? and Admins?|Admins? and Owners?)\b[^.;\n]*\bfull access\b/iu;
+
+/** Which tasks a Client can change, and that they can't reassign others' (ENG-24677). */
+const CLIENT_TASKS = [
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE(String.raw`\btasks?\b`) +
+      IN_CLAUSE(String.raw`\bcreated\b`) +
+      IN_CLAUSE(String.raw`\bassigned\b`),
+    "imu"
+  ),
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE(String.raw`\breassign`) +
+      IN_CLAUSE(String.raw`\btasks?\b`),
+    "imu"
+  ),
+];
+
+/** The Client Portal chat when campaigns are shared (ENG-24677). */
+const PORTAL_CHAT_SHARED = [
+  /"Ask me about your campaigns, meetings, or strategy(?:\.\.\.|…)"/u,
+  /"Campaign Progress"/u,
+  /"Meetings & Next Steps"/u,
+  /"Strategic Consultation"/u,
+];
+
 const CLIENT_FILES_HIDDEN = new RegExp(
   CLAUSE +
     IN_CLAUSE(String.raw`\bclients?\b`) +
@@ -731,11 +760,13 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["account-settings/faq/i-didnt-receive-the-forgot-password-email"],
   },
   {
-    note: 'Clients lose only workspace settings, "Members", "Billing" and credits. They keep personal settings (Profile, Appearance, Security, Availability, Email & Calendar, Conferencing), so say "workspace settings", never just "settings", and list personal settings whenever you list what Clients see.',
+    keepWords: 30,
+    note: 'Clients lose only workspace settings, "Members", "Billing" and credits. They keep personal settings (Profile, Appearance, Security, Availability, Email & Calendar, Conferencing), so say "workspace settings", never just "settings", and list personal settings whenever you list what Clients see. When campaigns are shared, the AI Account Manager\'s placeholder reads "Ask me about your campaigns, meetings, or strategy..." and its help cards are "Campaign Progress", "Meetings & Next Steps" and "Strategic Consultation": keep the placeholder and all three cards, as well as the placeholder for unshared campaigns (ENG-24677).',
     reject: [
       /\b(?:never|no|not|can[’']?t|cannot|don[’']?t|doesn[’']?t)(?: (?:see|open|change|access|use|get|have))?(?: access to)?(?: (?:any|the))? "?settings\b/iu,
       /^(?!#)(?![^{\n]*\bpersonal)[^{\n]*(?:\b(?:sees?|gets?) only\b|\bonly (?:sees?|gets?)\b)[^.;{\n]*"[^.;{\n]*,.*$/imu,
     ],
+    require: PORTAL_CHAT_SHARED,
     slugs: ["client-portal"],
   },
   {
@@ -954,12 +985,15 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["white-label-partners/users-workspaces"],
   },
   {
-    note: 'A Client can change a deal they own or one with no owner, and can\'t change who owns a deal. Whenever you say which deals a Client can\'t change, say "no owner" in the same sentence. Members see and change every record only without Roles & Permissions, which is the default; with it on, a member\'s role sets which records they reach. Say "by default" or "without Roles & Permissions" on any line that says Members change every record. Clients see files others uploaded; they only can\'t change or remove files someone else uploaded. Never say Clients can\'t see others\' files. "Reach" exists only when Roles & Permissions is on: say so on the Reach line.',
+    keepWords: 30,
+    note: 'A Client can change a deal they own or one with no owner, and can\'t change who owns a deal. Whenever you say which deals a Client can\'t change, say "no owner" in the same sentence. Members see and change every record only without Roles & Permissions, which is the default; with it on, a member\'s role sets which records they reach. Say "by default" or "without Roles & Permissions" on any line that says Members change every record. Clients see files others uploaded; they only can\'t change or remove files someone else uploaded. Never say Clients can\'t see others\' files. "Reach" exists only when Roles & Permissions is on: say so on the Reach line. Owners and Admins always keep full access, whatever their roles say: say so in the section and in a "Who can do what" line. A Client can change only tasks they created or that are assigned to them, and can\'t reassign a task they didn\'t create: keep both in the Clients line (ENG-24677).',
     reject: [
       CLIENT_DEALS_WITHOUT_UNOWNED,
       MEMBERS_EVERY_RECORD_UNSCOPED,
       CLIENT_FILES_HIDDEN,
     ],
+    require: [OWNERS_ADMINS_FULL_ACCESS, ...CLIENT_TASKS],
+    requireSummary: { who: [OWNERS_ADMINS_FULL_ACCESS] },
     slugs: ["crm/access-and-roles"],
   },
   {

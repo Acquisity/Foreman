@@ -8,6 +8,7 @@ import {
   correctionKeyInputs,
   correctionNotes,
   correctionPath,
+  failedChecks,
   refusedSections,
   refuseSummaryLines,
   sectionProblems,
@@ -474,8 +475,10 @@ test("the sections Foreman#370 got wrong are refused, the right ones pass", () =
     [SITE_DOMAINS, section(SITE_DOMAINS, "- Counties unsupported.")],
     [SITE_CREDITS, section(SITE_CREDITS, "- Only owners can buy credits.")],
   ];
+  const claims = (slug: string, text: string) =>
+    failedChecks(slug, text).filter((check) => check.kind === "claim");
   for (const [slug, text] of wrong) {
-    assert.notDeepEqual(sectionProblems(slug, text), [], text);
+    assert.notDeepEqual(claims(slug, text), [], text);
   }
   const right: [string, string][] = [
     [
@@ -505,7 +508,7 @@ test("the sections Foreman#370 got wrong are refused, the right ones pass", () =
     ],
   ];
   for (const [slug, text] of right) {
-    assert.deepEqual(sectionProblems(slug, text), [], text);
+    assert.deepEqual(claims(slug, text), [], text);
   }
 });
 
