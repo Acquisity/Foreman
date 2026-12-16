@@ -442,3 +442,44 @@ test("the connect page's own wording and the last good section pass its hard che
     []
   );
 });
+
+const AI_SDR_SETTINGS = "ai-sdr/settings";
+
+// Foreman#640's guest-fee bullet sits under the advanced settings heading but
+// no longer says so itself, so an answer quoting it doesn't say where the
+// switch is (ENG-24674).
+test("the AI SDR settings section says Guests never pay is under Show advanced settings", () => {
+  const missing = (...lines: string[]) =>
+    failedChecks(AI_SDR_SETTINGS, section(AI_SDR_SETTINGS, ...lines)).map(
+      (check) => check.kind
+    );
+  assert.deepEqual(
+    missing(
+      'Everything else is under "Show advanced settings" at the bottom. Advanced settings start hidden each time you open the page.',
+      '**Advanced settings ("Show advanced settings")**',
+      "*Guest fee*",
+      '- Prospects you invite onto a podcast or interview often ask whether being a guest costs anything. Turn on "Guests never pay" and the AI SDR tells them it\'s free, instead of handing the question to you. It saves straight away.'
+    ),
+    ["missing"]
+  );
+  const under =
+    "Prospects you invite onto a podcast or interview often ask whether being a guest costs anything. Under **Show advanced settings**, turn on **Guests never pay** and the AI SDR tells them it's free, instead of handing the question to you.";
+  assert.deepEqual(missing(under), ["missing"]);
+  assert.deepEqual(
+    missing(
+      "Everything else is under **Show advanced settings** at the bottom.",
+      under
+    ),
+    []
+  );
+  // Main's section is #640's until the next regeneration: it may lack the
+  // fact, which only asks again, but never carries a claim that stops a run.
+  const committed = splitGuideSections(PRODUCT_GUIDE).get(AI_SDR_SETTINGS);
+  assert.ok(committed);
+  assert.deepEqual(
+    failedChecks(AI_SDR_SETTINGS, committed).filter(
+      (check) => check.kind === "claim"
+    ),
+    []
+  );
+});

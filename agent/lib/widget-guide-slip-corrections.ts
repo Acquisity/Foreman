@@ -245,9 +245,13 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["cold-email-agent/campaigns/managing-campaigns/campaign-brief"],
   },
   {
-    note: 'The AI SDR doesn\'t tell a guest it\'s free unless "Guests never pay" is on or your knowledge base says so; the podcast brief\'s "Free" default counts as saying so. "Always invite" changes future bookings and replacement invitations. "Backup call host" is a switch, not a person.',
+    note: 'The AI SDR doesn\'t tell a guest it\'s free unless "Guests never pay" is on or your knowledge base says so; the podcast brief\'s "Free" default counts as saying so. "Always invite" changes future bookings and replacement invitations. "Backup call host" is a switch, not a person. "Guests never pay" is under "Show advanced settings": say so on the line that turns it on, not only in a heading, and say "Show advanced settings" is at the bottom of the page (ENG-24674).',
     rejectSummary: [
       /^(?![^\n]*\bpodcast)[^\n]*\bnever tells?\b[^\n]*\bguest[^\n]*\bfree\b/iu,
+    ],
+    require: [
+      /Show advanced settings[^\n]*Guests never pay|Guests never pay[^\n]*Show advanced settings/u,
+      /\bShow advanced settings\b[^\n]*\bbottom\b|\bbottom\b[^\n]*\bShow advanced settings\b/u,
     ],
     slugs: ["ai-sdr/settings"],
   },

@@ -942,3 +942,103 @@ test("a summary whose only Paused line was refused is asked for again", () => {
     0
   );
 });
+
+const ASKING_TIMES =
+  "ai-sdr/faq/scheduling-calendar/why-is-the-ai-sdr-asking-prospects-for-their-times-instead-of-offering-slots";
+// Foreman#640's summary line and main's both say the AI SDR asks prospects
+// for times when no slot fits, where the page says it pauses and alerts
+// "No meeting times available" (ENG-24674).
+const ASKS_640 =
+  "- The AI SDR does not offer slots when none in the next 14 days fits availability hours, calendar and buffers; it looks up to 60 days ahead, then sends your booking link, and otherwise asks prospects for their times.";
+const ASKS_MAIN =
+  "- The AI SDR does not offer slots when none in the next 14 days fits availability hours, calendar and buffers; it asks prospects for their times instead.";
+const PAUSES_640 =
+  '- When no meeting times are available after searching up to 60 days and there is no saved booking link, the AI SDR pauses the conversation and alerts you once with "No meeting times available".';
+
+test("a meeting-times summary line may not say the AI SDR asks prospects for times when none is free", () => {
+  const cited = (line: string) => `${line} {${ASKING_TIMES}}`;
+  const wrong = [
+    ASKS_640,
+    ASKS_MAIN,
+    "- With no slot in 60 days and no booking link, the AI SDR asks the prospect to share times.",
+    "- No slot in the 14-day or 60-day search, so it asks prospects for their times.",
+  ].map(cited);
+  const right = [
+    PAUSES_640,
+    '- No slot in 14 days fits, so it looks up to 60 days ahead, then sends your booking link, else pauses and alerts "No meeting times available".',
+    "- A calendar with no open slots in the next 14 days doesn't on its own make it ask prospects for their times.",
+    '- The AI SDR asks prospects for their times only when it couldn\'t read your calendar, after a "No meeting times available" alert, or when they ask for your booking link and none is saved.',
+    "- The AI SDR skips 24, 25, 26 December, 31 December and 1 January when proposing times, unless the prospect names that exact date.",
+  ].map(cited);
+  assert.deepEqual(
+    refuseSummaryLines({ cannot: [...wrong, ...right], who: [] }),
+    {
+      kept: { cannot: right, who: [] },
+      refused: wrong,
+    }
+  );
+});
+
+test("a meeting-times summary without the 60-day pause line is asked for again", () => {
+  const missing = (...cannot: string[]) =>
+    summaryOutcome(
+      [
+        "## Who can do what",
+        "## What Acquisity cannot do",
+        ...cannot.map((line) => `${line} {${ASKING_TIMES}}`),
+      ].join("\n"),
+      [ASKING_TIMES]
+    ).missing.length;
+  assert.equal(missing(ASKS_640), 1);
+  assert.equal(
+    missing(
+      '- If no slot fits in 60 days, the AI SDR pauses and alerts "No meeting times available".'
+    ),
+    1
+  );
+  assert.equal(missing(ASKS_640, PAUSES_640), 0);
+  assert.equal(
+    missing(
+      '- After a 60-day search with no booking link saved, the AI SDR pauses and alerts "No meeting times available".'
+    ),
+    0
+  );
+  assert.equal(
+    missing(
+      '- When no meeting times are available after searching up to 60 days and the booking link fallback, the AI SDR pauses and alerts "No meeting times available".'
+    ),
+    0
+  );
+});
+
+const INTEGRATIONS =
+  "account-settings/faq/can-i-connect-acquisity-to-claude-zapier-slack-or-ghl";
+
+// Foreman#640's integrations section dropped that MCP and the public APIs
+// reach the Cold Email Agent, so Claude reads as reaching only the CRM
+// (ENG-24674).
+test("the integrations section says MCP covers the Cold Email Agent", () => {
+  const kinds = (...lines: string[]) =>
+    failedChecks(INTEGRATIONS, section(INTEGRATIONS, ...lines)).map(
+      (check) => check.kind
+    );
+  assert.deepEqual(
+    kinds(
+      "- Claude: yes, via MCP. No native Zapier, Slack, GoHighLevel, Salesforce, HubSpot or Pipedrive integration.",
+      "- Developers can build connections with the Cold Email API (campaigns, leads, results, webhooks) or CRM REST API (can send texts).",
+      '- CSV export: "Export" in CRM People, Companies, Deals, Meetings ("More" on last two). Import: CRM, Cold Email Agent campaigns.'
+    ),
+    ["missing"]
+  );
+  assert.deepEqual(
+    kinds(
+      "Acquisity offers public REST APIs and MCP connections for CRM records and the **Cold Email Agent**:"
+    ),
+    []
+  );
+  // Main's section is #640's until the next regeneration: it may lack the
+  // fact, which only asks again, but never carries a claim that stops a run.
+  const committed = splitGuideSections(PRODUCT_GUIDE).get(INTEGRATIONS);
+  assert.ok(committed);
+  assert.deepEqual(claims(INTEGRATIONS, committed), []);
+});

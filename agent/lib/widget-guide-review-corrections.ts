@@ -259,6 +259,27 @@ export const TEXT_LIMIT_PER_FILE =
   /(?:^|[.;])(?![^.;\n]*\b(?:total|combined|altogether|together)\b)[^.;\n]*?(?:\b(?:5 ?MB|600 ?KB)\b[^.;\n]*?\b(?:each|apiece|per (?:file|image|attachment))\b|\beach (?:other )?(?:image|file|attachment)s?\b[^.;\n]*?\b(?:5 ?MB|600 ?KB)\b)/imu;
 
 /**
+ * A summary line saying the AI SDR asks prospects for their times when no slot
+ * fits in 14 or 60 days: with no usable time in 60 days and no booking link it
+ * pauses and alerts "No meeting times available" (ENG-24674). A line saying it
+ * pauses, or that a full calendar doesn't make it ask, is right; "does not
+ * offer slots" isn't a denial of asking.
+ */
+const ASKS_FOR_TIMES_WHEN_NONE_FREE =
+  /^(?=[^\n]*\b(?:14|60)[- ]days?\b)(?![^\n]*\bpaus)(?![^\n]*\b(?:doesn['’]?t|does not|never|won['’]?t)\b(?:(?!\boffer)[^\n.;,])*\bask)[^\n]*\bask(?:s|ing)?\s+(?:the\s+)?(?:prospects?|them)\s+(?:for|to share)\b[^\n]*\btimes?\b/iu;
+
+/**
+ * The pause after 60 days, on a line that names the booking link it comes
+ * after, so a customer with a saved link isn't told it pauses (ENG-24674).
+ */
+const PAUSES_AFTER_60_DAYS =
+  /^(?=[^\n]*\b60[- ]days?\b)(?=[^\n]*\bpaus)(?=[^\n]*\b(?:booking )?link\b)[^\n]*No meeting times available/imu;
+
+/** MCP and the public APIs reach the Cold Email Agent, not only CRM records (ENG-24674). */
+const MCP_COVERS_COLD_EMAIL_AGENT =
+  /\bMCP\b[^\n]*\bCold Email Agent\b|\bCold Email Agent\b[^\n]*\bMCP\b/u;
+
+/**
  * Corrections for the Help Centre facts Foreman#518's reviews found dropped or
  * garbled and the guide on main still lacks (ENG-23227). Each has a note, and
  * a check only where one can catch the missing label or wrong claim alone.
@@ -544,5 +565,21 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     note: 'Outcomes are one shared list of results the team logs after a meeting, and after a call too only when the workspace has calling. Never say outcomes cover calls without "when the workspace has calling" (ENG-24594).',
     reject: [CALL_OUTCOMES_UNCONDITIONAL],
     slugs: ["workspace-settings/records-and-fields"],
+  },
+  {
+    note: 'When no slot in the next 14 days fits, the AI SDR looks up to 60 days ahead, then sends your saved booking link. With no usable time in the next 60 days and no booking link saved, it pauses the conversation and alerts you once with "No meeting times available": say that on the same line as the 60-day search and the booking link. Never say it asks prospects for their times when nothing in 14 or 60 days fits. It asks for their times only when it couldn\'t read your calendar, after a "No meeting times available" alert until the conversation is handed back, or when the prospect asks for your booking link and none is saved (ENG-24674).',
+    rejectSummary: [ASKS_FOR_TIMES_WHEN_NONE_FREE],
+    requireSummary: { cannot: [PAUSES_AFTER_60_DAYS] },
+    slugs: [
+      "ai-sdr/faq/scheduling-calendar/why-is-the-ai-sdr-asking-prospects-for-their-times-instead-of-offering-slots",
+    ],
+  },
+  {
+    keepWords: 20,
+    note: 'Public REST APIs and MCP cover CRM records and the "Cold Email Agent": MCP connects Claude, Codex and Cursor to Cold Email Agent tools and supported CRM records. Keep that on one line naming MCP and the Cold Email Agent, so nobody reads Claude as reaching only the CRM (ENG-24674).',
+    require: [MCP_COVERS_COLD_EMAIL_AGENT],
+    slugs: [
+      "account-settings/faq/can-i-connect-acquisity-to-claude-zapier-slack-or-ghl",
+    ],
   },
 ];
