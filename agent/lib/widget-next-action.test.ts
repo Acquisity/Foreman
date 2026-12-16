@@ -153,7 +153,7 @@ function harness(
 }
 
 const RE_SENDER_ROUTE =
-  /Acquisity Brain.*read widget_inboxes instead of asking the customer which inboxes they use/;
+  /senderDetails section.*Acquisity Brain.*read widget_inboxes instead of asking the customer which inboxes they use/;
 const RE_0 = /Did my site finish building/;
 const RE_1 = /unavailable/;
 const RE_2 = /savedBuild/;
@@ -252,7 +252,10 @@ describe("widget next-action selector", () => {
   it("selects the first useful read without reclassifying intent or ambiguity", async () => {
     const seen: {
       state?: string;
-      questions?: { action: { criteria: object }; handoff_eligible?: unknown };
+      questions?: {
+        action: { criteria: object; instructions: string };
+        handoff_eligible?: unknown;
+      };
     }[] = [];
     const { model, sent } = harness(
       jev("widget_billing", 0, seen),
@@ -268,6 +271,8 @@ describe("widget next-action selector", () => {
     assert.equal("clarify" in (seen[0].questions?.action.criteria ?? {}), true);
     assert.equal("human" in (seen[0].questions?.action.criteria ?? {}), false);
     assert.deepEqual(JSON.parse(seen[0].state ?? "{}").completedReads, []);
+    // ENG-24657: the inboxes description names sender details past the cut.
+    assert.match(seen[0].questions?.action.instructions ?? "", RE_SENDER_ROUTE);
   });
 
   it("can request customer-only evidence before any workspace read", async () => {
@@ -739,21 +744,6 @@ describe("widget next-action selector", () => {
     assert.match(handoff_eligible.instructions, RE_ONLY_EXPLICIT);
     assert.doesNotMatch(action.criteria.human, RE_DUPLICATE);
     assert.match(action.criteria.ticket, RE_DISPUTE);
-  });
-
-  it("routes a Brain sender email question to the inboxes read (ENG-24657)", async () => {
-    const seen: {
-      questions?: Record<string, { instructions?: string }>;
-    }[] = [];
-    const { model } = harness(jev("finish", 0, seen as never));
-    await model.doGenerate({
-      prompt: prompt(
-        "what email address goes in the you and your company email space in the acquisity brain",
-        []
-      ),
-      tools: TOOLS,
-    });
-    assert.match(seen[0].questions?.action.instructions ?? "", RE_SENDER_ROUTE);
   });
 
   it("the selector reads each tool's whole description, caveats included", async () => {
