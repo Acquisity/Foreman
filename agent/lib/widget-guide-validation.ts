@@ -249,3 +249,18 @@ export function frontmatterField(front: string, name: string): string {
  */
 export const plainDashes = (text: string): string =>
   text.replace(LONE_DASH, "-").replace(DASH, ", ");
+
+/** A list item, a heading, a "Get here:" line or a bold subheading such as "**Overview**". */
+const MARKED = /^\s*(?:[-*] |\d+\. |#|Get here:|\*\*[^*]+\*\*:?\s*$)/u;
+
+/**
+ * Every fact line made a bullet, so the widget reads each fact as its own
+ * point: the model sometimes writes a section as plain lines (ENG-24702).
+ */
+export const bulletedFacts = (text: string): string =>
+  text
+    .split("\n")
+    .map((line) =>
+      line.trim() && !MARKED.test(line) ? `- ${line.trim()}` : line
+    )
+    .join("\n");

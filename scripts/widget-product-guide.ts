@@ -95,6 +95,7 @@ import {
   answerWords,
   assertGuideSections,
   assertOwnAnswers,
+  bulletedFacts,
   frontmatterField,
   lostGround,
   plainDashes,
@@ -490,7 +491,7 @@ const pending = available.filter((a) => {
     MAIN_NAVIGATION
   );
   if (text !== undefined) {
-    distilled.set(a.slug, text);
+    distilled.set(a.slug, bulletedFacts(text));
   }
   return text === undefined;
 });
@@ -588,7 +589,7 @@ const distillBatch = (batch: Article[], label: string, main?: MainReference) =>
       return call(system, prompt, DISTILL_MAX_TOKENS, MODEL, !last);
     },
     (text, last) => {
-      const repaired = relink(text);
+      const repaired = bulletedFacts(relink(text));
       assertGuideSections(
         repaired,
         batch.map((a) => a.slug)
