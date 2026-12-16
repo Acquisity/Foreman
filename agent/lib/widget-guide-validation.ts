@@ -60,6 +60,8 @@ export function assertOwnAnswers(text: string): void {
 const WORD = /\S+/gu;
 /** A list marker is not a word, so bulleting a line never changes its count. */
 const LIST_MARKER = /^\s*(?:[-*]|\d+\.)\s+/gmu;
+const factWords = (facts: string) =>
+  facts.replace(LIST_MARKER, "").match(WORD)?.length ?? 0;
 /** An article this long in the docs needs more than a one-liner (ENG-20575). */
 export const LONG_ARTICLE_CHARS = 1500;
 export const MIN_ANSWER_WORDS = 12;
@@ -74,10 +76,7 @@ export const numberedSteps = (text: string) => text.match(STEP)?.length ?? 0;
 /** Each section's fact words, not counting its heading and "Get here:" line. */
 export const answerWords = (text: string): Map<string, number> =>
   new Map(
-    [...factLines(text)].map(([slug, facts]) => [
-      slug,
-      facts.replace(LIST_MARKER, "").match(WORD)?.length ?? 0,
-    ])
+    [...factLines(text)].map(([slug, facts]) => [slug, factWords(facts)])
   );
 
 /**
@@ -194,9 +193,9 @@ export function answerLosses(
     return [
       {
         dropped,
-        now: facts.match(WORD)?.length ?? 0,
+        now: factWords(facts),
         slug,
-        was: main.match(WORD)?.length ?? 0,
+        was: factWords(main),
       },
     ];
   });

@@ -197,9 +197,9 @@ test("a section that drops a label the page still names, or most of main's words
   assert.deepEqual(losses, [
     {
       dropped: ["Power dialler"],
-      now: 19,
+      now: 17,
       slug: "crm/calling-and-texting",
-      was: 24,
+      was: 22,
     },
     { dropped: [], now: 8, slug: "crm/people", was: 10 },
     { dropped: [], now: 7, slug: "crm/deals", was: 10 },
@@ -329,4 +329,12 @@ test("bulleting a section's lines leaves its word count and short-answer verdict
   const long = [{ slug: "long", text: "x".repeat(1500) }];
   assert.equal(answerWords(bulletedFacts(plain)).get("long"), 10);
   assert.deepEqual(shortAnswers(bulletedFacts(plain), long), ["long"]);
+});
+
+test("bulleting a section's lines leaves its loss against main as it was (ENG-24702)", () => {
+  const main = `### Long {slug: long}\n${"word ".repeat(20).trim()}`;
+  const now = `### Long {slug: long}\n${"word ".repeat(8).trim()}\n${"word ".repeat(7).trim()}`;
+  const [loss] = answerLosses(bulletedFacts(now), main, new Map());
+  assert.equal(loss.now, 15);
+  assert.equal(lostGround(loss), true);
 });
