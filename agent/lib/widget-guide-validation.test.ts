@@ -5,6 +5,7 @@ import {
   answerWords,
   assertGuideSections,
   assertOwnAnswers,
+  bulletedFacts,
   frontmatterField,
   lostGround,
   plainDashes,
@@ -133,7 +134,7 @@ test("a long article answered in a line is short, and a short article or a full 
     [
       ["client-portal", 1],
       ["sca/voice", 3],
-      ["sca", 26],
+      ["sca", 25],
     ]
   );
 });
@@ -196,9 +197,9 @@ test("a section that drops a label the page still names, or most of main's words
   assert.deepEqual(losses, [
     {
       dropped: ["Power dialler"],
-      now: 19,
+      now: 17,
       slug: "crm/calling-and-texting",
-      was: 24,
+      was: 22,
     },
     { dropped: [], now: 8, slug: "crm/people", was: 10 },
     { dropped: [], now: 7, slug: "crm/deals", was: 10 },
@@ -288,4 +289,52 @@ test("a retry that wins back most of main's labels is kept though it drops a few
     retryKeeps(first, { dropped: ["Call", "Text", "Phone"], now: 237 }),
     true
   );
+});
+
+test("every fact line of a section is a list item, so the widget reads each fact as its own point (ENG-24702)", () => {
+  const distilled = [
+    "### Tasks and Notes {slug: crm/tasks-and-notes}",
+    'Get here: In the left sidebar, click "Tasks"',
+    'Tick completes ("Undo"); menu: "Mark open", "Mark completed".',
+    "**Bulk actions**",
+    "  Cmd/Ctrl-click to select.",
+    "- Already a bullet.",
+    "  - A nested bullet.",
+    '1. Click "New task".',
+    "",
+    "#### Notes {slug: crm/notes}",
+    "**Owners** can see every note.",
+  ].join("\n");
+  assert.equal(
+    bulletedFacts(distilled),
+    [
+      "### Tasks and Notes {slug: crm/tasks-and-notes}",
+      'Get here: In the left sidebar, click "Tasks"',
+      '- Tick completes ("Undo"); menu: "Mark open", "Mark completed".',
+      "**Bulk actions**",
+      "- Cmd/Ctrl-click to select.",
+      "- Already a bullet.",
+      "  - A nested bullet.",
+      '1. Click "New task".',
+      "",
+      "#### Notes {slug: crm/notes}",
+      "- **Owners** can see every note.",
+    ].join("\n")
+  );
+});
+
+test("bulleting a section's lines leaves its word count and short-answer verdict as they were (ENG-24702)", () => {
+  const plain =
+    "### Long {slug: long}\nOne two three four five.\nSix seven eight nine ten.";
+  const long = [{ slug: "long", text: "x".repeat(1500) }];
+  assert.equal(answerWords(bulletedFacts(plain)).get("long"), 10);
+  assert.deepEqual(shortAnswers(bulletedFacts(plain), long), ["long"]);
+});
+
+test("bulleting a section's lines leaves its loss against main as it was (ENG-24702)", () => {
+  const main = `### Long {slug: long}\n${"word ".repeat(20).trim()}`;
+  const now = `### Long {slug: long}\n${"word ".repeat(8).trim()}\n${"word ".repeat(7).trim()}`;
+  const [loss] = answerLosses(bulletedFacts(now), main, new Map());
+  assert.equal(loss.now, 15);
+  assert.equal(lostGround(loss), true);
 });
