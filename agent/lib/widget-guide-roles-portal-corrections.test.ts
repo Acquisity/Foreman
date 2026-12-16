@@ -31,24 +31,35 @@ const FULL_ACCESS =
 const CLIENT_TASKS = `- Clients can't: change a deal unless they own it or it has no owner; change deal owners; change a task unless they created it or it's assigned to them; reassign a task they didn't create; merge; send texts; use "Sequences".`;
 const SHARED_CHAT =
   '- AI Account Manager: placeholder "Ask me about your campaigns, meetings, or strategy…"; help cards "Campaign Progress", "Meetings & Next Steps", "Strategic Consultation".';
+// The facts ENG-24687 added, in the Help Centre's words.
+const RECORDINGS =
+  "- Owners and Admins see all recordings and transcripts. With Roles & Permissions on, others need a role that allows it. While communication sharing is on, anyone who can see the linked person or deal can play its recordings.";
+const PREVIEW =
+  "- Owners and Admins preview it at the workspace address followed by /client-portal.";
 const UNSHARED_CHAT =
   '- Unshared campaigns: "Ask me about your meetings or strategy...", no "Campaign Progress".';
 
 test("Foreman#641's sections lack every fact it dropped", () => {
-  assert.equal(missingFacts(ROLES, section(ROLES, ...ROLES_641)).length, 3);
-  assert.equal(missingFacts(PORTAL, section(PORTAL, ...PORTAL_641)).length, 4);
+  assert.equal(
+    missingFacts(ROLES, section(ROLES, ...ROLES_641, RECORDINGS)).length,
+    3
+  );
+  assert.equal(
+    missingFacts(PORTAL, section(PORTAL, ...PORTAL_641, PREVIEW)).length,
+    4
+  );
 });
 
 test("sections written to the Help Centre keep every fact", () => {
   assert.deepEqual(
     failedChecks(
       ROLES,
-      section(ROLES, ...ROLES_641, CLIENT_TASKS, FULL_ACCESS)
+      section(ROLES, ...ROLES_641, CLIENT_TASKS, FULL_ACCESS, RECORDINGS)
     ),
     []
   );
   assert.deepEqual(
-    failedChecks(PORTAL, section(PORTAL, ...PORTAL_641, SHARED_CHAT)),
+    failedChecks(PORTAL, section(PORTAL, ...PORTAL_641, SHARED_CHAT, PREVIEW)),
     []
   );
   // The Help Centre's own task line.
@@ -58,6 +69,7 @@ test("sections written to the Help Centre keep every fact", () => {
       section(
         ROLES,
         FULL_ACCESS,
+        RECORDINGS,
         "- Clients can't: change a task unless they created it or it is assigned to them, and reassign a task they didn't create."
       )
     ),
@@ -83,6 +95,7 @@ test("other true wordings of the reassign rule count", () => {
         section(
           ROLES,
           FULL_ACCESS,
+          RECORDINGS,
           "- Clients change only tasks they created or that are assigned to them.",
           line
         )
@@ -123,7 +136,7 @@ const REFUSED_49815296502 = [
 test("the sections run 49815296502 refused pass", () => {
   for (const lines of REFUSED_49815296502) {
     assert.deepEqual(
-      failedChecks(ROLES, section(ROLES, ROLES_641[0], ...lines)),
+      failedChecks(ROLES, section(ROLES, ROLES_641[0], RECORDINGS, ...lines)),
       [],
       lines[1]
     );
@@ -140,7 +153,8 @@ test("a line saying less, or the opposite, doesn't count as the fact", () => {
     "- Owners and Admins have full access while Roles & Permissions isn't on.",
   ]) {
     assert.equal(
-      missingFacts(ROLES, section(ROLES, CLIENT_TASKS, line)).length,
+      missingFacts(ROLES, section(ROLES, CLIENT_TASKS, RECORDINGS, line))
+        .length,
       1,
       line
     );
@@ -161,9 +175,10 @@ test("a line saying less, or the opposite, doesn't count as the fact", () => {
     "- Clients can't change a task unless they created it or it is assigned to them. They can reassign a task they didn't create.",
   ]) {
     assert.ok(
-      missingFacts(ROLES, section(ROLES, FULL_ACCESS, line)).includes(
-        String(REASSIGN_CHECK)
-      ),
+      missingFacts(
+        ROLES,
+        section(ROLES, FULL_ACCESS, RECORDINGS, line)
+      ).includes(String(REASSIGN_CHECK)),
       line
     );
   }
@@ -174,7 +189,8 @@ test("a line saying less, or the opposite, doesn't count as the fact", () => {
       section(
         PORTAL,
         '- Placeholder "Ask me about your campaigns, meetings, or strategy..."; help cards "Meetings & Next Steps", "Strategic Consultation".',
-        UNSHARED_CHAT
+        UNSHARED_CHAT,
+        PREVIEW
       )
     ).length,
     1
@@ -183,7 +199,12 @@ test("a line saying less, or the opposite, doesn't count as the fact", () => {
 
 test("the full access line is wanted in the role summary", () => {
   const summary = (...who: string[]) =>
-    summaryOutcome(joinGuideLimits([{ cannot: [], who }]), [ROLES]).missing;
+    summaryOutcome(
+      joinGuideLimits([
+        { cannot: [], who: [...who, `${RECORDINGS} {${ROLES}}`] },
+      ]),
+      [ROLES]
+    ).missing;
   // #641's two Roles & Permissions lines.
   assert.equal(
     summary(
