@@ -134,7 +134,7 @@ test("a long article answered in a line is short, and a short article or a full 
     [
       ["client-portal", 1],
       ["sca/voice", 3],
-      ["sca", 26],
+      ["sca", 25],
     ]
   );
 });
@@ -321,4 +321,12 @@ test("every fact line of a section is a list item, so the widget reads each fact
       "- **Owners** can see every note.",
     ].join("\n")
   );
+});
+
+test("bulleting a section's lines leaves its word count and short-answer verdict as they were (ENG-24702)", () => {
+  const plain =
+    "### Long {slug: long}\nOne two three four five.\nSix seven eight nine ten.";
+  const long = [{ slug: "long", text: "x".repeat(1500) }];
+  assert.equal(answerWords(bulletedFacts(plain)).get("long"), 10);
+  assert.deepEqual(shortAnswers(bulletedFacts(plain), long), ["long"]);
 });

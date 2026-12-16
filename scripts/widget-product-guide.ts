@@ -482,6 +482,7 @@ const MAIN_NAVIGATION = MAIN_GUIDE.match(
   /\n## Navigation\n([\s\S]*?)\nEach article below opens/u
 )?.[1];
 const distilled = new Map<string, string>();
+const rewritten: string[] = [];
 const pending = available.filter((a) => {
   const text = reusedArticleSection(
     productGuideCache,
@@ -491,7 +492,9 @@ const pending = available.filter((a) => {
     MAIN_NAVIGATION
   );
   if (text !== undefined) {
-    distilled.set(a.slug, bulletedFacts(text));
+    const section = bulletedFacts(text);
+    distilled.set(a.slug, section);
+    rewritten.push(...(section === text ? [] : [a.slug]));
   }
   return text === undefined;
 });
@@ -590,12 +593,9 @@ const distillBatch = (batch: Article[], label: string, main?: MainReference) =>
     },
     (text, last) => {
       const repaired = bulletedFacts(relink(text));
-      assertGuideSections(
-        repaired,
-        batch.map((a) => a.slug)
-      );
-      assertOwnAnswers(repaired);
       const batchSlugs = batch.map((a) => a.slug);
+      assertGuideSections(repaired, batchSlugs);
+      assertOwnAnswers(repaired);
       const sections = splitGuideSections(repaired);
       const refuse = batchRefusals(batchSlugs, sections, last);
       if (refuse.length) {
@@ -625,7 +625,6 @@ const inPool = async <T>(
 };
 
 const startedAt = Date.now();
-const rewritten: string[] = [];
 await inPool(batches, async (batch, index) => {
   const out = await distillBatch(
     batch,

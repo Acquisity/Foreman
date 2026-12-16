@@ -58,6 +58,8 @@ export function assertOwnAnswers(text: string): void {
 }
 
 const WORD = /\S+/gu;
+/** A list marker is not a word, so bulleting a line never changes its count. */
+const LIST_MARKER = /^\s*(?:[-*]|\d+\.)\s+/gmu;
 /** An article this long in the docs needs more than a one-liner (ENG-20575). */
 export const LONG_ARTICLE_CHARS = 1500;
 export const MIN_ANSWER_WORDS = 12;
@@ -74,7 +76,7 @@ export const answerWords = (text: string): Map<string, number> =>
   new Map(
     [...factLines(text)].map(([slug, facts]) => [
       slug,
-      facts.match(WORD)?.length ?? 0,
+      facts.replace(LIST_MARKER, "").match(WORD)?.length ?? 0,
     ])
   );
 
