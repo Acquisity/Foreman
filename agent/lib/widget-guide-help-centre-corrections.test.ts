@@ -156,6 +156,8 @@ const RIGHT_SECTIONS: [string, string[]][] = [
       "- Client can't: change deals they don't own (unowned ones are fine) or a deal's owner.",
       // The facts ENG-24677 requires, in the Help Centre's words.
       "- Owners and Admins always have full access, whatever their roles say. Clients can't change a task unless they created it or it is assigned to them, and can't reassign a task they didn't create.",
+      // The recordings facts ENG-24687 requires, in the Help Centre's words.
+      "- Owners and Admins see all recordings and transcripts. With Roles & Permissions on, others need a role that allows it. While communication sharing is on, anyone who can see the linked person or deal can play its recordings.",
     ],
   ],
   [
