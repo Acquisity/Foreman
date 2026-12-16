@@ -1,7 +1,7 @@
 import { CLAUSE, IN_CLAUSE } from "./widget-guide-clause.js";
 
 /** Words that turn a clause into a limit, or into the default-only case. */
-const LIMITED = String.raw`\b(?:without|default|off|only|lose|loses|lost|losing|no longer|not|never|can[’']?t|cannot|don[’']?t|doesn[’']?t)\b`;
+const LIMITED = String.raw`\b(?:without|default|off|only|lose|loses|lost|losing|no longer|no Roles|not|never|isn[’']?t|can[’']?t|cannot|don[’']?t|doesn[’']?t)\b`;
 
 /**
  * Owners and Admins keeping full CRM access whatever their roles say, in a
@@ -26,7 +26,7 @@ const TASK = "(?:a |any |the )?tasks?";
  * "reassign only tasks they created" with nothing else allowed.
  */
 const REASSIGN_ONLY_OWN = [
-  String.raw`${CANT}[^\n]*?\breassign\w*\s+${TASK}\s+(?:that\s+)?they\s+(?:didn[’']?t|did not|never)\s+creat`,
+  String.raw`${CANT}(?:(?!\bcan\b)[^.\n])*?\breassign\w*\s+${TASK}\s+(?:that\s+)?they\s+(?:didn[’']?t|did not|never)\s+creat`,
   String.raw`${CANT}\s+reassign\w*\s+(?:${TASK}\s+(?:created by|from)\s+(?:someone|anyone|others?|another)|(?:others[’']?|someone else[’']s|another (?:user|person)[’']s)\s+tasks?)`,
   String.raw`\b(?:reassign\w*\s+only|only\s+reassign\w*)\s+(?:the\s+)?tasks?\s+(?:that\s+)?they\s+created\b(?!\s+or\b)`,
 ].join("|");
