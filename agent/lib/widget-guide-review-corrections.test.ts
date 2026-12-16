@@ -885,3 +885,55 @@ test("true lines about Lines at once pass the drop check, and the drop near the 
     assert.equal(claims(SEVERAL, section(SEVERAL, line)).length, 1, line);
   }
 });
+
+const ASKING_TIMES =
+  "ai-sdr/faq/scheduling-calendar/why-is-the-ai-sdr-asking-prospects-for-their-times-instead-of-offering-slots";
+// Foreman#640's summary line and main's both say the AI SDR asks prospects
+// for times when no slot fits, where the page says it pauses and alerts
+// "No meeting times available" (ENG-24674).
+const ASKS_640 =
+  "- The AI SDR does not offer slots when none in the next 14 days fits availability hours, calendar and buffers; it looks up to 60 days ahead, then sends your booking link, and otherwise asks prospects for their times.";
+const ASKS_MAIN =
+  "- The AI SDR does not offer slots when none in the next 14 days fits availability hours, calendar and buffers; it asks prospects for their times instead.";
+const PAUSES_640 =
+  '- When no meeting times are available after searching up to 60 days and there is no saved booking link, the AI SDR pauses the conversation and alerts you once with "No meeting times available".';
+
+test("a meeting-times summary line may not say the AI SDR asks prospects for times when none is free", () => {
+  const cited = (line: string) => `${line} {${ASKING_TIMES}}`;
+  const wrong = [
+    ASKS_640,
+    ASKS_MAIN,
+    "- With no slot in 60 days and no booking link, the AI SDR asks the prospect to share times.",
+  ].map(cited);
+  const right = [
+    PAUSES_640,
+    "- No slot in 14 days fits, so it looks up to 60 days ahead, then sends your booking link, else pauses and alerts \"No meeting times available\".",
+    "- A calendar with no open slots in the next 14 days doesn't on its own make it ask prospects for their times.",
+    "- The AI SDR asks prospects for their times only when it couldn't read your calendar, after a \"No meeting times available\" alert, or when they ask for your booking link and none is saved.",
+    "- The AI SDR skips 24, 25, 26 December, 31 December and 1 January when proposing times, unless the prospect names that exact date.",
+  ].map(cited);
+  assert.deepEqual(refuseSummaryLines({ cannot: [...wrong, ...right], who: [] }), {
+    kept: { cannot: right, who: [] },
+    refused: wrong,
+  });
+});
+
+test("a meeting-times summary without the 60-day pause line is asked for again", () => {
+  const missing = (...cannot: string[]) =>
+    summaryOutcome(
+      [
+        "## Who can do what",
+        "## What Acquisity cannot do",
+        ...cannot.map((line) => `${line} {${ASKING_TIMES}}`),
+      ].join("\n"),
+      [ASKING_TIMES]
+    ).missing.length;
+  assert.equal(missing(ASKS_640), 1);
+  assert.equal(missing(ASKS_640, PAUSES_640), 0);
+  assert.equal(
+    missing(
+      '- When no meeting times are available after searching up to 60 days and the booking link fallback, the AI SDR pauses and alerts "No meeting times available".'
+    ),
+    0
+  );
+});
