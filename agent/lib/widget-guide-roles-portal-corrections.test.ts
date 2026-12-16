@@ -72,6 +72,8 @@ test("other true wordings of the reassign rule count", () => {
     "- Clients can reassign only tasks they created.",
     "- Clients can't reassign one created by someone else.",
     "- Clients can reassign only ones they created.",
+    "- Clients can't reassign one they didn't create.",
+    "- Clients may not reassign one they didn't create.",
   ]) {
     assert.deepEqual(
       missingFacts(
@@ -119,14 +121,7 @@ const REFUSED_49815296502 = [
 test("the sections run 49815296502 refused pass", () => {
   for (const lines of REFUSED_49815296502) {
     assert.deepEqual(
-      failedChecks(
-        ROLES,
-        section(
-          ROLES,
-          'Get here: "Settings" > "Roles & Permissions" (only where turned on)',
-          ...lines
-        )
-      ),
+      failedChecks(ROLES, section(ROLES, ROLES_641[0], ...lines)),
       [],
       lines[1]
     );
@@ -154,6 +149,9 @@ test("a line saying less, or the opposite, doesn't count as the fact", () => {
     "- Clients can only change and reassign tasks they created or are assigned.",
     "- Clients can reassign a task they didn't create.",
     "- Clients can reassign one they didn't create.",
+    "- Clients can't change a task unless they created it or it's assigned to them, but may reassign one they didn't create.",
+    // "Only one" reads as a count, not as which tasks.
+    "- Clients can only reassign one they created.",
     "- Clients can't change a task unless they created it. They can reassign one they didn't create.",
     "- Clients can't change a task unless they created it or it is assigned to them. They can reassign a task they didn't create.",
   ]) {
