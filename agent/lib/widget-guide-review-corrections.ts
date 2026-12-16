@@ -42,6 +42,14 @@ const BACKS_UP_AS_PEOPLE_ANSWER = new RegExp(
 );
 
 /**
+ * A summary line giving "Paused" with the limit's own "at or below 3%" and no
+ * word of going over it, which reads as pausing while drops are under 3%: the
+ * pause comes when ringing more would push drops over 3% (ENG-24670).
+ */
+const PAUSED_UNDER_LIMIT =
+  /^(?![^\n]*(?:\b(?:over|above|exceed\w*)\b|(?<!\bno )\bmore than\b))(?=[^\n]*\bPaused\b)[^\n]*\b(?:at or below|under|below|at most|no more than|up to|within)\s+3\s?%/imu;
+
+/**
  * Each fact of "Why fewer people ring than you picked", tied to its effect on
  * one line, so a stray number elsewhere in the section doesn't stand in for it
  * (ENG-24643).
@@ -405,12 +413,13 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 50,
-    note: 'The message a second person hears ("Message when a second person answers") is the same for every workspace, and nobody can change it, because US calling rules set its words. Owners and admins can see it in "Settings" > "Phone & dialling", on the "Team calls" tab. Never say anyone can change, edit or save it, or give it a character limit or a "Save message" button. Never say only admins see it. Keep "Why fewer people ring than you picked" whole: as dropped calls near the 3% limit, the dialer rings at most 2 people at once from 2% dropped and one at a time from 2.8%, a little sooner when 30% or more answer, and goes back up by itself within about 15 seconds as more people answer without being dropped. The rep\'s choice in "Lines at once" stays as set. Only when one session drops too many of its own answers after its first 30 does "Lines at once" drop by one, with "Now calling 2 at a time" (or 1), and the rep can raise it again. Never say "Lines at once" drops whenever the limit is near (ENG-24643).',
+    note: 'The message a second person hears ("Message when a second person answers") is the same for every workspace, and nobody can change it, because US calling rules set its words. Owners and admins can see it in "Settings" > "Phone & dialling", on the "Team calls" tab. Never say anyone can change, edit or save it, or give it a character limit or a "Save message" button. Never say only admins see it. Keep "Why fewer people ring than you picked" whole: as dropped calls near the 3% limit, the dialer rings at most 2 people at once from 2% dropped and one at a time from 2.8%, a little sooner when 30% or more answer, and goes back up by itself within about 15 seconds as more people answer without being dropped. The rep\'s choice in "Lines at once" stays as set. Only when one session drops too many of its own answers after its first 30 does "Lines at once" drop by one, with "Now calling 2 at a time" (or 1), and the rep can raise it again. Never say "Lines at once" drops whenever the limit is near (ENG-24643). "Paused" on "2 at once" or "3 at once" means ringing that many would push dropped calls over 3% of people who answered in the last 30 days: give that as its condition, never the limit\'s "at or below 3%" on its own (ENG-24670).',
     reject: [
       SECOND_PERSON_ADMINS_ONLY,
       SECOND_PERSON_EDITABLE,
       LINES_AT_ONCE_DROPS_NEAR_LIMIT,
     ],
+    rejectSummary: [PAUSED_UNDER_LIMIT],
     require: FEWER_RING_FACTS,
     slugs: ["crm/calling-several-people-at-once"],
   },
