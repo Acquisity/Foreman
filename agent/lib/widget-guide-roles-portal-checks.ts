@@ -73,10 +73,11 @@ export const PORTAL_CHAT_SHARED = [
  * since the correction sets that path.
  */
 export const BARE_PORTAL_URL =
-  /^(?!Get here:)(?=[^\n]*\b(?:owners?|admins?|preview\w*)\b)[^\n]*?(?:^|[.;]\s)(?![^.;\n]*\b(?:workspace(?:['’]s)? (?:address|URL)|your workspace)\b)[^.;\n]*?(?<![\w\]>])\/client-portal\b/imu;
+  /^(?!Get here:)(?=[^\n]*\b(?:owners?|admins?|preview\w*)\b)[^\n]*?(?:^|[.;]\s)(?![^.;\n]*\bworkspace(?:['’]s)? (?:address|URL)\b)[^.;\n]*?(?<![\w\]>])\/client-portal\b/imu;
 
 const RECORDINGS_LINE = String.raw`^(?=[^\n]*\b(?:recordings?|transcripts?|listen\w*)\b)`;
-const ROLES_ON = String.raw`\bRoles (?:&|and) Permissions\b`;
+/** Roles & Permissions named as on, not "without" it or with it off. */
+const ROLES_ON = String.raw`(?<!\b(?:without|no|not)\s(?:\w+\s)?)\bRoles (?:&|and) Permissions\b(?!\s+(?:is\s+)?(?:off|isn['’]?t|is not|disabled|turned off)\b)`;
 
 /**
  * Someone other than Owners and Admins needing a role to see recordings, in a
@@ -101,7 +102,7 @@ export const RECORDINGS_ACCESS = [
     "imu"
   ),
   new RegExp(
-    String.raw`${RECORDINGS_LINE}(?=[^\n]*\b(?:communication )?sharing\b)(?=[^\n]*\b(?:person|deal)\b)`,
+    String.raw`${RECORDINGS_LINE}(?=[^\n]*\bsharing\b)(?=[^\n]*\bsee\w*\b[^\n]*\b(?:person|deal)\b)(?=[^\n]*\b(?:play|listen)\w*\b)`,
     "imu"
   ),
 ];

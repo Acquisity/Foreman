@@ -63,12 +63,15 @@ test("other bare paths and unconditioned roles are refused", () => {
   for (const line of [
     "- Owners and Admins preview it at the URL /client-portal.",
     "- Owners and Admins can open /client-portal in their workspace to preview it.",
+    "- Owners and Admins in your workspace preview it at the URL /client-portal.",
   ]) {
     assert.equal(wrongClaims(PORTAL, section(PORTAL, line)).length, 1, line);
   }
   for (const line of [
     "- Members need a role that allows recordings.",
     "- Other users require a role that allows recordings.",
+    "- Without Roles & Permissions, members need a role to play recordings.",
+    "- When Roles & Permissions is off, others need a role to see recordings.",
   ]) {
     assert.equal(wrongClaims(ROLES, section(ROLES, line)).length, 1, line);
   }
@@ -128,6 +131,16 @@ test("each article's section must keep its conditions", () => {
     missingFacts(RECORDINGS, section(RECORDINGS, RECORDINGS_ACCESS)),
     []
   );
+  for (const line of [
+    "- With Roles & Permissions on, others need a role to play recordings on a deal unless communication sharing is on.",
+    "- Without Roles & Permissions, members need a role to play recordings. While communication sharing is on, anyone who can see the linked person or deal can play its recordings.",
+  ]) {
+    assert.equal(
+      missingFacts(RECORDINGS, section(RECORDINGS, line)).length,
+      1,
+      line
+    );
+  }
   assert.equal(
     missingFacts(PORTAL, section(PORTAL, PORTAL_PREVIEW)).filter((pattern) =>
       pattern.includes("client-portal")
