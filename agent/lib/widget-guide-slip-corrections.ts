@@ -45,7 +45,9 @@ const BOX_COVERS_OTHER_CAMPAIGN = new RegExp(
  * ends with", "every email the campaign sends", "ends each email with", "at the
  * end of every outgoing email" (ENG-24706).
  */
-const SENT_EMAILS = String.raw`\b(?:each|every|all)\s+(?:\w+\s+){0,3}?emails?\s+(?:\w+\s+){0,4}?(?:sends?|sent|ends?|carr(?:y|ies)|includes?|gets?)\b|\bends?\s+(?:each|every|all)\s+(?:\w+\s+){0,2}?emails?\b|\bat the end of (?:each|every|all)\s+(?:\w+\s+){0,2}?emails?\b`;
+/** A word between "each" and "email" or the verb, but never the preview's. */
+const WORD = String.raw`(?!(?:preview|sequence)\b)\w+\s+`;
+const SENT_EMAILS = String.raw`\b(?:each|every|all)\s+(?:${WORD}){0,3}?emails?\s+(?:${WORD}){0,4}?(?:sends?|sent|ends?|carr(?:y|ies)|includes?|gets?)\b|\bends?\s+(?:each|every|all)\s+(?:\w+\s+){0,2}?emails?\b|\bat the end of (?:each|every|all)\s+(?:\w+\s+){0,2}?emails?\b`;
 const UNSUBSCRIBE_LINE = String.raw`(?=[^\n]*\bunsubscribe)`;
 const UNSUBSCRIBE_ON_SENT_EMAILS = new RegExp(
   String.raw`^${UNSUBSCRIBE_LINE}(?=[^\n]*(?:${SENT_EMAILS}))`,
@@ -56,7 +58,7 @@ const UNSUBSCRIBE_ON_SENT_EMAILS = new RegExp(
  * emails, whatever else the line says (ENG-24706).
  */
 const UNSUBSCRIBE_PREVIEW_ONLY = new RegExp(
-  String.raw`^${UNSUBSCRIBE_LINE}[^\n]*(?:\bonly\s+(?:\w+\s+){0,3}?(?:in|on)\s+(?:the\s+)?"?(?:Sequence|preview)\b|\bpreview"?\s+only\b|\b(?:never|not|no|isn['’]?t|aren['’]?t|don['’]?t|doesn['’]?t)\b[^.;\n]*\b(?:sent|outgoing|delivered|real)\s+emails?\b)`,
+  String.raw`^${UNSUBSCRIBE_LINE}[^\n]*(?:\bonly\s+(?:\w+\s+){0,3}?(?:in|on)\s+(?:the\s+)?"?(?:Sequence|preview)\b|\bpreview"?\s+only\b|\b(?:never|not|no|isn['’]?t|aren['’]?t|don['’]?t|doesn['’]?t)\s+(?:\w+\s+){0,2}?(?:sent|outgoing|delivered|real)\s+emails?\b)`,
   "imu"
 );
 /**

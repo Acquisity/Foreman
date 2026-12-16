@@ -33,6 +33,7 @@ const RIGHT = [
   '- "Add a clickable unsubscribe link" ends each email with an "Unsubscribe" link; the "Sequence" preview shows it, test emails don\'t.',
   '- With "Add a clickable unsubscribe link" on, every sent email carries an "Unsubscribe" link.',
   '- The "Unsubscribe" link appears at the end of every outgoing email and in the "Sequence" preview, but not in test emails.',
+  "- The Unsubscribe link appears in the Sequence preview, not in test emails, and at the end of every outgoing email.",
 ];
 
 test("Foreman#648's unsubscribe lines are refused", () => {
@@ -48,6 +49,7 @@ test("preview-only and no-sent-email claims are refused, whatever else the line 
     '- "Unsubscribe" shows only in the "Sequence" preview.',
     "- The unsubscribe link appears in the Sequence tab preview, not in test emails.",
     "- Unsubscribe appears only in the Sequence preview, never in sent emails.",
+    "- Each email in the Sequence preview ends with an Unsubscribe link. Test emails omit it.",
     '- "Add a clickable unsubscribe link" ends each email with "Unsubscribe" in the "Sequence" preview only, not in test emails.',
   ]) {
     assert.ok(wrongClaims(OPTIONS, options(line)).length, line);
