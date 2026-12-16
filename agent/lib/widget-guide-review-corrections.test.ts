@@ -813,6 +813,10 @@ test("going back up needs more people answering without being dropped in the sam
       "within about 15 seconds if calls aren't dropped.",
     ],
     ["stays as set.", "stays as set and is not dropped."],
+    [
+      "answered. It goes back up",
+      "answered so calls aren't dropped, and it goes back up",
+    ],
   ]) {
     assert.equal(missing(FEWER_RING_632.replace(from, to)), 1, to);
   }
@@ -825,6 +829,21 @@ test("going back up needs more people answering without being dropped in the sam
   ]) {
     assert.equal(
       missing(FEWER_RING_632.replace("within about 15 seconds.", recovery)),
+      0,
+      recovery
+    );
+  }
+  for (const recovery of [
+    "More people answer without being dropped; then the dialer goes back up within about 15 seconds.",
+    "When more people answer without being dropped, it goes back up by itself within about 15 seconds.",
+  ]) {
+    assert.equal(
+      missing(
+        FEWER_RING_632.replace(
+          "It goes back up within about 15 seconds.",
+          recovery
+        )
+      ),
       0,
       recovery
     );

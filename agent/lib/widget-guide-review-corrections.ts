@@ -22,18 +22,33 @@ const SECOND_PERSON_EDITABLE =
 const LINES_AT_ONCE_DROPS_NEAR_LIMIT =
   /(?:^|[.;])(?=[^.;\n]*(?:["“*]Lines at once["”*]*\s+(?:\w+\s+){0,2}?(?:drops?|lowers?|goes down|falls?|is (?:lowered|reduced))\b|\b(?:drops?|lowers?|reduces?)\s+["“*]Lines at once))(?=[^.;\n]*\b(?:limit|near|close to|3%))(?![^.;\n]*(?:\b(?:not|never|session|first 30|30th|after 30|own answers)\b|n['’]t\b|\b(?:unchanged|stays? (?:as (?:you )?set|the same))\b))/imu;
 
+const NOT_DROPPED = String.raw`(?:\b(?:without|not|never)|n['’]t)\s(?:(?:being|been|get|getting|ever)\s)?dropped\b`;
+const ANSWERED_NOT_DROPPED = String.raw`[^.\n]{0,30}?\banswer\w*\b[^.\n]{0,40}?${NOT_DROPPED}`;
+const BACK_UP = String.raw`\b(?:back up|by itself|on its own|goes up|recover\w*)\b`;
+const WHEN = String.raw`\b(?:as|when|once|while|if|after)\b`;
+
+/**
+ * A sentence giving the 15 seconds with going back up tied to more people
+ * answering without being dropped: the condition follows the recovery after
+ * "as", "when" and the like, or comes first and opens the sentence or such a
+ * clause, so the 30% answered fact or a "not dropped" about something else in
+ * the same sentence can't stand in for it (ENG-24656).
+ */
+const BACKS_UP_AS_PEOPLE_ANSWER = new RegExp(
+  String.raw`(?:^|\.)(?=[^.\n]*\b15\s?(?:s|secs?|seconds)\b)(?:(?=[^.\n]*?${BACK_UP}[^.\n]*?${WHEN}${ANSWERED_NOT_DROPPED})|(?=[^.\n]*?${WHEN}${ANSWERED_NOT_DROPPED}[^.\n]*?${BACK_UP})|(?=[\s*-]*${ANSWERED_NOT_DROPPED}[^.\n]*?${BACK_UP}))`,
+  "imu"
+);
+
 /**
  * Each fact of "Why fewer people ring than you picked", tied to its effect on
  * one line, so a stray number elsewhere in the section doesn't stand in for it
- * (ENG-24643). Going back up keeps its condition, more people answering
- * without being dropped, in its own sentence, so waiting alone never reads as
- * enough and the 30% answered fact can't stand in for it (ENG-24656).
+ * (ENG-24643).
  */
 const FEWER_RING_FACTS = [
   /^(?=[^\n]*\b2%)(?=[^\n]*\b(?:at most 2|2 at (?:once|a time)|2 people)\b)/imu,
   /^(?=[^\n]*\b2\.8%)(?=[^\n]*\b(?:one|1) at a time\b)/imu,
   /^(?=[^\n]*\b30%)(?=[^\n]*\b(?:sooner|earlier)\b)/imu,
-  /(?:^|[.;])(?=[^.;\n]*\b15\s?(?:s|secs?|seconds)\b)(?=[^.;\n]*\b(?:back up|by itself|on its own|goes up|recover\w*)\b)(?=[^.;\n]*\banswer\w*\b[^.;\n]{0,40}?(?:\b(?:without|not|never)|n['’]t)\s(?:(?:being|been|get|getting|ever)\s)?dropped\b)/imu,
+  BACKS_UP_AS_PEOPLE_ANSWER,
   /^(?=[^\n]*Lines at once)(?=[^\n]*\b(?:stays?|unchanged|keeps?)\b)/imu,
   /^(?=[^\n]*\bfirst 30\b)(?=[^\n]*\b(?:too many|more than|over)\b)(?=[^\n]*\bdrop\w*)/imu,
   /Now calling 2 at a time/u,
