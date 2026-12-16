@@ -817,6 +817,10 @@ test("going back up needs more people answering without being dropped in the sam
       "answered. It goes back up",
       "answered so calls aren't dropped, and it goes back up",
     ],
+    [
+      "a little sooner at 30%+ answered. It goes back up",
+      "a little sooner when 30% or more answer so calls aren't dropped, and it goes back up",
+    ],
   ]) {
     assert.equal(missing(FEWER_RING_632.replace(from, to)), 1, to);
   }

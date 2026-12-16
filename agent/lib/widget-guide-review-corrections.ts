@@ -26,16 +26,18 @@ const NOT_DROPPED = String.raw`(?:\b(?:without|not|never)|n['’]t)\s(?:(?:being
 const ANSWERED_NOT_DROPPED = String.raw`[^.\n]{0,30}?\banswer\w*\b[^.\n]{0,40}?${NOT_DROPPED}`;
 const BACK_UP = String.raw`\b(?:back up|by itself|on its own|goes up|recover\w*)\b`;
 const WHEN = String.raw`\b(?:as|when|once|while|if|after)\b`;
+const NOT_SLOWDOWN = String.raw`(?![^.\n]*?\b(?:sooner|slow\w*|fewer|\d+%)[^.\n]*?${BACK_UP})`;
 
 /**
  * A sentence giving the 15 seconds with going back up tied to more people
  * answering without being dropped: the condition follows the recovery after
  * "as", "when" and the like, or comes first and opens the sentence or such a
- * clause, so the 30% answered fact or a "not dropped" about something else in
- * the same sentence can't stand in for it (ENG-24656).
+ * clause with no word of the slowdown before the recovery, so the 30% answered
+ * fact or a "not dropped" about something else in the same sentence can't
+ * stand in for it (ENG-24656).
  */
 const BACKS_UP_AS_PEOPLE_ANSWER = new RegExp(
-  String.raw`(?:^|\.)(?=[^.\n]*\b15\s?(?:s|secs?|seconds)\b)(?:(?=[^.\n]*?${BACK_UP}[^.\n]*?${WHEN}${ANSWERED_NOT_DROPPED})|(?=[^.\n]*?${WHEN}${ANSWERED_NOT_DROPPED}[^.\n]*?${BACK_UP})|(?=[\s*-]*${ANSWERED_NOT_DROPPED}[^.\n]*?${BACK_UP}))`,
+  String.raw`(?:^|\.)(?=[^.\n]*\b15\s?(?:s|secs?|seconds)\b)(?:(?=[^.\n]*?${BACK_UP}[^.\n]*?${WHEN}${ANSWERED_NOT_DROPPED})|(?=[^.\n]*?${WHEN}${NOT_SLOWDOWN}${ANSWERED_NOT_DROPPED}[^.\n]*?${BACK_UP})|(?=[\s*-]*${NOT_SLOWDOWN}${ANSWERED_NOT_DROPPED}[^.\n]*?${BACK_UP}))`,
   "imu"
 );
 
