@@ -56,11 +56,33 @@ test("sections written to the Help Centre keep every fact", () => {
       section(
         ROLES,
         FULL_ACCESS,
-        "- Change a task unless they created it or it is assigned to them, and reassign a task they didn't create."
+        "- Clients can't: change a task unless they created it or it is assigned to them, and reassign a task they didn't create."
       )
     ),
     []
   );
+});
+
+test("other true wordings of the reassign rule count", () => {
+  for (const line of [
+    "- Clients can't reassign a task created by someone else.",
+    "- Clients can't reassign others' tasks.",
+    "- Clients can reassign only tasks they created.",
+  ]) {
+    assert.deepEqual(
+      missingFacts(
+        ROLES,
+        section(
+          ROLES,
+          FULL_ACCESS,
+          "- Clients change only tasks they created or that are assigned to them.",
+          line
+        )
+      ),
+      [],
+      line
+    );
+  }
 });
 
 test("a line saying less, or the opposite, doesn't count as the fact", () => {
@@ -68,6 +90,7 @@ test("a line saying less, or the opposite, doesn't count as the fact", () => {
     "- Without Roles & Permissions (default), Owners and Admins have full access.",
     "- By default, Owners and Admins have full access.",
     "- Owners and Admins lose full access when Roles & Permissions is on.",
+    "- Owners and Admins have full access only when Roles & Permissions is off.",
   ]) {
     assert.equal(
       missingFacts(ROLES, section(ROLES, CLIENT_TASKS, line)).length,
@@ -78,6 +101,8 @@ test("a line saying less, or the opposite, doesn't count as the fact", () => {
   for (const line of [
     "- Clients can change and reassign tasks they created or are assigned.",
     "- Clients can reassign any task. Tasks created by the AI SDR are assigned to the deal owner.",
+    "- Clients can only change and reassign tasks they created or are assigned.",
+    "- Clients can reassign a task they didn't create.",
   ]) {
     assert.notDeepEqual(
       missingFacts(ROLES, section(ROLES, FULL_ACCESS, line)),

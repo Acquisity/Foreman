@@ -1,7 +1,7 @@
 import { CLAUSE, IN_CLAUSE } from "./widget-guide-clause.js";
 
 /** Words that turn a clause into a limit, or into the default-only case. */
-const LIMITED = String.raw`\b(?:without|default|lose|loses|lost|losing|no longer|not|never|can[’']?t|cannot|don[’']?t|doesn[’']?t)\b`;
+const LIMITED = String.raw`\b(?:without|default|off|only|lose|loses|lost|losing|no longer|not|never|can[’']?t|cannot|don[’']?t|doesn[’']?t)\b`;
 
 /**
  * Owners and Admins keeping full CRM access whatever their roles say, in a
@@ -17,7 +17,19 @@ export const OWNERS_ADMINS_FULL_ACCESS = new RegExp(
 );
 
 const THEY = String.raw`\b(?:they|them|their|Clients?)\b`;
-const RESTRICTED = String.raw`(?:\b(?:can[’']?t|cannot|can not|didn[’']?t|did not|not|never|only)\b)`;
+const CANT = String.raw`\b(?:can[’']?t|cannot|can not|never|unable to|not able to)\b`;
+const TASK = "(?:a |any |the )?tasks?";
+
+/**
+ * Reassigning tied to who created the task: "can't ... reassign a task they
+ * didn't create", "can't reassign a task created by someone else", or
+ * "reassign only tasks they created" with nothing else allowed.
+ */
+const REASSIGN_ONLY_OWN = [
+  String.raw`${CANT}[^\n]*?\breassign\w*\s+${TASK}\s+(?:that\s+)?they\s+(?:didn[’']?t|did not|never)\s+creat`,
+  String.raw`${CANT}\s+reassign\w*\s+(?:${TASK}\s+(?:created by|from)\s+(?:someone|anyone|others?|another)|(?:others[’']?|someone else[’']s|another (?:user|person)[’']s)\s+tasks?)`,
+  String.raw`\b(?:reassign\w*\s+only|only\s+reassign\w*)\s+(?:the\s+)?tasks?\s+(?:that\s+)?they\s+created\b(?!\s+or\b)`,
+].join("|");
 
 /**
  * The tasks a Client can change (ones they created or are assigned), and that
@@ -32,13 +44,7 @@ export const CLIENT_TASKS = [
       IN_CLAUSE(THEY),
     "imu"
   ),
-  new RegExp(
-    CLAUSE +
-      IN_CLAUSE(String.raw`\breassign`) +
-      IN_CLAUSE(String.raw`\btasks?\b`) +
-      IN_CLAUSE(RESTRICTED),
-    "imu"
-  ),
+  new RegExp(REASSIGN_ONLY_OWN, "iu"),
 ];
 
 const UNSHARED = String.raw`\b(?:unshared|not shared|aren[’']?t shared|isn[’']?t shared)\b`;
