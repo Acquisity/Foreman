@@ -152,6 +152,8 @@ function harness(
   return { base, model, sent };
 }
 
+const RE_SENDER_ROUTE =
+  /senderDetails section.*Acquisity Brain.*read widget_inboxes instead of asking the customer which inboxes they use/;
 const RE_0 = /Did my site finish building/;
 const RE_1 = /unavailable/;
 const RE_2 = /savedBuild/;
@@ -250,7 +252,10 @@ describe("widget next-action selector", () => {
   it("selects the first useful read without reclassifying intent or ambiguity", async () => {
     const seen: {
       state?: string;
-      questions?: { action: { criteria: object }; handoff_eligible?: unknown };
+      questions?: {
+        action: { criteria: object; instructions: string };
+        handoff_eligible?: unknown;
+      };
     }[] = [];
     const { model, sent } = harness(
       jev("widget_billing", 0, seen),
@@ -266,6 +271,8 @@ describe("widget next-action selector", () => {
     assert.equal("clarify" in (seen[0].questions?.action.criteria ?? {}), true);
     assert.equal("human" in (seen[0].questions?.action.criteria ?? {}), false);
     assert.deepEqual(JSON.parse(seen[0].state ?? "{}").completedReads, []);
+    // ENG-24657: the inboxes description names sender details past the cut.
+    assert.match(seen[0].questions?.action.instructions ?? "", RE_SENDER_ROUTE);
   });
 
   it("can request customer-only evidence before any workspace read", async () => {
