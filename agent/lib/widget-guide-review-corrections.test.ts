@@ -885,3 +885,27 @@ test("true lines about Lines at once pass the drop check, and the drop near the 
     assert.equal(claims(SEVERAL, section(SEVERAL, line)).length, 1, line);
   }
 });
+
+// Foreman#637's summary line put the limit's "at or below 3%" where the pause
+// condition goes, so a reader takes it as pausing under 3% (ENG-24670).
+test("a Paused summary line must give the over-3% condition, not the limit's at-or-below", () => {
+  const cited = (line: string) => `${line} {${SEVERAL}}`;
+  const wrong = [
+    '- The "2 at once" and "3 at once" choices are greyed when you need more ready numbers than you have, when the dropped-call limit has them "Paused" (dropped calls kept at or below 3% of people who answered in the last 30 days), or when "we couldn\'t check dropped calls" (close and reopen the start screen in a few minutes).',
+    '- "2 at once" and "3 at once" show "Paused" while dropped calls are under 3% of answered people.',
+    '- Greyed "Paused": dropped calls at most 3% of people who answered in 30 days.',
+  ].map(cited);
+  const right = [
+    '- The "2 at once" and "3 at once" choices are greyed when you need more ready numbers than you have, when "Paused" (dropped calls over 3% of answered people in 30 days), or when "we couldn\'t check dropped calls" (reopen the start screen in a few minutes).',
+    '- "Paused" means ringing more people would push dropped calls over the limit, which keeps them at or below 3% of people who answered in the last 30 days.',
+    '- "Paused" choices come back as more people answer.',
+    "- The Power Dialer calls 2 or 3 people at once only while at most 3% of the people who answered were dropped in the last 30 days.",
+  ].map(cited);
+  assert.deepEqual(
+    refuseSummaryLines({ cannot: [...wrong, ...right], who: [] }),
+    {
+      kept: { cannot: right, who: [] },
+      refused: wrong,
+    }
+  );
+});
