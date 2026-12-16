@@ -898,6 +898,7 @@ test("a Paused summary line must give the over-3% condition, not the limit's at-
   const wrong = [
     PAUSED_637,
     PAUSED_637.replace("in the last 30 days", "over the last 30 days"),
+    `${PAUSED_637} It comes back as more people answer.`,
     '- "2 at once" and "3 at once" show "Paused" while dropped calls are under 3% of answered people.',
     '- Greyed "Paused": dropped calls at most 3% of people who answered in 30 days.',
     '- Greyed "Paused" (dropped calls kept to 3% or less of people who answered).',

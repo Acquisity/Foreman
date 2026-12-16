@@ -47,11 +47,12 @@ const OVER_LIMIT = String.raw`\b(?:over|above|exceed\w*|(?<!\bno |\bnot )more th
 /**
  * A summary line giving "Paused" with the limit's own "at or below 3%" and no
  * word of going over it, which reads as pausing while drops are under 3%: the
- * pause comes when ringing more would push drops over 3% (ENG-24670). A line
- * about paused choices coming back may give the under-3% side.
+ * pause comes when ringing more would push drops over 3% (ENG-24670). A
+ * clause about paused choices coming back may give the under-3% side, but a
+ * come-back sentence beside the wrong clause doesn't excuse it.
  */
 const PAUSED_UNDER_LIMIT = new RegExp(
-  String.raw`^(?![^\n]*(?:${OVER_LIMIT}|\b(?:come|comes|coming|came) back\b|\breturns?\b|\bresumes?\b))(?=[^\n]*\bPaused\b)[^\n]*(?:\b(?:at or below|under|below|at most|no more than|not more than|up to|within)\s+3\s?%|≤\s?3\s?%|\b3\s?%\s+or\s+(?:less|lower|fewer|under)\b)`,
+  String.raw`^(?![^\n]*${OVER_LIMIT})(?=[^\n]*\bPaused\b)[^\n]*?(?:^|[.;()])(?![^.;()\n]*(?:\b(?:come|comes|coming|came) back\b|\breturns?\b|\bresumes?\b))[^.;()\n]*?(?:\b(?:at or below|under|below|at most|no more than|not more than|up to|within)\s+3\s?%|≤\s?3\s?%|\b3\s?%\s+or\s+(?:less|lower|fewer|under)\b)`,
   "imu"
 );
 
