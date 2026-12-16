@@ -19,7 +19,7 @@ const SECOND_PERSON_EDITABLE =
  * a quote or bold mark, so the "2 lines at once" choices don't count.
  */
 const LINES_AT_ONCE_DROPS_NEAR_LIMIT =
-  /(?:^|[.;])(?=[^.;\n]*["“*]Lines at once)(?=[^.;\n]*\b(?:limit|near|close to|3%))(?=[^.;\n]*\b(?:drops?|lower(?:s|ed)?|reduc\w*|goes down|falls?)\b)(?![^.;\n]*(?:\b(?:not|never|session|first 30|30th|after 30|own answers)\b|n['’]t\b|\bstays? as (?:you )?set\b))/imu;
+  /(?:^|[.;])(?=[^.;\n]*["“*]Lines at once)(?=[^.;\n]*\b(?:limit|near|close to|3%))(?=[^.;\n]*\b(?:drops?|lower(?:s|ed)?|reduc\w*|goes down|falls?)\b)(?![^.;\n]*(?:\b(?:not|never|session|first 30|30th|after 30|own answers)\b|n['’]t\b|\b(?:unchanged|stays? (?:as (?:you )?set|the same))\b))/imu;
 
 /**
  * Each fact of "Why fewer people ring than you picked", tied to its effect on
@@ -29,10 +29,10 @@ const LINES_AT_ONCE_DROPS_NEAR_LIMIT =
 const FEWER_RING_FACTS = [
   /^(?=[^\n]*\b2%)(?=[^\n]*\b(?:at most 2|2 at (?:once|a time)|2 people)\b)/imu,
   /^(?=[^\n]*\b2\.8%)(?=[^\n]*\b(?:one|1) at a time\b)/imu,
-  /^(?=[^\n]*\b30%)(?=[^\n]*\b(?:answer\w*|sooner|earlier)\b)/imu,
+  /^(?=[^\n]*\b30%)(?=[^\n]*\b(?:sooner|earlier)\b)/imu,
   /^(?=[^\n]*\b15\s?(?:s|secs?|seconds)\b)(?=[^\n]*\b(?:back up|by itself|on its own|goes up|recover\w*)\b)/imu,
   /^(?=[^\n]*Lines at once)(?=[^\n]*\b(?:stays?|unchanged|keeps?)\b)/imu,
-  /^(?=[^\n]*\bfirst 30\b)(?=[^\n]*\b(?:session|too many)\b)/imu,
+  /^(?=[^\n]*\bfirst 30\b)(?=[^\n]*\b(?:too many|more than|over)\b)(?=[^\n]*\bdrop\w*)/imu,
   /Now calling 2 at a time/u,
   /\braise\w*\b[^\n]*\bagain\b/iu,
 ];
