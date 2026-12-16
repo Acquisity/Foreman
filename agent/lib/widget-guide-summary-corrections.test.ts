@@ -124,7 +124,7 @@ test("Foreman#492's right sections and the Help Centre's own lines pass", () => 
         "- A second answerer hears a fixed message (not editable). Pressing 9 adds them to do-not-contact.",
         '- Owners and admins can see "Message when a second person answers" on the "Team calls" tab. Nobody can change it: US calling rules set the words.',
         '- If a second person answers while the rep is talking, they hear a short message and the rep gets a "Call back" task.',
-        "- Near the 3% limit we ring at most 2 from 2% dropped and one at a time from 2.8%, sooner when 30% or more answer, and go back up by ourselves within about 15 seconds.",
+        "- Near the 3% limit we ring at most 2 from 2% dropped and one at a time from 2.8%, sooner when 30% or more answer, and go back up by ourselves within about 15 seconds as more people answer without being dropped.",
         '- "Lines at once" stays as you set it, unless a session drops too many of its own answers after its first 30: then it drops by one with "Now calling 2 at a time" (or 1); raise it again any time.'
       ),
     ],
