@@ -154,6 +154,7 @@ test("a line saying less, or the opposite, doesn't count as the fact", () => {
     "- Clients can't change a task unless they created it or it's assigned to them, but may reassign one they didn't create.",
     "- Clients can't change a task unless they created it or it's assigned to them, but are allowed to reassign one they didn't create.",
     "- Clients can't change a task unless they created it, yet they're able to reassign one they didn't create.",
+    "- Clients can't change a task unless they created it or it's assigned to them, yet they're permitted to reassign one they didn't create.",
     // "Only one" reads as a count, not as which tasks.
     "- Clients can only reassign one they created.",
     "- Clients can't change a task unless they created it. They can reassign one they didn't create.",
