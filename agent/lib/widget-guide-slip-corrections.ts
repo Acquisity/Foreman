@@ -45,12 +45,18 @@ const BOX_COVERS_OTHER_CAMPAIGN = new RegExp(
  * ends with", "every email the campaign sends", "ends each email with", "at the
  * end of every outgoing email" (ENG-24706).
  */
-/** A word between "each" and "email" or the verb, but never the preview's. */
-const WORD = String.raw`(?!(?:preview|sequence)\b)\w+\s+`;
+/** A word between "each" and "email" or the verb, but never the preview. */
+const WORD = String.raw`(?!preview)\w+\s+`;
 const SENT_EMAILS = String.raw`\b(?:each|every|all)\s+(?:${WORD}){0,3}?emails?\s+(?:${WORD}){0,4}?(?:sends?|sent|ends?|carr(?:y|ies)|includes?|gets?)\b|\bends?\s+(?:each|every|all)\s+(?:\w+\s+){0,2}?emails?\b|\bat the end of (?:each|every|all)\s+(?:\w+\s+){0,2}?emails?\b`;
 const UNSUBSCRIBE_LINE = String.raw`(?=[^\n]*\bunsubscribe)`;
+/**
+ * The sent-email phrase in a sentence or ", and" clause that doesn't name the
+ * preview before it, so "In the Sequence preview, each email ends with" doesn't
+ * count (ENG-24706).
+ */
+const SENT_FACT = String.raw`(?:[^\n]*(?:[.;]|,\s+(?:and|but)\b))?(?:(?!\bpreview)[^.;\n])*?(?:${SENT_EMAILS})`;
 const UNSUBSCRIBE_ON_SENT_EMAILS = new RegExp(
-  String.raw`^${UNSUBSCRIBE_LINE}(?=[^\n]*(?:${SENT_EMAILS}))`,
+  `^${UNSUBSCRIBE_LINE}(?=${SENT_FACT})`,
   "imu"
 );
 /**
@@ -68,7 +74,7 @@ const UNSUBSCRIBE_PREVIEW_ONLY = new RegExp(
  * may say the two facts on separate lines.
  */
 const UNSUBSCRIBE_PREVIEW_WITHOUT_SENT = new RegExp(
-  String.raw`^(?![\s\S]*(?:^|\n)${UNSUBSCRIBE_LINE}[^\n]*(?:${SENT_EMAILS}))[\s\S]*(?:^|\n)${UNSUBSCRIBE_LINE}[^\n]*\bpreview`,
+  String.raw`^(?![\s\S]*(?:^|\n)${UNSUBSCRIBE_LINE}${SENT_FACT})[\s\S]*(?:^|\n)${UNSUBSCRIBE_LINE}[^\n]*\bpreview`,
   "iu"
 );
 
