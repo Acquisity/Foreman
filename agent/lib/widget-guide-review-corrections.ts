@@ -41,6 +41,27 @@ const BACKS_UP_AS_PEOPLE_ANSWER = new RegExp(
   "imu"
 );
 
+/** Going over 3% or the dropped-call limit, so "over the last 30 days" doesn't count. */
+const OVER_LIMIT = String.raw`\b(?:over|above|exceed\w*|(?<!\bno |\bnot )more than)\s+(?:(?:the|that|your|its)\s+)?(?:3\s?%|(?:dropped-call\s+)?(?:limit|cap)\b)`;
+
+/**
+ * A summary line giving "Paused" with the limit's own "at or below 3%" and no
+ * word of going over it, which reads as pausing while drops are under 3%: the
+ * pause comes when ringing more would push drops over 3% (ENG-24670). A
+ * clause about paused choices coming back may give the under-3% side, but a
+ * come-back sentence beside the wrong clause doesn't excuse it.
+ */
+const PAUSED_UNDER_LIMIT = new RegExp(
+  String.raw`^(?![^\n]*${OVER_LIMIT})(?=[^\n]*\bPaused\b)[^\n]*?(?:^|[.;()])(?![^.;()\n]*(?:\b(?:come|comes|coming|came) back\b|\breturns?\b|\bresumes?\b))[^.;()\n]*?(?:\b(?:at or below|under|below|at most|no more than|not more than|up to|within)\s+3\s?%|≤\s?3\s?%|\b3\s?%\s+or\s+(?:less|lower|fewer|under)\b)`,
+  "imu"
+);
+
+/** The limits summary's "Paused" line with the over-3% condition it pauses on. */
+const PAUSED_OVER_LIMIT = new RegExp(
+  String.raw`^(?=[^\n]*\bPaused\b)[^\n]*${OVER_LIMIT}`,
+  "imu"
+);
+
 /**
  * Each fact of "Why fewer people ring than you picked", tied to its effect on
  * one line, so a stray number elsewhere in the section doesn't stand in for it
@@ -238,6 +259,27 @@ export const TEXT_LIMIT_PER_FILE =
   /(?:^|[.;])(?![^.;\n]*\b(?:total|combined|altogether|together)\b)[^.;\n]*?(?:\b(?:5 ?MB|600 ?KB)\b[^.;\n]*?\b(?:each|apiece|per (?:file|image|attachment))\b|\beach (?:other )?(?:image|file|attachment)s?\b[^.;\n]*?\b(?:5 ?MB|600 ?KB)\b)/imu;
 
 /**
+ * A summary line saying the AI SDR asks prospects for their times when no slot
+ * fits in 14 or 60 days: with no usable time in 60 days and no booking link it
+ * pauses and alerts "No meeting times available" (ENG-24674). A line saying it
+ * pauses, or that a full calendar doesn't make it ask, is right; "does not
+ * offer slots" isn't a denial of asking.
+ */
+const ASKS_FOR_TIMES_WHEN_NONE_FREE =
+  /^(?=[^\n]*\b(?:14|60)[- ]days?\b)(?![^\n]*\bpaus)(?![^\n]*\b(?:doesn['’]?t|does not|never|won['’]?t)\b(?:(?!\boffer)[^\n.;,])*\bask)[^\n]*\bask(?:s|ing)?\s+(?:the\s+)?(?:prospects?|them)\s+(?:for|to share)\b[^\n]*\btimes?\b/iu;
+
+/**
+ * The pause after 60 days, on a line that names the booking link it comes
+ * after, so a customer with a saved link isn't told it pauses (ENG-24674).
+ */
+const PAUSES_AFTER_60_DAYS =
+  /^(?=[^\n]*\b60[- ]days?\b)(?=[^\n]*\bpaus)(?=[^\n]*\b(?:booking )?link\b)[^\n]*No meeting times available/imu;
+
+/** MCP and the public APIs reach the Cold Email Agent, not only CRM records (ENG-24674). */
+const MCP_COVERS_COLD_EMAIL_AGENT =
+  /\bMCP\b[^\n]*\bCold Email Agent\b|\bCold Email Agent\b[^\n]*\bMCP\b/u;
+
+/**
  * Corrections for the Help Centre facts Foreman#518's reviews found dropped or
  * garbled and the guide on main still lacks (ENG-23227). Each has a note, and
  * a check only where one can catch the missing label or wrong claim alone.
@@ -405,13 +447,15 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 50,
-    note: 'The message a second person hears ("Message when a second person answers") is the same for every workspace, and nobody can change it, because US calling rules set its words. Owners and admins can see it in "Settings" > "Phone & dialling", on the "Team calls" tab. Never say anyone can change, edit or save it, or give it a character limit or a "Save message" button. Never say only admins see it. Keep "Why fewer people ring than you picked" whole: as dropped calls near the 3% limit, the dialer rings at most 2 people at once from 2% dropped and one at a time from 2.8%, a little sooner when 30% or more answer, and goes back up by itself within about 15 seconds as more people answer without being dropped. The rep\'s choice in "Lines at once" stays as set. Only when one session drops too many of its own answers after its first 30 does "Lines at once" drop by one, with "Now calling 2 at a time" (or 1), and the rep can raise it again. Never say "Lines at once" drops whenever the limit is near (ENG-24643).',
+    note: 'The message a second person hears ("Message when a second person answers") is the same for every workspace, and nobody can change it, because US calling rules set its words. Owners and admins can see it in "Settings" > "Phone & dialling", on the "Team calls" tab. Never say anyone can change, edit or save it, or give it a character limit or a "Save message" button. Never say only admins see it. Keep "Why fewer people ring than you picked" whole: as dropped calls near the 3% limit, the dialer rings at most 2 people at once from 2% dropped and one at a time from 2.8%, a little sooner when 30% or more answer, and goes back up by itself within about 15 seconds as more people answer without being dropped. The rep\'s choice in "Lines at once" stays as set. Only when one session drops too many of its own answers after its first 30 does "Lines at once" drop by one, with "Now calling 2 at a time" (or 1), and the rep can raise it again. Never say "Lines at once" drops whenever the limit is near (ENG-24643). "Paused" on "2 at once" or "3 at once" means ringing that many would push dropped calls over 3% of people who answered in the last 30 days: give that as its condition, never the limit\'s "at or below 3%" on its own (ENG-24670).',
     reject: [
       SECOND_PERSON_ADMINS_ONLY,
       SECOND_PERSON_EDITABLE,
       LINES_AT_ONCE_DROPS_NEAR_LIMIT,
     ],
+    rejectSummary: [PAUSED_UNDER_LIMIT],
     require: FEWER_RING_FACTS,
+    requireSummary: { cannot: [PAUSED_OVER_LIMIT] },
     slugs: ["crm/calling-several-people-at-once"],
   },
   {
@@ -521,5 +565,21 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     note: 'Outcomes are one shared list of results the team logs after a meeting, and after a call too only when the workspace has calling. Never say outcomes cover calls without "when the workspace has calling" (ENG-24594).',
     reject: [CALL_OUTCOMES_UNCONDITIONAL],
     slugs: ["workspace-settings/records-and-fields"],
+  },
+  {
+    note: 'When no slot in the next 14 days fits, the AI SDR looks up to 60 days ahead, then sends your saved booking link. With no usable time in the next 60 days and no booking link saved, it pauses the conversation and alerts you once with "No meeting times available": say that on the same line as the 60-day search and the booking link. Never say it asks prospects for their times when nothing in 14 or 60 days fits. It asks for their times only when it couldn\'t read your calendar, after a "No meeting times available" alert until the conversation is handed back, or when the prospect asks for your booking link and none is saved (ENG-24674).',
+    rejectSummary: [ASKS_FOR_TIMES_WHEN_NONE_FREE],
+    requireSummary: { cannot: [PAUSES_AFTER_60_DAYS] },
+    slugs: [
+      "ai-sdr/faq/scheduling-calendar/why-is-the-ai-sdr-asking-prospects-for-their-times-instead-of-offering-slots",
+    ],
+  },
+  {
+    keepWords: 20,
+    note: 'Public REST APIs and MCP cover CRM records and the "Cold Email Agent": MCP connects Claude, Codex and Cursor to Cold Email Agent tools and supported CRM records. Keep that on one line naming MCP and the Cold Email Agent, so nobody reads Claude as reaching only the CRM (ENG-24674).',
+    require: [MCP_COVERS_COLD_EMAIL_AGENT],
+    slugs: [
+      "account-settings/faq/can-i-connect-acquisity-to-claude-zapier-slack-or-ghl",
+    ],
   },
 ];
