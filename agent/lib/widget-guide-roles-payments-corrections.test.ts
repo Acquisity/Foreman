@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { section, wrongClaims } from "./widget-guide-corrections.fixture.js";
 import {
   correctionNotes,
-  failedChecks,
   refuseSummaryLines,
+  sectionProblems,
 } from "./widget-guide-corrections.js";
 
 const PAYMENTS = "crm/payments";
@@ -16,13 +17,6 @@ const RECORD_A_REFUND = /"Record a refund"/u;
 const ROLES_AND_PERMISSIONS = /Roles & Permissions/u;
 const NO_OWNER = /no owner/u;
 const ASSIGNED_CALL_HANDLER = /Assigned Call Handler/u;
-
-const section = (slug: string, ...lines: string[]) =>
-  [`### Title {slug: ${slug}}`, ...lines].join("\n");
-
-/** A short section's wrong claims, not the facts it is too short to hold. */
-const wrongClaims = (slug: string, text: string) =>
-  failedChecks(slug, text).filter((check) => check.kind === "claim");
 
 // Wrong lines are Foreman#492's at 68b45e74 (ENG-22986), or the same claim
 // reworded. Right lines are #492's other lines for these articles and the
@@ -98,6 +92,8 @@ const RIGHT_SECTIONS: [string, string[]][] = [
       "- Clients can't change a deal unless they own it or it has no owner, nor who owns it. They can't change a task unless they created it or are assigned it, or change others' files. They can't merge, text, or use \"Sequences\" or \"Scheduled\".",
       '- Reach: "Own records", "Their team", "Workspace". Unowned records need "Workspace". Roles add up. Owners and Admins always have full access.',
       "- Without Roles & Permissions, a Member sees and changes every record in the workspace, including teammates' records.",
+      // The facts ENG-24677 requires, in the Help Centre's words.
+      "- Owners and Admins always have full access, whatever their roles say. Clients can't change a task unless they created it or it is assigned to them, and can't reassign a task they didn't create.",
     ],
   ],
   [
@@ -112,7 +108,7 @@ const RIGHT_SECTIONS: [string, string[]][] = [
 
 test("the Help Centre's own lines and #492's right lines pass", () => {
   for (const [slug, lines] of RIGHT_SECTIONS) {
-    assert.deepEqual(wrongClaims(slug, section(slug, ...lines)), [], slug);
+    assert.deepEqual(sectionProblems(slug, section(slug, ...lines)), [], slug);
   }
 });
 

@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  missingFacts,
+  section,
+  wrongClaims,
+} from "./widget-guide-corrections.fixture.js";
+import {
   correctionPath,
-  failedChecks,
   refuseSummaryLines,
   summaryOutcome,
 } from "./widget-guide-corrections.js";
@@ -11,10 +15,6 @@ import {
 // listed in ENG-24348's review comments, and Foreman#573's from Acquisity
 // 5463268054d6, listed in ENG-24397. Right lines follow the Help Centre at
 // those commits (ENG-24353, ENG-24397).
-const section = (slug: string, ...lines: string[]) =>
-  [`### Title {slug: ${slug}}`, ...lines].join("\n");
-const claims = (slug: string, text: string) =>
-  failedChecks(slug, text).filter((c) => c.kind === "claim");
 
 const BILLING = "workspace-settings/billing";
 const PERMISSIONS = "ai-consultant/acquisity-agent/permissions";
@@ -176,9 +176,9 @@ const CASES: { right: string[]; slug: string; wrong: string[] }[] = [
 test("each ENG-24353 and ENG-24397 slip is refused and its Help Centre wording passes", () => {
   for (const { right, slug, wrong } of CASES) {
     for (const line of wrong) {
-      assert.notDeepEqual(claims(slug, section(slug, line)), [], line);
+      assert.notDeepEqual(wrongClaims(slug, section(slug, line)), [], line);
     }
-    assert.deepEqual(claims(slug, section(slug, ...right)), [], slug);
+    assert.deepEqual(wrongClaims(slug, section(slug, ...right)), [], slug);
   }
 });
 
@@ -209,11 +209,6 @@ test("summary lines that drop a scope or condition are refused", () => {
     }
   );
 });
-
-const missing = (slug: string, text: string) =>
-  failedChecks(slug, text)
-    .filter((c) => c.kind === "missing")
-    .map((c) => String(c.pattern));
 
 /** A whole section, then each fact ENG-24397 found dropped taken out alone. */
 const DROPPED: {
@@ -271,10 +266,10 @@ const DROPPED: {
 test("each fact ENG-24397 found dropped is asked for on its own", () => {
   for (const { full, omissions, slug } of DROPPED) {
     const whole = section(slug, ...full);
-    const kept = missing(slug, whole);
+    const kept = missingFacts(slug, whole);
     for (const [fact, replacement] of omissions) {
       assert.ok(whole.includes(fact), fact);
-      const without = missing(slug, whole.replace(fact, replacement));
+      const without = missingFacts(slug, whole.replace(fact, replacement));
       assert.ok(
         without.some((p) => !kept.includes(p)),
         `${slug}: nothing asks for ${fact}`

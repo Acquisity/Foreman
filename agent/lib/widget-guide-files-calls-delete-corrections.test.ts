@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { section, wrongClaims } from "./widget-guide-corrections.fixture.js";
 import {
   correctionNotes,
-  failedChecks,
   refuseSummaryLines,
+  sectionProblems,
 } from "./widget-guide-corrections.js";
 
 const ROLES = "crm/access-and-roles";
@@ -14,13 +15,6 @@ const CANCEL =
 const OTHERS_FILES = /files someone else uploaded/u;
 const OUTCOME_AND_SUMMARY = /outcome and summary/u;
 const COVERS_OTHERS = /covers other workspaces/u;
-
-const section = (slug: string, ...lines: string[]) =>
-  [`### Title {slug: ${slug}}`, ...lines].join("\n");
-
-/** A short section's wrong claims, not the facts it is too short to hold. */
-const wrongClaims = (slug: string, text: string) =>
-  failedChecks(slug, text).filter((check) => check.kind === "claim");
 
 // Wrong lines are Foreman#492's at 3890ba0b (ENG-23024), or the same claim
 // reworded. Right lines are #492's and main's other lines for these articles
@@ -81,6 +75,8 @@ const RIGHT_SECTIONS: [string, string[]][] = [
       "- By default, Owner and Admin do everything. Members see and change every record. Clients can't change others' deals, tasks or files, merge, text, or use Sequences.",
       "- Change or remove files someone else uploaded.",
       "- A Client can browse the CRM, but some actions are held back.",
+      // The facts ENG-24677 requires, in the Help Centre's words.
+      "- Owners and Admins always have full access, whatever their roles say. Clients can't change a task unless they created it or it is assigned to them, and can't reassign a task they didn't create.",
     ],
   ],
   [
@@ -107,7 +103,7 @@ const RIGHT_SECTIONS: [string, string[]][] = [
 
 test("the Help Centre's own lines and #492's right lines pass", () => {
   for (const [slug, lines] of RIGHT_SECTIONS) {
-    assert.deepEqual(wrongClaims(slug, section(slug, ...lines)), [], slug);
+    assert.deepEqual(sectionProblems(slug, section(slug, ...lines)), [], slug);
   }
 });
 

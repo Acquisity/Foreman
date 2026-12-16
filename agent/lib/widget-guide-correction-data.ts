@@ -1,10 +1,16 @@
 import type { GuideLimits } from "./widget-guide-cache.js";
+import { CLAUSE, IN_CLAUSE } from "./widget-guide-clause.js";
 import {
   BRAIN_OFFERS_NEW_TEXT,
   GAP_CORRECTIONS,
 } from "./widget-guide-gap-corrections.js";
 import { RECORD_SUMMARY_CORRECTIONS } from "./widget-guide-record-summary-corrections.js";
 import { REVIEW_CORRECTIONS } from "./widget-guide-review-corrections.js";
+import {
+  CLIENT_TASKS,
+  OWNERS_ADMINS_FULL_ACCESS,
+  PORTAL_CHAT_SHARED,
+} from "./widget-guide-roles-portal-checks.js";
 import { HELP_CENTRE_SLIP_CORRECTIONS } from "./widget-guide-slip-corrections.js";
 import {
   MULTI_START_GATED,
@@ -91,13 +97,6 @@ const CREDITS_CHECKS = {
     ),
   ],
 };
-
-/**
- * A claim is judged within its clause, which starts a line or follows "." or
- * ";": `CLAUSE + IN_CLAUSE(a) + IN_CLAUSE(b)` needs a and b in one clause.
- */
-const CLAUSE = "(?:^|[.;])";
-const IN_CLAUSE = (pattern: string) => String.raw`(?=[^.;\n]*${pattern})`;
 
 const BILLING_PLANS = String.raw`\bBilling"?\s*(?:>|→)\s*"?View plans`;
 const OTHER_ROLES = String.raw`\b(?:admins?|members?|clients?|everyone|anyone|all (?:roles|users))\b`;
@@ -558,35 +557,6 @@ const PAYMENTS_TAB_TIED_TO_STRIPE = new RegExp(
     ),
   "imu"
 );
-
-/** Owners and Admins keeping full CRM access whatever their roles say (ENG-24677). */
-const OWNERS_ADMINS_FULL_ACCESS =
-  /\b(?:Owners? and Admins?|Admins? and Owners?)\b[^.;\n]*\bfull access\b/iu;
-
-/** Which tasks a Client can change, and that they can't reassign others' (ENG-24677). */
-const CLIENT_TASKS = [
-  new RegExp(
-    CLAUSE +
-      IN_CLAUSE(String.raw`\btasks?\b`) +
-      IN_CLAUSE(String.raw`\bcreated\b`) +
-      IN_CLAUSE(String.raw`\bassigned\b`),
-    "imu"
-  ),
-  new RegExp(
-    CLAUSE +
-      IN_CLAUSE(String.raw`\breassign`) +
-      IN_CLAUSE(String.raw`\btasks?\b`),
-    "imu"
-  ),
-];
-
-/** The Client Portal chat when campaigns are shared (ENG-24677). */
-const PORTAL_CHAT_SHARED = [
-  /"Ask me about your campaigns, meetings, or strategy(?:\.\.\.|…)"/u,
-  /"Campaign Progress"/u,
-  /"Meetings & Next Steps"/u,
-  /"Strategic Consultation"/u,
-];
 
 /**
  * Clients said not to see files others uploaded, where they only can't change
