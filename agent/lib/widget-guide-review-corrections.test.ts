@@ -760,7 +760,7 @@ test("Records & fields gives call outcomes only to workspaces with calling", () 
 // fewer people ring than you picked" (ENG-24643).
 const FEWER_RING = [
   "- Near the 3% limit we ring fewer: at most 2 from 2% dropped, one at a time from 2.8%, a little sooner if 30% or more answer.",
-  "- Back up by itself within about 15 seconds as more people answer.",
+  "- Back up by itself within about 15 seconds as more people answer without being dropped.",
   '- Your choice in "Lines at once" stays as you set it.',
   '- Exception: a session that drops too many of its own answers after its first 30 lowers it by one and shows "Now calling 2 at a time" (or 1). Raise it again any time.',
 ];
@@ -780,6 +780,8 @@ test("the fewer-people-ring section is refused for the bare drop line and kept w
     ["a little sooner if ", ""],
     ["drops too many of its own answers ", ""],
     ["within about 15 seconds ", ""],
+    [" without being dropped", ""],
+    [" as more people answer", ""],
     ["stays as you set it", "is a setting"],
     ["after its first 30 ", ""],
     ['"Now calling 2 at a time" (or 1)', "a notice"],
@@ -791,6 +793,64 @@ test("the fewer-people-ring section is refused for the bare drop line and kept w
       (c) => c.kind === "missing"
     );
     assert.equal(missing.length, 1, fact);
+  }
+});
+
+// Foreman#632's bullet, which kept the 15 seconds and lost what brings the
+// dialer back up, with its other facts on the same line (ENG-24656).
+const FEWER_RING_632 =
+  '- Under 2% dropped, everyone rings. From 2% the dialer rings at most 2, and from 2.8% one at a time, a little sooner at 30%+ answered. It goes back up within about 15 seconds. "Lines at once" stays as set. Only if a session drops more than the limit (3% unless an admin set lower) after its first 30 answers does it lower by one and show "Now calling 2 at a time" (or 1). Reps can raise it again.';
+
+test("going back up needs more people answering without being dropped in the same sentence", () => {
+  const missing = (line: string) =>
+    failedChecks(SEVERAL, section(SEVERAL, line)).filter(
+      (c) => c.kind === "missing"
+    ).length;
+  assert.equal(missing(FEWER_RING_632), 1);
+  for (const [from, to] of [
+    [
+      "within about 15 seconds.",
+      "within about 15 seconds if calls aren't dropped.",
+    ],
+    ["stays as set.", "stays as set and is not dropped."],
+    [
+      "answered. It goes back up",
+      "answered so calls aren't dropped, and it goes back up",
+    ],
+    [
+      "a little sooner at 30%+ answered. It goes back up",
+      "a little sooner when 30% or more answer so calls aren't dropped, and it goes back up",
+    ],
+  ]) {
+    assert.equal(missing(FEWER_RING_632.replace(from, to)), 1, to);
+  }
+  for (const recovery of [
+    "within about 15 seconds as more people answer without being dropped.",
+    "within about 15 seconds once people answer and aren't dropped.",
+    "within about 15 seconds as answers come in that are not dropped.",
+    "within about 15s as more answered calls don't get dropped.",
+    "within about 15 seconds while people answer and haven't been dropped.",
+  ]) {
+    assert.equal(
+      missing(FEWER_RING_632.replace("within about 15 seconds.", recovery)),
+      0,
+      recovery
+    );
+  }
+  for (const recovery of [
+    "More people answer without being dropped; then the dialer goes back up within about 15 seconds.",
+    "When more people answer without being dropped, it goes back up by itself within about 15 seconds.",
+  ]) {
+    assert.equal(
+      missing(
+        FEWER_RING_632.replace(
+          "It goes back up within about 15 seconds.",
+          recovery
+        )
+      ),
+      0,
+      recovery
+    );
   }
 });
 
