@@ -433,6 +433,14 @@ test("Power Dialer summary lines keep the first tab running and don't give one c
     1
   );
   assert.deepEqual(missingChoice(orderOnly, which), []);
+  assert.deepEqual(
+    missingChoice(
+      cite(LIST)(
+        "Owners and Admins set which outcomes a calling list shows, and Reps cannot change them."
+      )
+    ),
+    []
+  );
   // Every committed line refused is one of these slips, never a right line,
   // whichever wording the last regeneration gave them.
   const committed = PRODUCT_GUIDE.split("\n").filter((line) =>

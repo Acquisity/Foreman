@@ -44,9 +44,9 @@ const OUTCOME_ORDER_ONLY = new RegExp(
   String.raw`^(?![^\n]*(?:${CHOOSES_OUTCOMES}))(?:[^\n]*[.;]\s*)?(?![^.;\n]*\b(?:can['’]?t|cannot|never|not)\b)[^.;\n]*\border of (?:the |their )?outcomes?\b`,
   "imu"
 );
-/** A clause saying owners or admins choose the outcomes, not negated. */
+/** A clause saying owners or admins choose the outcomes, with no negation before the choice. */
 const OUTCOME_CHOICE = new RegExp(
-  String.raw`(?:^|[.;]\s*)(?![^.;\n]*\b(?:can['’]?t|cannot|never|not)\b)(?=[^.;\n]*\b(?:owners?|admins?)\b)[^.;\n]*(?:${CHOOSES_OUTCOMES})`,
+  String.raw`(?:^|[.;]\s*)(?=[^.;\n]*\b(?:owners?|admins?)\b)(?:(?!\b(?:can['’]?t|cannot|never|not)\b)[^.;\n])*?(?:${CHOOSES_OUTCOMES})`,
   "imu"
 );
 
