@@ -343,7 +343,7 @@ export function filedTicket(text: string): { id: string; url: string } | null {
     : null;
 }
 
-/** A conversation with no earlier turns, or a failed check, counts as an ask in view, so every item is kept as before ENG-24817. */
+/** A conversation with no earlier turns, or a failed check, counts as an ask in view, so only the existing filters apply. */
 async function checkAskInView(
   input: ExtractInput,
   deps: ExtractDeps
