@@ -923,18 +923,18 @@ Each article below opens with "Get here:", the path to the page it describes.
 - Only owners and admins can change the opt-out switches under "Opting out" ("Unsubscribe footer on emails" and "Opt-out line on the first text"); the text switch only shows when phone calling is on. {crm/sequences}
 - Anyone who can set what starts a team sequence can use "More starts and checks" (more than one start, and "And only if" checks); it is on every workspace. {crm/sequences}
 - Clients don't see templates. {crm/templates}
-- Owners and admins can connect Whop under "Settings" > "Payments" > "Connect Whop". {crm/payments}
+- Owners and admins can connect Whop in "Settings" under "Payments" in "CRM" (workspace owners and admins only). {crm/payments}
 - Owners and admins can change payment settings. {crm/payments}
 - Owners and admins can record payments on any deal. {crm/payments}
 - Owners and admins can record refunds. {crm/payments}
 - Owners and admins can reassign payments. {crm/payments}
 - Owners and admins see fees and net amounts. {crm/payments}
-- Members can make payment links for records they can see. Any team member except client accounts can. {crm/payments}
+- Members can make payment links for records they can see. Any team member except client accounts can make payment links. {crm/payments}
 - Members can record outside payments only if their role includes "Record manual payment". {crm/payments}
+- If "Record payment" isn't there, you don't have permission to record payments on that deal. {crm/payments}
 - Client accounts can't see CRM payments at all. {crm/payments}
 - Reps don't need Whop accounts: there is one connection for the whole workspace. {crm/payments}
-- Each person sees only their own figures on "Commissions". {crm/payments}
-- If "Record payment" isn't there, you lack permission on that deal. {crm/payments}
+- On "Commissions", each person sees only their own payments. {crm/payments}
 - Without Roles & Permissions (the default), Owners and Admins see and change every record and every CRM setting. {crm/access-and-roles}
 - Without Roles & Permissions (the default), Members see and change every record, including teammates'. {crm/access-and-roles}
 - Clients use the CRM only when it is on for the workspace. {crm/access-and-roles}
@@ -1337,14 +1337,14 @@ Each article below opens with "Get here:", the path to the page it describes.
 - Turning off the "Unsubscribe footer on emails" or "Opt-out line on the first text" switch only removes the words. {crm/sequences}
 - An automatic out-of-office reply pauses the sequence instead of stopping it; it carries on after the return date in the reply, or after 7 days if there is no date. {crm/sequences}
 - Stripe is not supported yet. {crm/payments}
-- Acquisity doesn't connect Whop if a required permission is missing on the API key. It names the missing ones. {crm/payments}
-- CRM payments are turned on separately for each workspace. If you don't see "Payments" in "Settings" or a "Payments" tab on a deal, they aren't on for your workspace yet. {crm/payments}
-- Payment links made from a call (the "Payment link" button during and after a call) are available only where turned on, and you still press "Send" yourself. {crm/payments}
-- "Record payment" moves no money. It only puts the payment on the deal. {crm/payments}
-- "Reassign" doesn't work for payments that came through a payment link. {crm/payments}
-- "Disconnect Whop" makes unpaid links stop working and new payments stop arriving until you reconnect. Payments already recorded stay. {crm/payments}
+- Acquisity doesn't connect Whop if a permission is missing on the API key. It names the missing ones and you add them in Whop, then click "Connect Whop" again. {crm/payments}
+- CRM payments are turned on separately for each workspace. If you don't see "Payments" in "Settings" or a "Payments" tab on a deal, they aren't on for your workspace yet, and you need to ask for a person in the support chat. {crm/payments}
+- The "Payment link" button during and after a call is available only on workspaces where it has been turned on, and you still press "Send" yourself. {crm/payments}
+- "Record payment" moves no money. It only puts the payment on the deal so your totals are right. {crm/payments}
+- "Reassign" doesn't work for payments that came through a payment link. It works only on manual payments. {crm/payments}
+- "Disconnect Whop" makes unpaid links stop working and new payments stop arriving until you reconnect. Payments already recorded stay where they are. {crm/payments}
 - A buyer whose payment is declined or doesn't finish stays on the confirmation page and is never sent on. {crm/payments}
-- Buyer details are never added to the web address: the buyer's name and email are never added. {crm/payments}
+- With "Attach payment details" ticked, the buyer's name and email are never added to the after-payment web address. {crm/payments}
 - There is no menu item for "Commissions" yet. You add \`/crm/commissions\` to the end of your workspace's address. {crm/payments}
 - Reach ("Own records", "Their team", "Workspace") exists only when Roles & Permissions is on. {crm/access-and-roles}
 - With Roles & Permissions on, a disallowed link stops the deal saving; existing links stay. {crm/access-and-roles}
@@ -1486,15 +1486,20 @@ Each article below opens with "Get here:", the path to the page it describes.
 - Pictures must be PNG or JPEG, up to 10 MB each. {cold-email-agent/campaigns/managing-campaigns/sequences}
 - "Add picture" is not available in plain-text campaigns. {cold-email-agent/campaigns/managing-campaigns/sequences}
 - Variable names are case-sensitive. {cold-email-agent/campaigns/managing-campaigns/sequences}
-- The "Campaign brief" tab is not shown if campaign briefs or the AI SDR have been turned off for the workspace. {cold-email-agent/campaigns/managing-campaigns/campaign-brief}
-- Prices, guarantees and "never promise" lines in a campaign brief aren't used until checked under "Waiting for your check". {cold-email-agent/campaigns/managing-campaigns/campaign-brief}
-- If you changed the campaign brief and haven't saved it, the check buttons wait. Save first, then check the lines. {cold-email-agent/campaigns/managing-campaigns/campaign-brief}
-- Until you check a price in a campaign brief, the AI SDR answers price questions from your Knowledge Base, or passes the thread to you if the answer isn't there. {cold-email-agent/campaigns/managing-campaigns/campaign-brief}
+- The "Campaign brief" tab is not shown if campaign briefs or the AI SDR have been turned off for that workspace. {cold-email-agent/campaigns/managing-campaigns/campaign-brief}
+- Prices, guarantees and "never promise" lines we find in a campaign brief aren't used until you check them under "Waiting for your check". {cold-email-agent/campaigns/managing-campaigns/campaign-brief}
+- If you changed the brief and haven't saved it, the check buttons wait. You save the brief first, then check the lines. {cold-email-agent/campaigns/managing-campaigns/campaign-brief}
+- Until you check a price, the AI SDR answers price questions from your Knowledge Base, or passes the thread to you only when the Knowledge Base has no answer. {cold-email-agent/campaigns/managing-campaigns/campaign-brief}
 - The "On phone calls" card is shown only if your workspace has AI phone calls. Email replies don't read it. {cold-email-agent/campaigns/managing-campaigns/campaign-brief}
-- Once a campaign brief is saved, we never change it. Pausing and restarting never writes a new one. {cold-email-agent/campaigns/managing-campaigns/campaign-brief}
-- If a campaign's emails are too long to read, no brief is written. {cold-email-agent/campaigns/managing-campaigns/campaign-brief}
-- The Google reviews check needs Workflows, and works only for leads with a business category, city and country in custom variables, where the country is the United States, Canada or Australia. Other leads go to your team. {cold-email-agent/campaigns/managing-campaigns/campaign-brief}
-- Direct campaigns have no standard answers card in the campaign brief. {cold-email-agent/campaigns/managing-campaigns/campaign-brief}
+- Once someone saves a campaign brief, we never change it. Pausing and starting the campaign again never writes a new brief. {cold-email-agent/campaigns/managing-campaigns/campaign-brief}
+- If the live emails are too long to read even in parts, we don't write or update the brief. {cold-email-agent/campaigns/managing-campaigns/campaign-brief}
+- Direct offer campaigns come with standard answers but don't have the "Only you can answer these" card. {cold-email-agent/campaigns/managing-campaigns/campaign-brief}
+- The Google reviews check needs Workflows turned on. {cold-email-agent/campaigns/managing-campaigns/campaign-brief}
+- The Google reviews check works only for leads with a business category, a city and a country in their custom variables, and the country must be the United States, Canada or Australia. Other leads go to your team. {cold-email-agent/campaigns/managing-campaigns/campaign-brief}
+- With Calendly or a booking link, the link sets the call length and the AI SDR doesn't say how long calls are. {cold-email-agent/campaigns/managing-campaigns/campaign-brief}
+- The follow-up check for a different call length reads English only. {cold-email-agent/campaigns/managing-campaigns/campaign-brief}
+- Call lengths can be 15, 30, 45, 60 or 90 minutes. Some meeting types, such as a masterclass, keep a fixed length. {cold-email-agent/campaigns/managing-campaigns/campaign-brief}
+- Standard answers, the fixed safety lines and archived campaigns are never changed when you update other campaigns' briefs. {cold-email-agent/campaigns/managing-campaigns/campaign-brief}
 - Changing "Who takes the calls" moves only future bookings. A meeting already booked stays on the old salesperson's calendar, so you reassign it in your calendar tool. {cold-email-agent/campaigns/managing-campaigns/options}
 - "Pause underperforming campaigns" needs "Start new campaigns" on. {cold-email-agent/campaigns/managing-campaigns/options}
 - In "When this campaign sends", the last sending day can't be turned off. {cold-email-agent/campaigns/managing-campaigns/options}
@@ -3060,70 +3065,71 @@ Get here: Click your workspace name in the top-left corner, then "Settings" > "M
 - Files come with emails, never sequence steps. Edits don't change scheduled messages. Clients don't see templates.
 
 ### Payments {slug: crm/payments}
-Get here: "Settings" > "Payments" (under "CRM"). Reps: the "Payments" tab on a person, company or deal.
+Get here: In "Settings", click "Payments" under "CRM". Reps use the "Payments" tab on a person, company or deal.
 
 **Overview**
 - Take payments on deals with payment links from your own Whop account, record outside payments and see who paid. When the buyer pays, the payment lands on the deal and counts towards the deal owner.
 - CRM payments are turned on separately for each workspace. If you don't see "Payments" in "Settings" or a "Payments" tab on a deal, they aren't on for your workspace yet: ask for a person in the support chat.
-- Whop runs the checkout, billing and tax. Reps don't need Whop accounts: there is one connection for the whole workspace. Stripe is not supported yet.
+- Whop runs the checkout, billing and tax. Reps don't need Whop accounts: there is one connection for the whole workspace.
+- Stripe is not supported yet.
 
-- **Connect Whop** (owners and admins only)
+- **Connect Whop** (workspace owners and admins only)
 1. Open "Settings", click "Payments" under "CRM", then click "Connect Whop".
 2. Paste your "Company ID". It starts with \`biz_\` and is in Whop under "Settings" then "Developer".
-3. Paste an "API key" from the same Whop page, with every permission the dialog lists: reading and creating products, plans and checkouts, reading payments, members and promo codes, and managing webhooks. "Charge payments" is optional: it lets a customer who already bought from your Whop company start a payment plan with a saved card.
-4. Click "Connect Whop". If a permission is missing, Acquisity names the missing ones and doesn't connect. Add them in Whop and click "Connect Whop" again.
+3. Paste an "API key" from the same Whop page. Give it every permission the dialog lists: reading and creating products, plans and checkouts, reading payments, members and promo codes, and managing webhooks. "Charge payments" is optional: it lets a customer who already bought from your Whop company start a payment plan with a saved card.
+4. Click "Connect Whop". If a permission is missing, Acquisity names the missing ones and doesn't connect. Add them to the key in Whop and click "Connect Whop" again.
 
 - **Tabs once connected** (your Whop products sync)
-- "Overview": this month's money by status and latest payments.
+- "Overview": this month's money by status and your latest payments.
 - "Products": choose which products reps can sell, the price range they can charge, and which pipelines they belong to.
-- "Templates": saved payment link setups in folders.
+- "Templates": saved payment link setups in folders, so reps start from the right price.
 - "Links": every payment link in the workspace.
 - "Payments": every payment that came in. "Needs review" lists Whop payments Acquisity couldn't place on a deal, with a "Match" button.
-- "Rules": how incoming payments find their deal, what reps can pick when making a link, and what happens to failed payments from outside Acquisity.
+- "Rules": how incoming payments find their deal, what reps can pick when they make a link, and what happens to failed payments from outside Acquisity.
 - "Sync now" (top) pulls in product changes from Whop straight away.
-- "Disconnect Whop" (provider menu): unpaid links stop working and new payments stop arriving until you reconnect. Payments already recorded stay.
+- "Disconnect Whop" (provider menu): unpaid links stop working and new payments stop arriving until you reconnect. Payments already recorded stay where they are.
 
 - **Send a payment link** (any team member except client accounts, for a record they can see)
-1. Open the person, company or deal, click the "Payments" tab, then "New link".
+1. Open the person, company or deal and click the "Payments" tab, then "New link".
 2. Under "Start from", pick a saved template, or pick a product and set the price yourself. Saved templates are always offered.
 3. Choose how the buyer pays: "Pay in full" (one charge today), "Payment plan" (split into a set number of charges) or "Recurring" (charged every period until cancelled).
-4. Choose the deal: "Existing deal" or "Create a new deal".
-5. Click "Create link". The link is copied; paste it into an email or text.
-- "Save draft" finishes the link later. "Link expires after" sets when the offer closes. "Buyer preview" shows the checkout on desktop and mobile.
+4. Choose the deal the payment counts towards: "Existing deal" or "Create a new deal".
+5. Click "Create link". The link is copied; paste it into an email or text to the buyer.
+- "Save draft" lets you finish the link later. "Link expires after" sets when the offer closes. "Buyer preview" shows the checkout page on desktop and mobile.
 - If an admin turns off "Show products when creating payment links" ("Settings" > "Payments" > "Rules"), products are taken away and reps can pick only saved templates.
-- From a call (only where turned on): during a call and on the wrap-up screen, click "Payment link". When ready, click "Text it to" and their first name to drop it into a text. You still press "Send".
+- From a call (only on workspaces where it has been turned on): during a call, and on the wrap-up screen after it, click "Payment link" to make a link for the person you're talking to. When it is ready, click "Text it to" and their first name to drop it into a text message. You still press "Send" yourself.
 
 **Sending buyers to a next step**
-- Enter a web address starting with \`https://\` (such as your onboarding call booking page) in "After payment, send buyers to". Set it on a template and every link made from it starts with that page. The rep can change or clear it for one link. You can also set it on a link made without a template.
-- Tick "Attach payment details" under it to add these to the page's web address: \`payment_id\` (the Whop payment ID), \`status=success\`, \`product\`, \`amount\` (what was paid, such as \`1.00\`), \`currency\` and \`payment_link\` (the link's reference). \`payment_id\` and \`status\` use the same names as Whop's own redirect, so a page set up for that redirect reads them unchanged. The page can then match a booking to its payment. The buyer's name and email are never added. A template's choice carries to every link made from it.
-- After payment the buyer sees "Payment received" and is taken to the page a few seconds later, or straight away on "Continue".
-- If the payment is still being confirmed, the page keeps checking while showing, for about two minutes, then sends them on. Checks pause on another tab and resume on return. After that, they click "Check payment status".
-- A buyer whose payment is declined or doesn't finish stays on the confirmation page and is never sent on. If the field is blank, buyers stay on the confirmation page.
+- Enter a web address starting with \`https://\` (such as your onboarding call booking page) in "After payment, send buyers to". Set it on a template and every link made from it starts with that page. The rep can change or clear it for a single link. You can also set it on a link made without a template.
+- Tick "Attach payment details" under it to add the payment's details to the page's web address: \`payment_id\` (the Whop payment ID), \`status=success\`, \`product\`, \`amount\` (what was paid, such as \`1.00\`), \`currency\` and \`payment_link\` (the link's reference). \`payment_id\` and \`status\` use the same names as Whop's own redirect, so a page set up for that redirect reads them unchanged. The page can then match a booking to its payment. The buyer's name and email are never added. A template's choice carries to every link made from it.
+- After payment the buyer sees "Payment received" and is taken to the page a few seconds later, or straight away if they click "Continue".
+- If the payment is still being confirmed, the page keeps checking while it's showing on their screen, for about two minutes in all, and sends them on once it's confirmed. Checks pause while they're on another tab and pick up again when they come back. After that, they click "Check payment status" to carry on.
+- A buyer whose payment is declined or doesn't finish stays on the confirmation page and is never sent on. If the field is blank, buyers stay on the confirmation page after paying.
 
 **Payments tab on a record**
-- Shows "Collected", "Outstanding" and "Refunded" totals and how many times links were opened.
-- Payment links with status: "Copy" a live link, "Finish" a draft, or the three-dot menu for "Edit", "Clone" or "Open link".
-- Payments with amount, method and status. Click one for details.
+- Shows "Collected", "Outstanding" and "Refunded" totals, and how many times the links were opened.
+- Payment links, with their status: "Copy" a live link, "Finish" a draft, or use the three-dot menu for "Edit", "Clone" or "Open link".
+- Payments, with amount, method and status. Click a payment to see its details.
 
 - **Record a payment made outside Acquisity** (wire, cash, another platform)
-- No money moves. It only puts the payment on the deal so totals are right.
-1. On the record's "Payments" tab, click "Record payment".
-2. Choose the "Deal", "Amount" and "Currency", when it was paid, and "Paid by".
-3. Optional: a "Product" and a "Note" only your team sees.
+- No money moves. It only puts the payment on the deal so your totals are right.
+1. Open the record's "Payments" tab and click "Record payment".
+2. Choose the "Deal", the "Amount" and "Currency", when it was paid, and who paid ("Paid by").
+3. Optional: pick a "Product" and add a "Note" only your team sees.
 4. Click "Record payment".
-- If "Record payment" isn't there, you lack permission on that deal.
-- "Record a refund" (the payment's three-dot menu) logs a refund given outside Acquisity. It works on every payment, link payments included. It comes off the deal and the owner's cash.
+- If "Record payment" isn't there, you don't have permission to record payments on that deal.
+- "Record a refund" (the payment's three-dot menu) logs a refund you gave outside Acquisity. It works on every payment, link payments included. It comes off the deal and the owner's cash.
 - "Reassign" (same menu) moves a manual payment to another deal. Payments that came through a payment link can't be reassigned.
 
 **Who can do what**
-- Owners and admins: connect Whop, change payment settings, record payments on any deal, record refunds, reassign payments. They also see fees and net amounts.
-- Members: make payment links for records they can see. Record outside payments only if their role includes "Record manual payment".
+- Owners and admins: connect Whop, change payment settings, record payments on any deal, record refunds and reassign payments. They also see fees and net amounts.
+- Members: make payment links for records they can see. They can record outside payments only if their role includes "Record manual payment".
 - Client accounts: can't see CRM payments at all.
 
 **Commissions**
-- Shows payments on deals you own for the period you pick: "Cash collected", "Payments paid" and "Unique deals paid". Each person sees only their own.
+- Shows the payments on deals you own for the period you pick: "Cash collected", "Payments paid" and "Unique deals paid". Each person sees only their own.
 - No menu item yet. Add \`/crm/commissions\` to the end of your workspace's address (for example \`/dashboard/your-workspace/crm/commissions\`).
-- Related: "Deals and Pipelines", "People".
+- Related articles: "Deals and Pipelines" (deals payments count towards) and "People" (records you send links from).
 
 ### Access and Roles {slug: crm/access-and-roles}
 Get here: "Settings" > "Roles & Permissions" (only where turned on)
@@ -3872,51 +3878,98 @@ Get here: In the left sidebar, click "Campaigns", open a campaign, then its "Seq
 ### Campaign brief {slug: cold-email-agent/campaigns/managing-campaigns/campaign-brief}
 Get here: In the left sidebar, click "Campaigns", open the campaign, then click the "Campaign brief" tab (inside each campaign, not on the Campaigns list).
 
-- Every workspace has the "Campaign brief" tab unless campaign briefs or the AI SDR have been turned off for it. Client users don't see it.
-- It tells the AI SDR how to answer this campaign's replies. The AI SDR still uses your workspace knowledge; the brief adds what's true for this campaign only.
+- Every workspace has the "Campaign brief" tab unless campaign briefs or the AI SDR have been turned off for that workspace. Client users don't see it.
+- The brief tells the AI SDR how to answer this campaign's replies.
+- The AI SDR still uses your workspace knowledge. The brief adds what's true for this campaign only, such as the offer the emails made and the promises it must keep.
 
 **Getting a brief**
-- "Fill it in from my setup" (no credits) writes it from your cold email setup, website, workspace offer, any campaign PDF and this campaign's emails. The emails decide the offer and audience, and win when a number or term differs. Case studies and numbers from elsewhere go in only if they're about the same kind of service for a similar client. "Write it myself" opens an empty brief.
-- With the AI SDR on, we also draft it after the Cold Email Agent writes a new campaign's emails, or at first launch. A blue note shows until someone saves it, so check each part. Until then, "Draft it again" rewrites it, and it rewrites itself a few minutes after the emails are added, edited or switched off. Once saved, we never change it, and pausing and restarting never writes a new one. If the emails are too long to read, no brief is written.
+- A campaign with no brief shows "This campaign has no brief yet".
+- "Fill it in from my setup" costs no credits. It writes the brief from your cold email setup (offer, who you sell to, case studies, guarantee, words to avoid), your website, the offer you chose when you set up your workspace, any PDF added to the campaign and this campaign's emails.
+- The emails decide what the campaign offers and who it's for. When the emails give a different number or term for the same thing, such as a guarantee, the emails' version wins.
+- A case study, result or number from your setup, website or workspace offer goes in only when it's about the same kind of service for a similar kind of client.
+- "Write it myself" opens an empty brief.
+- When the AI SDR is on for the campaign, we also write the brief after the Cold Email Agent writes a new campaign's emails, or when you launch a campaign for the first time. A blue note shows until someone saves the brief. Check each part and fix anything wrong.
+- Until someone saves it, "Draft it again" in the blue note writes it fresh from your setup. We also write it again a few minutes after the Cold Email Agent adds, edits or switches off the campaign's emails. Your answers to the standard questions stay.
+- Once someone saves the brief, we never change it. Pausing and starting the campaign again never writes a new brief.
+- We read every email in full. If the live emails are too long to read at once, we read them in parts and keep every offer and promise, joining similar promises into one line. If they're too long even for that, we don't write or update the brief.
 
-**Standard answers (podcast, interview, direct offer campaigns)**
-- These come with standard answers, so the AI SDR can reply before a brief exists.
-- "Only you can answer these": podcast asks show name, link (optional) and host. Interview asks who runs it, what it's for, what people get and whether it's free. Direct campaigns have no card. Until you answer the interview cost question, the AI SDR never says it's free and names only a fee your brief, knowledge or sent emails state.
-- "Is it free to be a guest?" reads "Free, from your AI SDR settings" when "Guests never pay" is on, otherwise "Free" by default. "Change" picks "Free" (also turns on "Guests never pay" for every podcast and interview campaign) or "There's a fee" (this campaign only, wins). It reads "Set by your emails" if the emails mention a fee or were edited after launch. With the switch off, the AI SDR also follows a guest fee in pricing guidance or knowledge. With it on, such a fee conflicts, and the AI SDR hands the thread to you until you turn the switch off or remove the fee. Choosing "Free" while it reads "Set by your emails" saves "Free" for this campaign only and behaves like the switch off.
-- "Answered for you" lists answers marked "Default, edit if different". Click one to edit, or click "Don't use this line" (shows "Not used", then "Use it again"). Brief, knowledge or sent emails win over them.
+**Standard answers (podcast, interview and direct offer campaigns)**
+- These campaigns come with standard answers, so the AI SDR can reply to common questions (such as how long recording takes) before the campaign has a brief.
+- "Only you can answer these" asks for what we can't guess. Podcast: your show's name, link (optional, leave empty if none) and who hosts it. Interview: who runs it, what it's for, what people get afterwards and whether taking part is free. Direct offer campaigns come with standard answers too but don't have the "Only you can answer these" card.
+- Until you answer the interview cost question, the AI SDR never says taking part is free and only names a fee your brief, workspace knowledge or sent emails state.
+- "Is it free to be a guest?" reads "Free, from your AI SDR settings" when "Guests never pay" is on in AI SDR settings, or "Free" by default when it isn't set yet.
+- Click "Change" to pick "Free" or "There's a fee". "Free" also turns on "Guests never pay", so it applies to every podcast and interview campaign. "There's a fee" is saved on this campaign only and wins over "Guests never pay" here.
+- It reads "Set by your emails" if the campaign's emails mention a fee or price to take part, or were edited after launch. The AI SDR then goes by the emails.
+- With "Guests never pay" off, the AI SDR also goes by a guest fee your pricing guidance or knowledge names. With it on, a guest fee there disagrees with your settings, and the AI SDR hands the thread to you until you turn the switch off or remove the fee.
+- Exception: choosing "Free" while the answer reads "Set by your emails" saves "Free" for this campaign only, and the AI SDR then goes by a guest fee your pricing guidance or knowledge names, as with the switch off.
+- "Answered for you" lists the standard answers, each marked "Default, edit if different". Click an answer to change it for this campaign, or click "Don't use this line" if it doesn't fit. A line you don't use shows "Not used" with "Use it again".
+- Anything in the brief, your workspace knowledge or the emails you sent wins over a standard answer.
 
 **Waiting for your check**
-- Prices, guarantees and "never promise" lines aren't used until checked under "Waiting for your check": "Looks right", "Edit" then "Save and use", or "Remove" (the AI SDR never sees it).
-- A checked price or guarantee goes into "What we offer"; a "never promise" line into "Never say".
-- If you changed the brief and haven't saved it, the check buttons wait. Save first, then check the lines.
-- Until you check a price, the AI SDR answers price questions from your Knowledge Base, or passes the thread to you if the answer isn't there.
+- Prices, guarantees and "never promise" lines we find aren't used until you check them. Each waits at the top of the tab under "Waiting for your check". The AI SDR won't use it until you click "Looks right" (adds the line as it is), click "Edit", fix it, then "Save and use", or click "Remove" (the AI SDR never sees it).
+- A checked price or guarantee goes into "What we offer".
+- A checked "never promise" line goes into "Never say".
+- If you changed the brief and haven't saved it, the check buttons wait. Save the brief first, then check the lines.
+- Until you check a price, the AI SDR answers price questions from your Knowledge Base, or passes the thread to you only when the Knowledge Base has no answer.
 
 **What's in a brief**
-- "What it knows": "What we offer", "Who they are and how to talk to them", "Proof they can mention".
-- "Rules for this campaign": "Promises the emails made" (kept if asked, never raised first), "Never say", "Questions we can't answer".
-- "When they say yes": the next step. Lead Magnet campaigns can send the free resource first, and with Workflows it can make something first. Then it books a call or sends a link. For a payment link, add prices with currency under "Pricing guidance", such as "$497 one-off, or 3 payments of $179"; the AI SDR quotes them when asked.
+- "What it knows": "What we offer", "Who they are and how to talk to them", "Proof they can mention". Facts the AI SDR may use in this campaign's replies.
+- "Rules for this campaign": "Promises the emails made" (kept if asked, never brought up first), "Never say", "Questions we can't answer".
+- "When they say yes": the next step. Lead Magnet campaigns can send the free resource first, and with Workflows it can make something for them first. Then it books a call or sends a link.
+- If it sends a payment link, add your prices with the currency under "Pricing guidance", such as "$497 one-off, or 3 payments of $179". The AI SDR quotes them when a lead asks what it costs.
 - "On phone calls": shown only if your workspace has AI phone calls. It holds what to ask or stress on a call. Email replies don't read it.
-- The first two cards hold up to 8,000 characters each. Don't start a line with \`####\`.
+- The first two cards hold up to 8,000 characters each. A note at the bottom shows when one is nearly full. Don't start a line with \`####\`, because those lines mark the parts of the brief.
 
-- **Google reviews check** (needs Workflows)
-- In "When they say yes" pick "Make something for them", click "Set up the Google reviews check workflow", check it, click "Publish", then pick it for the campaign.
-- On each yes it builds a report page and the AI SDR replies with the link. If the next step is an unbooked call, it also offers open times, or your booking link if you asked for that.
-- It works only for leads with a business category, city and country in custom variables, and the country must be the United States, Canada or Australia. Other leads go to your team.
-- Change branding or the ending in the "Publish Report" step. "Company name on the page" with "Logo link" blank shows the name, no logo.
-- When the report ends on a call, set "Booking on the page" in "Publish Report" to "Show open times" so leads pick a time on the page. Older steps keep "Link only".
-- For your own report, set "Report" to "Composed report". Every number must come from the facts, or nothing publishes and the step's error says why.
+**Google reviews check (needs Workflows turned on)**
+- In "When they say yes", pick "Make something for them", then click "Set up the Google reviews check workflow". We make the workflow and open it. Check it, click "Publish", then come back and pick it for this campaign.
+- Each time a prospect first says yes, it looks up businesses of the same type in the same city, builds a report on its own page, and the AI SDR replies with the link.
+- If the next step is a call not yet booked, the reply also offers a few open times from your calendar, or your booking link if you asked the AI SDR to send that. With no open times, it asks which days suit them.
+- It works only for leads with a business category, a city and a country in their custom variables, and the country must be the United States, Canada or Australia. Other leads go to your team.
+- The report uses your workspace logo, name and brand colour. With no logo it shows your workspace name.
+- Its cover names who it's for and who made it: the first name of the first person the email thread lists, and the name the AI SDR signed with (the sending inbox's first name, or the sign-off name you set for AI replies).
+- It ends on the campaign's next step: a call from your calendar, your payment link, or a reply to your email. With no booking link, a call ending asks them to reply and says the signing name will send times.
+- To change branding or the ending for this report only, open the "Publish Report" step. "Company name on the page" with "Logo link" blank shows the name with no logo.
+- When the report ends on a call, set "Booking on the page" in "Publish Report" to "Show open times". The lead picks a day and time on the page and gets a calendar invite by email. Times come from the same calendar and rules the campaign uses. A lead who already has a meeting can't book a second one. If times can't be shown, the page falls back to the call link or reply card. Steps saved before this setting keep "Link only".
 
-**Lines that win**
-- On its own line in "Rules for this campaign", "Send this booking link instead of offering times: https://…" wins over AI SDR rules and Knowledge Base. A word-for-word sign-off line sets the sign-off. Other lines that contradict an AI SDR rule or Knowledge Base line make the AI SDR leave it out for this campaign. Lines under your own heading inside "Earlier notes" don't count. To hand conversations to you, add a rule under "Rules" in AI SDR settings.
-- "Earlier notes" holds older text and answers saved for "Just this campaign"; the AI SDR still reads it.
+**Build your own report**
+- In your own workflow, set "Report" in "Publish Report" to "Composed report" to publish a report about anything earlier steps checked.
+- A code step gives the facts: company name, title, every number with its format, and the proof for each finding (a table, side-by-side comparison or pass/fail checklist). An AI step writes the words, with each number as a fact name in double curly brackets, such as \`{{reviewCount}}\`, and each finding naming its proof.
+- The code step can also give an estimate of what gaps cost or fixes would bring. Each line multiplies numbers from the facts, each with its source, such as 140 searches a month (keyword tool) x 23% on a phone (Google). The page adds the lines into a total labelled as an estimate. The AI step adds an estimate section with a heading and one line, and can quote the total as \`{{estimateTotal}}\`.
+- A number with no source, or a line whose figure isn't what its numbers multiply to, stops the report from publishing.
+- Every number on the page must come from the facts. A finding with a number the facts don't hold, or proof the code step didn't collect, is left out. With fewer than 2 findings left, or a made-up number elsewhere, nothing is published and the step's error says why.
+- The facts and wording can only use fields the report shows. A field it doesn't use, such as a \`cost\` line on a finding, stops publishing, and the error names the field, where it sits and the fields you can use.
 
-**Call length**
-- The "Booking and follow-ups" card shows the call length, such as "30 minutes". "Change" opens the campaign's "Settings" tab. With Calendly or a booking link, the link sets the length.
-- If you save a different length, we ask: "Calls are 30 minutes", "Calls are 15 minutes" then "Change the length" (nothing changes until "Save changes"), or "15 isn't the call length".
+**Lines that win over your AI SDR rules**
+- On its own line in "Rules for this campaign", "Send this booking link instead of offering times: https://…" (your link at the end) wins over your AI SDR rules and Knowledge Base in this campaign's replies.
+- Replies sign with the sending inbox's name. A sign-off given word for word ("Sign off with the sender's full name, then 'Head of Growth, Harbour Growth' on the next line") sets the full name and that line for replies and follow-ups. Otherwise the line under the name is your Brain company. Your Brain job title never shows, and a no-name rule still removes the name.
+- A line under "Never say" counts as words to avoid. Promises are never read as instructions.
+- Lines under a heading of your own inside "Earlier notes" don't count.
+- Other lines also win: when one contradicts an AI SDR rule or Knowledge Base line, the AI SDR leaves that rule or line out of this campaign's replies.
+- To have the AI SDR hand conversations to you, add a rule under "Rules" in AI SDR settings.
+
+**Earlier notes**
+- A brief written before it had these parts shows that text as "Earlier notes" at the top of its card, word for word. The AI SDR still reads it. Move it into the right part or leave it.
+- When the AI SDR asks you a question in the inbox and you save the answer for "Just this campaign", it's added to this brief under "Earlier notes". Other campaigns never see it.
+
+**How long calls are**
+- The "Booking and follow-ups" card shows the call length, such as "30 minutes". Every invite has that length and the AI SDR is told to say only that length. Before a reply or follow-up goes out, we check for a different length and fix it, or hold the follow-up back. The follow-up check reads English only.
+- A pill shows the source: "Our usual length" for the meeting type, or "Set by you". If other campaigns use the same meeting type, the card says how many. "Change" opens the campaign's "Settings" tab.
+- With Calendly or a booking link, the link sets the length and the AI SDR doesn't say how long calls are.
+- If you save a different length, such as "a 15-minute chat" for 30-minute calls, we ask:
+- "Calls are 30 minutes" keeps the call length. "Back to my brief" closes without saving so you can fix it. We never change your words.
+- "Calls are 15 minutes", then "Change the length", opens the meeting type set to 15 minutes. Nothing changes until you click "Save changes" there; then new invites are 15 minutes and your brief saves. Other campaigns using that meeting type change too, and a note says how many. Closing without saving brings the question back as you left it.
+- Lengths can be 15, 30, 45, 60 or 90 minutes. Some meeting types, such as a masterclass, keep a fixed length. If you can't change meeting types, ask a workspace admin.
+- "15 isn't the call length" saves your words as they are, for things like "reply within 15 minutes".
+- If your brief mentions more than one length, pick which is the call length, or "None of these". "Keep editing" closes without saving.
+- When the AI SDR writes a brief for you, it uses this campaign's call length and leaves out other lengths.
 
 **Saving**
-- The bottom bar has "Discard" and "Save"; the AI SDR uses the brief from its next reply. If someone else saved meanwhile, choose "Keep my changes" or "Load the saved version".
-- If a changed line is word for word in other campaigns' briefs, choose "Update all" ("Update it" for one campaign) or "Only this campaign".
+- A bottom bar shows how many parts changed, with "Discard" and "Save". The AI SDR uses the brief from its next reply.
+- If someone else saves while you're editing, choose "Keep my changes" (yours save over theirs) or "Load the saved version".
+- When a changed line is word for word in other campaigns' briefs, a box asks "Update the other campaigns too?", shows the old line and names them. Each changed line gets its own box. "Update all" ("Update it" with one campaign) puts your new words in each. "Only this campaign" leaves them.
+- If the same save also moves, removes or repeats other lines in that part, no box shows. Save that change on its own, or update the other campaigns yourself.
+- It works for a line of "What we offer", "Who they are and how to talk to them", "Proof they can mention", "Questions we can't answer" or "Pricing guidance", and an item of "Promises the emails made", "Never say" or "Other answers".
+- Standard answers, the fixed safety lines and archived campaigns are never changed. A campaign someone saved in the meantime, one without the line, or one whose payment link would be left without a price, stays as it is.
 
 ### Campaign settings {slug: cold-email-agent/campaigns/managing-campaigns/options}
 Get here: In the left sidebar, click "Campaigns", open the campaign, click the "Settings" tab.
