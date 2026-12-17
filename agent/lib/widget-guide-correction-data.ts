@@ -504,6 +504,15 @@ const TEMPLATES_SHOWN_ONLY_IF_OFF = new RegExp(
 );
 
 /**
+ * Payment link details said never to go on the after-payment web address,
+ * where "Attach payment details" adds the payment's own details and only the
+ * buyer's name and email never go on (ENG-22079, Foreman#648). A line naming
+ * the box says when they're added, so it passes.
+ */
+const PAYMENT_DETAILS_NEVER_ADDED =
+  /^(?![^\n]*Attach payment details)[^\n]*\bdetails\b(?:(?!\b(?:name|email)\b)[^.;:\n])*\b(?:never|not|aren['’]?t|isn['’]?t)\b[^.;:\n]*\badded\b/iu;
+
+/**
  * Members said to change every record, with nothing in the summary line, or
  * anywhere in the section, saying it is only without Roles & Permissions, the
  * default (ENG-22986). No `m` flag: `^` is the start of the text checked.
@@ -937,12 +946,13 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["crm/faq/how-do-i-go-back-a-lead-in-the-power-dialer"],
   },
   {
-    note: '"Record a refund" works on every payment, link payments included. Only "Reassign" is blocked for payments that came through a payment link. Say the two in separate sentences. Saved templates are always offered under "Start from" on "New link". Turning off "Show products when creating payment links" (in "Rules") only takes products away, so reps can pick only templates. Never say templates show only when that setting is off. A missing "Payments" tab, or no "Payments" in "Settings", means CRM payments aren\'t turned on for the workspace: ask for a person in the support chat. Stripe isn\'t supported at all, so never tie the tab to Stripe; say the Stripe fact in its own sentence.',
+    note: '"Record a refund" works on every payment, link payments included. Only "Reassign" is blocked for payments that came through a payment link. Say the two in separate sentences. Saved templates are always offered under "Start from" on "New link". Turning off "Show products when creating payment links" (in "Rules") only takes products away, so reps can pick only templates. Never say templates show only when that setting is off. A missing "Payments" tab, or no "Payments" in "Settings", means CRM payments aren\'t turned on for the workspace: ask for a person in the support chat. Stripe isn\'t supported at all, so never tie the tab to Stripe; say the Stripe fact in its own sentence. With "Attach payment details" ticked, the payment\'s details are added to the after-payment web address; only the buyer\'s name and email are never added. Never say buyer or payment details are never added.',
     reject: [
       REFUND_BLOCKED_ON_LINKS,
       TEMPLATES_SHOWN_ONLY_IF_OFF,
       PAYMENTS_TAB_TIED_TO_STRIPE,
     ],
+    rejectSummary: [PAYMENT_DETAILS_NEVER_ADDED],
     slugs: ["crm/payments"],
   },
   {
