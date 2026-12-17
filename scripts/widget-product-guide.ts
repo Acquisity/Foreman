@@ -53,6 +53,7 @@ import {
   reusedArticleSection,
   splitGuideSections,
   storedSection,
+  summaryBatches,
 } from "../agent/lib/widget-guide-cache.js";
 import {
   batchRefusals,
@@ -115,6 +116,12 @@ const MODEL = "anthropic/claude-sonnet-5.5";
  */
 const LIMITS_MODEL = MODEL;
 const LIMITS_MAX_TOKENS = 16_000;
+/**
+ * Main's summary words per summary call. One call rewriting main's 20,000-word
+ * summary stopped at 16,000 tokens and about 6,600 words (ENG-24855).
+ */
+const LIMITS_BATCH_WORDS = 3000;
+const LIMITS_FLOOR_WORDS = 30;
 const NO_THINKING = {
   anthropic: { thinking: { type: "between_tools" } },
 } as const;
@@ -841,8 +848,8 @@ assertGuideSections(body, slugs);
 /**
  * The role and limit summary is stored per article as well, under that
  * article's finished section, so only the lines of changed sections are
- * written again. With nothing stored (a first run or --full) the whole guide
- * goes in one call.
+ * written again, a few thousand words of main's lines per call (a first run
+ * or --full writes every article's).
  */
 const finished = splitGuideSections(body);
 const limitsKey = (slug: string) =>
@@ -877,39 +884,43 @@ for (const [slug, summary] of summarised) {
 }
 stale.sort((a, b) => slugs.indexOf(a) - slugs.indexOf(b));
 let limitsFresh = false;
-let outcome = summaryOutcome("", []);
-if (stale.length) {
-  const whole = stale.length === slugs.length;
-  const limitsCall = await checkedGuideCall(
-    "role and limit summary",
-    BATCH_TRIES,
-    () =>
-      call(
-        whole
-          ? LIMITS_PROMPT
-          : LIMITS_PROMPT.replace(
-              "About 2,000 words in total.",
-              "Write nothing for an article that states no role limit or unsupported thing."
-            ),
-        `${whole ? body : stale.map((slug) => finished.get(slug)).join("\n\n")}${stale.flatMap(reviewNote).join("")}${previousSummaryNote(onMain.limits, stale)}`,
-        LIMITS_MAX_TOKENS,
-        LIMITS_MODEL,
-        false
-      ),
-    (text, last) => {
-      outcome = checkSummary(text, stale, last, onMain);
-      return text;
+const shortSummaries = new Set<string>();
+await inPool(
+  summaryBatches(stale, onMain.limits, LIMITS_BATCH_WORDS, LIMITS_FLOOR_WORDS),
+  async (batch, index) => {
+    let outcome = summaryOutcome("", []);
+    const out = await checkedGuideCall(
+      `role and limit summary ${index + 1} ${batch[0]}`,
+      BATCH_TRIES,
+      () =>
+        call(
+          LIMITS_PROMPT.replace(
+            "About 2,000 words in total.",
+            "Write nothing for an article that states no role limit or unsupported thing."
+          ),
+          `${batch.map((slug) => finished.get(slug)).join("\n\n")}${batch.flatMap(reviewNote).join("")}${previousSummaryNote(onMain.limits, batch)}`,
+          LIMITS_MAX_TOKENS,
+          LIMITS_MODEL,
+          false
+        ),
+      (text, last) => {
+        outcome = checkSummary(text, batch, last, onMain);
+        return text;
+      }
+    );
+    limitsFresh ||= out.fresh;
+    for (const line of outcome.log) {
+      console.log(line);
     }
-  );
-  limitsFresh = limitsCall.fresh;
-  for (const line of outcome.log) {
-    console.log(line);
+    lostReport.push(...outcome.missing);
+    for (const slug of outcome.short) {
+      shortSummaries.add(slug);
+    }
+    for (const [slug, kept] of outcome.kept) {
+      summarised.set(slug, kept);
+    }
   }
-  lostReport.push(...outcome.missing);
-  for (const [slug, kept] of outcome.kept) {
-    summarised.set(slug, kept);
-  }
-}
+);
 const limits = joinGuideLimits(
   slugs.map((slug) => summarised.get(slug) ?? { cannot: [], who: [] })
 );
@@ -922,7 +933,7 @@ for (const article of available) {
   }
 }
 // A summary kept short of a required fact is asked for again next run.
-for (const slug of slugs.filter((s) => !outcome.short.has(s))) {
+for (const slug of slugs.filter((s) => !shortSummaries.has(s))) {
   cache.set(limitsKey(slug), JSON.stringify(summarised.get(slug)));
 }
 // Only a section still behind main is retried next run, with this same call.

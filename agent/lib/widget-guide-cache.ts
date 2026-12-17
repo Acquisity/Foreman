@@ -273,3 +273,38 @@ export function previousSummaryNote(
     ? `\n\nPREVIOUS LINES for these articles (not part of the guide; the summary's last version): keep each line, with every exception and condition it gives, while the guide above still states it, and drop or correct one it no longer states.\n${lines.join("\n")}`
     : "";
 }
+
+const LINE_WORDS = /\s+/u;
+
+/**
+ * The articles whose summary lines are written again, in consecutive groups
+ * whose lines on main come to about `words` words each, so no call outgrows
+ * its output cap (ENG-24855). An article with fewer lines counts as `floor`
+ * words, and one whose lines alone pass `words` gets a call of its own.
+ */
+export function summaryBatches(
+  stale: readonly string[],
+  limits: ReadonlyMap<string, GuideLimits>,
+  words: number,
+  floor: number
+): string[][] {
+  const batches: string[][] = [];
+  let size = words;
+  for (const slug of stale) {
+    const was = limits.get(slug);
+    const cost = Math.max(
+      [...(was?.who ?? []), ...(was?.cannot ?? [])]
+        .join(" ")
+        .split(LINE_WORDS)
+        .filter(Boolean).length,
+      floor
+    );
+    if (size + cost > words) {
+      batches.push([]);
+      size = 0;
+    }
+    batches.at(-1)?.push(slug);
+    size += cost;
+  }
+  return batches;
+}
