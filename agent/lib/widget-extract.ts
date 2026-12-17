@@ -138,7 +138,7 @@ const mailboxContents = (fact: string) =>
   MAILBOX_CONTENTS.test(fact) && !FAILED_RECORD.test(fact);
 // The prompt already says a docs item is never the workspace's own text, yet a replay still filed "knowledge base text" or "where the
 // wording in the first email came from" as docs_missing in 8 of 40 runs, and more prompt wording moves other cases (ENG-24819).
-// Only a fact that is just a label for that text, or asks where or why its wording came from or what it says, matches: anything more
+// Only a fact that is just a label for that text, asks where or why its wording came from, or what its copy says, matches: anything more
 // about it stays a gap. The calendar replay also worded it "why … appeared" or "what … copy say" in 6 of 220 runs (ENG-24879). A tool item
 // with the same fact still files: no widget read returns a campaign's email copy, so a needed one is a real gap.
 const TEXT_LABEL =
@@ -148,7 +148,7 @@ const WORKSPACE_TEXT_NAME = new RegExp(
   "iu"
 );
 const WORDING_SOURCE =
-  /\b(where|why)\b.*\b(wording|copy|text)\b.*\b(came from|appeared|was used)\b|\bwhat\b.*\b(wording|copy|text)\b.*\bsays?$/iu;
+  /\bwhere\b.*\b(wording|copy|text)\b.*\bcame from\b|\bwhy\b.*\bwording\b.*\b(came from|appeared|was used)\b|\bwhat\b.*\b(knowledge base text|email copy)\b.*\bsays?$/iu;
 const workspaceText = (fact: string) =>
   WORKSPACE_TEXT_NAME.test(fact) || WORDING_SOURCE.test(fact);
 const droppedFor = (kinds: string[]) =>

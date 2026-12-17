@@ -745,6 +745,12 @@ test("a docs item asking why the workspace's own wording appeared or what its co
             kind: "docs",
             reason: "docs_missing",
           },
+          {
+            area: "ai-sdr",
+            fact: "why a text message was used instead of email",
+            kind: "docs",
+            reason: "docs_missing",
+          },
         ],
       }),
   });
@@ -762,6 +768,11 @@ test("a docs item asking why the workspace's own wording appeared or what its co
     {
       area: "ai-sdr",
       fact: "whether the ai sdr uses knowledge base text when writing replies",
+      kind: "docs",
+    },
+    {
+      area: "ai-sdr",
+      fact: "why a text message was used instead of email",
       kind: "docs",
     },
   ]);
