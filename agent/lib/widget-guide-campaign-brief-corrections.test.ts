@@ -127,6 +127,10 @@ test("each half of a two-fact line is required on its own", () => {
       "price",
       "- Until you check a price, the AI SDR answers price questions from your Knowledge Base.",
     ],
+    [
+      "price",
+      "- If you haven't checked a price, the AI SDR answers from the Knowledge Base or passes the thread to you.",
+    ],
   ] as const) {
     const section = withFacts({ ...FACTS, [fact]: [half] });
     assert.notDeepEqual(sectionProblems(BRIEF, section), [], half);

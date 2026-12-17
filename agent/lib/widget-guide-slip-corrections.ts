@@ -143,15 +143,18 @@ const DIRECT_NO_STANDARD_ANSWERS =
 /**
  * Unsaved brief edits said to be lost when a line is checked, where the check
  * buttons only wait until the brief is saved (ENG-22079, Foreman#442).
+ * "Edits aren't lost" says the opposite, so it passes.
  */
 const UNSAVED_EDITS_LOST =
-  /\b(?:unsaved|edits?|changes?)\b[^.;\n]*\b(?:lost|thrown away|wiped|(?:not|n['’]t) (?:be )?kept)\b/iu;
+  /\b(?:unsaved|edits?|changes?)\b[^.;\n]*(?:(?<!(?:\bnot|\bnever|n['’]t)(?:\s+be)?\s+)\b(?:lost|thrown away|wiped)\b|\b(?:not|n['’]t) (?:be )?kept\b)/iu;
 
 /**
  * The price hand-over without its condition: the thread passes to you only
  * when the Knowledge Base has no answer (ENG-22079, Cubic on Foreman#442).
+ * The condition is about the answer, so "If you haven't checked a price"
+ * doesn't count.
  */
-const HANDOVER_CONDITION = String.raw`(?:\bif\b|\bwhen\b|\bunless\b|\bnot\b|n['’]t\b|\bno answer\b|\black|\bmissing\b)`;
+const HANDOVER_CONDITION = String.raw`(?:\b(?:isn['’]?t|is not|aren['’]?t|not)\s+(?:there|in (?:it|the Knowledge Base|your Knowledge Base))\b|\bno answer\b|\black\w*\b|\bmissing\b|\bdoesn['’]?t (?:have|cover|answer|know)\b|\b(?:can['’]?t|cannot) (?:find|answer)\b)`;
 const PRICE_HANDOVER_UNCONDITIONED = new RegExp(
   String.raw`^(?=[^\n]*\bpric)(?=[^\n]*\bknowledge base\b)(?=[^\n]*\b(?:pass|hand)\w*\b[^\n]*\byou\b)(?![^\n]*${HANDOVER_CONDITION})`,
   "iu"

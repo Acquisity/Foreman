@@ -24,7 +24,8 @@ const WRONG = [
     BRIEF,
     "Direct campaigns have no standard answers card in the campaign brief.",
     "Unsaved edits are not kept when you act on a waiting item, so you must save unsaved edits first.",
-    "Unchecked prices come from the Knowledge Base or pass to you."
+    "Unchecked prices come from the Knowledge Base or pass to you.",
+    "If you haven't checked a price, the AI SDR answers from the Knowledge Base or passes the thread to you."
   ),
   ...cite(
     PAYMENTS,
@@ -45,7 +46,8 @@ const RIGHT = [
     'Direct campaigns have no "Only you can answer these" card in the campaign brief.',
     'Direct offer campaigns come with standard answers but have no "Only you can answer these" card.',
     "Direct campaigns have no card to fill in; they still come with standard answers.",
-    'Direct campaigns have no "Only you can answer" card, but do come with standard answers.'
+    'Direct campaigns have no "Only you can answer" card, but do come with standard answers.',
+    "Edits aren't lost; the buttons just don't work until you save."
   ),
   ...cite(
     PAYMENTS,
@@ -55,7 +57,8 @@ const RIGHT = [
     "The buyer's name and email are never added to the after-payment web address.",
     'Payment details are added to the web address only with "Attach payment details" ticked; the buyer\'s name and email never are.',
     "Payment details are not added to the web address unless you tick the box.",
-    "Card details are never added to the web address."
+    "Card details are never added to the web address.",
+    "By default, payment details aren't added to the web address."
   ),
 ];
 
@@ -90,6 +93,14 @@ test("a Campaign brief section saying unsaved edits are lost is refused", () => 
   const section = `### Campaign brief {slug: ${BRIEF}}\n- Unsaved edits are not kept when you act on a waiting item, so you must save unsaved edits first.`;
   assert.ok(
     sectionProblems(BRIEF, section).some((p) => p.includes("matches")),
+    section
+  );
+});
+
+test("a section saying edits aren't lost is not refused for it", () => {
+  const section = `### Campaign brief {slug: ${BRIEF}}\n- Edits aren't lost; the buttons just don't work until you save.`;
+  assert.ok(
+    !sectionProblems(BRIEF, section).some((p) => p.includes("matches")),
     section
   );
 });

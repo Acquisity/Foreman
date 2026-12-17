@@ -29,10 +29,11 @@ const TEMPLATES_SHOWN_ONLY_IF_OFF = new RegExp(
  * Payment link details said not to go on the after-payment web address with
  * no condition, where "Attach payment details" adds the payment's own details
  * and only the buyer's name and email never go on (ENG-22079, Foreman#648). A
- * line that gives the condition (the box, "unless", "only with") passes.
+ * line that gives the condition (the box, "unless", "only with", "by
+ * default") passes.
  */
 const PAYMENT_DETAILS_NEVER_ADDED =
-  /^(?![^\n]*(?:Attach payment details|\bunless\b|\bonly (?:with|when|if)\b|\btick|\bbox\b))[^\n]*\b(?:buyer|payment)(?:['’]s)?\s+details\b(?:(?!\b(?:name|email)\b)[^.;:\n])*\b(?:never|not|aren['’]?t|isn['’]?t)\b[^.;:\n]*\badded\b/iu;
+  /^(?![^\n]*(?:Attach payment details|\bunless\b|\bby default\b|\bonly (?:with|when|if)\b|\btick|\bbox\b))[^\n]*\b(?:buyer|payment)(?:['’]s)?\s+details\b(?:(?!\b(?:name|email)\b)[^.;:\n])*\b(?:never|not|aren['’]?t|isn['’]?t)\b[^.;:\n]*\badded\b/iu;
 
 /**
  * The "Payments" tab tied to Stripe: a missing tab means CRM payments are
