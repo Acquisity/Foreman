@@ -32,6 +32,7 @@ const FIRST_TAB_STOPS = new RegExp(
 /** A line giving an unsaved view as the only reason "Power dialler" is missing (ENG-24900). */
 const MISSING_BUTTON_ONE_CAUSE =
   /^(?=[^\n]*Power dialler)(?=[^\n]*\b(?:missing|no|isn['’]?t there|not there|doesn['’]?t show)\b)(?![^\n]*\b(?:may|might|turned (?:on|off)|off for)\b)[^\n]*\b(?:because|means|due to|caused by)\b/imu;
+
 const NOT_DROPPED = String.raw`(?:\b(?:without|not|never)|n['’]t)\s(?:(?:being|been|get|getting|ever)\s)?dropped\b`;
 const ANSWERED_NOT_DROPPED = String.raw`[^.\n]{0,30}?\banswer\w*\b[^.\n]{0,40}?${NOT_DROPPED}`;
 const BACK_UP = String.raw`\b(?:back up|by itself|on its own|goes up|recover\w*)\b`;

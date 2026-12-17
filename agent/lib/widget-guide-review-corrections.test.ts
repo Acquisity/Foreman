@@ -1050,28 +1050,26 @@ test("the integrations section says MCP covers the Cold Email Agent", () => {
 test("Start calling a list summary lines keep the first tab running and don't give one cause for a missing button", () => {
   const LIST = "crm/calling-a-list";
   const cite = (line: string) => `- ${line} {${LIST}}`;
-  const refused = (...lines: string[]) =>
-    refuseSummaryLines({ cannot: lines.map(cite), who: [] }).refused.length;
+  const refused = (lines: string[]) =>
+    refuseSummaryLines({ cannot: lines, who: [] }).refused;
   for (const wrong of [
     'Only one Power Dialer runs at a time; a second tab or computer shows "Resume session", and the first tab stops.',
     'If the "Power dialler" button is missing, it is because you haven\'t opened a saved view of "People" or "Deals" and saved changes first.',
     "Opening the Power Dialer in another tab stops the first one.",
     'No "Power dialler" button means you haven\'t saved a view of "People" or "Deals".',
   ]) {
-    assert.equal(refused(wrong), 1, wrong);
+    assert.deepEqual(refused([cite(wrong)]), [cite(wrong)]);
   }
   const main = PRODUCT_GUIDE.split("\n").filter((line) =>
     line.endsWith(`{${LIST}}`)
   );
   assert.ok(main.length > 10);
-  assert.equal(
-    refused(
-      'Only one Power Dialer runs at a time; a second tab or computer shows "Resume session", and the first tab stops only when you click it there.',
-      'A second tab doesn\'t stop the first; clicking "Resume session" in the new tab moves the session and the first tab stops.',
-      'If the "Power dialler" button is missing, open a saved view of "People" or "Deals" and save any changes first.',
-      'If the "Power dialler" button is missing, the Power Dialer may be off for your workspace, or you haven\'t saved a view of "People" or "Deals".',
-      'If you go to another browser tab, the next call waits until you come back, unless you turn on "Keep calling when I switch tabs" (your own setting, off at first).'
-    ) + refuseSummaryLines({ cannot: main, who: [] }).refused.length,
-    0
-  );
+  const right = [
+    'Only one Power Dialer runs at a time; a second tab or computer shows "Resume session", and the first tab stops only when you click it there.',
+    'A second tab doesn\'t stop the first; clicking "Resume session" in the new tab moves the session and the first tab stops.',
+    'If the "Power dialler" button is missing, open a saved view of "People" or "Deals" and save any changes first.',
+    'If the "Power dialler" button is missing, the Power Dialer may be off for your workspace, or you haven\'t saved a view of "People" or "Deals".',
+    'If you go to another browser tab, the next call waits until you come back, unless you turn on "Keep calling when I switch tabs" (your own setting, off at first).',
+  ].map(cite);
+  assert.deepEqual(refused([...right, ...main]), []);
 });
