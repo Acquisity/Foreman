@@ -47,7 +47,8 @@ const RIGHT = [
     'Direct offer campaigns come with standard answers but have no "Only you can answer these" card.',
     "Direct campaigns have no card to fill in; they still come with standard answers.",
     'Direct campaigns have no "Only you can answer" card, but do come with standard answers.',
-    "Edits aren't lost; the buttons just don't work until you save."
+    "Edits aren't lost; the buttons just don't work until you save.",
+    "The AI SDR passes price questions to you only if the Knowledge Base does not have the answer."
   ),
   ...cite(
     PAYMENTS,

@@ -154,7 +154,7 @@ const UNSAVED_EDITS_LOST =
  * The condition is about the answer, so "If you haven't checked a price"
  * doesn't count.
  */
-const HANDOVER_CONDITION = String.raw`(?:\b(?:isn['’]?t|is not|aren['’]?t|not)\s+(?:there|in (?:it|the Knowledge Base|your Knowledge Base))\b|\bno answer\b|\black\w*\b|\bmissing\b|\bdoesn['’]?t (?:have|cover|answer|know)\b|\b(?:can['’]?t|cannot) (?:find|answer)\b)`;
+const HANDOVER_CONDITION = String.raw`(?:\b(?:isn['’]?t|is not|aren['’]?t|not)\s+(?:there|in (?:it|the Knowledge Base|your Knowledge Base))\b|\bno answer\b|\black\w*\b|\bmissing\b|\b(?:doesn['’]?t|does not) (?:have|cover|answer|know)\b|\b(?:can['’]?t|cannot) (?:find|answer)\b)`;
 const PRICE_HANDOVER_UNCONDITIONED = new RegExp(
   String.raw`^(?=[^\n]*\bpric)(?=[^\n]*\bknowledge base\b)(?=[^\n]*\b(?:pass|hand)\w*\b[^\n]*\byou\b)(?![^\n]*${HANDOVER_CONDITION})`,
   "iu"
