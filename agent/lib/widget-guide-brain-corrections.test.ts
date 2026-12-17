@@ -94,3 +94,38 @@ test("the Brain note names the Acquisity Agent layout's condition and the page's
     assert.match(note, fact);
   }
 });
+
+// Foreman#681's limits at 15f72fc9 (ENG-24974): on the Help Centre page
+// (Acquisity 354776ec0ad1) "Generate with Acquisity" and every Brain draft sit
+// in the acquisity_agent gate, so a limit about them keeps its condition.
+const DRAFT_WRONG = [
+  '"Generate with Acquisity" skips "Show and episode links" (you add those yourself) and doesn\'t fill your setup answers, such as your website and what you sell.',
+  "Drafts never include bank, card, tax or registration numbers, passwords or keys.",
+  "A draft is skipped when its source says the opposite, such as a different price, or excludes where the draft says includes; if that check can't run, the drafts still wait for your review.",
+].map(line);
+
+const DRAFT_RIGHT = [
+  'Where turned on, "Generate with Acquisity" skips "Show and episode links" (you add those yourself) and doesn\'t fill your setup answers, such as your website and what you sell.',
+  "Where turned on, drafts never include bank, card, tax or registration numbers, passwords or keys.",
+  "A draft campaign made through the public API needs only who you sell to and what you sell, not your job title.",
+  "If you don't see Acquisity Brain in \"Settings\", it isn't turned on for your account yet.",
+].map(line);
+
+test("Brain limits about Generate with Acquisity or drafts without the layout's condition are dropped", () => {
+  const { refused } = refuseSummaryLines({ cannot: DRAFT_WRONG, who: [] });
+  assert.deepEqual(refused, DRAFT_WRONG);
+});
+
+test("Brain draft limits that keep the condition, or are true everywhere, are kept", () => {
+  const { refused } = refuseSummaryLines({ cannot: DRAFT_RIGHT, who: [] });
+  assert.deepEqual(refused, []);
+});
+
+test("the limits summary is asked again until Generate with Acquisity keeps its condition", () => {
+  const cannotMissing = (lines: string[]) =>
+    summaryOutcome(["## What Acquisity cannot do", ...lines].join("\n"), [
+      BRAIN,
+    ]).missing.filter((gap) => gap.includes("Generate with Acquisity"));
+  assert.equal(cannotMissing(DRAFT_WRONG).length, 1);
+  assert.deepEqual(cannotMissing(DRAFT_RIGHT), []);
+});
