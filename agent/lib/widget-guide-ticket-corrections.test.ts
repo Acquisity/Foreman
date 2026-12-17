@@ -401,7 +401,7 @@ test("Power Dialer summary lines keep the first tab running and don't give one c
   ].map(cite(LIST));
   assert.deepEqual(refusedLines([...oneCause, ...keptButton]), oneCause);
   const orderOnly = cite(LIST)(
-    'Owners and Admins set the order of outcomes a calling list shows, and what happens after each, per team in "Settings" > "Calling".'
+    'Owners and Admins set the order of outcomes a calling list shows, and what happens after each, per team in "Settings" > "Calling". On that page they pick the team in the "Team" menu at the top, or choose "Whole workspace". Reps never need to change these.'
   );
   const which = cite(LIST)(
     'Owners and Admins set which outcomes a calling list shows, their order and what happens after each, per team in "Settings" > "Calling".'

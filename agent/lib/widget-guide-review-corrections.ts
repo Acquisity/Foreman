@@ -41,7 +41,7 @@ const MISSING_BUTTON_ONE_CAUSE =
 const CHOOSES_OUTCOMES = String.raw`\bwhich outcomes\b|\b(?:choose|chooses|pick|picks|select|selects|set|sets) (?:the )?outcomes\b`;
 /** "Settings" > "Calling" sets which outcomes a list shows, not only their order (ENG-24900). */
 const OUTCOME_ORDER_ONLY = new RegExp(
-  String.raw`^(?![^\n]*(?:${CHOOSES_OUTCOMES}|\b(?:can['’]?t|cannot|never|not)\b))[^\n]*\border of (?:the |their )?outcomes?\b`,
+  String.raw`^(?![^\n]*(?:${CHOOSES_OUTCOMES}))(?:[^\n]*[.;]\s*)?(?![^.;\n]*\b(?:can['’]?t|cannot|never|not)\b)[^.;\n]*\border of (?:the |their )?outcomes?\b`,
   "imu"
 );
 const OUTCOME_CHOICE = new RegExp(CHOOSES_OUTCOMES, "iu");
