@@ -1,0 +1,160 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { previousSummary, splitGuideSections } from "./widget-guide-cache.js";
+import {
+  consecutiveBatches,
+  SUMMARY_BATCH_WORDS,
+  summariseInBatches,
+  summaryBatches,
+} from "./widget-guide-summary.js";
+import { PRODUCT_GUIDE } from "./widget-product-guide.js";
+
+const PERMISSIONS = "ai-consultant/acquisity-agent/permissions";
+const WORDS = /\s+/u;
+const OUT_OF_ROOM =
+  /role and limit summary 2\/2 b: Error: distill call ended with length/u;
+const words = (text: string) => text.split(WORDS).filter(Boolean).length;
+
+test("a summary rewrite of every article is split into calls that fit, in guide order", () => {
+  // Widget-guide run 49984223822: once every section changed, one call had to
+  // rewrite main's 20,000-word summary and stopped at its 16,000 tokens at
+  // about 6,600 words on all three tries (ENG-24855).
+  const sections = splitGuideSections(
+    PRODUCT_GUIDE.slice(PRODUCT_GUIDE.indexOf("\n## Articles\n"))
+  );
+  const slugs = [...sections.keys()];
+  const previous = previousSummary(PRODUCT_GUIDE, slugs, sections);
+  const lines = (slug: string) => {
+    const was = previous.limits.get(slug);
+    return words([...(was?.who ?? []), ...(was?.cannot ?? [])].join(" "));
+  };
+  assert.ok(slugs.reduce((sum, slug) => sum + lines(slug), 0) > 15_000);
+  const batches = summaryBatches(slugs, previous);
+  assert.deepEqual(batches.flat(), slugs);
+  for (const batch of batches.filter((b) => b.length > 1)) {
+    const input = batch.reduce(
+      (sum, slug) => sum + words(sections.get(slug) ?? ""),
+      0
+    );
+    const main = batch.reduce((sum, slug) => sum + lines(slug), 0);
+    assert.ok(main <= 3000, `${batch[0]}: ${main} words of main's lines`);
+    assert.ok(input <= 9000, `${batch[0]}: ${input} words of sections`);
+  }
+});
+
+test("articles with no summary lines yet are counted by their sections", () => {
+  const section = (n: number) => Array.from({ length: n }, () => "w").join(" ");
+  const previous = previousSummary(
+    "",
+    ["a", "b", "c"],
+    new Map([
+      ["a", section(SUMMARY_BATCH_WORDS * 2)],
+      ["b", section(SUMMARY_BATCH_WORDS * 2)],
+      ["c", section(30)],
+    ])
+  );
+  assert.deepEqual(summaryBatches(["a", "b", "c"], previous), [
+    ["a"],
+    ["b", "c"],
+  ]);
+});
+
+test("consecutive batches keep order, budget and group, and an oversized item goes alone", () => {
+  const sizes = [4, 10, 1, 1, 3, 2];
+  assert.deepEqual(
+    consecutiveBatches(sizes, (n) => n, 6),
+    [[4], [10], [1, 1, 3], [2]]
+  );
+  assert.deepEqual(
+    consecutiveBatches(
+      sizes,
+      (n) => n,
+      6,
+      (first, n) => first % 2 === n % 2
+    ),
+    [[4], [10], [1, 1, 3], [2]]
+  );
+  assert.deepEqual(
+    consecutiveBatches(
+      [2, 2, 1, 2],
+      (n) => n,
+      9,
+      (first, n) => first === n
+    ),
+    [[2, 2], [1], [2]]
+  );
+  assert.deepEqual(
+    consecutiveBatches([], (n: number) => n, 6),
+    []
+  );
+});
+
+test("each batch is its own call, and the outcomes merge in batch order whichever finishes first", async () => {
+  const previous = previousSummary("", ["a", "b", PERMISSIONS], new Map());
+  const asked: string[][] = [];
+  const texts = new Map([
+    [
+      "a",
+      "## Who can do what\n\n- Only Owners bill {slug: a}.\n- Stray {slug: z}.",
+    ],
+    [
+      "b",
+      "## Who can do what\n\n## What Acquisity cannot do\n\n- No undo {slug: b}.",
+    ],
+    [PERMISSIONS, "## Who can do what\n\n## What Acquisity cannot do\n"],
+  ]);
+  const { fresh, outcome } = await summariseInBatches(
+    [["a"], ["b"], [PERMISSIONS]],
+    previous,
+    1,
+    (batch) => {
+      asked.push([...batch]);
+      return Promise.resolve({
+        fresh: batch[0] !== "a",
+        text: texts.get(batch[0]) ?? "",
+      });
+    },
+    async (items, work) => {
+      for (const index of [2, 1, 0]) {
+        // biome-ignore lint/performance/noAwaitInLoops: finishes last batch first.
+        await work(items[index], index);
+      }
+    }
+  );
+  assert.deepEqual(asked, [[PERMISSIONS], ["b"], ["a"]]);
+  assert.equal(fresh, true);
+  assert.deepEqual([...outcome.kept.keys()], ["a", "b", PERMISSIONS]);
+  assert.deepEqual(outcome.kept.get("a"), {
+    cannot: [],
+    who: ["- Only Owners bill {slug: a}."],
+  });
+  assert.deepEqual(outcome.kept.get("b"), {
+    cannot: ["- No undo {slug: b}."],
+    who: [],
+  });
+  assert.equal(
+    outcome.log[0],
+    "  summary line cites no summarised article: - Stray {slug: z}."
+  );
+  assert.deepEqual([...outcome.short], [PERMISSIONS]);
+  assert.ok(outcome.missing.length > 0);
+  assert.ok(outcome.missing.every((m) => m.startsWith(PERMISSIONS)));
+});
+
+test("a summary call that still runs out of room stops the run, naming its batch", async () => {
+  await assert.rejects(
+    summariseInBatches(
+      [["a"], ["b"]],
+      previousSummary("", ["a", "b"], new Map()),
+      2,
+      (batch) =>
+        batch[0] === "b"
+          ? Promise.reject(new Error("distill call ended with length"))
+          : Promise.resolve({ fresh: true, text: "## Who can do what\n" }),
+      async (items, work) => {
+        await Promise.all(items.map((item, index) => work(item, index)));
+      }
+    ),
+    OUT_OF_ROOM
+  );
+});

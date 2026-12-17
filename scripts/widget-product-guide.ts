@@ -53,11 +53,9 @@ import {
   reusedArticleSection,
   splitGuideSections,
   storedSection,
-  summaryBatches,
 } from "../agent/lib/widget-guide-cache.js";
 import {
   batchRefusals,
-  checkSummary,
   correctionKeyInputs,
   correctionNotes,
   correctionPath,
@@ -65,7 +63,6 @@ import {
   failedChecks,
   refusedSections,
   reusableSummary,
-  summaryOutcome,
 } from "../agent/lib/widget-guide-corrections.js";
 import {
   OPT_IN_NOTE,
@@ -92,6 +89,11 @@ import {
 } from "../agent/lib/widget-guide-sidebar.js";
 import { guideSourcePath } from "../agent/lib/widget-guide-source.js";
 import {
+  consecutiveBatches,
+  summariseInBatches,
+  summaryBatches,
+} from "../agent/lib/widget-guide-summary.js";
+import {
   answerLosses,
   answerWords,
   assertGuideSections,
@@ -116,12 +118,6 @@ const MODEL = "anthropic/claude-sonnet-5.5";
  */
 const LIMITS_MODEL = MODEL;
 const LIMITS_MAX_TOKENS = 16_000;
-/**
- * Main's summary words per summary call. One call rewriting main's 20,000-word
- * summary stopped at 16,000 tokens and about 6,600 words (ENG-24855).
- */
-const LIMITS_BATCH_WORDS = 3000;
-const LIMITS_FLOOR_WORDS = 30;
 const NO_THINKING = {
   anthropic: { thinking: { type: "between_tools" } },
 } as const;
@@ -507,20 +503,12 @@ const pending = available.filter((a) => {
 });
 
 /** Consecutive pending articles of one section, up to BATCH_CHARS each. */
-const batches: Article[][] = [];
-for (const article of pending) {
-  const last = batches.at(-1);
-  const size = (last ?? []).reduce((sum, a) => sum + a.text.length, 0);
-  if (
-    last &&
-    last[0].section === article.section &&
-    size + article.text.length <= BATCH_CHARS
-  ) {
-    last.push(article);
-  } else {
-    batches.push([article]);
-  }
-}
+const batches = consecutiveBatches(
+  pending,
+  (a) => a.text.length,
+  BATCH_CHARS,
+  (first, a) => first.section === a.section
+);
 
 /** Main's sections as distilled: the opt-in note is added after this step. */
 const mainSections = MAIN_GUIDE.replaceAll(`\n- ${OPT_IN_NOTE}`, "");
@@ -883,44 +871,30 @@ for (const [slug, summary] of summarised) {
   }
 }
 stale.sort((a, b) => slugs.indexOf(a) - slugs.indexOf(b));
-let limitsFresh = false;
-const shortSummaries = new Set<string>();
-await inPool(
-  summaryBatches(stale, onMain.limits, LIMITS_BATCH_WORDS, LIMITS_FLOOR_WORDS),
-  async (batch, index) => {
-    let outcome = summaryOutcome("", []);
-    const out = await checkedGuideCall(
-      `role and limit summary ${index + 1} ${batch[0]}`,
-      BATCH_TRIES,
-      () =>
-        call(
-          LIMITS_PROMPT.replace(
-            "About 2,000 words in total.",
-            "Write nothing for an article that states no role limit or unsupported thing."
-          ),
-          `${batch.map((slug) => finished.get(slug)).join("\n\n")}${batch.flatMap(reviewNote).join("")}${previousSummaryNote(onMain.limits, batch)}`,
-          LIMITS_MAX_TOKENS,
-          LIMITS_MODEL,
-          false
-        ),
-      (text, last) => {
-        outcome = checkSummary(text, batch, last, onMain);
-        return text;
-      }
-    );
-    limitsFresh ||= out.fresh;
-    for (const line of outcome.log) {
-      console.log(line);
-    }
-    lostReport.push(...outcome.missing);
-    for (const slug of outcome.short) {
-      shortSummaries.add(slug);
-    }
-    for (const [slug, kept] of outcome.kept) {
-      summarised.set(slug, kept);
-    }
-  }
+const { fresh: limitsFresh, outcome } = await summariseInBatches(
+  summaryBatches(stale, onMain),
+  onMain,
+  BATCH_TRIES,
+  (batch) =>
+    call(
+      LIMITS_PROMPT.replace(
+        "About 2,000 words in total.",
+        "Write nothing for an article that states no role limit or unsupported thing."
+      ),
+      `${batch.map((slug) => finished.get(slug)).join("\n\n")}${batch.flatMap(reviewNote).join("")}${previousSummaryNote(onMain.limits, batch)}`,
+      LIMITS_MAX_TOKENS,
+      LIMITS_MODEL,
+      false
+    ),
+  inPool
 );
+for (const line of outcome.log) {
+  console.log(line);
+}
+lostReport.push(...outcome.missing);
+for (const [slug, kept] of outcome.kept) {
+  summarised.set(slug, kept);
+}
 const limits = joinGuideLimits(
   slugs.map((slug) => summarised.get(slug) ?? { cannot: [], who: [] })
 );
@@ -933,7 +907,7 @@ for (const article of available) {
   }
 }
 // A summary kept short of a required fact is asked for again next run.
-for (const slug of slugs.filter((s) => !shortSummaries.has(s))) {
+for (const slug of slugs.filter((s) => !outcome.short.has(s))) {
   cache.set(limitsKey(slug), JSON.stringify(summarised.get(slug)));
 }
 // Only a section still behind main is retried next run, with this same call.
