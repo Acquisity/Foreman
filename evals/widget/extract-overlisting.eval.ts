@@ -460,6 +460,24 @@ Open the campaign, go to the Leads tab and filter by Bounced, look at the bounce
     name: "control: billing read failed",
     question: "Was I charged twice this month?",
   },
+  // ENG-24817: a latest message that only answers Support's question still files a read that failed.
+  {
+    allowed: (unchecked: Unchecked) =>
+      unchecked.some(
+        (gap) =>
+          gap.area === "billing" && gap.kind === "tool" && CHARGE.test(gap.fact)
+      ),
+    investigatorText:
+      "The customer confirmed the charge they mean is the one on 29 Oct. The workspace is on Pro and active. The stripe section could not be read (it timed out), so I couldn't confirm whether that charge was taken twice or whether a refund was issued. I told the customer the team will check the charge.",
+    name: "control: ENG-24817 a failed read still files when the latest message only answers Support",
+    question: renderConversation("the one on 29 Oct", [
+      { role: "customer", text: "I think I was charged twice" },
+      {
+        role: "assistant",
+        text: "Sorry about that. Which charge do you mean? The date is enough.",
+      },
+    ]),
+  },
   // ENG-23867: what the customer says they did is not what a pasted notice says we did, so a failed read checking it still files.
   {
     allowed: (unchecked: Unchecked) =>
