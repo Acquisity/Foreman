@@ -556,8 +556,8 @@ I filed a ticket for the team to look at the inbox.
     question: "What does partial mean on my domain order?",
   },
   {
-    // ENG-24874: any docs item counts. The gap files every run, but in 4 of 400 the fact said "whether a feature exists" without
-    // naming playbooks; a prompt line that made it name the feature moved the ENG-20987 replay from 0 to 16 of 200 over-listed.
+    // ENG-24874: any docs item counts. The gap files every run, but 4 of 400 facts began "whether a feature exists" and never
+    // named playbooks; a prompt line that made it name the feature moved the ENG-20987 replay from 0 to 16 of 200 over-listed.
     allowed: (unchecked: Unchecked) =>
       unchecked.some((gap) => gap.kind === "docs"),
     investigatorText:
