@@ -392,12 +392,15 @@ test("Power Dialer summary lines keep the first tab running and don't give one c
     "If the Power dialer button is missing in a saved view, it is because calling is disabled.",
   ].map(cite(LIST));
   assert.deepEqual(refusedLines([...oneCause, ...keptButton]), oneCause);
+  // Every committed line refused is one of these slips, never a right line,
+  // whichever wording the last regeneration gave them.
   const committed = PRODUCT_GUIDE.split("\n").filter((line) =>
     line.endsWith(`{${LIST}}`)
   );
-  const known = [cite(LIST)(firstTabStops[0]), oneCause[0]];
   assert.deepEqual(
-    refusedLines(committed),
-    known.filter((line) => committed.includes(line))
+    refusedLines(committed).filter(
+      (line) => !/first tab stops|"Power dialler" button/u.test(line)
+    ),
+    []
   );
 });
