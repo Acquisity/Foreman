@@ -122,10 +122,11 @@ const FUTURE_FACT = /\bwhether\b.*\b(will|going to)\b/iu;
 // platform_error_text only drops when the write-up gave the inbox's saved reason: the model also picked it for an
 // inbox whose saved reason is unknown in 18 of 20 runs, which is a real gap (ENG-24296). Write-ups also hyphenate it (ENG-24695).
 const SAVED_PLATFORM_ERROR = /\bsending[ -]platform (error|refused|reported)/iu;
-// With that saved reason given, an inboxes fact asking for more than it, or why Reconnect is unavailable, is the same withheld text
-// whatever reason the model gives it: the screen-recording replay of ENG-24695 tagged it no_read in 1 of 200 probes (ENG-24861).
-const WITHHELD_DETAIL =
-  /\bbeyond\b|\breconnect\b.*\b(unavailable|not available|not offered)\b/iu;
+// With that saved reason given, an inboxes fact asking for more than it is the same withheld text whatever reason the model gives it:
+// the screen-recording replay of ENG-24695 tagged it no_read in 1 of 200 probes (ENG-24861). A bare "why reconnect is unavailable"
+// still files, since it may be another inbox in the same write-up whose reason was never recorded.
+const BEYOND_SAVED_REASON =
+  /\bbeyond\b.*\b(recorded|saved|stored|generic|sending[ -]platform)\b/iu;
 // What sits inside a customer's mailboxes (spam or junk folders, messages the sending platform hasn't synced) is never read
 // by Acquisity, so a tool fact naming it files nothing, even tagged read_failed (1 of 10 replays); one naming a failed event or read is a real gap.
 // Matched in code, because adding it to the prompt made the model over-list other items in four replays (ENG-24363).
@@ -264,7 +265,9 @@ async function uncheckedFacts(
       return !(
         DROPPED_TOOL.has(reason) ||
         FUTURE_FACT.test(fact) ||
-        (savedPlatformError && area === "inboxes" && WITHHELD_DETAIL.test(fact))
+        (savedPlatformError &&
+          area === "inboxes" &&
+          BEYOND_SAVED_REASON.test(fact))
       );
     })
     .filter((item) => item.fact.length >= 3)
