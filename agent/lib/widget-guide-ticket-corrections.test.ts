@@ -26,7 +26,8 @@ const briefTabProblems = (text: string) =>
   sectionProblems(BRIEF, text).filter((p) => p.includes("campaign briefs"));
 
 /** The calling-a-list slips ENG-24900 refuses, in any wording a regeneration gives them. */
-const KNOWN_LIST_SLIPS = /first tab stops|"Power dialler" button/u;
+const KNOWN_LIST_SLIPS =
+  /first tab stops|"Power dialler" button|Owners and Admins set the order of outcomes a calling list shows/u;
 
 const refusedLines = (cannot: string[]) =>
   refuseSummaryLines({ cannot, who: [] }).refused;
@@ -364,6 +365,7 @@ test("Power Dialer summary lines keep the first tab running and don't give one c
   const firstTabStops = [
     'Only one Power Dialer runs at a time; a second tab or computer shows "Resume session", and the first tab stops.',
     "Opening the Power Dialer in another tab stops the first one.",
+    'Only one Power Dialer runs at a time. A second tab or computer shows "Resume session", and the first tab stops.',
     "Only one tab runs your Power Dialer; the other tab stops.",
     "Only one tab runs your Power Dialer and the other tab stops.",
     'Open the Power Dialer in a second tab and the other tab stops. Click "Not in this tab" to leave it alone.',
@@ -386,6 +388,7 @@ test("Power Dialer summary lines keep the first tab running and don't give one c
     'If the "Power dialler" button is missing, it is because you haven\'t opened a saved view of "People" or "Deals" and saved changes first.',
     'No "Power dialler" button means you haven\'t saved a view of "People" or "Deals".',
     "If the Power dialer button is missing, it is because you have not saved a view.",
+    'The "Power dialler" button is missing unless you open a saved view of "People" or "Deals" and save changes first.',
   ].map(cite(LIST));
   const keptButton = [
     'If the "Power dialler" button is missing, open a saved view of "People" or "Deals" and save any changes first.',
@@ -393,8 +396,51 @@ test("Power Dialer summary lines keep the first tab running and don't give one c
     'No "Power dialler" button usually means calling is not set up yet.',
     "If the Power dialer button is missing in People, it is because calling is disabled.",
     "If the Power dialer button is missing in a saved view, it is because calling is disabled.",
+    'No "Power dialler" button unless phone calling is set up. If it is missing, open a saved view of "People" or "Deals" and save changes first.',
+    'The "Power dialler" button doesn\'t show unless phone calling is set up; where it is missing, open a saved view and save any changes first.',
   ].map(cite(LIST));
   assert.deepEqual(refusedLines([...oneCause, ...keptButton]), oneCause);
+  const orderOnly = cite(LIST)(
+    'Owners and Admins set the order of outcomes a calling list shows, and what happens after each, per team in "Settings" > "Calling". On that page they pick the team in the "Team" menu at the top, or choose "Whole workspace". Reps never need to change these.'
+  );
+  const which = cite(LIST)(
+    'Owners and Admins set which outcomes a calling list shows, their order and what happens after each, per team in "Settings" > "Calling".'
+  );
+  const keptOrder = [
+    'Owners and Admins choose which outcomes appear and set the order of outcomes, per team in "Settings" > "Calling".',
+    "Owners and Admins choose the outcomes a calling list shows, set the order of outcomes, and decide what happens after each.",
+    "Reps can't change the order of outcomes a calling list shows.",
+  ].map(cite(LIST));
+  assert.deepEqual(refusedLines([orderOnly, which, ...keptOrder]), [orderOnly]);
+  assert.deepEqual(
+    refusedLines([
+      cite(LIST)(
+        'Owners and Admins set the order of outcomes, which applies per team, in "Settings" > "Calling".'
+      ),
+    ]).length,
+    1
+  );
+  const missingChoice = (...who: string[]) =>
+    summaryOutcome(
+      ["## Who can do what", ...who, "## What Acquisity cannot do"].join("\n"),
+      [LIST]
+    ).missing.filter((m) => m.includes("outcomes"));
+  assert.equal(
+    missingChoice(
+      orderOnly,
+      cite(LIST)("Reps can't choose which outcomes a calling list shows.")
+    ).length,
+    1
+  );
+  assert.deepEqual(missingChoice(orderOnly, which), []);
+  assert.deepEqual(
+    missingChoice(
+      cite(LIST)(
+        "Owners and Admins set which outcomes a calling list shows, and Reps cannot change them."
+      )
+    ),
+    []
+  );
   // Every committed line refused is one of these slips, never a right line,
   // whichever wording the last regeneration gave them.
   const committed = PRODUCT_GUIDE.split("\n").filter((line) =>
