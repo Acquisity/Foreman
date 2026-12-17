@@ -22,6 +22,22 @@ const SECOND_PERSON_EDITABLE =
 const LINES_AT_ONCE_DROPS_NEAR_LIMIT =
   /(?:^|[.;])(?=[^.;\n]*(?:["“*]Lines at once["”*]*\s+(?:\w+\s+){0,2}?(?:drops?|lowers?|goes down|falls?|is (?:lowered|reduced))\b|\b(?:drops?|lowers?|reduces?)\s+["“*]Lines at once))(?=[^.;\n]*\b(?:limit|near|close to|3%))(?![^.;\n]*(?:\b(?:not|never|session|first 30|30th|after 30|own answers)\b|n['’]t\b|\b(?:unchanged|stays? (?:as (?:you )?set|the same))\b))/imu;
 
+const FIRST_TAB = String.raw`\b(?:(?:first|other|old|original|earlier) (?:tab|window|computer)|first one)\b`;
+const TAB_STOPS = String.raw`\b(?:stops?|stopped)\b`;
+const TAKEOVER_STEP = String.raw`\b(?:click\w*|select\w*|press\w*|choos\w*|pick\w*|only (?:after|when|once|if)|then|until|not|never)\b|n['’]t\b`;
+/**
+ * A clause saying the first or other tab stops, with no click of "Resume
+ * session" (or a negation) in that clause: the first tab stops only after
+ * "Resume session" is clicked in the new one (ENG-24353, ENG-24900).
+ */
+const FIRST_TAB_STOPS = new RegExp(
+  String.raw`^(?:[^\n]*[.;]\s*)?(?![^.;\n]*(?:${TAKEOVER_STEP}))[^.;\n]*(?:${FIRST_TAB}[^.;\n]*${TAB_STOPS}|${TAB_STOPS}[^.;\n]*${FIRST_TAB})`,
+  "imu"
+);
+/** A line giving an unsaved view as the only reason "Power dialler" is missing (ENG-24900). */
+const MISSING_BUTTON_ONE_CAUSE =
+  /^(?=[^\n]*Power diall?er)(?=[^\n]*\b(?:missing|no|isn['’]?t there|not there|doesn['’]?t show)\b)(?![^\n]*\b(?:may|might|also|turned (?:on|off)|off for)\b)[^\n]*\b(?:because|means|due to|caused by)\b[^\n]*\b(?:saved view|sav\w* (?:a |the |any |your )?(?:view|changes))\b/imu;
+
 const NOT_DROPPED = String.raw`(?:\b(?:without|not|never)|n['’]t)\s(?:(?:being|been|get|getting|ever)\s)?dropped\b`;
 const ANSWERED_NOT_DROPPED = String.raw`[^.\n]{0,30}?\banswer\w*\b[^.\n]{0,40}?${NOT_DROPPED}`;
 const BACK_UP = String.raw`\b(?:back up|by itself|on its own|goes up|recover\w*)\b`;
@@ -492,10 +508,11 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 70,
-    note: 'Put the skip reasons under the article\'s "Who gets skipped" heading, by name. Keep that people you can\'t call right now are skipped. Keep: "Save any changes first" to the saved view before "Power dialler"; on the start screen, check the Caller ID and the ring time before "Start calling". In another browser tab the next call waits until you come back, unless you turn on "Keep calling when I switch tabs", your own setting, off to begin with; typing, an open pop-up or an open text still hold it (ENG-22_370). For owners and admins, name the controls as the app shows them: "Settings" > "Calling", the "Team" menu at the top of that page, and its "Whole workspace" choice. The article\'s bold "Which outcomes a calling list shows" and "Which team you are editing" start its list items and are not labels in the app, so never quote them (ENG-24534).',
+    note: 'Put the skip reasons under the article\'s "Who gets skipped" heading, by name. Keep that people you can\'t call right now are skipped. Keep: "Save any changes first" to the saved view before "Power dialler"; on the start screen, check the Caller ID and the ring time before "Start calling". In another browser tab the next call waits until you come back, unless you turn on "Keep calling when I switch tabs", your own setting, off to begin with; typing, an open pop-up or an open text still hold it (ENG-22_370). For owners and admins, name the controls as the app shows them: "Settings" > "Calling", the "Team" menu at the top of that page, and its "Whole workspace" choice. The article\'s bold "Which outcomes a calling list shows" and "Which team you are editing" start its list items and are not labels in the app, so never quote them (ENG-24534). Opening the Power Dialer in a second tab or on another computer does not stop the first: the first tab stops only after "Resume session" is clicked in the new one. The "Power dialler" button shows only where the Power Dialer is turned on for the workspace and phone calling is set up. Where it is on and the button is missing, say to open a saved view of "People" or "Deals" and save any changes first; never say that is the only reason it can be missing (ENG-24900).',
     reject: [
       /"Which (?:outcomes a calling list shows|team you are editing)"/iu,
     ],
+    rejectSummary: [FIRST_TAB_STOPS, MISSING_BUTTON_ONE_CAUSE],
     require: [
       /Who gets skipped/iu,
       /\bsave (?:any |your )?changes first\b/iu,
@@ -538,7 +555,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     note: 'Opening the Power Dialer in a second tab or on another computer does not stop the first one: the new tab shows a card with "Resume session". The session moves only when you click "Resume session" in the tab you keep. Never say the other tab stops on its own (ENG-24353).',
-    rejectSummary: [/^(?![^\n]*Resume session)[^\n]*\bother tab stops\b/iu],
+    rejectSummary: [FIRST_TAB_STOPS],
     slugs: ["crm/faq/why-does-the-power-dialer-show-take-over-here"],
   },
   {

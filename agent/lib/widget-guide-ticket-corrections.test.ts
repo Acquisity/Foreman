@@ -6,6 +6,7 @@ import {
   sectionProblems,
   summaryOutcome,
 } from "./widget-guide-corrections.js";
+import { PRODUCT_GUIDE } from "./widget-product-guide.js";
 
 const BILLING = "workspace-settings/billing";
 const BRIEF = "cold-email-agent/campaigns/managing-campaigns/campaign-brief";
@@ -348,4 +349,55 @@ test("the Calling and texting note asks for the Power Dialer's Contact hours lin
   const [note] = correctionNotes(CALLING);
   assert.ok(note.includes('"What Acquisity cannot do" line'), note);
   assert.ok(note.includes("the Power Dialer only calls inside them"), note);
+});
+
+// Wrong lines are Foreman#667's (Acquisity 6ae493e0812b), on main until the
+// next regeneration. calling-a-list.mdx says the first tab stops only after
+// "Resume session" is clicked in the new one, and gives saving a view as the
+// fix for a missing "Power dialler" button, not its only cause (ENG-24900).
+test("Power Dialer summary lines keep the first tab running and don't give one cause for a missing button", () => {
+  const TAKEOVER = "crm/faq/why-does-the-power-dialer-show-take-over-here";
+  const cite = (slug: string) => (line: string) => `- ${line} {${slug}}`;
+  const firstTabStops = [
+    'Only one Power Dialer runs at a time; a second tab or computer shows "Resume session", and the first tab stops.',
+    "Opening the Power Dialer in another tab stops the first one.",
+    "Only one tab runs your Power Dialer; the other tab stops.",
+    "Only one tab runs your Power Dialer and the other tab stops.",
+    'Open the Power Dialer in a second tab and the other tab stops. Click "Not in this tab" to leave it alone.',
+  ];
+  const keptTakeover = [
+    'When you select "Resume session" in the new tab, the first tab stops.',
+    'Click "Resume session" only if you want to carry on in this tab. The first tab then stops and says "This tab lost control of the Power Dialer".',
+    'A second tab doesn\'t stop the first; clicking "Resume session" there moves the session.',
+    "Closing the first tab ends your session.",
+    "When the list runs out, the session ends and the other tab shows nothing.",
+  ];
+  for (const slug of [LIST, TAKEOVER]) {
+    const lines = firstTabStops.map(cite(slug));
+    assert.deepEqual(
+      refusedLines([...lines, ...keptTakeover.map(cite(slug))]),
+      lines
+    );
+  }
+  const oneCause = [
+    'If the "Power dialler" button is missing, it is because you haven\'t opened a saved view of "People" or "Deals" and saved changes first.',
+    'No "Power dialler" button means you haven\'t saved a view of "People" or "Deals".',
+    "If the Power dialer button is missing, it is because you have not saved a view.",
+  ].map(cite(LIST));
+  const keptButton = [
+    'If the "Power dialler" button is missing, open a saved view of "People" or "Deals" and save any changes first.',
+    'If your workspace hasn\'t turned on the Power Dialer, the "Power dialler" button is missing because the feature is disabled.',
+    'No "Power dialler" button usually means calling is not set up yet.',
+    "If the Power dialer button is missing in People, it is because calling is disabled.",
+    "If the Power dialer button is missing in a saved view, it is because calling is disabled.",
+  ].map(cite(LIST));
+  assert.deepEqual(refusedLines([...oneCause, ...keptButton]), oneCause);
+  const committed = PRODUCT_GUIDE.split("\n").filter((line) =>
+    line.endsWith(`{${LIST}}`)
+  );
+  const known = [cite(LIST)(firstTabStops[0]), oneCause[0]];
+  assert.deepEqual(
+    refusedLines(committed),
+    known.filter((line) => committed.includes(line))
+  );
 });
