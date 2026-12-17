@@ -1,9 +1,10 @@
 import type { GuideLimits } from "./widget-guide-cache.js";
-import { CLAUSE, IN_CLAUSE } from "./widget-guide-clause.js";
+import { CLAUSE, IN_CLAUSE, NOT } from "./widget-guide-clause.js";
 import {
   BRAIN_OFFERS_NEW_TEXT,
   GAP_CORRECTIONS,
 } from "./widget-guide-gap-corrections.js";
+import { PAYMENTS_CORRECTIONS } from "./widget-guide-payments-corrections.js";
 import {
   PORTAL_RECORDINGS_CORRECTIONS,
   RECORDINGS_NOTE,
@@ -358,8 +359,6 @@ const NEW_CAMPAIGN_GREYED = [
 const SEQUENCE_WAITS_FOR_START =
   /^(?![^{\n]*\b(?:by itself|on its own|automatically|events?|by hand|manually|book\w*|meetings?|payments?|unless|except)\b)[^{\n]*(?:\b(?:nothing|no (?:emails?|messages?|steps?))\b[^.;{\n]*\buntil\b[^.;{\n]*\b(?:press\w*|click\w*|starts?)\b|\bonly (?:sends|starts)\b[^.;{\n]*\b(?:press|click))/iu;
 
-const NOT = String.raw`\b(?:not|no|never|cannot|can[’']?t|don[’']?t|doesn[’']?t|aren[’']?t|isn[’']?t|won[’']?t)\b`;
-
 /**
  * Imported leads left out of "Calls booked", where the Help Centre leaves out
  * imported appointments only (ENG-22976).
@@ -372,14 +371,6 @@ const IMPORTED_LEADS_LEFT_OUT = [
 /** "Not available" given without its "with CRM payments" condition (ENG-22976). */
 const CASH_NOT_AVAILABLE_UNSCOPED =
   /^(?![^{\n]*\b(?:CRM payments|deal value|deals? won|won deals?|without payments|role)\b)[^{\n]*\bNot available\b[^{\n]*\b(?:Whop|payments?)\b/iu;
-
-/** "Record a refund" grouped with "Reassign" as blocked on link payments (ENG-22976). */
-const REFUND = String.raw`(?:"?Record a refund"?|\brefund(?:s|ing| recording)?\b)`;
-const REASSIGN = String.raw`"?\bReassign(?:ing)?\b"?`;
-const REFUND_BLOCKED_ON_LINKS = new RegExp(
-  String.raw`(?:${REFUND}\s*(?:,|\/|&|\band\b|\bor\b)\s*(?:and\s+|or\s+)?${REASSIGN}|${REASSIGN}\s*(?:,|\/|&|\band\b|\bor\b)\s*(?:and\s+|or\s+)?${REFUND})[^.;\n]*${NOT}[^.;\n]*\blink`,
-  "iu"
-);
 
 const CHANGE = "(?:change|edit|update|modify)";
 const OWN_DEALS = String.raw`\bdeals? (?:that )?(?:they|you|the Client) (?:don[’']?t |do not )?own\b`;
@@ -488,22 +479,6 @@ const CHECK_DNS_IN_ROW_MENU = [
 ];
 
 /**
- * Templates said to show on "New link" only with "Show products when
- * creating payment links" off, where they are always under "Start from" and
- * the setting off leaves templates only (ENG-22986). "Only" has to govern the
- * showing, so "templates are the only options shown" passes.
- */
-const SHOWN = String.raw`\b(?:show|shown|appear|available|offered|listed|visible)\w*\b(?! products\b)`;
-const TEMPLATES_SHOWN_ONLY_IF_OFF = new RegExp(
-  CLAUSE +
-    IN_CLAUSE(
-      String.raw`\btemplates?\b(?:[^.;\n]*${SHOWN}[^.;\n]*\bonly (?:if|when|while)\b|\s+(?:\w+\s+)?only\s+(?:(?:be|are|get)\s+)?${SHOWN})`
-    ) +
-    IN_CLAUSE(String.raw`\b(?:if|when|while)\b[^.;\n]*\b(?:off|disabled)\b`),
-  "imu"
-);
-
-/**
  * Members said to change every record, with nothing in the summary line, or
  * anywhere in the section, saying it is only without Roles & Permissions, the
  * default (ENG-22986). No `m` flag: `^` is the start of the text checked.
@@ -545,22 +520,6 @@ const NO_PARTNER_ACCESS_FOR_CLIENTS = new RegExp(
       String.raw`\b(?:no|can[’']?t (?:have|get|be given)|cannot (?:have|get|be given)|never (?:have|get))\b[^.;\n]*\bpartner-level access\b`
     ) +
     IN_CLAUSE(String.raw`\bclients?\b`),
-  "imu"
-);
-
-/**
- * The "Payments" tab tied to Stripe: a missing tab means CRM payments are
- * off, and Stripe isn't supported at all (ENG-23002).
- */
-const PAYMENTS_TAB_TIED_TO_STRIPE = new RegExp(
-  CLAUSE +
-    String.raw`(?![^.;\n]*(?:\bno Stripe (?:\w+ )?(?:needed|required)|\bStripe (?:is )?(?:isn[’']?t|not|never) (?:\w+ )?(?:needed|required)))` +
-    IN_CLAUSE(
-      String.raw`(?:\b(?:without|no|needs?|requires?|until|unless|once|after|if|when)\b[^.;\n]{0,30}\bStripe\b|\bStripe\b[^.;\n]{0,30}\b(?:connected|required|needed|set up)\b)`
-    ) +
-    IN_CLAUSE(
-      String.raw`"?\bPayments"?\s+tab\b|"?\bPayments"?[^.;\n]*\b(?:appear|show|visible)`
-    ),
   "imu"
 );
 
@@ -936,15 +895,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     path: '"CRM" > "People" or "Deals", open a saved view, click "Power dialler", then "Start calling". "Back a lead" is at the top of the session',
     slugs: ["crm/faq/how-do-i-go-back-a-lead-in-the-power-dialer"],
   },
-  {
-    note: '"Record a refund" works on every payment, link payments included. Only "Reassign" is blocked for payments that came through a payment link. Say the two in separate sentences. Saved templates are always offered under "Start from" on "New link". Turning off "Show products when creating payment links" (in "Rules") only takes products away, so reps can pick only templates. Never say templates show only when that setting is off. A missing "Payments" tab, or no "Payments" in "Settings", means CRM payments aren\'t turned on for the workspace: ask for a person in the support chat. Stripe isn\'t supported at all, so never tie the tab to Stripe; say the Stripe fact in its own sentence.',
-    reject: [
-      REFUND_BLOCKED_ON_LINKS,
-      TEMPLATES_SHOWN_ONLY_IF_OFF,
-      PAYMENTS_TAB_TIED_TO_STRIPE,
-    ],
-    slugs: ["crm/payments"],
-  },
+  ...PAYMENTS_CORRECTIONS,
   {
     note: 'Owners and admins can change a Client to a Member and back ("Settings" > "Members", the "Access" dropdown). The article only says not to make an end client a Member as a workaround for app visibility: say "as a workaround" on any line advising against it, and never say clients can\'t be given the "Member" role. Partner-level access exists: give it only to a client who should help manage the whole partner portal. Never say there is no partner-level access for clients.',
     reject: [...CLIENT_NEVER_MEMBER, NO_PARTNER_ACCESS_FOR_CLIENTS],
