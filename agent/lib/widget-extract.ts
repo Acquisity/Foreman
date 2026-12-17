@@ -287,8 +287,9 @@ const extractSignal = (signal?: AbortSignal) =>
 
 // Its own call because asked inside the extraction, as the needed rule or a schema field, the model's answer drifted
 // between batches (a replayed case at 6 to 10 of 10), and the same sentence in EXTRACT_PROMPT cut an unrelated replay
-// from 26 to 17 of 30. Alone, with the write-up, it said no only for that replay: 10 of 10 there, 0 of 310 runs of
-// 29 other turns, including a customer naming the domain or charge Support asked about (ENG-24817).
+// from 26 to 17 of 30. Alone, with the write-up, on the kbChat slot it said no only for that replay: 30 of 30 there in
+// two batches, 0 of 390 runs of 28 other turns, including a customer naming the domain or charge Support asked about.
+// On the kb slot it said no for the named domain in 9 and 11 of 30 runs of later batches (ENG-24817).
 const ASK_IN_VIEW_PROMPT =
   "You read a support chat and the support investigator's findings for its latest turn. Answer one question: do the customer's messages in view say what they want help with? Answer askInView false only when every customer message in view just answers Support's own questions, asks why Support needs something, or is a bare \"why\" with nothing in view it refers to, so neither you nor the investigator can tell what problem they want solved. Answer true whenever any customer message in view asks a question, reports a problem or asks for something, even when the latest message only answers a question Support asked about it.";
 const askInViewSchema = z.object({ askInView: z.boolean() });
@@ -297,7 +298,7 @@ const EARLIER_TURNS = "\nEARLIER TURNS (";
 
 export const defaultExtractDeps: ExtractDeps = {
   async askInView({ investigatorText, question, signal }) {
-    const model = await resolveModel("kb");
+    const model = await resolveModel("kbChat");
     const { object } = await generateObject({
       abortSignal: extractSignal(signal),
       model: modelFor(model),
