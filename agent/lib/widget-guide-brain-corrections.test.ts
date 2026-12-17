@@ -56,17 +56,12 @@ const RIGHT = [
   "Without the Acquisity Agent layout, everyone in the workspace sees and edits the same Acquisity Brain, except the booking link and how it books calls.",
   'Your booking link and "How it books calls" are your own: each person who opens Acquisity Brain sees and saves their own.',
   '"Job title" is your own title and is the same as "Job title" in "Settings" > "Profile"; each teammate sets their own.',
-  'Your "Just for you" memories are never compared with the workspace\'s when checking for duplicates or disagreements.',
   'The AI SDR\'s knowledge-base parts in Brain are knowledge, not rules, even when one says "never".',
-  "What you paste from your own AI never goes straight into use; it waits as suggestions.",
-  'Nothing waiting under "Waiting for you" is used until you accept it.',
-  "Output pasted from your own AI never goes straight into use; it waits as suggestions.",
   "Owners, Admins and Members can describe your business in the Brain and save it.",
   "Members can tell the Acquisity Agent about your business in a chat.",
   'On workspaces with the Acquisity Agent layout, Owners and Admins edit "Your business"; Members can read them.',
   'With the Acquisity Agent, Members can read "Your business" but only Owners and Admins change it.',
   'Where turned on, Members save their name and links on the "Details" tab.',
-  "When you connect a Google or Outlook business mailbox, the Acquisity Agent skips a conversation when everyone else in it uses a personal address such as Gmail or Outlook.",
 ].map(line);
 
 test("Brain role lines about the Acquisity Agent layout without its condition are dropped", () => {
@@ -95,37 +90,61 @@ test("the Brain note names the Acquisity Agent layout's condition and the page's
   }
 });
 
-// Foreman#681's limits at 15f72fc9 (ENG-24974): on the Help Centre page
-// (Acquisity 354776ec0ad1) "Generate with Acquisity" and every Brain draft sit
-// in the acquisity_agent gate, so a limit about them keeps its condition.
-const DRAFT_WRONG = [
+// Foreman#681's limits at 15f72fc9 and lines ENG-23163 kept (ENG-24974): on
+// the Help Centre page (Acquisity 354776ec0ad1) "Generate with Acquisity",
+// every Brain draft, "Show and episode links", what you paste from your own
+// AI, the mailbox read and the duplicate check sit in the acquisity_agent gate,
+// so a limit about them keeps its condition.
+const GATED_REQUIREMENT = /Generate with Acquisity|never include/u;
+
+const GATED_WRONG = [
   '"Generate with Acquisity" skips "Show and episode links" (you add those yourself) and doesn\'t fill your setup answers, such as your website and what you sell.',
   "Drafts never include bank, card, tax or registration numbers, passwords or keys.",
   "A draft is skipped when its source says the opposite, such as a different price, or excludes where the draft says includes; if that check can't run, the drafts still wait for your review.",
+  "Draft campaigns never include bank, card, tax or registration numbers.",
+  'The Cold Email Agent never uses "Show and episode links" when it writes your emails or campaign brief; campaigns still launch without them.',
+  "When the Acquisity Agent reads your last 90 days of emails after you connect a business mailbox, it never saves the emails themselves.",
+  "A memory added through the API isn't held for review and isn't checked for duplicates.",
+  "If the duplicate check can't run, a new memory is saved as new.",
+  "Only one nightly campaign suggestion of each kind waits at a time, and one you dismiss never comes back.",
+  'A "Use when" line makes a memory a rule only when it tells an agent what to do.',
+  "A suggestion that disagrees with one of the Brain's parts doesn't show \"Replaces:\".",
+  'Your "Just for you" memories are never compared with the workspace\'s when checking for duplicates or disagreements.',
+  "What you paste from your own AI never goes straight into use; it waits as suggestions.",
+  'Nothing waiting under "Waiting for you" is used until you accept it.',
+  "Output pasted from your own AI never goes straight into use; it waits as suggestions.",
+  "When you connect a Google or Outlook business mailbox, the Acquisity Agent skips a conversation when everyone else in it uses a personal address such as Gmail or Outlook.",
 ].map(line);
 
-const DRAFT_RIGHT = [
+const GATED_RIGHT = [
   'Where turned on, "Generate with Acquisity" skips "Show and episode links" (you add those yourself) and doesn\'t fill your setup answers, such as your website and what you sell.',
   "Where turned on, drafts never include bank, card, tax or registration numbers, passwords or keys.",
+  'Where turned on, the Cold Email Agent never uses "Show and episode links"; campaigns still launch without them.',
+  "Where turned on, what you paste from your own AI never goes straight into use; it waits as suggestions.",
+  'Where turned on, nothing in "Waiting for you" is used until you accept it.',
+  "Your booking link and how it books calls are your own: each person who opens the Brain sees and saves their own.",
+  "Where turned on, only one nightly campaign suggestion of each kind waits at a time.",
+  "Saving an answer in the notification's answer box doesn't email the lead.",
+  "The grey example text inside an empty Brain field isn't saved and no agent uses it.",
   "A draft campaign made through the public API needs only who you sell to and what you sell, not your job title.",
   "If you don't see Acquisity Brain in \"Settings\", it isn't turned on for your account yet.",
 ].map(line);
 
-test("Brain limits about Generate with Acquisity or drafts without the layout's condition are dropped", () => {
-  const { refused } = refuseSummaryLines({ cannot: DRAFT_WRONG, who: [] });
-  assert.deepEqual(refused, DRAFT_WRONG);
+test("Brain limits about a layout-only part without the layout's condition are dropped", () => {
+  const { refused } = refuseSummaryLines({ cannot: GATED_WRONG, who: [] });
+  assert.deepEqual(refused, GATED_WRONG);
 });
 
-test("Brain draft limits that keep the condition, or are true everywhere, are kept", () => {
-  const { refused } = refuseSummaryLines({ cannot: DRAFT_RIGHT, who: [] });
+test("Brain layout-only limits that keep the condition, or are true everywhere, are kept", () => {
+  const { refused } = refuseSummaryLines({ cannot: GATED_RIGHT, who: [] });
   assert.deepEqual(refused, []);
 });
 
-test("the limits summary is asked again until Generate with Acquisity keeps its condition", () => {
+test("the limits summary is asked again until Generate with Acquisity and the drafts limit keep their condition", () => {
   const cannotMissing = (lines: string[]) =>
     summaryOutcome(["## What Acquisity cannot do", ...lines].join("\n"), [
       BRAIN,
-    ]).missing.filter((gap) => gap.includes("Generate with Acquisity"));
-  assert.equal(cannotMissing(DRAFT_WRONG).length, 1);
-  assert.deepEqual(cannotMissing(DRAFT_RIGHT), []);
+    ]).missing.filter((gap) => GATED_REQUIREMENT.test(gap));
+  assert.equal(cannotMissing(GATED_WRONG).length, 2);
+  assert.deepEqual(cannotMissing(GATED_RIGHT), []);
 });
