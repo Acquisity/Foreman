@@ -27,7 +27,7 @@ const briefTabProblems = (text: string) =>
 
 /** The calling-a-list slips ENG-24900 refuses, in any wording a regeneration gives them. */
 const KNOWN_LIST_SLIPS =
-  /first tab stops|"Power dialler" button|order of outcomes/u;
+  /first tab stops|"Power dialler" button|Owners and Admins set the order of outcomes a calling list shows/u;
 
 const refusedLines = (cannot: string[]) =>
   refuseSummaryLines({ cannot, who: [] }).refused;
@@ -396,6 +396,8 @@ test("Power Dialer summary lines keep the first tab running and don't give one c
     'No "Power dialler" button usually means calling is not set up yet.',
     "If the Power dialer button is missing in People, it is because calling is disabled.",
     "If the Power dialer button is missing in a saved view, it is because calling is disabled.",
+    'No "Power dialler" button unless phone calling is set up. If it is missing, open a saved view of "People" or "Deals" and save changes first.',
+    'The "Power dialler" button doesn\'t show unless phone calling is set up; where it is missing, open a saved view and save any changes first.',
   ].map(cite(LIST));
   assert.deepEqual(refusedLines([...oneCause, ...keptButton]), oneCause);
   const orderOnly = cite(LIST)(
@@ -404,7 +406,20 @@ test("Power Dialer summary lines keep the first tab running and don't give one c
   const which = cite(LIST)(
     'Owners and Admins set which outcomes a calling list shows, their order and what happens after each, per team in "Settings" > "Calling".'
   );
-  assert.deepEqual(refusedLines([orderOnly, which]), [orderOnly]);
+  const keptOrder = [
+    'Owners and Admins choose which outcomes appear and set the order of outcomes, per team in "Settings" > "Calling".',
+    "Owners and Admins choose the outcomes a calling list shows, set the order of outcomes, and decide what happens after each.",
+    "Reps can't change the order of outcomes a calling list shows.",
+  ].map(cite(LIST));
+  assert.deepEqual(refusedLines([orderOnly, which, ...keptOrder]), [orderOnly]);
+  assert.deepEqual(
+    refusedLines([
+      cite(LIST)(
+        'Owners and Admins set the order of outcomes, which applies per team, in "Settings" > "Calling".'
+      ),
+    ]).length,
+    1
+  );
   // Every committed line refused is one of these slips, never a right line,
   // whichever wording the last regeneration gave them.
   const committed = PRODUCT_GUIDE.split("\n").filter((line) =>

@@ -36,11 +36,15 @@ const FIRST_TAB_STOPS = new RegExp(
 );
 /** A line giving an unsaved view as the only reason "Power dialler" is missing, or the only way it shows (ENG-24900). */
 const MISSING_BUTTON_ONE_CAUSE =
-  /^(?=[^\n]*Power diall?er)(?=[^\n]*\b(?:missing|no|isn['’]?t there|not there|doesn['’]?t show)\b)(?![^\n]*\b(?:may|might|also|turned (?:on|off)|off for)\b)[^\n]*\b(?:because|means|due to|caused by|unless)\b[^\n]*\b(?:saved view|sav\w* (?:a |the |any |your )?(?:view|changes))\b/imu;
+  /^(?=[^\n]*Power diall?er)(?=[^\n]*\b(?:missing|no|isn['’]?t there|not there|doesn['’]?t show)\b)(?![^\n]*\b(?:may|might|also|turned (?:on|off)|off for)\b)[^\n]*\b(?:because|means|due to|caused by|unless)\b[^.;\n]*\b(?:saved view|sav\w* (?:a |the |any |your )?(?:view|changes))\b/imu;
 
+const CHOOSES_OUTCOMES = String.raw`\bwhich outcomes\b|\b(?:choose|chooses|pick|picks|select|selects|set|sets) (?:the )?outcomes\b`;
 /** "Settings" > "Calling" sets which outcomes a list shows, not only their order (ENG-24900). */
-const OUTCOME_ORDER_ONLY =
-  /^(?![^\n]*\bwhich\b)[^\n]*\border of (?:the |their )?outcomes?\b/imu;
+const OUTCOME_ORDER_ONLY = new RegExp(
+  String.raw`^(?![^\n]*(?:${CHOOSES_OUTCOMES}|\b(?:can['’]?t|cannot|never|not)\b))[^\n]*\border of (?:the |their )?outcomes?\b`,
+  "imu"
+);
+const OUTCOME_CHOICE = new RegExp(CHOOSES_OUTCOMES, "iu");
 
 const NOT_DROPPED = String.raw`(?:\b(?:without|not|never)|n['’]t)\s(?:(?:being|been|get|getting|ever)\s)?dropped\b`;
 const ANSWERED_NOT_DROPPED = String.raw`[^.\n]{0,30}?\banswer\w*\b[^.\n]{0,40}?${NOT_DROPPED}`;
@@ -531,6 +535,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
       /\btab\b[^\n]*\bwaits?\b|\bwaits?\b[^\n]*\btab\b/iu,
       /"Whole workspace"/u,
     ],
+    requireSummary: { who: [OUTCOME_CHOICE] },
     slugs: ["crm/calling-a-list"],
   },
   {
