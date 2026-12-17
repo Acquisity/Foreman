@@ -557,6 +557,12 @@ test("a workspace's own Knowledge Base text or email wording files no Help Centr
             kind: "docs",
             reason: "docs_missing",
           },
+          {
+            area: "ai-sdr",
+            fact: "length limit on knowledge base text",
+            kind: "docs",
+            reason: "docs_missing",
+          },
         ],
       }),
   });
@@ -579,6 +585,11 @@ test("a workspace's own Knowledge Base text or email wording files no Help Centr
     {
       area: "ai-sdr",
       fact: "what spintax does in email copy",
+      kind: "docs",
+    },
+    {
+      area: "ai-sdr",
+      fact: "length limit on knowledge base text",
       kind: "docs",
     },
   ]);

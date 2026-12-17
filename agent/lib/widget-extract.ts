@@ -131,9 +131,13 @@ const mailboxContents = (fact: string) =>
   MAILBOX_CONTENTS.test(fact) && !FAILED_RECORD.test(fact);
 // The prompt already says a docs item is never the workspace's own text, yet a replay still filed "knowledge base text" or "where the
 // wording in the first email came from" as docs_missing in 8 of 40 runs, and more prompt wording moves other cases (ENG-24819).
-// Only a fact that is just a name for that text, or asks where its wording came from, matches: a question about how it works stays a gap.
-const WORKSPACE_TEXT_NAME =
-  /^(?!(how|whether|what|why|which|when|who|can|does|do|is|are|if)\b)[\w' -]*?\b(knowledge base|emails?|messages?)('s)? (text|copy|wording)( and [\w' -]*?\b(knowledge base|emails?|messages?)('s)? (text|copy|wording))?$/iu;
+// Only a fact that is just a label for that text, or asks where its wording came from, matches: anything more about it stays a gap.
+const TEXT_LABEL =
+  "(the |its |their )?((campaign|campaign's|workspace's|ai sdr's|first|outreach) )?(knowledge base|emails?|messages?) (text|copy|wording)";
+const WORKSPACE_TEXT_NAME = new RegExp(
+  `^${TEXT_LABEL}( and ${TEXT_LABEL})?$`,
+  "iu"
+);
 const WORDING_SOURCE = /\bwhere\b.*\b(wording|copy|text)\b.*\bcame from\b/iu;
 const workspaceText = (fact: string) =>
   WORKSPACE_TEXT_NAME.test(fact) || WORDING_SOURCE.test(fact);
