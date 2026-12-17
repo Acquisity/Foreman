@@ -499,6 +499,11 @@ test("the platform's error text beyond an inbox's saved reason files nothing, wh
       fact: "why reconnect is unavailable beyond the recorded sending-platform reason",
       reason: "no_read",
     },
+    {
+      area: "inboxes",
+      fact: "why a reconnect is unavailable beyond what is recorded",
+      reason: "no_read",
+    },
   ];
   // Another inbox with no recorded reason, history past what was read, and another area still file beside a saved reason.
   const kept = [
@@ -510,6 +515,11 @@ test("the platform's error text beyond an inbox's saved reason files nothing, wh
     {
       area: "inboxes",
       fact: "whether there were reconnect attempts beyond the last seven days",
+      reason: "no_read",
+    },
+    {
+      area: "inboxes",
+      fact: "whether there were reconnect attempts beyond the recorded seven days",
       reason: "no_read",
     },
     {
