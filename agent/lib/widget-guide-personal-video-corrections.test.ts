@@ -67,6 +67,8 @@ test("each fact is asked for on its own, and wrong wording doesn't meet it", () 
   }
   for (const line of [
     "- Acquisity credits aren’t used for the video.",
+    "- Acquisity does not charge credits for the video.",
+    "- Acquisity doesn’t charge credits for the video.",
     "- Each workspace reads up to 500 websites per 24-hour period.",
     "- Each workspace: 500 sites/day.",
     "- Past that limit, or when a site can’t be read, the video uses a plain background.",
