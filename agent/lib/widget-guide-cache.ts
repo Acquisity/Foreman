@@ -289,7 +289,8 @@ export function summaryBatches(
   floor: number
 ): string[][] {
   const batches: string[][] = [];
-  let size = words;
+  let batch: string[] = [];
+  let size = 0;
   for (const slug of stale) {
     const was = limits.get(slug);
     const cost = Math.max(
@@ -299,12 +300,16 @@ export function summaryBatches(
         .filter(Boolean).length,
       floor
     );
-    if (size + cost > words) {
-      batches.push([]);
+    if (batch.length && size + cost > words) {
+      batches.push(batch);
+      batch = [];
       size = 0;
     }
-    batches.at(-1)?.push(slug);
+    batch.push(slug);
     size += cost;
+  }
+  if (batch.length) {
+    batches.push(batch);
   }
   return batches;
 }
