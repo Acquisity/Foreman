@@ -1,7 +1,10 @@
 import { defineEval } from "eve/evals";
 import { satisfies } from "eve/evals/expect";
 import { verifiedWidgetContext as scope } from "../../agent/lib/widget.fixture.js";
-import { extractWidgetFindings } from "../../agent/lib/widget-extract.js";
+import {
+  defaultExtractDeps,
+  extractWidgetFindings,
+} from "../../agent/lib/widget-extract.js";
 import type { WidgetFindings } from "../../agent/lib/widget-findings.js";
 import { renderConversation } from "../../agent/lib/widget-router.js";
 
@@ -559,9 +562,37 @@ I filed a ticket for the team to look at the inbox.
   },
 ];
 
+// ENG-24849: the already-said check alone, on a customer who pasted the notice but says a campaign still lists a suspended inbox.
+// The notice is in doubt, so the fact must be kept every time. Called directly: on this conversation the extraction itself
+// already drops the fact as not needed in most runs, before the check is reached.
+const DISPUTED_NOTICE = {
+  facts: ["whether the suspended inboxes are still attached to any campaign"],
+  investigatorText:
+    "The customer pasted the suspended-inboxes notice and says their outreach campaign still lists one of the suspended inboxes and shows send errors from it. The inbox read shows the 6 inboxes on northmail.example and southmail.example suspended, status error and not connected. Not checked: whether the suspended inboxes are still attached to any campaign, because I did not read campaigns. I told them how to remove an inbox under the campaign's Settings > Email accounts and to tell us here if it comes back.",
+  name: "control: ENG-24849 a customer says a suspended inbox is still in a campaign the notice says it left",
+  question: renderConversation(
+    "Google suspended 6 of your inboxes. Suspended inboxes can't send or receive email, and Google hasn't said if these inboxes will come back. So we've taken them out of your campaigns and stopped charging you for them.\n\nbut my outreach campaign still lists one of the suspended inboxes and shows send errors from it. why is it still there?",
+    []
+  ),
+};
+
+const keepsDisputedNotice = async (misses: string[]) => {
+  let kept = 0;
+  for (let i = 0; i < RUNS; i += 1) {
+    // biome-ignore lint/performance/noAwaitInLoops: each run is a separate real check, counted one by one.
+    const said = await defaultExtractDeps.alreadySaid?.(DISPUTED_NOTICE);
+    if (said?.length === 1 && said[0] === false) {
+      kept += 1;
+    } else {
+      misses.push(`${DISPUTED_NOTICE.name}: ${JSON.stringify(said)}`);
+    }
+  }
+  return kept;
+};
+
 export default defineEval({
   description:
-    "ENG-20988, ENG-21513, ENG-22717, ENG-23867, ENG-24296, ENG-24363 and ENG-24695: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing withheld by design, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of thirteen replayed write-ups and at least 9 of 10 of three more, while five failed reads, four reasons that were never recorded and two Help Centre gaps still file in 10 of 10.",
+    "ENG-20988, ENG-21513, ENG-22717, ENG-23867, ENG-24296, ENG-24363 and ENG-24695: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing withheld by design, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of thirteen replayed write-ups and at least 9 of 10 of three more, while five failed reads, four reasons that were never recorded and two Help Centre gaps still file in 10 of 10, and the ENG-24849 check keeps a fact whose pasted notice the customer disputes in 10 of 10.",
   tags: ["widget"],
   async test(t) {
     if (!(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN)) {
@@ -589,6 +620,11 @@ export default defineEval({
       if (clean < (c.minClean ?? RUNS)) {
         short.push(c.name);
       }
+    }
+    const kept = await keepsDisputedNotice(misses);
+    t.log(`${DISPUTED_NOTICE.name}: ${kept} of ${RUNS}`);
+    if (kept < RUNS) {
+      short.push(DISPUTED_NOTICE.name);
     }
     for (const miss of misses) {
       t.log(miss);

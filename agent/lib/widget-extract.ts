@@ -3,6 +3,7 @@ import { z } from "zod";
 import { fastCallOptions, modelFor, resolveModel } from "./models.js";
 import { logOpsEvent } from "./ops-log.js";
 import { GAP_AREAS } from "./widget-capability-gaps.js";
+import { untilAborted, within } from "./widget-deadline.js";
 import { parseFindings, type WidgetFindings } from "./widget-findings.js";
 import type { WidgetContext } from "./widget-scope.js";
 
@@ -156,7 +157,7 @@ const uncheckedArea = z.enum(GAP_AREAS).catch("other");
 const uncheckedKind = z.enum(["docs", "tool"]).catch("tool");
 
 // The extraction pass marked a fact the customer's own messages already settle (a pasted notice saying we took the
-// suspended inboxes out of their campaigns) as needed in 2 of 10 replays, however the prompt worded it (ENG-24849).
+// suspended inboxes out of their campaigns) as needed in about 1 of 8 replays, though its prompt already says not to (ENG-24849).
 // A second small call asks only that question of each kept tool fact other than a failed read, which always files.
 // It fails open: a failed call, or an answer of the wrong length, keeps every fact, so a slip files.
 async function settledByCustomer<
@@ -179,9 +180,10 @@ async function settledByCustomer<
       question: input.question,
       signal: input.signal,
     });
-    return said.length === asked.length
-      ? new Set(asked.filter((_, i) => said[i]))
-      : new Set();
+    if (said.length !== asked.length) {
+      throw new Error(`answered ${said.length} of ${asked.length} facts`);
+    }
+    return new Set(asked.filter((_, i) => said[i]));
   } catch (error) {
     logOpsEvent(
       "widget.extract.already_said_failed",
@@ -311,45 +313,47 @@ export interface ExtractInput {
   /** The run's remaining finish deadline, when the caller has one. */
   signal?: AbortSignal;
 }
-export type AlreadySaidInput = Omit<ExtractInput, "scope"> & {
+type AlreadySaidInput = Omit<ExtractInput, "scope"> & {
   facts: string[];
 };
 export interface ExtractDeps {
-  /** For each fact, whether the customer's own messages already settle it; none means every fact is kept. */
+  /** For each fact, whether the customer's own messages already settle it. None, a throw or an answer of the wrong length keeps every fact. */
   alreadySaid?: (input: AlreadySaidInput) => Promise<boolean[]>;
   generate: (input: ExtractInput) => Promise<unknown>;
 }
 
 /** Part of the finish budget in widget-egress: a stall hands the write-up to a person instead of holding the reply. */
 const EXTRACT_TIMEOUT_MS = 25_000;
-/** Also in the finish budget, and only run when a tool fact survives; a stall keeps every fact. */
-const ALREADY_SAID_TIMEOUT_MS = 10_000;
-const callSignal = (ms: number, signal?: AbortSignal) =>
-  signal
-    ? AbortSignal.any([AbortSignal.timeout(ms), signal])
-    : AbortSignal.timeout(ms);
+/** Also in the finish budget, and only run when a tool fact survives: it answered in 0.7 to 1.6s in 15 calls, and a stall keeps every fact. */
+const ALREADY_SAID_TIMEOUT_MS = 5000;
 
-export const ALREADY_SAID_PROMPT = `You get a support conversation (question: the customer's messages and Support's earlier replies), an internal investigator's written findings, and facts: things the investigator said it could not check. For each fact, in order, answer alreadySaid: true only when the customer's own messages, including anything they pasted such as a notice or an email from us, already state that this exact thing happened or was done, so the answer is already known to them and nobody needs to check it (for example a pasted notice saying the inboxes were taken out of their campaigns, for a fact asking whether those inboxes are still in a campaign). Answer false for anything else: why something happened, something the conversation does not state, something the customer only says they did themselves, or anything you are unsure of. Return alreadySaid as one boolean per fact, in the same order.`;
+// Two answers, never one: asked only "already said?", the model also said yes for a customer who pasted the notice and wrote
+// that a campaign still lists the inbox (14 of 20 calls); split into said and doubted, it kept that fact and dropped ENG-23867's in 20 of 20.
+const ALREADY_SAID_PROMPT = `You get a support conversation (question: the customer's messages and Support's earlier replies), an internal investigator's written findings, and facts: things the investigator said it could not check. Answer two questions for each fact, in order, as one item per fact. said: true only when the customer's own messages, including anything they pasted such as a notice or an email from us, state that this exact thing already happened or was done (for example a pasted notice saying the inboxes were taken out of their campaigns, for a fact asking whether those inboxes are still in a campaign); false for why something happened, something the conversation does not state, or something the customer only says they did themselves. doubted: true when the customer says, or the findings show, that it did not happen, is still there, or does not match what they see or what our records show; otherwise false.`;
 
 export const defaultExtractDeps: ExtractDeps = {
   async alreadySaid({ facts, investigatorText, question, signal }) {
-    const model = await resolveModel("kb");
+    // Started before the model lookup, whose cache can expire during the 25s extraction and wait on a Blob read.
+    const abortSignal = within(ALREADY_SAID_TIMEOUT_MS, signal);
+    const model = await untilAborted(resolveModel("kb"), abortSignal);
     const { object } = await generateObject({
-      abortSignal: callSignal(ALREADY_SAID_TIMEOUT_MS, signal),
+      abortSignal,
       model: modelFor(model),
       ...fastCallOptions(model),
       prompt: JSON.stringify({ facts, findings: investigatorText, question }),
-      schema: z.object({ alreadySaid: z.array(z.boolean()) }),
+      schema: z.object({
+        items: z.array(z.object({ doubted: z.boolean(), said: z.boolean() })),
+      }),
       system: ALREADY_SAID_PROMPT,
     });
-    return object.alreadySaid;
+    return object.items.map(({ doubted, said }) => said && !doubted);
   },
   async generate({ investigatorText, question, scope, signal }) {
     // Reformatting the investigator's prose needs no reasoning, and the gate
     // re-validates everything downstream, so this runs on the fast slot.
     const model = await resolveModel("kb");
     const { object } = await generateObject({
-      abortSignal: callSignal(EXTRACT_TIMEOUT_MS, signal),
+      abortSignal: within(EXTRACT_TIMEOUT_MS, signal),
       model: modelFor(model),
       ...fastCallOptions(model),
       prompt: JSON.stringify({

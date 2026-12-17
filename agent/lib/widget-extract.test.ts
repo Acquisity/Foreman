@@ -179,6 +179,15 @@ test("the default extractor runs under a deadline, so a stalled call hands the w
         scope,
       })
     );
+    await assert.rejects(
+      defaultExtractDeps.alreadySaid?.({
+        facts: [
+          "whether the suspended inboxes are still attached to any campaign",
+        ],
+        investigatorText: "The sending inbox is disconnected.",
+        question: "Why did my campaign stop?",
+      }) ?? Promise.resolve()
+    );
   } finally {
     globalThis.fetch = realFetch;
     if (realKey === undefined) {
@@ -187,8 +196,8 @@ test("the default extractor runs under a deadline, so a stalled call hands the w
       process.env.AI_GATEWAY_API_KEY = realKey;
     }
   }
-  assert.equal(signals.length, 1);
-  assert.ok(signals[0] instanceof AbortSignal);
+  assert.equal(signals.length, 2);
+  assert.ok(signals.every((signal) => signal instanceof AbortSignal));
 });
 
 test("a failed documented step is a ticket, never a person, a repeat or a wait", () => {

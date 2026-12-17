@@ -8,6 +8,7 @@ import {
 } from "./models.js";
 import { logOpsEvent } from "./ops-log.js";
 import { askedAtLine } from "./widget-asked-at.js";
+import { within } from "./widget-deadline.js";
 import {
   customerTurn,
   escalatesToFixy,
@@ -526,12 +527,6 @@ const verdictSchema = z.object({
 
 type JudgeInput = Parameters<GateDeps["judge"]>[0];
 type Verdict = Awaited<ReturnType<GateDeps["judge"]>>;
-
-/** A call's own deadline, cut short by the run's finish deadline when there is one. */
-const within = (ms: number, signal?: AbortSignal) =>
-  signal
-    ? AbortSignal.any([AbortSignal.timeout(ms), signal])
-    : AbortSignal.timeout(ms);
 
 /** Appended to the judge prompt on the retry after a block; see `guardedJudge`. */
 const NO_BLOCK = `Blocking is not available for this review: answer "rewrite" and list in "remove" the number of every item you object to.`;
