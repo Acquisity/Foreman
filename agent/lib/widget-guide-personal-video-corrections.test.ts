@@ -15,12 +15,13 @@ const THIN = [
   "- Failed video: conversation goes to a person.",
 ];
 
-// The Help Centre page's own sentences, bold turned to the guide's quotes.
+// The Help Centre page's sentences at Acquisity 016186d37bd5, curly
+// apostrophes kept, bold turned to the guide's quotes.
 const PAGE = [
   "HeyGen charges your account for each video. Acquisity takes no credits for the video.",
   'For a "Prospect Said Yes" hand-off, connect "Make Personal Video" directly to one "Publish Report" step. If you put another step between them, the workflow stops before it requests the video.',
-  "Each workspace can read 500 websites in 24 hours. If you reach that limit or a site can't be read, the video uses the details you already have and a plain background.",
-  "If the video fails or takes too long, the conversation goes to a person. No broken link goes out. Check the video ID in HeyGen before trying again so you don't pay twice.",
+  "Each workspace can read 500 websites in 24 hours. If you reach that limit or a site can’t be read, the video uses the details you already have and a plain background.",
+  "If the video fails or takes too long, the conversation goes to a person. No broken link goes out. Check the video ID in HeyGen before trying again so you don’t pay twice.",
 ];
 
 test("Foreman#679's personal video section lacks every fact", () => {
@@ -44,16 +45,34 @@ test("a distilled section in the guide's style passes", () => {
   );
 });
 
-test("each fact is asked for on its own", () => {
-  for (const [line, left] of [
-    ["- Acquisity charges credits for each video.", 5],
-    ["- HeyGen uses no credits.", 5],
-    ["- The workflow reads 500 websites.", 5],
-    ['- Add "Make Personal Video" and a "Publish Report" step.', 5],
-    ["- Check HeyGen before trying again.", 5],
-    ["- Past the limit, the video uses a plain background.", 4],
-  ] as const) {
-    assert.equal(missing(...THIN, line).length, left, line);
+// Lines that name a fact's words but say it wrongly or only in part, from
+// round 1 of review; each must leave its fact missing.
+test("each fact is asked for on its own, and wrong wording doesn't meet it", () => {
+  for (const line of [
+    "- Acquisity charges credits for each video.",
+    "- Acquisity charges credits for each video, not HeyGen.",
+    "- Acquisity uses credits per video; no refund if it fails.",
+    "- Acquisity doesn't refund the credits charged for the video.",
+    "- HeyGen uses no credits.",
+    "- The workflow reads 500 websites.",
+    "- The workflow reads 500 websites a day.",
+    '- Add "Make Personal Video" and a "Publish Report" step.',
+    '- Connect "Make Personal Video" to "Publish Report" with another step between them, or the workflow stops.',
+    "- Check HeyGen before trying again.",
+    "- Retry the video, then check the video ID in HeyGen again.",
+    "- Past the limit, the video uses a plain background.",
+    "- Videos can use a plain background for a simpler style, even past the limit.",
+  ]) {
+    assert.equal(missing(...THIN, line).length, 5, line);
+  }
+  for (const line of [
+    "- Acquisity credits aren’t used for the video.",
+    "- Each workspace reads up to 500 websites per 24-hour period.",
+    "- Each workspace: 500 sites/day.",
+    "- Past that limit, or when a site can’t be read, the video uses a plain background.",
+    "- Check HeyGen for the video’s ID before retrying.",
+  ]) {
+    assert.equal(missing(...THIN, line).length, 4, line);
   }
 });
 
