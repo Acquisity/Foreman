@@ -441,18 +441,23 @@ test("a latest message that only answers Support files only a failed read and a 
     },
   ];
   const answered = await extractWidgetFindings(input, {
-    generate: () =>
-      Promise.resolve({ ...lenient, answersSupportOnly: true, unchecked }),
+    answersSupportOnly: () => Promise.resolve(true),
+    generate: () => Promise.resolve({ ...lenient, unchecked }),
   });
   assert.deepEqual(answered?.unchecked, [
     { area: "billing", fact: "the latest charge", kind: "tool" },
     { area: "other", fact: "what a partial domain order means", kind: "docs" },
   ]);
   const asked = await extractWidgetFindings(input, {
-    generate: () =>
-      Promise.resolve({ ...lenient, answersSupportOnly: false, unchecked }),
+    answersSupportOnly: () => Promise.resolve(false),
+    generate: () => Promise.resolve({ ...lenient, unchecked }),
   });
   assert.equal(asked?.unchecked?.length, 4);
+  const failed = await extractWidgetFindings(input, {
+    answersSupportOnly: () => Promise.reject(new Error("timeout")),
+    generate: () => Promise.resolve({ ...lenient, unchecked }),
+  });
+  assert.equal(failed?.unchecked?.length, 4);
 });
 
 test("the platform's error text beyond an inbox's saved reason files nothing, while a failed inboxes read and an unknown saved reason still file", async () => {

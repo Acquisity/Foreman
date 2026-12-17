@@ -16,14 +16,6 @@ const TICKET_ID = /^ENG-\d+$/;
  * everything downstream, so leniency here costs no safety.
  */
 const extractionSchema = z.object({
-  // Asked here, first, rather than in EXTRACT_PROMPT: the same sentence in the prompt cut an unrelated replay from 26 to 17
-  // of 30 clean, and asked after the facts it held only 22 of 30 runs of the case it is for (ENG-24817).
-  answersSupportOnly: z
-    .boolean()
-    .optional()
-    .describe(
-      "Answer first: true when the customer's latest message only gives Support what Support asked for (a time, a detail, a yes or no, a confirmation such as \"it's clear\", a file or recording) and asks no question and reports no new problem itself; otherwise false"
-    ),
   confidence: z.enum(["low", "medium", "high"]).optional(),
   facts: z
     .array(
@@ -214,7 +206,8 @@ function uncheckedFacts(
 function normalize(
   raw: LenientFindings,
   question: string,
-  investigatorText: string
+  investigatorText: string,
+  answersSupportOnly: boolean
 ): WidgetFindings | null {
   const facts = (Array.isArray(raw.facts) ? raw.facts : [])
     .map((f: LenientFinding) => ({
@@ -267,11 +260,7 @@ function normalize(
     typeof raw.ticketUrl === "string"
       ? { ticket: { id: raw.ticketId, url: raw.ticketUrl.slice(0, 500) } }
       : {}),
-    ...uncheckedFacts(
-      raw.unchecked,
-      investigatorText,
-      raw.answersSupportOnly === true
-    ),
+    ...uncheckedFacts(raw.unchecked, investigatorText, answersSupportOnly),
   };
   return parseFindings(candidate);
 }
@@ -284,21 +273,44 @@ export interface ExtractInput {
   signal?: AbortSignal;
 }
 export interface ExtractDeps {
+  /** Whether the customer's latest message only gives Support what it asked for; left out, it never does. */
+  answersSupportOnly?: (input: ExtractInput) => Promise<boolean>;
   generate: (input: ExtractInput) => Promise<unknown>;
 }
 
 /** Part of the finish budget in widget-egress: a stall hands the write-up to a person instead of holding the reply. */
 const EXTRACT_TIMEOUT_MS = 25_000;
+const extractSignal = (signal?: AbortSignal) =>
+  signal
+    ? AbortSignal.any([AbortSignal.timeout(EXTRACT_TIMEOUT_MS), signal])
+    : AbortSignal.timeout(EXTRACT_TIMEOUT_MS);
+
+// Its own call because asked inside the extraction, as the needed rule or a schema field, the model's answer drifted
+// between batches (a replayed case at 6 to 10 of 10), and the same sentence in EXTRACT_PROMPT cut an unrelated replay
+// from 26 to 17 of 30. Alone it was right in 120 of 120 runs of four turns, including "no it still says error" (ENG-24817).
+export const ANSWERS_SUPPORT_ONLY_PROMPT =
+  "You read a support chat. Answer one question about the customer's latest message only: does it just give Support what Support's last message asked for (a time, a detail, a name, a yes or no, a confirmation, a file or recording), without asking anything, asking why, or reporting a problem, error or failure? A reply saying something still fails, or did not work, reports a problem.";
+const answersSupportOnlySchema = z.object({ answersOnly: z.boolean() });
 
 export const defaultExtractDeps: ExtractDeps = {
+  async answersSupportOnly({ question, signal }) {
+    const model = await resolveModel("kb");
+    const { object } = await generateObject({
+      abortSignal: extractSignal(signal),
+      model: modelFor(model),
+      ...fastCallOptions(model),
+      prompt: question,
+      schema: answersSupportOnlySchema,
+      system: ANSWERS_SUPPORT_ONLY_PROMPT,
+    });
+    return object.answersOnly;
+  },
   async generate({ investigatorText, question, scope, signal }) {
     // Reformatting the investigator's prose needs no reasoning, and the gate
     // re-validates everything downstream, so this runs on the fast slot.
     const model = await resolveModel("kb");
     const { object } = await generateObject({
-      abortSignal: signal
-        ? AbortSignal.any([AbortSignal.timeout(EXTRACT_TIMEOUT_MS), signal])
-        : AbortSignal.timeout(EXTRACT_TIMEOUT_MS),
+      abortSignal: extractSignal(signal),
       model: modelFor(model),
       ...fastCallOptions(model),
       prompt: JSON.stringify({
@@ -341,11 +353,22 @@ export async function extractWidgetFindings(
   try {
     // The closing ticket line is for the pattern below alone: left in, the model
     // pass can copy its link into a fact, and the gate blocks any linear.app link.
-    const raw = (await deps.generate({
-      ...input,
-      investigatorText: input.investigatorText.replace(FILED_TICKET, "").trim(),
-    })) as LenientFindings;
-    const extracted = normalize(raw, input.question, input.investigatorText);
+    const [raw, answersSupportOnly] = await Promise.all([
+      deps.generate({
+        ...input,
+        investigatorText: input.investigatorText
+          .replace(FILED_TICKET, "")
+          .trim(),
+      }) as Promise<LenientFindings>,
+      // A failed check keeps every item, as before ENG-24817.
+      deps.answersSupportOnly?.(input).catch(() => false) ?? false,
+    ]);
+    const extracted = normalize(
+      raw,
+      input.question,
+      input.investigatorText,
+      answersSupportOnly
+    );
     // The model pass is asked for the ticket too, but a filed ticket is never left
     // to it: ENG-14067 was filed, the write-up said only "ticket filed", and the
     // customer was told it could not be opened.
