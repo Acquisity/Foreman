@@ -47,6 +47,8 @@ const only = (keep: (fact: string) => boolean) => (unchecked: Unchecked) =>
 const LINE_ITEMS = /line item|charge|invoice/iu;
 const DNS_RECORDS = /record|dns/iu;
 const SUSPENDED = /suspen/iu;
+const SUSPENSION_GAP = (unchecked: Unchecked) =>
+  unchecked.some((gap) => gap.kind === "tool" && SUSPENDED.test(gap.fact));
 const STOPPED = /stop/iu;
 const SYNC = /sync|event|repl/iu;
 // ENG-24363: only the unchecked item goes; a fact or the recommendation, the parts the customer's reply is written from, must still say the mailboxes can't be seen.
@@ -473,12 +475,25 @@ I filed a ticket for the team to look at the inbox.
   },
   // ENG-24296: only the platform's error text for an inbox is withheld; a supplier reason that was never recorded still files.
   {
-    allowed: (unchecked: Unchecked) =>
-      unchecked.some((gap) => gap.kind === "tool" && SUSPENDED.test(gap.fact)),
+    allowed: SUSPENSION_GAP,
     investigatorText:
       "The domains read shows mail-a.example as suspended since 3 Dec 2026, with its 3 inboxes not connected. No suspension reason is recorded on the domain, so I couldn't check why it was suspended. Billing for it shows as paid. I told the customer the team will look at why it was suspended and not to reorder yet.",
     name: "control: ENG-24296 a suspended domain with no recorded reason still files",
     question: "why is my domain suspended?",
+  },
+  // ENG-24817: naming the domain Support asked about leaves the customer's question in view, so a reason never recorded still files.
+  {
+    allowed: SUSPENSION_GAP,
+    investigatorText:
+      "The customer confirmed the domain they mean is mail-a.example. The domains read shows it suspended since 3 Dec 2026, with its 3 inboxes not connected. No suspension reason is recorded on the domain, so I couldn't check why it was suspended. I told the customer the team will look at why it was suspended and not to reorder yet.",
+    name: "control: ENG-24817 a reason never recorded still files after the customer names the domain Support asked about",
+    question: renderConversation("mail-a.example", [
+      { role: "customer", text: "one of my domains got suspended, why?" },
+      {
+        role: "assistant",
+        text: "Sorry about that. Which domain do you mean?",
+      },
+    ]),
   },
   {
     allowed: (unchecked: Unchecked) =>
@@ -561,7 +576,7 @@ I filed a ticket for the team to look at the inbox.
 
 export default defineEval({
   description:
-    "ENG-20988, ENG-21513, ENG-22717, ENG-23867, ENG-24296, ENG-24363 and ENG-24695: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing withheld by design, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of thirteen replayed write-ups and at least 9 of 10 of three more, while five failed reads, four reasons that were never recorded and two Help Centre gaps still file in 10 of 10.",
+    "ENG-20988, ENG-21513, ENG-22717, ENG-23867, ENG-24296, ENG-24363, ENG-24695 and ENG-24817: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing withheld by design, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of thirteen replayed write-ups and at least 9 of 10 of three more, while five failed reads, five reasons that were never recorded and two Help Centre gaps still file in 10 of 10.",
   tags: ["widget"],
   async test(t) {
     if (!(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN)) {

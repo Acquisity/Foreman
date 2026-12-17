@@ -158,7 +158,8 @@ const uncheckedKind = z.enum(["docs", "tool"]).catch("tool");
 /** Each unchecked fact the answer needed that the extractor did not put on the customer, the future or a person, and every such Help Centre gap; replyGaps decides what may be filed. */
 function uncheckedFacts(
   raw: LenientFindings["unchecked"],
-  investigatorText: string
+  investigatorText: string,
+  askInView: boolean
 ): Pick<WidgetFindings, "unchecked"> {
   const savedPlatformError = SAVED_PLATFORM_ERROR.test(investigatorText);
   const unchecked = (raw ?? [])
@@ -172,7 +173,13 @@ function uncheckedFacts(
     .filter(({ fact, kind, needed, reason }) => {
       // The flag and the not_needed reason ask the same thing on purpose: each alone missed a replayed case (ENG-22717).
       // A Help Centre gap the investigator named keeps filing when the flag alone says unneeded: it dropped a real one in 4 of 100 runs.
-      if (!(needed || (kind === "docs" && reason === "docs_missing"))) {
+      const helpCentreGap = kind === "docs" && reason === "docs_missing";
+      if (!(needed || helpCentreGap)) {
+        return false;
+      }
+      // With no ask in view nothing the customer asked can depend on an item, as the needed rule says; asked per item, the
+      // model still marked a replayed case's items needed in 4 of 20 runs (ENG-24817). A needed failed read still files.
+      if (!(askInView || reason === "read_failed" || helpCentreGap)) {
         return false;
       }
       if (kind === "tool" && mailboxContents(fact)) {
@@ -199,7 +206,8 @@ function uncheckedFacts(
 function normalize(
   raw: LenientFindings,
   question: string,
-  investigatorText: string
+  investigatorText: string,
+  askInView: boolean
 ): WidgetFindings | null {
   const facts = (Array.isArray(raw.facts) ? raw.facts : [])
     .map((f: LenientFinding) => ({
@@ -252,7 +260,7 @@ function normalize(
     typeof raw.ticketUrl === "string"
       ? { ticket: { id: raw.ticketId, url: raw.ticketUrl.slice(0, 500) } }
       : {}),
-    ...uncheckedFacts(raw.unchecked, investigatorText),
+    ...uncheckedFacts(raw.unchecked, investigatorText, askInView),
   };
   return parseFindings(candidate);
 }
@@ -265,21 +273,51 @@ export interface ExtractInput {
   signal?: AbortSignal;
 }
 export interface ExtractDeps {
+  /** Whether any customer message in view says what they want help with; left out, one always does. */
+  askInView?: (input: ExtractInput) => Promise<boolean>;
   generate: (input: ExtractInput) => Promise<unknown>;
 }
 
 /** Part of the finish budget in widget-egress: a stall hands the write-up to a person instead of holding the reply. */
 const EXTRACT_TIMEOUT_MS = 25_000;
+const extractSignal = (signal?: AbortSignal) =>
+  signal
+    ? AbortSignal.any([AbortSignal.timeout(EXTRACT_TIMEOUT_MS), signal])
+    : AbortSignal.timeout(EXTRACT_TIMEOUT_MS);
+
+// Its own call because asked inside the extraction, as the needed rule or a schema field, the model's answer drifted
+// between batches (a replayed case at 6 to 10 of 10), and the same sentence in EXTRACT_PROMPT cut an unrelated replay
+// from 26 to 17 of 30. Alone, with the write-up, on the kbChat slot it said no only for that replay: 30 of 30 there in
+// two batches, 0 of 390 runs of 28 other turns, including a customer naming the domain or charge Support asked about.
+// On the kb slot it said no for the named domain in 9 and 11 of 30 runs of later batches (ENG-24817).
+const ASK_IN_VIEW_PROMPT =
+  "You read a support chat and the support investigator's findings for its latest turn. Answer one question: do the customer's messages in view say what they want help with? Answer askInView false only when every customer message in view just answers Support's own questions, asks why Support needs something, or is a bare \"why\" with nothing in view it refers to, so neither you nor the investigator can tell what problem they want solved. Answer true whenever any customer message in view asks a question, reports a problem or asks for something, even when the latest message only answers a question Support asked about it.";
+const askInViewSchema = z.object({ askInView: z.boolean() });
+// The rendered conversation's earlier-turns block (renderConversation in widget-router.ts); without it the customer's own message is in view.
+const EARLIER_TURNS = "\nEARLIER TURNS (";
 
 export const defaultExtractDeps: ExtractDeps = {
+  async askInView({ investigatorText, question, signal }) {
+    const model = await resolveModel("kbChat");
+    const { object } = await generateObject({
+      abortSignal: extractSignal(signal),
+      model: modelFor(model),
+      ...fastCallOptions(model),
+      prompt: JSON.stringify({
+        conversation: question,
+        findings: investigatorText,
+      }),
+      schema: askInViewSchema,
+      system: ASK_IN_VIEW_PROMPT,
+    });
+    return object.askInView;
+  },
   async generate({ investigatorText, question, scope, signal }) {
     // Reformatting the investigator's prose needs no reasoning, and the gate
     // re-validates everything downstream, so this runs on the fast slot.
     const model = await resolveModel("kb");
     const { object } = await generateObject({
-      abortSignal: signal
-        ? AbortSignal.any([AbortSignal.timeout(EXTRACT_TIMEOUT_MS), signal])
-        : AbortSignal.timeout(EXTRACT_TIMEOUT_MS),
+      abortSignal: extractSignal(signal),
       model: modelFor(model),
       ...fastCallOptions(model),
       prompt: JSON.stringify({
@@ -306,6 +344,31 @@ export function filedTicket(text: string): { id: string; url: string } | null {
     : null;
 }
 
+/** A conversation with no earlier turns, or a failed check, counts as an ask in view, so only the existing filters apply. */
+async function checkAskInView(
+  input: ExtractInput,
+  deps: ExtractDeps
+): Promise<boolean> {
+  if (!(deps.askInView && input.question.includes(EARLIER_TURNS))) {
+    return true;
+  }
+  try {
+    return await deps.askInView(input);
+  } catch (error) {
+    logOpsEvent(
+      "widget.extract.ask_check_failed",
+      {
+        conversationId: input.scope.conversationId,
+        message:
+          error instanceof Error ? error.message.slice(0, 300) : "unknown",
+        outcome: "error",
+      },
+      console.warn
+    );
+    return true;
+  }
+}
+
 /**
  * One small-model pass turns the investigator's prose into validated findings.
  * The investigator no longer emits the strict schema itself, so a normal
@@ -322,11 +385,21 @@ export async function extractWidgetFindings(
   try {
     // The closing ticket line is for the pattern below alone: left in, the model
     // pass can copy its link into a fact, and the gate blocks any linear.app link.
-    const raw = (await deps.generate({
-      ...input,
-      investigatorText: input.investigatorText.replace(FILED_TICKET, "").trim(),
-    })) as LenientFindings;
-    const extracted = normalize(raw, input.question, input.investigatorText);
+    const [raw, askInView] = await Promise.all([
+      deps.generate({
+        ...input,
+        investigatorText: input.investigatorText
+          .replace(FILED_TICKET, "")
+          .trim(),
+      }) as Promise<LenientFindings>,
+      checkAskInView(input, deps),
+    ]);
+    const extracted = normalize(
+      raw,
+      input.question,
+      input.investigatorText,
+      askInView
+    );
     // The model pass is asked for the ticket too, but a filed ticket is never left
     // to it: ENG-14067 was filed, the write-up said only "ticket filed", and the
     // customer was told it could not be opened.

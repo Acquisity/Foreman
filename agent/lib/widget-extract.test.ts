@@ -412,6 +412,70 @@ test("an item the reply never needed is dropped whatever its kind, one it never 
   ]);
 });
 
+test("with no ask in view only a needed failed read and a Help Centre gap file, and no earlier turns or a failed check keeps every item", async () => {
+  // ENG-24817: the customer only confirmed free times Support asked for, and the model still marked the calendar items needed.
+  const unchecked = [
+    {
+      area: "ai-sdr",
+      fact: "whether a connected calendar reads as free",
+      needed: true,
+      reason: "no_read",
+    },
+    {
+      area: "ai-sdr",
+      fact: "whether availability settings stop times being offered",
+      kind: "tool",
+      reason: "no_read",
+    },
+    {
+      area: "billing",
+      fact: "the latest charge",
+      needed: true,
+      reason: "read_failed",
+    },
+    {
+      area: "other",
+      fact: "what a partial domain order means",
+      kind: "docs",
+      reason: "docs_missing",
+    },
+  ];
+  const generate = () => Promise.resolve({ ...lenient, unchecked });
+  const conversation = {
+    ...input,
+    question:
+      "LATEST CUSTOMER MESSAGE (the one to work on):\nthe whole stretch is free\n\nEARLIER TURNS (context only):\nSupport: Which time blocks show as busy?",
+  };
+  const noAsk = await extractWidgetFindings(conversation, {
+    askInView: () => Promise.resolve(false),
+    generate,
+  });
+  assert.deepEqual(noAsk?.unchecked, [
+    { area: "billing", fact: "the latest charge", kind: "tool" },
+    { area: "other", fact: "what a partial domain order means", kind: "docs" },
+  ]);
+  const asked = await extractWidgetFindings(conversation, {
+    askInView: () => Promise.resolve(true),
+    generate,
+  });
+  assert.equal(asked?.unchecked?.length, 4);
+  const failed = await extractWidgetFindings(conversation, {
+    askInView: () => Promise.reject(new Error("timeout")),
+    generate,
+  });
+  assert.equal(failed?.unchecked?.length, 4);
+  let checked = false;
+  const single = await extractWidgetFindings(input, {
+    askInView: () => {
+      checked = true;
+      return Promise.resolve(false);
+    },
+    generate,
+  });
+  assert.equal(single?.unchecked?.length, 4);
+  assert.equal(checked, false);
+});
+
 test("the platform's error text beyond an inbox's saved reason files nothing, while a failed inboxes read and an unknown saved reason still file", async () => {
   // ENG-24296: ENG-23362 and ENG-24281 each filed the sending platform's own error text, which Acquisity withholds on purpose.
   const unchecked = [
