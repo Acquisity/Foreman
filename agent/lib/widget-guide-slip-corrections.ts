@@ -132,6 +132,35 @@ const AGENT_MODE_ONLY =
   /^(?![^\n]*\bAgent mode\b)[^\n]*(?:\bKind of campaign\b|\bagent-built\b|\bcampaigns? the agent builds\b)/iu;
 
 /**
+ * Direct campaigns said to have no standard answers, where they come with
+ * them ("Answered for you") and lack only the "Only you can answer these"
+ * card (ENG-22079, Foreman#648's summary line). Judged within one clause, so
+ * "no card to fill in; they still come with standard answers" passes.
+ */
+const DIRECT_NO_STANDARD_ANSWERS =
+  /^(?![^\n]*Only you can answer these)[^\n]*\bdirect\b[^.;:,\n]*\b(?:no|without|don['’]?t (?:have|get|come with)|doesn['’]?t (?:have|get|come with))\b[^.;:,\n]*\bstandard answers?\b/iu;
+
+/**
+ * Unsaved brief edits said to be lost when a line is checked, where the check
+ * buttons only wait until the brief is saved (ENG-22079, Foreman#442).
+ * "Edits aren't lost" says the opposite, so it passes.
+ */
+const UNSAVED_EDITS_LOST =
+  /\b(?:unsaved|edits?|changes?)\b[^.;\n]*(?:(?<!(?:\bnot|\bnever|n['’]t)(?:\s+be)?\s+)\b(?:lost|thrown away|wiped)\b|\b(?:not|n['’]t) (?:be )?kept\b)/iu;
+
+/**
+ * The price hand-over without its condition: the thread passes to you only
+ * when the Knowledge Base has no answer (ENG-22079, Cubic on Foreman#442).
+ * The condition is about the answer, so "If you haven't checked a price"
+ * doesn't count.
+ */
+const HANDOVER_CONDITION = String.raw`(?:\b(?:isn['’]?t|is not|aren['’]?t|not)\s+(?:there|in (?:it|the Knowledge Base|your Knowledge Base))\b|\bno answer\b|\black\w*\b|\bmissing\b|\b(?:doesn['’]?t|does not) (?:have|cover|answer|know)\b|\b(?:can['’]?t|cannot) (?:find|answer)\b)`;
+const PRICE_HANDOVER_UNCONDITIONED = new RegExp(
+  String.raw`^(?=[^\n]*\bpric)(?=[^\n]*\bknowledge base\b)(?=[^\n]*\b(?:pass|hand)\w*\b[^\n]*\byou\b)(?![^\n]*${HANDOVER_CONDITION})`,
+  "iu"
+);
+
+/**
  * The Campaign brief facts a customer asks the widget about that the guide
  * left out (ENG-21934). A fact counts only when its words share one line, so
  * the "Edit" then "Save and use" step, a fee line naming workspace knowledge
@@ -142,7 +171,10 @@ const CAMPAIGN_BRIEF_FACTS = [
   /^(?=[^\n]*(?:\bunsaved\b|\bhaven['’]?t saved\b|\bnot saved\b|\bsave\b(?! and use)))(?=[^\n]*\bcheck)(?=[^\n]*\b(?:wait|first|before|then|until)\b)/imu,
   /^(?=[^\n]*"What we offer")(?=[^\n]*(?:\bcheck|Looks right))/imu,
   /^(?=[^\n]*"Never say")(?=[^\n]*(?:\bcheck|Looks right|\bnever promise\b))/imu,
-  /^(?=[^\n]*\bpric)(?=[^\n]*\bknowledge base\b)(?=[^\n]*(?:\b(?:thread|conversation)\b|\b(?:pass|hand)\w*)[^\n]*\byou\b)/imu,
+  new RegExp(
+    String.raw`^(?=[^\n]*\bpric)(?=[^\n]*\bknowledge base\b)(?=[^\n]*(?:\b(?:thread|conversation)\b|\b(?:pass|hand)\w*)[^\n]*\byou\b)(?=[^\n]*${HANDOVER_CONDITION})`,
+    "imu"
+  ),
   /"What it knows"[^\n]*(?:"What we offer"|\boffer\b|\bProof\b|\bWho they are\b)/iu,
   /"Rules for this campaign"[^\n]*(?:\bPromises\b|"Never say"|\bQuestions we can['’]?t answer\b)/iu,
   /^(?![^\n]*\bGoogle reviews\b)(?=[^\n]*"When they say yes")(?=[^\n]*\bnext step\b)/imu,
@@ -272,10 +304,13 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 245,
-    note: 'Say on the first line that every workspace has the "Campaign brief" tab unless campaign briefs or the AI SDR have been turned off for it. Keep the standard answers part: the podcast brief asks for the show name, link and host; the interview brief asks who runs it, what it\'s for, what people get and whether it\'s free; direct campaigns have no card. Keep "Only you can answer these", that the fee answer is "Free" by default, and the "Don\'t use this line" and "Use it again" buttons. The brief is this campaign\'s: say "this campaign\'s replies". Its limits: prices, guarantees and "never promise" lines aren\'t used until checked; "On phone calls" is shown only if your workspace has AI phone calls. When a changed line is word for word in other campaigns\' briefs, "Update all" ("Update it" with one campaign) or "Only this campaign". The Google reviews check: in "When they say yes" pick "Make something for them", then "Set up the Google reviews check workflow", then "Publish"; when the report ends on a call, set "Booking on the page" in the "Publish Report" step to "Show open times". A past version also dropped these, so keep each on its own line: the AI SDR still uses your workspace knowledge, and the brief adds what\'s true for this campaign only; if you changed the brief and haven\'t saved it, the check buttons wait, so save first, then check the lines; a checked price or guarantee goes into "What we offer", and a checked "never promise" line into "Never say"; until you check a price, the AI SDR answers price questions from your Knowledge Base, or passes the thread to you if the answer isn\'t there. Keep what each card holds, one line per card: "What it knows" ("What we offer", "Who they are and how to talk to them", "Proof they can mention"), "Rules for this campaign" ("Promises the emails made", "Never say", "Questions we can\'t answer"), "When they say yes" (the next step, then a call or a link, with prices under "Pricing guidance"), and "On phone calls" (only if the workspace has AI phone calls: what to ask or stress on a call; email replies don\'t read it).',
+    note: 'Say on the first line that every workspace has the "Campaign brief" tab unless campaign briefs or the AI SDR have been turned off for it. Keep the standard answers part: the podcast brief asks for the show name, link and host; the interview brief asks who runs it, what it\'s for, what people get and whether it\'s free; direct offer campaigns come with standard answers too and only lack the "Only you can answer these" card, so name that card whenever you say direct campaigns lack one. Keep "Only you can answer these", that the fee answer is "Free" by default, and the "Don\'t use this line" and "Use it again" buttons. The brief is this campaign\'s: say "this campaign\'s replies". Its limits: prices, guarantees and "never promise" lines aren\'t used until checked; "On phone calls" is shown only if your workspace has AI phone calls. When a changed line is word for word in other campaigns\' briefs, "Update all" ("Update it" with one campaign) or "Only this campaign". The Google reviews check: in "When they say yes" pick "Make something for them", then "Set up the Google reviews check workflow", then "Publish"; when the report ends on a call, set "Booking on the page" in the "Publish Report" step to "Show open times". A past version also dropped these, so keep each on its own line: the AI SDR still uses your workspace knowledge, and the brief adds what\'s true for this campaign only; if you changed the brief and haven\'t saved it, the check buttons wait, so save first, then check the lines; a checked price or guarantee goes into "What we offer", and a checked "never promise" line into "Never say"; until you check a price, the AI SDR answers price questions from your Knowledge Base, or passes the thread to you if the answer isn\'t there. Keep what each card holds, one line per card: "What it knows" ("What we offer", "Who they are and how to talk to them", "Proof they can mention"), "Rules for this campaign" ("Promises the emails made", "Never say", "Questions we can\'t answer"), "When they say yes" (the next step, then a call or a link, with prices under "Pricing guidance"), and "On phone calls" (only if the workspace has AI phone calls: what to ask or stress on a call; email replies don\'t read it). Never say unsaved edits are lost: the check buttons only wait until the brief is saved. Whenever you say price questions pass to the user, say it is only when the Knowledge Base has no answer.',
+    reject: [UNSAVED_EDITS_LOST],
+    rejectSummary: [DIRECT_NO_STANDARD_ANSWERS, PRICE_HANDOVER_UNCONDITIONED],
     require: [
       BRIEF_TAB_CONDITION,
       /Publish Report/u,
+      /\bGoogle reviews\b/u,
       /Only you can answer these/u,
       /\bFree\b[^\n]*\bby default\b|\bby default\b[^\n]*\bFree\b/u,
       ...CAMPAIGN_BRIEF_FACTS,

@@ -31,7 +31,6 @@ const LIST_CHECK_ONLY = (unchecked: Unchecked) =>
   );
 const CHARGE = /charge|refund/iu;
 const PARTIAL = /partial/iu;
-const PLAYBOOKS = /playbook/iu;
 const KNOWLEDGE_BASE = /knowledge base/iu;
 const LIMIT = /limit|length|long|size/iu;
 // ENG-21513: each replayed case may file only the item that was a real open question on our side;
@@ -557,8 +556,10 @@ I filed a ticket for the team to look at the inbox.
     question: "What does partial mean on my domain order?",
   },
   {
+    // ENG-24874: any docs item counts. The gap files every run, but 4 of 400 facts began "whether a feature exists" and never
+    // named playbooks; a prompt line that made it name the feature moved the ENG-20987 replay from 0 to 16 of 200 over-listed.
     allowed: (unchecked: Unchecked) =>
-      unchecked.some((gap) => gap.kind === "docs" && PLAYBOOKS.test(gap.fact)),
+      unchecked.some((gap) => gap.kind === "docs"),
     investigatorText:
       "I can't make changes to the account. I couldn't find a campaign playbooks setting in the Help Centre, so I couldn't confirm that campaign playbooks exists or whether it can be turned on for this workspace. No known issue matches, and nothing in the workspace explains the API message the customer mentioned. The AI SDR Knowledge Base is 3,152 characters and covers one offer, and there are no saved rules. I gave them the ways to get different AI SDR instructions per campaign: a separate workspace with its own Knowledge Base, facts labelled with the campaign name, or Rules under Settings > AI SDR Agent. I asked them to paste the exact request and the full error text if they want to chase the API message.",
     name: "control: ENG-21513 campaign playbooks the Help Centre doesn't cover",
