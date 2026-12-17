@@ -507,6 +507,61 @@ test("what is inside a customer's mailboxes files nothing, while a failed sync r
   ]);
 });
 
+test("a workspace's own Knowledge Base text or email wording files no Help Centre gap, while a product question about them still does", async () => {
+  // ENG-24819: a replayed reply filed these, worded as the model wrote them, as docs_missing in 8 of 40 runs.
+  const out = await extractWidgetFindings(input, {
+    generate: () =>
+      Promise.resolve({
+        ...lenient,
+        unchecked: [
+          {
+            area: "campaigns",
+            fact: "where the podcast-host wording in the first email came from",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "other",
+            fact: "knowledge base text",
+            kind: "docs",
+            needed: false,
+            reason: "docs_missing",
+          },
+          {
+            area: "ai-sdr",
+            fact: "the knowledge base text and campaign email copy",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "ai-sdr",
+            fact: "how the ai sdr uses knowledge base text when writing replies",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "campaigns",
+            fact: "whether campaign playbooks exist or can be turned on",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+        ],
+      }),
+  });
+  assert.deepEqual(out?.unchecked, [
+    {
+      area: "ai-sdr",
+      fact: "how the ai sdr uses knowledge base text when writing replies",
+      kind: "docs",
+    },
+    {
+      area: "campaigns",
+      fact: "whether campaign playbooks exist or can be turned on",
+      kind: "docs",
+    },
+  ]);
+});
+
 const NEVER_UNCHECKED_RULE =
   /Never list in unchecked a question the investigator asked the customer[^;]*whether something will happen later[^;]*; a read that failed or timed out, a source reported as unavailable, and a product question the Help Centre does not explain \(kind docs\) are still listed when the answer needed them, even when the investigator also asked the customer to send what it could not read/;
 
