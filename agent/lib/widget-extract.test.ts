@@ -695,6 +695,89 @@ test("a workspace's own Knowledge Base text or email wording files no Help Centr
   ]);
 });
 
+test("a docs item asking why the workspace's own wording appeared or what its copy says files nothing, while the same fact as a tool gap still does", async () => {
+  // ENG-24879: the calendar replay worded the ENG-24819 facts these ways as docs items. No widget read returns a campaign's
+  // email copy, so a needed tool item for it is a real gap, and so is an unknown inbox error's source.
+  const out = await extractWidgetFindings(input, {
+    generate: () =>
+      Promise.resolve({
+        ...lenient,
+        unchecked: [
+          {
+            area: "campaigns",
+            fact: "why the podcast-host wording in the first email was used",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "ai-sdr",
+            fact: "why the podcast-host wording appeared in the first email",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "campaigns",
+            fact: "why the podcast-host wording in the first email came from the campaign's email copy",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "help-centre",
+            fact: "what the knowledge base text and campaign email copy say",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "campaigns",
+            fact: "where the podcast-host wording in the first email came from",
+            kind: "tool",
+            reason: "no_read",
+          },
+          {
+            area: "inboxes",
+            fact: "where the reconnect error text came from",
+            kind: "tool",
+            reason: "no_read",
+          },
+          {
+            area: "ai-sdr",
+            fact: "whether the ai sdr uses knowledge base text when writing replies",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "ai-sdr",
+            fact: "why a text message was used instead of email",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+        ],
+      }),
+  });
+  assert.deepEqual(out?.unchecked, [
+    {
+      area: "campaigns",
+      fact: "where the podcast-host wording in the first email came from",
+      kind: "tool",
+    },
+    {
+      area: "inboxes",
+      fact: "where the reconnect error text came from",
+      kind: "tool",
+    },
+    {
+      area: "ai-sdr",
+      fact: "whether the ai sdr uses knowledge base text when writing replies",
+      kind: "docs",
+    },
+    {
+      area: "ai-sdr",
+      fact: "why a text message was used instead of email",
+      kind: "docs",
+    },
+  ]);
+});
+
 test("a kept tool fact the customer's own messages already settle files nothing, while a failed read is never sent to that check", async () => {
   // ENG-24849: a replay filed "whether the suspended inboxes are still attached to any campaign" in 2 of 10 runs,
   // though the notice the customer pasted says we took them out of their campaigns.
