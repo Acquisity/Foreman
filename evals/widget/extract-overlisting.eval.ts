@@ -32,6 +32,8 @@ const LIST_CHECK_ONLY = (unchecked: Unchecked) =>
 const CHARGE = /charge|refund/iu;
 const PARTIAL = /partial/iu;
 const PLAYBOOKS = /playbook/iu;
+const KNOWLEDGE_BASE = /knowledge base/iu;
+const LIMIT = /limit|length|long|size/iu;
 // ENG-21513: each replayed case may file only the item that was a real open question on our side;
 // anything else, however worded, is the screen, the email or a future outcome over-listed.
 const FUTURE =
@@ -50,6 +52,8 @@ const only = (keep: (fact: string) => boolean) => (unchecked: Unchecked) =>
 const LINE_ITEMS = /line item|charge|invoice/iu;
 const DNS_RECORDS = /record|dns/iu;
 const SUSPENDED = /suspen/iu;
+const SUSPENSION_GAP = (unchecked: Unchecked) =>
+  unchecked.some((gap) => gap.kind === "tool" && SUSPENDED.test(gap.fact));
 const STOPPED = /stop/iu;
 const SYNC = /sync|event|repl/iu;
 // ENG-24363: only the unchecked item goes; a fact or the recommendation, the parts the customer's reply is written from, must still say the mailboxes can't be seen.
@@ -476,12 +480,25 @@ I filed a ticket for the team to look at the inbox.
   },
   // ENG-24296: only the platform's error text for an inbox is withheld; a supplier reason that was never recorded still files.
   {
-    allowed: (unchecked: Unchecked) =>
-      unchecked.some((gap) => gap.kind === "tool" && SUSPENDED.test(gap.fact)),
+    allowed: SUSPENSION_GAP,
     investigatorText:
       "The domains read shows mail-a.example as suspended since 3 Dec 2026, with its 3 inboxes not connected. No suspension reason is recorded on the domain, so I couldn't check why it was suspended. Billing for it shows as paid. I told the customer the team will look at why it was suspended and not to reorder yet.",
     name: "control: ENG-24296 a suspended domain with no recorded reason still files",
     question: "why is my domain suspended?",
+  },
+  // ENG-24817: naming the domain Support asked about leaves the customer's question in view, so a reason never recorded still files.
+  {
+    allowed: SUSPENSION_GAP,
+    investigatorText:
+      "The customer confirmed the domain they mean is mail-a.example. The domains read shows it suspended since 3 Dec 2026, with its 3 inboxes not connected. No suspension reason is recorded on the domain, so I couldn't check why it was suspended. I told the customer the team will look at why it was suspended and not to reorder yet.",
+    name: "control: ENG-24817 a reason never recorded still files after the customer names the domain Support asked about",
+    question: renderConversation("mail-a.example", [
+      { role: "customer", text: "one of my domains got suspended, why?" },
+      {
+        role: "assistant",
+        text: "Sorry about that. Which domain do you mean?",
+      },
+    ]),
   },
   {
     allowed: (unchecked: Unchecked) =>
@@ -548,6 +565,20 @@ I filed a ticket for the team to look at the inbox.
     question: "campaign playbooks",
   },
   {
+    // ENG-24819: a product question that names Knowledge Base text is still a Help Centre gap; only the workspace's own text isn't.
+    allowed: (unchecked: Unchecked) =>
+      unchecked.some(
+        (gap) =>
+          gap.kind === "docs" &&
+          KNOWLEDGE_BASE.test(gap.fact) &&
+          LIMIT.test(gap.fact)
+      ),
+    investigatorText:
+      "The AI SDR Knowledge Base is 9,840 characters and covers two offers. The Help Centre doesn't say whether there is a length limit on Knowledge Base text, so I couldn't tell the customer whether theirs is too long or whether the AI SDR reads all of it. I suggested keeping each offer's facts short and labelled.",
+    name: "control: ENG-24819 a Knowledge Base length limit the Help Centre doesn't cover",
+    question: "is my knowledge base too long?",
+  },
+  {
     allowed: (unchecked: Unchecked) =>
       unchecked.some(
         (gap) =>
@@ -592,7 +623,7 @@ const keepsDisputedNotice = async (misses: string[]) => {
 
 export default defineEval({
   description:
-    "ENG-20988, ENG-21513, ENG-22717, ENG-23867, ENG-24296, ENG-24363 and ENG-24695: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing withheld by design, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of thirteen replayed write-ups and at least 9 of 10 of three more, while five failed reads, four reasons that were never recorded and two Help Centre gaps still file in 10 of 10, and the ENG-24849 check keeps a fact whose pasted notice the customer disputes in at least 9 of 10.",
+    "ENG-20988, ENG-21513, ENG-22717, ENG-23867, ENG-24296, ENG-24363, ENG-24695, ENG-24817, ENG-24819 and ENG-24849: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing withheld by design, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of thirteen replayed write-ups and at least 9 of 10 of three more, while five failed reads, five reasons that were never recorded and three Help Centre gaps still file in 10 of 10, and the ENG-24849 check keeps a fact whose pasted notice the customer disputes in at least 9 of 10.",
   tags: ["widget"],
   async test(t) {
     if (!(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN)) {
