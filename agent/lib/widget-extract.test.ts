@@ -507,6 +507,100 @@ test("what is inside a customer's mailboxes files nothing, while a failed sync r
   ]);
 });
 
+test("a kept tool fact the customer's own messages already settle files nothing, while a failed read is never sent to that check", async () => {
+  // ENG-24849: a replay filed "whether the suspended inboxes are still attached to any campaign" in 2 of 10 runs,
+  // though the notice the customer pasted says we took them out of their campaigns.
+  const asked: string[][] = [];
+  const out = await extractWidgetFindings(input, {
+    alreadySaid: ({ facts }) => {
+      asked.push(facts);
+      return Promise.resolve([true, false, false]);
+    },
+    generate: () =>
+      Promise.resolve({
+        ...lenient,
+        unchecked: [
+          {
+            area: "campaigns",
+            fact: "whether the suspended inboxes are still attached to any campaign",
+            reason: "no_read",
+          },
+          {
+            area: "inboxes",
+            fact: "whether replies are syncing into the ai inbox",
+            reason: "read_failed",
+          },
+          {
+            area: "orders",
+            fact: "why a domain order stopped",
+            reason: "no_read",
+          },
+          {
+            area: "other",
+            fact: "what partial means for a domain order",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "inboxes",
+            fact: "why the inbox is in error",
+          },
+        ],
+      }),
+  });
+  assert.deepEqual(asked, [
+    [
+      "whether the suspended inboxes are still attached to any campaign",
+      "why a domain order stopped",
+      "why the inbox is in error",
+    ],
+  ]);
+  assert.deepEqual(out?.unchecked, [
+    {
+      area: "inboxes",
+      fact: "whether replies are syncing into the ai inbox",
+      kind: "tool",
+    },
+    { area: "orders", fact: "why a domain order stopped", kind: "tool" },
+    {
+      area: "other",
+      fact: "what partial means for a domain order",
+      kind: "docs",
+    },
+    { area: "inboxes", fact: "why the inbox is in error", kind: "tool" },
+  ]);
+});
+
+test("a failed or short already-said check keeps every fact, so a slip files rather than a real gap going missing", async () => {
+  const unchecked = [
+    {
+      area: "campaigns",
+      fact: "whether the suspended inboxes are still attached to any campaign",
+      reason: "no_read",
+    },
+    { area: "orders", fact: "why a domain order stopped", reason: "no_read" },
+  ];
+  const kept = [
+    {
+      area: "campaigns",
+      fact: "whether the suspended inboxes are still attached to any campaign",
+      kind: "tool",
+    },
+    { area: "orders", fact: "why a domain order stopped", kind: "tool" },
+  ];
+  const generate = () => Promise.resolve({ ...lenient, unchecked });
+  const failed = await extractWidgetFindings(input, {
+    alreadySaid: () => Promise.reject(new Error("timeout")),
+    generate,
+  });
+  assert.deepEqual(failed?.unchecked, kept);
+  const short = await extractWidgetFindings(input, {
+    alreadySaid: () => Promise.resolve([true]),
+    generate,
+  });
+  assert.deepEqual(short?.unchecked, kept);
+});
+
 const NEVER_UNCHECKED_RULE =
   /Never list in unchecked a question the investigator asked the customer[^;]*whether something will happen later[^;]*; a read that failed or timed out, a source reported as unavailable, and a product question the Help Centre does not explain \(kind docs\) are still listed when the answer needed them, even when the investigator also asked the customer to send what it could not read/;
 
