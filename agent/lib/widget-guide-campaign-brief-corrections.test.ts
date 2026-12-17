@@ -52,7 +52,7 @@ const STANDARD = [
   '- "Is it free to be a guest?" is "Free" by default.',
   '- "Don\'t use this line" turns off a standard answer. "Use it again" restores it.',
   '- Prices, guarantees and "never promise" lines wait under "Waiting for your check". They stay unused until you click "Looks right", "Edit" then "Save and use", or "Remove".',
-  '- When the report ends on a call, set "Booking on the page" in the "Publish Report" step to "Show open times".',
+  '- Google reviews check: when the report ends on a call, set "Booking on the page" in the "Publish Report" step to "Show open times".',
 ];
 
 const withFacts = (facts: typeof FACTS) =>
@@ -136,7 +136,7 @@ test("each half of a two-fact line is required on its own", () => {
 test("the price fallback passes however the hand-over is worded", () => {
   for (const line of [
     "- Until you check a price, the AI SDR answers price questions from your Knowledge Base; if it isn't there, the thread goes to you.",
-    "- Before a price is checked, price questions are answered from the Knowledge Base, or the conversation is handed to you.",
+    "- Before a price is checked, price questions are answered from the Knowledge Base, or the conversation is handed to you when it has no answer.",
   ]) {
     assert.deepEqual(
       sectionProblems(BRIEF, withFacts({ ...FACTS, price: [line] })),
@@ -158,7 +158,7 @@ test("rewordings of the facts pass", () => {
       '- "On phone calls" (shown only with AI phone calls) says what to ask or stress on calls; email replies ignore it.',
     ],
     price: [
-      "- Before a price is checked, price questions are answered from the Knowledge Base, or the AI SDR hands the thread to you.",
+      "- Before a price is checked, price questions are answered from the Knowledge Base, or the AI SDR hands the thread to you if it lacks one.",
     ],
     save: [
       "- Save unsaved brief changes first; the check buttons wait until you do.",
