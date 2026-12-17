@@ -56,7 +56,6 @@ import {
 } from "../agent/lib/widget-guide-cache.js";
 import {
   batchRefusals,
-  checkSummary,
   correctionKeyInputs,
   correctionNotes,
   correctionPath,
@@ -64,7 +63,6 @@ import {
   failedChecks,
   refusedSections,
   reusableSummary,
-  summaryOutcome,
 } from "../agent/lib/widget-guide-corrections.js";
 import {
   OPT_IN_NOTE,
@@ -90,6 +88,11 @@ import {
   withRealGroups,
 } from "../agent/lib/widget-guide-sidebar.js";
 import { guideSourcePath } from "../agent/lib/widget-guide-source.js";
+import {
+  consecutiveBatches,
+  summariseInBatches,
+  summaryBatches,
+} from "../agent/lib/widget-guide-summary.js";
 import {
   answerLosses,
   answerWords,
@@ -500,20 +503,12 @@ const pending = available.filter((a) => {
 });
 
 /** Consecutive pending articles of one section, up to BATCH_CHARS each. */
-const batches: Article[][] = [];
-for (const article of pending) {
-  const last = batches.at(-1);
-  const size = (last ?? []).reduce((sum, a) => sum + a.text.length, 0);
-  if (
-    last &&
-    last[0].section === article.section &&
-    size + article.text.length <= BATCH_CHARS
-  ) {
-    last.push(article);
-  } else {
-    batches.push([article]);
-  }
-}
+const batches = consecutiveBatches(
+  pending,
+  (a) => a.text.length,
+  BATCH_CHARS,
+  (first, a) => first.section === a.section
+);
 
 /** Main's sections as distilled: the opt-in note is added after this step. */
 const mainSections = MAIN_GUIDE.replaceAll(`\n- ${OPT_IN_NOTE}`, "");
@@ -841,8 +836,8 @@ assertGuideSections(body, slugs);
 /**
  * The role and limit summary is stored per article as well, under that
  * article's finished section, so only the lines of changed sections are
- * written again. With nothing stored (a first run or --full) the whole guide
- * goes in one call.
+ * written again, a few thousand words of main's lines per call (a first run
+ * or --full writes every article's).
  */
 const finished = splitGuideSections(body);
 const limitsKey = (slug: string) =>
@@ -876,39 +871,29 @@ for (const [slug, summary] of summarised) {
   }
 }
 stale.sort((a, b) => slugs.indexOf(a) - slugs.indexOf(b));
-let limitsFresh = false;
-let outcome = summaryOutcome("", []);
-if (stale.length) {
-  const whole = stale.length === slugs.length;
-  const limitsCall = await checkedGuideCall(
-    "role and limit summary",
-    BATCH_TRIES,
-    () =>
-      call(
-        whole
-          ? LIMITS_PROMPT
-          : LIMITS_PROMPT.replace(
-              "About 2,000 words in total.",
-              "Write nothing for an article that states no role limit or unsupported thing."
-            ),
-        `${whole ? body : stale.map((slug) => finished.get(slug)).join("\n\n")}${stale.flatMap(reviewNote).join("")}${previousSummaryNote(onMain.limits, stale)}`,
-        LIMITS_MAX_TOKENS,
-        LIMITS_MODEL,
-        false
+const { fresh: limitsFresh, outcome } = await summariseInBatches(
+  summaryBatches(stale, onMain),
+  onMain,
+  BATCH_TRIES,
+  (batch) =>
+    call(
+      LIMITS_PROMPT.replace(
+        "About 2,000 words in total.",
+        "Write nothing for an article that states no role limit or unsupported thing."
       ),
-    (text, last) => {
-      outcome = checkSummary(text, stale, last, onMain);
-      return text;
-    }
-  );
-  limitsFresh = limitsCall.fresh;
-  for (const line of outcome.log) {
-    console.log(line);
-  }
-  lostReport.push(...outcome.missing);
-  for (const [slug, kept] of outcome.kept) {
-    summarised.set(slug, kept);
-  }
+      `${batch.map((slug) => finished.get(slug)).join("\n\n")}${batch.flatMap(reviewNote).join("")}${previousSummaryNote(onMain.limits, batch)}`,
+      LIMITS_MAX_TOKENS,
+      LIMITS_MODEL,
+      false
+    ),
+  inPool
+);
+for (const line of outcome.log) {
+  console.log(line);
+}
+lostReport.push(...outcome.missing);
+for (const [slug, kept] of outcome.kept) {
+  summarised.set(slug, kept);
 }
 const limits = joinGuideLimits(
   slugs.map((slug) => summarised.get(slug) ?? { cannot: [], who: [] })
