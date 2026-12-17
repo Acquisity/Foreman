@@ -507,7 +507,7 @@ test("what is inside a customer's mailboxes files nothing, while a failed sync r
   ]);
 });
 
-test("a workspace's own Knowledge Base text or email wording files no Help Centre gap, while a product question about them still does", async () => {
+test("a workspace's own Knowledge Base text or email wording files no Help Centre gap, while a product question that mentions them still does", async () => {
   // ENG-24819: a replayed reply filed these, worded as the model wrote them, as docs_missing in 8 of 40 runs.
   const out = await extractWidgetFindings(input, {
     generate: () =>
@@ -535,13 +535,25 @@ test("a workspace's own Knowledge Base text or email wording files no Help Centr
           },
           {
             area: "ai-sdr",
-            fact: "how the ai sdr uses knowledge base text when writing replies",
+            fact: "whether the ai sdr uses knowledge base text when writing replies",
             kind: "docs",
             reason: "docs_missing",
           },
           {
-            area: "campaigns",
-            fact: "whether campaign playbooks exist or can be turned on",
+            area: "ai-sdr",
+            fact: "what the knowledge base text limit is",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "ai-sdr",
+            fact: "whether reps can schedule text messages",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "ai-sdr",
+            fact: "what spintax does in email copy",
             kind: "docs",
             reason: "docs_missing",
           },
@@ -551,12 +563,22 @@ test("a workspace's own Knowledge Base text or email wording files no Help Centr
   assert.deepEqual(out?.unchecked, [
     {
       area: "ai-sdr",
-      fact: "how the ai sdr uses knowledge base text when writing replies",
+      fact: "whether the ai sdr uses knowledge base text when writing replies",
       kind: "docs",
     },
     {
-      area: "campaigns",
-      fact: "whether campaign playbooks exist or can be turned on",
+      area: "ai-sdr",
+      fact: "what the knowledge base text limit is",
+      kind: "docs",
+    },
+    {
+      area: "ai-sdr",
+      fact: "whether reps can schedule text messages",
+      kind: "docs",
+    },
+    {
+      area: "ai-sdr",
+      fact: "what spintax does in email copy",
       kind: "docs",
     },
   ]);
