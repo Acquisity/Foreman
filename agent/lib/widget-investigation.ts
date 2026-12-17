@@ -950,6 +950,7 @@ async function structureWriteUp(
         (await deps.extract({
           investigatorText: outcome.text,
           question: conversation,
+          roomMs: context.roomMs,
           scope: run.scope,
           signal,
         })))
@@ -987,6 +988,7 @@ async function structureWriteUp(
       ? await deps.extract({
           investigatorText: outcome.text,
           question: conversation,
+          roomMs: context.roomMs,
           scope: run.scope,
           signal,
         })

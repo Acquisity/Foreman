@@ -13,6 +13,7 @@ import {
   jamLink,
   SOURCE_ORDER,
 } from "./widget-bug-evidence.js";
+import { untilAborted } from "./widget-deadline.js";
 import type { WidgetFindings } from "./widget-findings.js";
 import { isLiveActive } from "./widget-live-policy.js";
 import type { WidgetContext } from "./widget-scope.js";
@@ -147,16 +148,6 @@ Write in plain words a non-engineer would use, naming screens and buttons the wa
 - "whatShouldHappen": one sentence on what the customer expected instead. Write exactly "${NOT_STATED}" when the customer didn't say.
 - "impact": one sentence on what this costs the customer (for example, emails not going out), only if the conversation says so; otherwise null.`;
 
-/** The model lookup reads Blob under its own deadline, so the draft's bound is raced against it. */
-const untilAborted = <T>(work: Promise<T>, signal: AbortSignal) =>
-  new Promise<T>((resolve, reject) => {
-    signal.throwIfAborted();
-    signal.addEventListener("abort", () => reject(signal.reason), {
-      once: true,
-    });
-    work.then(resolve, reject);
-  });
-
 /**
  * The one drafting call every widget ticket's plain-language parts come from,
  * on the fast slot. A failure, or a title that is not plain, returns the
@@ -170,6 +161,7 @@ async function draftTicket<T extends { title: string }>(
   signal: AbortSignal
 ): Promise<T> {
   try {
+    // The model lookup reads Blob under its own deadline, so the draft's bound is raced against it.
     const model = await untilAborted(resolveModel("kb"), signal);
     const { object } = await generateObject({
       abortSignal: signal,

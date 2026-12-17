@@ -179,6 +179,15 @@ test("the default extractor runs under a deadline, so a stalled call hands the w
         scope,
       })
     );
+    await assert.rejects(
+      defaultExtractDeps.alreadySaid?.({
+        facts: [
+          "whether the suspended inboxes are still attached to any campaign",
+        ],
+        investigatorText: "The sending inbox is disconnected.",
+        question: "Why did my campaign stop?",
+      }) ?? Promise.resolve()
+    );
   } finally {
     globalThis.fetch = realFetch;
     if (realKey === undefined) {
@@ -187,8 +196,8 @@ test("the default extractor runs under a deadline, so a stalled call hands the w
       process.env.AI_GATEWAY_API_KEY = realKey;
     }
   }
-  assert.equal(signals.length, 1);
-  assert.ok(signals[0] instanceof AbortSignal);
+  assert.equal(signals.length, 2);
+  assert.ok(signals.every((signal) => signal instanceof AbortSignal));
 });
 
 test("a failed documented step is a ticket, never a person, a repeat or a wait", () => {
@@ -657,6 +666,134 @@ test("a workspace's own Knowledge Base text or email wording files no Help Centr
       kind: "docs",
     },
   ]);
+});
+
+test("a kept tool fact the customer's own messages already settle files nothing, while a failed read is never sent to that check", async () => {
+  // ENG-24849: a replay filed "whether the suspended inboxes are still attached to any campaign" in 2 of 10 runs,
+  // though the notice the customer pasted says we took them out of their campaigns.
+  const asked: string[][] = [];
+  const out = await extractWidgetFindings(input, {
+    alreadySaid: ({ facts }) => {
+      asked.push(facts);
+      return Promise.resolve([true, false, false]);
+    },
+    generate: () =>
+      Promise.resolve({
+        ...lenient,
+        unchecked: [
+          {
+            area: "campaigns",
+            fact: "whether the suspended inboxes are still attached to any campaign",
+            reason: "no_read",
+          },
+          {
+            area: "inboxes",
+            fact: "whether replies are syncing into the ai inbox",
+            reason: "read_failed",
+          },
+          {
+            area: "orders",
+            fact: "why a domain order stopped",
+            reason: "no_read",
+          },
+          {
+            area: "other",
+            fact: "what partial means for a domain order",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "inboxes",
+            fact: "why the inbox is in error",
+          },
+        ],
+      }),
+  });
+  assert.deepEqual(asked, [
+    [
+      "whether the suspended inboxes are still attached to any campaign",
+      "why a domain order stopped",
+      "why the inbox is in error",
+    ],
+  ]);
+  assert.deepEqual(out?.unchecked, [
+    {
+      area: "inboxes",
+      fact: "whether replies are syncing into the ai inbox",
+      kind: "tool",
+    },
+    { area: "orders", fact: "why a domain order stopped", kind: "tool" },
+    {
+      area: "other",
+      fact: "what partial means for a domain order",
+      kind: "docs",
+    },
+    { area: "inboxes", fact: "why the inbox is in error", kind: "tool" },
+  ]);
+});
+
+test("a failed or short already-said check keeps every fact, so a slip files rather than a real gap going missing", async () => {
+  const unchecked = [
+    {
+      area: "campaigns",
+      fact: "whether the suspended inboxes are still attached to any campaign",
+      reason: "no_read",
+    },
+    { area: "orders", fact: "why a domain order stopped", reason: "no_read" },
+  ];
+  const kept = [
+    {
+      area: "campaigns",
+      fact: "whether the suspended inboxes are still attached to any campaign",
+      kind: "tool",
+    },
+    { area: "orders", fact: "why a domain order stopped", kind: "tool" },
+  ];
+  const generate = () => Promise.resolve({ ...lenient, unchecked });
+  const failed = await extractWidgetFindings(input, {
+    alreadySaid: () => Promise.reject(new Error("timeout")),
+    generate,
+  });
+  assert.deepEqual(failed?.unchecked, kept);
+  const short = await extractWidgetFindings(input, {
+    alreadySaid: () => Promise.resolve([true]),
+    generate,
+  });
+  assert.deepEqual(short?.unchecked, kept);
+});
+
+test("the already-said check is skipped when the finish has too little time left for the reply after it", async () => {
+  let called = 0;
+  const unchecked = [
+    {
+      area: "campaigns",
+      fact: "whether the suspended inboxes are still attached to any campaign",
+      reason: "no_read",
+    },
+  ];
+  const extract = (roomMs: number) =>
+    extractWidgetFindings(
+      { ...input, roomMs: () => roomMs },
+      {
+        alreadySaid: () => {
+          called += 1;
+          return Promise.resolve([true]);
+        },
+        generate: () => Promise.resolve({ ...lenient, unchecked }),
+      }
+    );
+  const short = await extract(44_000);
+  assert.equal(called, 0);
+  assert.deepEqual(short?.unchecked, [
+    {
+      area: "campaigns",
+      fact: "whether the suspended inboxes are still attached to any campaign",
+      kind: "tool",
+    },
+  ]);
+  const room = await extract(60_000);
+  assert.equal(called, 1);
+  assert.equal(room?.unchecked, undefined);
 });
 
 const NEVER_UNCHECKED_RULE =

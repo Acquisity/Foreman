@@ -3,6 +3,7 @@ import { z } from "zod";
 import { fastCallOptions, modelFor, resolveModel } from "./models.js";
 import { logOpsEvent } from "./ops-log.js";
 import { GAP_AREAS } from "./widget-capability-gaps.js";
+import { untilAborted, within } from "./widget-deadline.js";
 import { parseFindings, type WidgetFindings } from "./widget-findings.js";
 import type { WidgetContext } from "./widget-scope.js";
 
@@ -167,13 +168,60 @@ const WHITESPACE = /\s+/gu;
 const uncheckedArea = z.enum(GAP_AREAS).catch("other");
 const uncheckedKind = z.enum(["docs", "tool"]).catch("tool");
 
+// The extraction pass marked a fact the customer's own messages already settle (a pasted notice saying we took the
+// suspended inboxes out of their campaigns) as needed in about 1 of 8 replays, though its prompt already says not to (ENG-24849).
+// A second small call asks only that question of each kept tool fact other than a failed read, which always files.
+// It fails open: a failed call, or an answer of the wrong length, keeps every fact, so a slip files.
+async function settledByCustomer<
+  T extends { fact: string; kind: string; reason: string },
+>(
+  items: T[],
+  input: ExtractInput,
+  alreadySaid: ExtractDeps["alreadySaid"]
+): Promise<Set<T>> {
+  const asked = items.filter(
+    (item) => item.kind === "tool" && item.reason !== "read_failed"
+  );
+  if (
+    !(alreadySaid && asked.length) ||
+    (input.roomMs?.() ?? Number.POSITIVE_INFINITY) < ALREADY_SAID_ROOM_MS
+  ) {
+    return new Set();
+  }
+  try {
+    const said = await alreadySaid({
+      facts: asked.map((item) => item.fact),
+      investigatorText: input.investigatorText,
+      question: input.question,
+      signal: input.signal,
+    });
+    if (said.length !== asked.length) {
+      throw new Error(`answered ${said.length} of ${asked.length} facts`);
+    }
+    return new Set(asked.filter((_, i) => said[i]));
+  } catch (error) {
+    logOpsEvent(
+      "widget.extract.already_said_failed",
+      {
+        conversationId: input.scope.conversationId,
+        message:
+          error instanceof Error ? error.message.slice(0, 300) : "unknown",
+        outcome: "error",
+      },
+      console.warn
+    );
+    return new Set();
+  }
+}
+
 /** Each unchecked fact the answer needed that the extractor did not put on the customer, the future or a person, and every such Help Centre gap; replyGaps decides what may be filed. */
-function uncheckedFacts(
+async function uncheckedFacts(
   raw: LenientFindings["unchecked"],
-  investigatorText: string,
-  askInView: boolean
-): Pick<WidgetFindings, "unchecked"> {
-  const savedPlatformError = SAVED_PLATFORM_ERROR.test(investigatorText);
+  input: ExtractInput,
+  askInView: boolean,
+  alreadySaid: ExtractDeps["alreadySaid"]
+): Promise<Pick<WidgetFindings, "unchecked">> {
+  const savedPlatformError = SAVED_PLATFORM_ERROR.test(input.investigatorText);
   const unchecked = (raw ?? [])
     .map((item) => ({
       area: uncheckedArea.parse(item.area),
@@ -211,19 +259,23 @@ function uncheckedFacts(
       }
       return !(DROPPED_TOOL.has(reason) || FUTURE_FACT.test(fact));
     })
-    .map(({ needed: _needed, reason: _reason, ...item }) => item)
     .filter((item) => item.fact.length >= 3)
     .slice(0, 10);
-  return unchecked.length ? { unchecked } : {};
+  const settled = await settledByCustomer(unchecked, input, alreadySaid);
+  const kept = unchecked
+    .filter((item) => !settled.has(item))
+    .map(({ needed: _needed, reason: _reason, ...item }) => item);
+  return kept.length ? { unchecked: kept } : {};
 }
 
 /** Build the strict WidgetFindings from the lenient model output, filling required fields. */
-function normalize(
+async function normalize(
   raw: LenientFindings,
-  question: string,
-  investigatorText: string,
-  askInView: boolean
-): WidgetFindings | null {
+  input: ExtractInput,
+  askInView: boolean,
+  alreadySaid: ExtractDeps["alreadySaid"]
+): Promise<WidgetFindings | null> {
+  const { question } = input;
   const facts = (Array.isArray(raw.facts) ? raw.facts : [])
     .map((f: LenientFinding) => ({
       claim: str(f.claim, 2000),
@@ -275,7 +327,7 @@ function normalize(
     typeof raw.ticketUrl === "string"
       ? { ticket: { id: raw.ticketId, url: raw.ticketUrl.slice(0, 500) } }
       : {}),
-    ...uncheckedFacts(raw.unchecked, investigatorText, askInView),
+    ...(await uncheckedFacts(raw.unchecked, input, askInView, alreadySaid)),
   };
   return parseFindings(candidate);
 }
@@ -283,11 +335,18 @@ function normalize(
 export interface ExtractInput {
   investigatorText: string;
   question: string;
+  /** Time left before the run's finish cutoff, when the caller has one. */
+  roomMs?: () => number;
   scope: WidgetContext;
   /** The run's remaining finish deadline, when the caller has one. */
   signal?: AbortSignal;
 }
+type AlreadySaidInput = Omit<ExtractInput, "roomMs" | "scope"> & {
+  facts: string[];
+};
 export interface ExtractDeps {
+  /** For each fact, whether the customer's own messages already settle it. None, a throw or an answer of the wrong length keeps every fact. */
+  alreadySaid?: (input: AlreadySaidInput) => Promise<boolean[]>;
   /** Whether any customer message in view says what they want help with; left out, one always does. */
   askInView?: (input: ExtractInput) => Promise<boolean>;
   generate: (input: ExtractInput) => Promise<unknown>;
@@ -295,10 +354,6 @@ export interface ExtractDeps {
 
 /** Part of the finish budget in widget-egress: a stall hands the write-up to a person instead of holding the reply. */
 const EXTRACT_TIMEOUT_MS = 25_000;
-const extractSignal = (signal?: AbortSignal) =>
-  signal
-    ? AbortSignal.any([AbortSignal.timeout(EXTRACT_TIMEOUT_MS), signal])
-    : AbortSignal.timeout(EXTRACT_TIMEOUT_MS);
 
 // Its own call because asked inside the extraction, as the needed rule or a schema field, the model's answer drifted
 // between batches (a replayed case at 6 to 10 of 10), and the same sentence in EXTRACT_PROMPT cut an unrelated replay
@@ -311,11 +366,37 @@ const askInViewSchema = z.object({ askInView: z.boolean() });
 // The rendered conversation's earlier-turns block (renderConversation in widget-router.ts); without it the customer's own message is in view.
 const EARLIER_TURNS = "\nEARLIER TURNS (";
 
+/** Also in the finish budget, and only run when a tool fact survives: it answered in 0.7 to 1.6s in 15 calls, and a stall keeps every fact. */
+const ALREADY_SAID_TIMEOUT_MS = 5000;
+/** Skipped with less left before the finish cutoff, so the gate's review and the 25s composer after it keep their time. */
+const ALREADY_SAID_ROOM_MS = 45_000;
+
+// Two answers, never one: asked only "already said?", the model also said yes for a customer who pasted the notice and wrote
+// that a campaign still lists the inbox (14 of 20 calls); split into said and doubted, it kept that fact and dropped ENG-23867's in 20 of 20.
+// Without the dispute example under doubted it still dropped the eval's disputed notice in 2 of 40 calls, and 5 of 30 in full runs; with it, 40 of 40 kept.
+const ALREADY_SAID_PROMPT = `You get a support conversation (question: the customer's messages and Support's earlier replies), an internal investigator's written findings, and facts: things the investigator said it could not check. Answer two questions for each fact, in order, as one item per fact. said: true only when the customer's own messages, including anything they pasted such as a notice or an email from us, state that this exact thing already happened or was done (for example a pasted notice saying the inboxes were taken out of their campaigns, for a fact asking whether those inboxes are still in a campaign); false for why something happened, something the conversation does not state, or something the customer only says they did themselves. doubted: true when the customer says, or the findings show, that it did not happen, is still there, or does not match what they see or what our records show (for example the customer pasted that notice and wrote that a campaign still lists one of those inboxes); otherwise false. A pasted notice never settles what the customer says is wrong.`;
+
 export const defaultExtractDeps: ExtractDeps = {
+  async alreadySaid({ facts, investigatorText, question, signal }) {
+    // Started before the model lookup, whose cache can expire during the 25s extraction and wait on a Blob read.
+    const abortSignal = within(ALREADY_SAID_TIMEOUT_MS, signal);
+    const model = await untilAborted(resolveModel("kb"), abortSignal);
+    const { object } = await generateObject({
+      abortSignal,
+      model: modelFor(model),
+      ...fastCallOptions(model),
+      prompt: JSON.stringify({ facts, findings: investigatorText, question }),
+      schema: z.object({
+        items: z.array(z.object({ doubted: z.boolean(), said: z.boolean() })),
+      }),
+      system: ALREADY_SAID_PROMPT,
+    });
+    return object.items.map(({ doubted, said }) => said && !doubted);
+  },
   async askInView({ investigatorText, question, signal }) {
     const model = await resolveModel("kbChat");
     const { object } = await generateObject({
-      abortSignal: extractSignal(signal),
+      abortSignal: within(EXTRACT_TIMEOUT_MS, signal),
       model: modelFor(model),
       ...fastCallOptions(model),
       prompt: JSON.stringify({
@@ -332,7 +413,7 @@ export const defaultExtractDeps: ExtractDeps = {
     // re-validates everything downstream, so this runs on the fast slot.
     const model = await resolveModel("kb");
     const { object } = await generateObject({
-      abortSignal: extractSignal(signal),
+      abortSignal: within(EXTRACT_TIMEOUT_MS, signal),
       model: modelFor(model),
       ...fastCallOptions(model),
       prompt: JSON.stringify({
@@ -400,20 +481,19 @@ export async function extractWidgetFindings(
   try {
     // The closing ticket line is for the pattern below alone: left in, the model
     // pass can copy its link into a fact, and the gate blocks any linear.app link.
+    const stripped = {
+      ...input,
+      investigatorText: input.investigatorText.replace(FILED_TICKET, "").trim(),
+    };
     const [raw, askInView] = await Promise.all([
-      deps.generate({
-        ...input,
-        investigatorText: input.investigatorText
-          .replace(FILED_TICKET, "")
-          .trim(),
-      }) as Promise<LenientFindings>,
+      deps.generate(stripped) as Promise<LenientFindings>,
       checkAskInView(input, deps),
     ]);
-    const extracted = normalize(
+    const extracted = await normalize(
       raw,
-      input.question,
-      input.investigatorText,
-      askInView
+      stripped,
+      askInView,
+      deps.alreadySaid
     );
     // The model pass is asked for the ticket too, but a filed ticket is never left
     // to it: ENG-14067 was filed, the write-up said only "ticket filed", and the
