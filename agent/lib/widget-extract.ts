@@ -170,7 +170,10 @@ async function settledByCustomer<
   const asked = items.filter(
     (item) => item.kind === "tool" && item.reason !== "read_failed"
   );
-  if (!(alreadySaid && asked.length)) {
+  if (
+    !(alreadySaid && asked.length) ||
+    (input.roomMs?.() ?? Number.POSITIVE_INFINITY) < ALREADY_SAID_ROOM_MS
+  ) {
     return new Set();
   }
   try {
@@ -309,11 +312,13 @@ async function normalize(
 export interface ExtractInput {
   investigatorText: string;
   question: string;
+  /** Time left before the run's finish cutoff, when the caller has one. */
+  roomMs?: () => number;
   scope: WidgetContext;
   /** The run's remaining finish deadline, when the caller has one. */
   signal?: AbortSignal;
 }
-type AlreadySaidInput = Omit<ExtractInput, "scope"> & {
+type AlreadySaidInput = Omit<ExtractInput, "roomMs" | "scope"> & {
   facts: string[];
 };
 export interface ExtractDeps {
@@ -326,6 +331,8 @@ export interface ExtractDeps {
 const EXTRACT_TIMEOUT_MS = 25_000;
 /** Also in the finish budget, and only run when a tool fact survives: it answered in 0.7 to 1.6s in 15 calls, and a stall keeps every fact. */
 const ALREADY_SAID_TIMEOUT_MS = 5000;
+/** Skipped with less left before the finish cutoff, so the gate's review and the 25s composer after it keep their time. */
+const ALREADY_SAID_ROOM_MS = 45_000;
 
 // Two answers, never one: asked only "already said?", the model also said yes for a customer who pasted the notice and wrote
 // that a campaign still lists the inbox (14 of 20 calls); split into said and doubted, it kept that fact and dropped ENG-23867's in 20 of 20.

@@ -610,6 +610,40 @@ test("a failed or short already-said check keeps every fact, so a slip files rat
   assert.deepEqual(short?.unchecked, kept);
 });
 
+test("the already-said check is skipped when the finish has too little time left for the reply after it", async () => {
+  let called = 0;
+  const unchecked = [
+    {
+      area: "campaigns",
+      fact: "whether the suspended inboxes are still attached to any campaign",
+      reason: "no_read",
+    },
+  ];
+  const extract = (roomMs: number) =>
+    extractWidgetFindings(
+      { ...input, roomMs: () => roomMs },
+      {
+        alreadySaid: () => {
+          called += 1;
+          return Promise.resolve([true]);
+        },
+        generate: () => Promise.resolve({ ...lenient, unchecked }),
+      }
+    );
+  const short = await extract(44_000);
+  assert.equal(called, 0);
+  assert.deepEqual(short?.unchecked, [
+    {
+      area: "campaigns",
+      fact: "whether the suspended inboxes are still attached to any campaign",
+      kind: "tool",
+    },
+  ]);
+  const room = await extract(60_000);
+  assert.equal(called, 1);
+  assert.equal(room?.unchecked, undefined);
+});
+
 const NEVER_UNCHECKED_RULE =
   /Never list in unchecked a question the investigator asked the customer[^;]*whether something will happen later[^;]*; a read that failed or timed out, a source reported as unavailable, and a product question the Help Centre does not explain \(kind docs\) are still listed when the answer needed them, even when the investigator also asked the customer to send what it could not read/;
 
