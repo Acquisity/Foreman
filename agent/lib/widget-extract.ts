@@ -129,6 +129,13 @@ const MAILBOX_CONTENTS =
 const FAILED_RECORD = /\b(events?|fail(ed|s|ure)?|read)\b/iu;
 const mailboxContents = (fact: string) =>
   MAILBOX_CONTENTS.test(fact) && !FAILED_RECORD.test(fact);
+// A workspace's own text (its Knowledge Base, its email copy or wording) is never a Help Centre gap, though the prompt says so:
+// a replay still filed it as docs_missing in 8 of 40 runs, and more prompt wording moves other cases (ENG-24819). A how question about it is the product's.
+const WORKSPACE_TEXT =
+  /\b(knowledge base|emails?|messages?)\b.*\b(text|copy|wording)\b|\b(text|copy|wording)\b.*\b(knowledge base|emails?|messages?)\b/iu;
+const HOW_QUESTION = /^how\b/iu;
+const workspaceText = (fact: string) =>
+  WORKSPACE_TEXT.test(fact) && !HOW_QUESTION.test(fact);
 const droppedFor = (kinds: string[]) =>
   new Set<string>(
     UNCHECKED_REASONS.filter((r) => "drop" in r && kinds.includes(r.drop)).map(
@@ -175,7 +182,10 @@ function uncheckedFacts(
       if (!(needed || (kind === "docs" && reason === "docs_missing"))) {
         return false;
       }
-      if (kind === "tool" && mailboxContents(fact)) {
+      if (
+        (kind === "tool" && mailboxContents(fact)) ||
+        (kind === "docs" && workspaceText(fact))
+      ) {
         return false;
       }
       if (
