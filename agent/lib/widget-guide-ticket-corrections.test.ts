@@ -420,6 +420,19 @@ test("Power Dialer summary lines keep the first tab running and don't give one c
     ]).length,
     1
   );
+  const missingChoice = (...who: string[]) =>
+    summaryOutcome(
+      ["## Who can do what", ...who, "## What Acquisity cannot do"].join("\n"),
+      [LIST]
+    ).missing.filter((m) => m.includes("outcomes"));
+  assert.equal(
+    missingChoice(
+      orderOnly,
+      cite(LIST)("Reps can't choose which outcomes a calling list shows.")
+    ).length,
+    1
+  );
+  assert.deepEqual(missingChoice(orderOnly, which), []);
   // Every committed line refused is one of these slips, never a right line,
   // whichever wording the last regeneration gave them.
   const committed = PRODUCT_GUIDE.split("\n").filter((line) =>

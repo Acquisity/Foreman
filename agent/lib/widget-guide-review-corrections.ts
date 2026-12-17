@@ -44,7 +44,11 @@ const OUTCOME_ORDER_ONLY = new RegExp(
   String.raw`^(?![^\n]*(?:${CHOOSES_OUTCOMES}))(?:[^\n]*[.;]\s*)?(?![^.;\n]*\b(?:can['’]?t|cannot|never|not)\b)[^.;\n]*\border of (?:the |their )?outcomes?\b`,
   "imu"
 );
-const OUTCOME_CHOICE = new RegExp(CHOOSES_OUTCOMES, "iu");
+/** A clause saying owners or admins choose the outcomes, not negated. */
+const OUTCOME_CHOICE = new RegExp(
+  String.raw`(?:^|[.;]\s*)(?![^.;\n]*\b(?:can['’]?t|cannot|never|not)\b)(?=[^.;\n]*\b(?:owners?|admins?)\b)[^.;\n]*(?:${CHOOSES_OUTCOMES})`,
+  "imu"
+);
 
 const NOT_DROPPED = String.raw`(?:\b(?:without|not|never)|n['’]t)\s(?:(?:being|been|get|getting|ever)\s)?dropped\b`;
 const ANSWERED_NOT_DROPPED = String.raw`[^.\n]{0,30}?\banswer\w*\b[^.\n]{0,40}?${NOT_DROPPED}`;
