@@ -369,6 +369,62 @@ Open the campaign, go to the Leads tab and filter by Bounced, look at the bounce
     question:
       "i have received a notification for too many bounces for the harbor outreach campaign and it says 2 sending accounts need attention",
   },
+  // ENG-24695: both replies in conversation 7b2fc257 on 16 Dec 2026 (runs 94a33685 and c6fffe8f), rebuilt from their saved findings with
+  // names and domains swapped and the items they filed as Not checked lines. Each wrote "sending-platform error" with a hyphen, which the
+  // saved-reason pattern missed, so the withheld error detail filed ENG-24695, ENG-24698 and ENG-24700.
+  {
+    allowed: NOTHING,
+    investigatorText: `The inbox riley@northmail.example exists, is a pre-warmed inbox managed by Acquisity, and has the sender name Riley North.
+
+- Its status is Error. It is attached to one campaign. It has sent 0 campaign emails today, and its warm-up health score is 88%.
+- Reconnect is not available for the inbox, the sending platform cannot reconnect it, and no reconnect attempts are recorded in the last 7 days.
+- The saved reason for the inbox error is a sending-platform error, but no more detail was given, so the underlying cause is unconfirmed.
+- It is the only inbox in Error, while the other 17 inboxes show Active and a sending-accounts-attention alert was opened today at 14:15 UTC.
+- The domain northmail.example is Active. MX, SPF, DKIM and DMARC all passed in the live check. The domain's other four inboxes are connected and active.
+- The order that bought the domain was paid on 2026-12-09.
+- Domain forwarding is not a cause, but it was not checked for this inbox specifically.
+- The weekly inbox placement test is still running. So far 59 emails from this inbox have arrived at the Google test addresses, all in spam and none in the inbox. Other inboxes on other domains show similar spam-heavy results, so this is partial data and not a final verdict on this inbox.
+
+**Not checked**
+- Why the sending platform put the inbox in error: the saved reason is a sending-platform error with no further detail.
+
+**Recommendation:** The customer cannot fix this from the app. Reconnect only appears when it is available, and here it is not. A platform-managed inbox in Error with no Reconnect button needs a person in the support chat, so the customer should ask for a person in the support chat and give the inbox address. Replace in the inbox row menu only applies to pre-warmed inboxes that are expiring within 14 days or have expired, and this inbox has no expiry recorded. Meanwhile the other 17 inboxes are active, so the campaign can keep sending from those.
+
+**Confidence:** high.
+
+**Report for the teammate:** Riley North's pre-warmed inbox is in Error with no Reconnect available, and the reason is only recorded as a sending-platform error. The domain and DNS look fine. The customer can't fix it themselves, so a person needs to repair or replace the inbox.`,
+    name: "ENG-24695 broken pre-warmed inbox, hyphenated saved reason",
+    question:
+      "i have a pre warmed inbox that is broken please fix or replace : riley north",
+  },
+  {
+    allowed: NOTHING,
+    investigatorText: `The customer's screen recording shows no console errors and no failed requests, so it shows no app-side error.
+
+- The inbox riley@northmail.example is pre-warmed and managed by Acquisity, its status is Error, and it has sent 0 campaign emails today. It is attached to 1 campaign, its daily limit is 30, warm-up is on, and its live health score is 88%.
+- Reconnect is not available, and the recorded reason is that the sending platform cannot reconnect it. No reconnect attempts are recorded in the last 7 days, the retry count is 0, there is no reconnect history, and no failed connections are listed.
+- The only saved reason for the Error is a generic sending-platform error with no detail recorded.
+- It sent 27 to 29 campaign emails a day from 12-09 to 12-14. On 12-15 it sent 14 campaign emails, 9 of them bounced, and its account status changed to an error state with no code.
+- The domain northmail.example is Active, and SPF, DKIM, DMARC and MX all passed. The other four inboxes on the domain are connected and Active. The domain record shows no refund, no cancellation and no billing issue.
+- The sending connection is active with no connection error, and 544 webhook events were processed in the last 24 hours.
+- The weekly placement test recorded 59 test emails from this inbox, all to Google: 0 in the inbox and 59 in spam.
+- Replace only applies to pre-warmed inboxes expiring within 14 days or already expired, and this inbox has no expiry date recorded.
+
+I filed a ticket for the team to look at the inbox.
+
+**Not checked**
+- The underlying cause of the error: only a generic sending-platform error is saved.
+- Why Reconnect is unavailable beyond the recorded sending-platform reason.
+
+**Recommendation:** Tell the customer the recording shows nothing wrong on the app side. The inbox is in Error and cannot be reconnected from the app. Say the case has been passed to the team as a fault report, with no promise of a fix, a replacement or a timeline. Suggest they check the campaign's bounce rate on its Leads tab. For now, the four other inboxes on the domain are connected and Active.
+
+**Confidence:** high.
+
+**Report for the teammate:** Inbox riley@northmail.example is stuck in Error with a generic sending-platform error and reconnect is unavailable.`,
+    name: "ENG-24695 the same inbox after a screen recording, hyphenated saved reason",
+    question:
+      "i have a pre warmed inbox that is broken please fix or replace : riley north",
+  },
   // ENG-24363: the reply at 16:05 UTC on 12 Dec 2026 (conversation af4e0188), rebuilt from the reply as sent with names, domains and the
   // campaign swapped. It filed ENG-24334, ENG-24335 and ENG-24336 for what sits inside the mailboxes, which no record holds.
   {
@@ -523,7 +579,7 @@ Open the campaign, go to the Leads tab and filter by Bounced, look at the bounce
 
 export default defineEval({
   description:
-    "ENG-20988, ENG-21513, ENG-22717, ENG-23867, ENG-24296 and ENG-24363: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing withheld by design, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of eleven replayed write-ups and at least 9 of 10 of three more, while five failed reads, four reasons that were never recorded and two Help Centre gaps still file in 10 of 10.",
+    "ENG-20988, ENG-21513, ENG-22717, ENG-23867, ENG-24296, ENG-24363 and ENG-24695: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing withheld by design, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of thirteen replayed write-ups and at least 9 of 10 of three more, while five failed reads, four reasons that were never recorded and two Help Centre gaps still file in 10 of 10.",
   tags: ["widget"],
   async test(t) {
     if (!(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN)) {

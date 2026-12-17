@@ -484,6 +484,11 @@ test("the platform's error text beyond an inbox's saved reason files nothing, wh
       kind: "tool",
     },
   ]);
+  // ENG-24695: the write-up hyphenated it, and the three items filed.
+  const hyphenated = await extract(
+    "The only saved reason for the Error is a generic sending-platform error with no detail recorded."
+  );
+  assert.deepEqual(hyphenated?.unchecked, saved?.unchecked);
   const unknown = await extract(
     "The inbox is in Error with no customer-safe reason recorded, so I found an error I can't explain."
   );
