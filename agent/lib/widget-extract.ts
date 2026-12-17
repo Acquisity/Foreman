@@ -129,6 +129,18 @@ const MAILBOX_CONTENTS =
 const FAILED_RECORD = /\b(events?|fail(ed|s|ure)?|read)\b/iu;
 const mailboxContents = (fact: string) =>
   MAILBOX_CONTENTS.test(fact) && !FAILED_RECORD.test(fact);
+// The prompt already says a docs item is never the workspace's own text, yet a replay still filed "knowledge base text" or "where the
+// wording in the first email came from" as docs_missing in 8 of 40 runs, and more prompt wording moves other cases (ENG-24819).
+// Only a fact that is just a label for that text, or asks where its wording came from, matches: anything more about it stays a gap.
+const TEXT_LABEL =
+  "(the |its |their )?((campaign|campaign's|workspace's|ai sdr's|first|outreach) )?(knowledge base|emails?|messages?) (text|copy|wording)";
+const WORKSPACE_TEXT_NAME = new RegExp(
+  `^${TEXT_LABEL}( and ${TEXT_LABEL})?$`,
+  "iu"
+);
+const WORDING_SOURCE = /\bwhere\b.*\b(wording|copy|text)\b.*\bcame from\b/iu;
+const workspaceText = (fact: string) =>
+  WORKSPACE_TEXT_NAME.test(fact) || WORDING_SOURCE.test(fact);
 const droppedFor = (kinds: string[]) =>
   new Set<string>(
     UNCHECKED_REASONS.filter((r) => "drop" in r && kinds.includes(r.drop)).map(
@@ -182,7 +194,10 @@ function uncheckedFacts(
       if (!(askInView || reason === "read_failed" || helpCentreGap)) {
         return false;
       }
-      if (kind === "tool" && mailboxContents(fact)) {
+      if (
+        (kind === "tool" && mailboxContents(fact)) ||
+        (kind === "docs" && workspaceText(fact))
+      ) {
         return false;
       }
       if (
