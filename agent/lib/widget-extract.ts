@@ -180,7 +180,7 @@ async function settledByCustomer<
       signal: input.signal,
     });
     return said.length === asked.length
-      ? new Set(asked.filter((_, i) => said[i] === true))
+      ? new Set(asked.filter((_, i) => said[i]))
       : new Set();
   } catch (error) {
     logOpsEvent(
@@ -311,12 +311,9 @@ export interface ExtractInput {
   /** The run's remaining finish deadline, when the caller has one. */
   signal?: AbortSignal;
 }
-export interface AlreadySaidInput {
+export type AlreadySaidInput = Omit<ExtractInput, "scope"> & {
   facts: string[];
-  investigatorText: string;
-  question: string;
-  signal?: AbortSignal;
-}
+};
 export interface ExtractDeps {
   /** For each fact, whether the customer's own messages already settle it; none means every fact is kept. */
   alreadySaid?: (input: AlreadySaidInput) => Promise<boolean[]>;
@@ -395,11 +392,12 @@ export async function extractWidgetFindings(
   try {
     // The closing ticket line is for the pattern below alone: left in, the model
     // pass can copy its link into a fact, and the gate blocks any linear.app link.
-    const raw = (await deps.generate({
+    const stripped = {
       ...input,
       investigatorText: input.investigatorText.replace(FILED_TICKET, "").trim(),
-    })) as LenientFindings;
-    const extracted = await normalize(raw, input, deps.alreadySaid);
+    };
+    const raw = (await deps.generate(stripped)) as LenientFindings;
+    const extracted = await normalize(raw, stripped, deps.alreadySaid);
     // The model pass is asked for the ticket too, but a filed ticket is never left
     // to it: ENG-14067 was filed, the write-up said only "ticket filed", and the
     // customer was told it could not be opened.
