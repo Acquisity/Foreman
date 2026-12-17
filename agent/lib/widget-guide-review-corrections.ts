@@ -22,22 +22,21 @@ const SECOND_PERSON_EDITABLE =
 const LINES_AT_ONCE_DROPS_NEAR_LIMIT =
   /(?:^|[.;])(?=[^.;\n]*(?:["“*]Lines at once["”*]*\s+(?:\w+\s+){0,2}?(?:drops?|lowers?|goes down|falls?|is (?:lowered|reduced))\b|\b(?:drops?|lowers?|reduces?)\s+["“*]Lines at once))(?=[^.;\n]*\b(?:limit|near|close to|3%))(?![^.;\n]*(?:\b(?:not|never|session|first 30|30th|after 30|own answers)\b|n['’]t\b|\b(?:unchanged|stays? (?:as (?:you )?set|the same))\b))/imu;
 
-const SECOND_TAB = String.raw`\b(?:(?:second|another|new|2nd) (?:browser )?(?:tab|window|computer)|elsewhere|somewhere else)\b`;
-const FIRST_TAB = String.raw`\b(?:first|other|old|original|earlier) (?:tab|one|window|computer)\b`;
+const FIRST_TAB = String.raw`\b(?:(?:first|other|old|original|earlier) (?:tab|window|computer)|first one)\b`;
 const TAB_STOPS = String.raw`\b(?:stops?|stopped)\b`;
 const TAKEOVER_STEP = String.raw`\b(?:click\w*|select\w*|press\w*|choos\w*|pick\w*|only|until|not|never)\b|n['’]t\b`;
 /**
- * A clause saying a second tab stops the first, with no click of "Resume
+ * A clause saying the first or other tab stops, with no click of "Resume
  * session" (or a negation) in that clause: the first tab stops only after
  * "Resume session" is clicked in the new one (ENG-24353, ENG-24900).
  */
 const FIRST_TAB_STOPS = new RegExp(
-  String.raw`^(?=[^\n]*${SECOND_TAB})(?:[^\n]*[.;]\s*)?(?![^.;\n]*(?:${TAKEOVER_STEP}))[^.;\n]*(?:${FIRST_TAB}[^.;\n]*${TAB_STOPS}|${TAB_STOPS}[^.;\n]*${FIRST_TAB})`,
+  String.raw`^(?:[^\n]*[.;]\s*)?(?![^.;\n]*(?:${TAKEOVER_STEP}))[^.;\n]*(?:${FIRST_TAB}[^.;\n]*${TAB_STOPS}|${TAB_STOPS}[^.;\n]*${FIRST_TAB})`,
   "imu"
 );
 /** A line giving an unsaved view as the only reason "Power dialler" is missing (ENG-24900). */
 const MISSING_BUTTON_ONE_CAUSE =
-  /^(?=[^\n]*Power diall?er)(?=[^\n]*\b(?:missing|no|isn['’]?t there|not there|doesn['’]?t show)\b)(?=[^\n]*\b(?:saved? (?:a |the )?view|saved changes|People|Deals)\b)(?![^\n]*\b(?:may|might|also|turned (?:on|off)|off for)\b)[^\n]*\b(?:because|means|due to|caused by)\b/imu;
+  /^(?=[^\n]*Power diall?er)(?=[^\n]*\b(?:missing|no|isn['’]?t there|not there|doesn['’]?t show)\b)(?=[^\n]*\b(?:saved view|sav\w* (?:a |the |any |your )?(?:view|changes))\b)(?![^\n]*\b(?:may|might|also|turned (?:on|off)|off for)\b)[^\n]*\b(?:because|means|due to|caused by)\b/imu;
 
 const NOT_DROPPED = String.raw`(?:\b(?:without|not|never)|n['’]t)\s(?:(?:being|been|get|getting|ever)\s)?dropped\b`;
 const ANSWERED_NOT_DROPPED = String.raw`[^.\n]{0,30}?\banswer\w*\b[^.\n]{0,40}?${NOT_DROPPED}`;

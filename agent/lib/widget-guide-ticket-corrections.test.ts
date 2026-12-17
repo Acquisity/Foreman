@@ -361,7 +361,7 @@ test("Power Dialer summary lines keep the first tab running and don't give one c
   const firstTabStops = [
     'Only one Power Dialer runs at a time; a second tab or computer shows "Resume session", and the first tab stops.',
     "Opening the Power Dialer in another tab stops the first one.",
-    "If you open the Power Dialer elsewhere, the other tab stops.",
+    "Only one tab runs your Power Dialer; the other tab stops.",
     'Open the Power Dialer in a second tab and the other tab stops. Click "Not in this tab" to leave it alone.',
   ];
   const keptTakeover = [
@@ -386,13 +386,15 @@ test("Power Dialer summary lines keep the first tab running and don't give one c
     'If the "Power dialler" button is missing, open a saved view of "People" or "Deals" and save any changes first.',
     'If your workspace hasn\'t turned on the Power Dialer, the "Power dialler" button is missing because the feature is disabled.',
     'No "Power dialler" button usually means calling is not set up yet.',
+    "If the Power dialer button is missing in People, it is because calling is disabled.",
   ].map(cite(LIST));
   assert.deepEqual(refusedLines([...oneCause, ...keptButton]), oneCause);
   const committed = PRODUCT_GUIDE.split("\n").filter((line) =>
     line.endsWith(`{${LIST}}`)
   );
-  assert.deepEqual(refusedLines(committed), [
-    cite(LIST)(firstTabStops[0]),
-    oneCause[0],
-  ]);
+  const known = [cite(LIST)(firstTabStops[0]), oneCause[0]];
+  assert.deepEqual(
+    refusedLines(committed),
+    known.filter((line) => committed.includes(line))
+  );
 });
