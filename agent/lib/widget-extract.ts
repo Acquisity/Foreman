@@ -122,6 +122,12 @@ const FUTURE_FACT = /\bwhether\b.*\b(will|going to)\b/iu;
 // platform_error_text only drops when the write-up gave the inbox's saved reason: the model also picked it for an
 // inbox whose saved reason is unknown in 18 of 20 runs, which is a real gap (ENG-24296). Write-ups also hyphenate it (ENG-24695).
 const SAVED_PLATFORM_ERROR = /\bsending[ -]platform (error|refused|reported)/iu;
+// With that saved reason given, an inboxes fact asking for more than it is the same withheld text whatever reason the model gives it:
+// the screen-recording replay of ENG-24695 tagged it no_read in 1 of 200 probes (ENG-24861). Only "beyond" a reason or error, or a fact
+// ending "beyond what is recorded", counts, so history beyond a recorded window still files, and so does a bare "why reconnect is
+// unavailable", which may be another inbox in the same write-up whose reason was never recorded.
+const BEYOND_SAVED_REASON =
+  /\bbeyond\b.*\b(reasons?|errors?|messages?|text|status)\b|\bbeyond what (is|was) (recorded|saved)$/iu;
 // What sits inside a customer's mailboxes (spam or junk folders, messages the sending platform hasn't synced) is never read
 // by Acquisity, so a tool fact naming it files nothing, even tagged read_failed (1 of 10 replays); one naming a failed event or read is a real gap.
 // Matched in code, because adding it to the prompt made the model over-list other items in four replays (ENG-24363).
@@ -132,14 +138,17 @@ const mailboxContents = (fact: string) =>
   MAILBOX_CONTENTS.test(fact) && !FAILED_RECORD.test(fact);
 // The prompt already says a docs item is never the workspace's own text, yet a replay still filed "knowledge base text" or "where the
 // wording in the first email came from" as docs_missing in 8 of 40 runs, and more prompt wording moves other cases (ENG-24819).
-// Only a fact that is just a label for that text, or asks where its wording came from, matches: anything more about it stays a gap.
+// Only a fact that is just a label for that text, asks where or why its wording came from, or what its copy says, matches: anything more
+// about it stays a gap. The calendar replay also worded it "why … appeared" or "what … copy say" in 6 of 220 runs (ENG-24879). A tool item
+// with the same fact still files: no widget read returns a campaign's email copy, so a needed one is a real gap.
 const TEXT_LABEL =
   "(the |its |their )?((campaign|campaign's|workspace's|ai sdr's|first|outreach) )?(knowledge base|emails?|messages?) (text|copy|wording)";
 const WORKSPACE_TEXT_NAME = new RegExp(
   `^${TEXT_LABEL}( and ${TEXT_LABEL})?$`,
   "iu"
 );
-const WORDING_SOURCE = /\bwhere\b.*\b(wording|copy|text)\b.*\bcame from\b/iu;
+const WORDING_SOURCE =
+  /\bwhere\b.*\b(wording|copy|text)\b.*\bcame from\b|\bwhy\b.*\bwording\b.*\b(came from|appeared|was used)\b|\bwhat\b.*\b(knowledge base text|email copy)\b.*\bsays?$/iu;
 const workspaceText = (fact: string) =>
   WORKSPACE_TEXT_NAME.test(fact) || WORDING_SOURCE.test(fact);
 const droppedFor = (kinds: string[]) =>
@@ -230,7 +239,7 @@ async function uncheckedFacts(
       needed: item.needed !== false,
       reason: item.reason?.trim().toLowerCase() ?? "",
     }))
-    .filter(({ fact, kind, needed, reason }) => {
+    .filter(({ area, fact, kind, needed, reason }) => {
       // The flag and the not_needed reason ask the same thing on purpose: each alone missed a replayed case (ENG-22717).
       // A Help Centre gap the investigator named keeps filing when the flag alone says unneeded: it dropped a real one in 4 of 100 runs.
       const helpCentreGap = kind === "docs" && reason === "docs_missing";
@@ -257,7 +266,13 @@ async function uncheckedFacts(
       if (kind === "docs") {
         return !DROPPED_DOCS.has(reason);
       }
-      return !(DROPPED_TOOL.has(reason) || FUTURE_FACT.test(fact));
+      return !(
+        DROPPED_TOOL.has(reason) ||
+        FUTURE_FACT.test(fact) ||
+        (savedPlatformError &&
+          area === "inboxes" &&
+          BEYOND_SAVED_REASON.test(fact))
+      );
     })
     .filter((item) => item.fact.length >= 3)
     .slice(0, 10);

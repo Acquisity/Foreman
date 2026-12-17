@@ -487,7 +487,8 @@ test("with no ask in view only a needed failed read and a Help Centre gap file, 
 
 test("the platform's error text beyond an inbox's saved reason files nothing, while a failed inboxes read and an unknown saved reason still file", async () => {
   // ENG-24296: ENG-23362 and ENG-24281 each filed the sending platform's own error text, which Acquisity withholds on purpose.
-  const unchecked = [
+  // ENG-24861: a replay tagged reconnect beyond that reason no_read, so it must drop whatever its reason.
+  const withheld = [
     {
       area: "inboxes",
       fact: "why the inbox is in error beyond the recorded reason",
@@ -495,45 +496,71 @@ test("the platform's error text beyond an inbox's saved reason files nothing, wh
     },
     {
       area: "inboxes",
+      fact: "why reconnect is unavailable beyond the recorded sending-platform reason",
+      reason: "no_read",
+    },
+    {
+      area: "inboxes",
+      fact: "why a reconnect is unavailable beyond what is recorded",
+      reason: "no_read",
+    },
+  ];
+  // Another inbox with no recorded reason, history past what was read, and another area still file beside a saved reason.
+  const kept = [
+    {
+      area: "inboxes",
+      fact: "why reconnect is unavailable",
+      reason: "no_read",
+    },
+    {
+      area: "inboxes",
+      fact: "whether there were reconnect attempts beyond the last seven days",
+      reason: "no_read",
+    },
+    {
+      area: "inboxes",
+      fact: "whether there were reconnect attempts beyond the recorded seven days",
+      reason: "no_read",
+    },
+    {
+      area: "inboxes",
+      fact: "whether there were reconnect attempts beyond what is recorded in the last seven days",
+      reason: "no_read",
+    },
+    {
+      area: "campaigns",
+      fact: "why the campaign stopped beyond the recorded reason",
+      reason: "no_read",
+    },
+    {
+      area: "inboxes",
       fact: "which sending accounts are in error",
       reason: "read_failed",
     },
   ];
+  const filed = (items: typeof kept) =>
+    items.map(({ area, fact }) => ({ area, fact, kind: "tool" }));
   const extract = (investigatorText: string) =>
     extractWidgetFindings(
       { ...input, investigatorText },
-      { generate: () => Promise.resolve({ ...lenient, unchecked }) }
+      {
+        generate: () =>
+          Promise.resolve({ ...lenient, unchecked: [...withheld, ...kept] }),
+      }
     );
   const saved = await extract(
     "The inbox is in Error. The saved reason is a sending platform error, and no further detail was recorded."
   );
-  assert.deepEqual(saved?.unchecked, [
-    {
-      area: "inboxes",
-      fact: "which sending accounts are in error",
-      kind: "tool",
-    },
-  ]);
+  assert.deepEqual(saved?.unchecked, filed(kept));
   // ENG-24695: the write-up hyphenated it, and the three items filed.
   const hyphenated = await extract(
     "The only saved reason for the Error is a generic sending-platform error with no detail recorded."
   );
-  assert.deepEqual(hyphenated?.unchecked, saved?.unchecked);
+  assert.deepEqual(hyphenated?.unchecked, filed(kept));
   const unknown = await extract(
     "The inbox is in Error with no customer-safe reason recorded, so I found an error I can't explain."
   );
-  assert.deepEqual(unknown?.unchecked, [
-    {
-      area: "inboxes",
-      fact: "why the inbox is in error beyond the recorded reason",
-      kind: "tool",
-    },
-    {
-      area: "inboxes",
-      fact: "which sending accounts are in error",
-      kind: "tool",
-    },
-  ]);
+  assert.deepEqual(unknown?.unchecked, filed([...withheld, ...kept]));
 });
 
 test("what is inside a customer's mailboxes files nothing, while a failed sync read and failed events still file", async () => {
@@ -663,6 +690,89 @@ test("a workspace's own Knowledge Base text or email wording files no Help Centr
     {
       area: "ai-sdr",
       fact: "length limit on knowledge base text",
+      kind: "docs",
+    },
+  ]);
+});
+
+test("a docs item asking why the workspace's own wording appeared or what its copy says files nothing, while the same fact as a tool gap still does", async () => {
+  // ENG-24879: the calendar replay worded the ENG-24819 facts these ways as docs items. No widget read returns a campaign's
+  // email copy, so a needed tool item for it is a real gap, and so is an unknown inbox error's source.
+  const out = await extractWidgetFindings(input, {
+    generate: () =>
+      Promise.resolve({
+        ...lenient,
+        unchecked: [
+          {
+            area: "campaigns",
+            fact: "why the podcast-host wording in the first email was used",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "ai-sdr",
+            fact: "why the podcast-host wording appeared in the first email",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "campaigns",
+            fact: "why the podcast-host wording in the first email came from the campaign's email copy",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "help-centre",
+            fact: "what the knowledge base text and campaign email copy say",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "campaigns",
+            fact: "where the podcast-host wording in the first email came from",
+            kind: "tool",
+            reason: "no_read",
+          },
+          {
+            area: "inboxes",
+            fact: "where the reconnect error text came from",
+            kind: "tool",
+            reason: "no_read",
+          },
+          {
+            area: "ai-sdr",
+            fact: "whether the ai sdr uses knowledge base text when writing replies",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "ai-sdr",
+            fact: "why a text message was used instead of email",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+        ],
+      }),
+  });
+  assert.deepEqual(out?.unchecked, [
+    {
+      area: "campaigns",
+      fact: "where the podcast-host wording in the first email came from",
+      kind: "tool",
+    },
+    {
+      area: "inboxes",
+      fact: "where the reconnect error text came from",
+      kind: "tool",
+    },
+    {
+      area: "ai-sdr",
+      fact: "whether the ai sdr uses knowledge base text when writing replies",
+      kind: "docs",
+    },
+    {
+      area: "ai-sdr",
+      fact: "why a text message was used instead of email",
       kind: "docs",
     },
   ]);
