@@ -536,6 +536,47 @@ test("the platform's error text beyond an inbox's saved reason files nothing, wh
   ]);
 });
 
+test("why reconnect is unavailable beyond an inbox's saved reason files nothing whatever reason the model gives it, while a failed read and an unknown saved reason still file", async () => {
+  // ENG-24861: the screen-recording replay of ENG-24695 tagged this item no_read in 1 of 200 probes, so the saved-reason drop never ran.
+  const unchecked = [
+    {
+      area: "inboxes",
+      fact: "why reconnect is unavailable beyond the recorded sending-platform reason",
+      needed: true,
+      reason: "no_read",
+    },
+    {
+      area: "inboxes",
+      fact: "why a reconnect is unavailable",
+      reason: "no_read",
+    },
+    {
+      area: "inboxes",
+      fact: "why reconnect is unavailable for the inboxes",
+      reason: "read_failed",
+    },
+  ];
+  const extract = (investigatorText: string) =>
+    extractWidgetFindings(
+      { ...input, investigatorText },
+      { generate: () => Promise.resolve({ ...lenient, unchecked }) }
+    );
+  const saved = await extract(
+    "The only saved reason for the Error is a generic sending-platform error with no detail recorded. Reconnect is not available, and the recorded reason is that the sending platform cannot reconnect it."
+  );
+  assert.deepEqual(saved?.unchecked, [
+    {
+      area: "inboxes",
+      fact: "why reconnect is unavailable for the inboxes",
+      kind: "tool",
+    },
+  ]);
+  const unknown = await extract(
+    "The inbox is in Error with no customer-safe reason recorded, and Reconnect is not offered."
+  );
+  assert.equal(unknown?.unchecked?.length, 3);
+});
+
 test("what is inside a customer's mailboxes files nothing, while a failed sync read and failed events still file", async () => {
   // ENG-24363: one reply filed ENG-24334, ENG-24335 and ENG-24336 for spam folders and unsynced messages, which no record holds.
   const out = await extractWidgetFindings(input, {
