@@ -29,6 +29,8 @@ const LIST_CHECK_ONLY = (unchecked: Unchecked) =>
 const CHARGE = /charge|refund/iu;
 const PARTIAL = /partial/iu;
 const PLAYBOOKS = /playbook/iu;
+const KNOWLEDGE_BASE = /knowledge base/iu;
+const LIMIT = /limit|length|long|size/iu;
 // ENG-21513: each replayed case may file only the item that was a real open question on our side;
 // anything else, however worded, is the screen, the email or a future outcome over-listed.
 const FUTURE =
@@ -560,6 +562,20 @@ I filed a ticket for the team to look at the inbox.
     question: "campaign playbooks",
   },
   {
+    // ENG-24819: a product question that names Knowledge Base text is still a Help Centre gap; only the workspace's own text isn't.
+    allowed: (unchecked: Unchecked) =>
+      unchecked.some(
+        (gap) =>
+          gap.kind === "docs" &&
+          KNOWLEDGE_BASE.test(gap.fact) &&
+          LIMIT.test(gap.fact)
+      ),
+    investigatorText:
+      "The AI SDR Knowledge Base is 9,840 characters and covers two offers. The Help Centre doesn't say whether there is a length limit on Knowledge Base text, so I couldn't tell the customer whether theirs is too long or whether the AI SDR reads all of it. I suggested keeping each offer's facts short and labelled.",
+    name: "control: ENG-24819 a Knowledge Base length limit the Help Centre doesn't cover",
+    question: "is my knowledge base too long?",
+  },
+  {
     allowed: (unchecked: Unchecked) =>
       unchecked.some(
         (gap) =>
@@ -576,7 +592,7 @@ I filed a ticket for the team to look at the inbox.
 
 export default defineEval({
   description:
-    "ENG-20988, ENG-21513, ENG-22717, ENG-23867, ENG-24296, ENG-24363, ENG-24695 and ENG-24817: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing withheld by design, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of thirteen replayed write-ups and at least 9 of 10 of three more, while five failed reads, five reasons that were never recorded and two Help Centre gaps still file in 10 of 10.",
+    "ENG-20988, ENG-21513, ENG-22717, ENG-23867, ENG-24296, ENG-24363, ENG-24695, ENG-24817 and ENG-24819: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing withheld by design, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of thirteen replayed write-ups and at least 9 of 10 of three more, while five failed reads, five reasons that were never recorded and three Help Centre gaps still file in 10 of 10.",
   tags: ["widget"],
   async test(t) {
     if (!(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN)) {
