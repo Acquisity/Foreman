@@ -695,6 +695,50 @@ test("a workspace's own Knowledge Base text or email wording files no Help Centr
   ]);
 });
 
+test("a workspace's own email wording files nothing as a tool gap either, while a failed read of it still does", async () => {
+  // ENG-24879: the calendar-meeting replay filed these, worded as the model wrote them, as tool items in 3 of 40 runs.
+  const out = await extractWidgetFindings(input, {
+    generate: () =>
+      Promise.resolve({
+        ...lenient,
+        unchecked: [
+          {
+            area: "campaigns",
+            fact: "campaign's email copy",
+            kind: "tool",
+            reason: "no_read",
+          },
+          {
+            area: "ai-sdr",
+            fact: "where the podcast-host wording in the first email came from",
+            kind: "tool",
+            reason: "no_read",
+          },
+          {
+            area: "campaigns",
+            fact: "campaign's email copy",
+            kind: "tool",
+            reason: "read_failed",
+          },
+          {
+            area: "campaigns",
+            fact: "which campaign sent the first email",
+            kind: "tool",
+            reason: "no_read",
+          },
+        ],
+      }),
+  });
+  assert.deepEqual(out?.unchecked, [
+    { area: "campaigns", fact: "campaign's email copy", kind: "tool" },
+    {
+      area: "campaigns",
+      fact: "which campaign sent the first email",
+      kind: "tool",
+    },
+  ]);
+});
+
 test("a kept tool fact the customer's own messages already settle files nothing, while a failed read is never sent to that check", async () => {
   // ENG-24849: a replay filed "whether the suspended inboxes are still attached to any campaign" in 2 of 10 runs,
   // though the notice the customer pasted says we took them out of their campaigns.
