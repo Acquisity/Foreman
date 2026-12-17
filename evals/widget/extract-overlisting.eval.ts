@@ -489,7 +489,10 @@ I filed a ticket for the team to look at the inbox.
     name: "control: ENG-24817 a reason never recorded still files after the customer names the domain Support asked about",
     question: renderConversation("mail-a.example", [
       { role: "customer", text: "one of my domains got suspended, why?" },
-      { role: "assistant", text: "Sorry about that. Which domain do you mean?" },
+      {
+        role: "assistant",
+        text: "Sorry about that. Which domain do you mean?",
+      },
     ]),
   },
   {
