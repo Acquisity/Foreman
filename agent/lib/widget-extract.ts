@@ -155,12 +155,55 @@ const WHITESPACE = /\s+/gu;
 const uncheckedArea = z.enum(GAP_AREAS).catch("other");
 const uncheckedKind = z.enum(["docs", "tool"]).catch("tool");
 
+// The extraction pass marked a fact the customer's own messages already settle (a pasted notice saying we took the
+// suspended inboxes out of their campaigns) as needed in 2 of 10 replays, however the prompt worded it (ENG-24849).
+// A second small call asks only that question of each kept tool fact other than a failed read, which always files.
+// It fails open: a failed call, or an answer of the wrong length, keeps every fact, so a slip files.
+async function settledByCustomer<
+  T extends { fact: string; kind: string; reason: string },
+>(
+  items: T[],
+  input: ExtractInput,
+  alreadySaid: ExtractDeps["alreadySaid"]
+): Promise<Set<T>> {
+  const asked = items.filter(
+    (item) => item.kind === "tool" && item.reason !== "read_failed"
+  );
+  if (!(alreadySaid && asked.length)) {
+    return new Set();
+  }
+  try {
+    const said = await alreadySaid({
+      facts: asked.map((item) => item.fact),
+      investigatorText: input.investigatorText,
+      question: input.question,
+      signal: input.signal,
+    });
+    return said.length === asked.length
+      ? new Set(asked.filter((_, i) => said[i] === true))
+      : new Set();
+  } catch (error) {
+    logOpsEvent(
+      "widget.extract.already_said_failed",
+      {
+        conversationId: input.scope.conversationId,
+        message:
+          error instanceof Error ? error.message.slice(0, 300) : "unknown",
+        outcome: "error",
+      },
+      console.warn
+    );
+    return new Set();
+  }
+}
+
 /** Each unchecked fact the answer needed that the extractor did not put on the customer, the future or a person, and every such Help Centre gap; replyGaps decides what may be filed. */
-function uncheckedFacts(
+async function uncheckedFacts(
   raw: LenientFindings["unchecked"],
-  investigatorText: string
-): Pick<WidgetFindings, "unchecked"> {
-  const savedPlatformError = SAVED_PLATFORM_ERROR.test(investigatorText);
+  input: ExtractInput,
+  alreadySaid: ExtractDeps["alreadySaid"]
+): Promise<Pick<WidgetFindings, "unchecked">> {
+  const savedPlatformError = SAVED_PLATFORM_ERROR.test(input.investigatorText);
   const unchecked = (raw ?? [])
     .map((item) => ({
       area: uncheckedArea.parse(item.area),
@@ -189,18 +232,22 @@ function uncheckedFacts(
       }
       return !(DROPPED_TOOL.has(reason) || FUTURE_FACT.test(fact));
     })
-    .map(({ needed: _needed, reason: _reason, ...item }) => item)
     .filter((item) => item.fact.length >= 3)
     .slice(0, 10);
-  return unchecked.length ? { unchecked } : {};
+  const settled = await settledByCustomer(unchecked, input, alreadySaid);
+  const kept = unchecked
+    .filter((item) => !settled.has(item))
+    .map(({ needed: _needed, reason: _reason, ...item }) => item);
+  return kept.length ? { unchecked: kept } : {};
 }
 
 /** Build the strict WidgetFindings from the lenient model output, filling required fields. */
-function normalize(
+async function normalize(
   raw: LenientFindings,
-  question: string,
-  investigatorText: string
-): WidgetFindings | null {
+  input: ExtractInput,
+  alreadySaid: ExtractDeps["alreadySaid"]
+): Promise<WidgetFindings | null> {
+  const { question } = input;
   const facts = (Array.isArray(raw.facts) ? raw.facts : [])
     .map((f: LenientFinding) => ({
       claim: str(f.claim, 2000),
@@ -252,7 +299,7 @@ function normalize(
     typeof raw.ticketUrl === "string"
       ? { ticket: { id: raw.ticketId, url: raw.ticketUrl.slice(0, 500) } }
       : {}),
-    ...uncheckedFacts(raw.unchecked, investigatorText),
+    ...(await uncheckedFacts(raw.unchecked, input, alreadySaid)),
   };
   return parseFindings(candidate);
 }
@@ -264,22 +311,48 @@ export interface ExtractInput {
   /** The run's remaining finish deadline, when the caller has one. */
   signal?: AbortSignal;
 }
+export interface AlreadySaidInput {
+  facts: string[];
+  investigatorText: string;
+  question: string;
+  signal?: AbortSignal;
+}
 export interface ExtractDeps {
+  /** For each fact, whether the customer's own messages already settle it; none means every fact is kept. */
+  alreadySaid?: (input: AlreadySaidInput) => Promise<boolean[]>;
   generate: (input: ExtractInput) => Promise<unknown>;
 }
 
 /** Part of the finish budget in widget-egress: a stall hands the write-up to a person instead of holding the reply. */
 const EXTRACT_TIMEOUT_MS = 25_000;
+/** Also in the finish budget, and only run when a tool fact survives; a stall keeps every fact. */
+const ALREADY_SAID_TIMEOUT_MS = 10_000;
+const callSignal = (ms: number, signal?: AbortSignal) =>
+  signal
+    ? AbortSignal.any([AbortSignal.timeout(ms), signal])
+    : AbortSignal.timeout(ms);
+
+export const ALREADY_SAID_PROMPT = `You get a support conversation (question: the customer's messages and Support's earlier replies), an internal investigator's written findings, and facts: things the investigator said it could not check. For each fact, in order, answer alreadySaid: true only when the customer's own messages, including anything they pasted such as a notice or an email from us, already state that this exact thing happened or was done, so the answer is already known to them and nobody needs to check it (for example a pasted notice saying the inboxes were taken out of their campaigns, for a fact asking whether those inboxes are still in a campaign). Answer false for anything else: why something happened, something the conversation does not state, something the customer only says they did themselves, or anything you are unsure of. Return alreadySaid as one boolean per fact, in the same order.`;
 
 export const defaultExtractDeps: ExtractDeps = {
+  async alreadySaid({ facts, investigatorText, question, signal }) {
+    const model = await resolveModel("kb");
+    const { object } = await generateObject({
+      abortSignal: callSignal(ALREADY_SAID_TIMEOUT_MS, signal),
+      model: modelFor(model),
+      ...fastCallOptions(model),
+      prompt: JSON.stringify({ facts, findings: investigatorText, question }),
+      schema: z.object({ alreadySaid: z.array(z.boolean()) }),
+      system: ALREADY_SAID_PROMPT,
+    });
+    return object.alreadySaid;
+  },
   async generate({ investigatorText, question, scope, signal }) {
     // Reformatting the investigator's prose needs no reasoning, and the gate
     // re-validates everything downstream, so this runs on the fast slot.
     const model = await resolveModel("kb");
     const { object } = await generateObject({
-      abortSignal: signal
-        ? AbortSignal.any([AbortSignal.timeout(EXTRACT_TIMEOUT_MS), signal])
-        : AbortSignal.timeout(EXTRACT_TIMEOUT_MS),
+      abortSignal: callSignal(EXTRACT_TIMEOUT_MS, signal),
       model: modelFor(model),
       ...fastCallOptions(model),
       prompt: JSON.stringify({
@@ -326,7 +399,7 @@ export async function extractWidgetFindings(
       ...input,
       investigatorText: input.investigatorText.replace(FILED_TICKET, "").trim(),
     })) as LenientFindings;
-    const extracted = normalize(raw, input.question, input.investigatorText);
+    const extracted = await normalize(raw, input, deps.alreadySaid);
     // The model pass is asked for the ticket too, but a filed ticket is never left
     // to it: ENG-14067 was filed, the write-up said only "ticket filed", and the
     // customer was told it could not be opened.
