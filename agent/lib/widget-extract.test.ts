@@ -695,8 +695,9 @@ test("a workspace's own Knowledge Base text or email wording files no Help Centr
   ]);
 });
 
-test("a workspace's own email wording files nothing as a tool gap either, while a failed read of it still does", async () => {
-  // ENG-24879: the calendar-meeting replay filed these, worded as the model wrote them, as tool items in 3 of 40 runs.
+test("a docs item asking why the workspace's own wording appeared or what its copy says files nothing, while the same fact as a tool gap still does", async () => {
+  // ENG-24879: the calendar replay worded the ENG-24819 facts these ways as docs items. No widget read returns a campaign's
+  // email copy, so a needed tool item for it is a real gap, and so is an unknown inbox error's source.
   const out = await extractWidgetFindings(input, {
     generate: () =>
       Promise.resolve({
@@ -704,37 +705,64 @@ test("a workspace's own email wording files nothing as a tool gap either, while 
         unchecked: [
           {
             area: "campaigns",
-            fact: "campaign's email copy",
-            kind: "tool",
-            reason: "no_read",
+            fact: "why the podcast-host wording in the first email was used",
+            kind: "docs",
+            reason: "docs_missing",
           },
           {
             area: "ai-sdr",
+            fact: "why the podcast-host wording appeared in the first email",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "campaigns",
+            fact: "why the podcast-host wording in the first email came from the campaign's email copy",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "help-centre",
+            fact: "what the knowledge base text and campaign email copy say",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "campaigns",
             fact: "where the podcast-host wording in the first email came from",
             kind: "tool",
             reason: "no_read",
           },
           {
-            area: "campaigns",
-            fact: "campaign's email copy",
-            kind: "tool",
-            reason: "read_failed",
-          },
-          {
-            area: "campaigns",
-            fact: "which campaign sent the first email",
+            area: "inboxes",
+            fact: "where the reconnect error text came from",
             kind: "tool",
             reason: "no_read",
+          },
+          {
+            area: "ai-sdr",
+            fact: "whether the ai sdr uses knowledge base text when writing replies",
+            kind: "docs",
+            reason: "docs_missing",
           },
         ],
       }),
   });
   assert.deepEqual(out?.unchecked, [
-    { area: "campaigns", fact: "campaign's email copy", kind: "tool" },
     {
       area: "campaigns",
-      fact: "which campaign sent the first email",
+      fact: "where the podcast-host wording in the first email came from",
       kind: "tool",
+    },
+    {
+      area: "inboxes",
+      fact: "where the reconnect error text came from",
+      kind: "tool",
+    },
+    {
+      area: "ai-sdr",
+      fact: "whether the ai sdr uses knowledge base text when writing replies",
+      kind: "docs",
     },
   ]);
 });
