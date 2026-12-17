@@ -17,7 +17,12 @@ import {
   splitGuideLimits,
   splitGuideSections,
   storedSection,
+  summaryBatches,
 } from "./widget-guide-cache.js";
+import {
+  PRODUCT_GUIDE,
+  PRODUCT_GUIDE_ARTICLES,
+} from "./widget-product-guide.js";
 
 const FAILED_BATCH =
   /batch 7: Error: (transport|distill call ended with length)/u;
@@ -476,4 +481,51 @@ test("each try is told whether it is the last, so the last can think less", asyn
   );
   assert.deepEqual(lasts, [false, false, true]);
   assert.equal(out.text, "answer");
+});
+
+const summaryWords = (lines: string[]) =>
+  lines.join(" ").split(" ").filter(Boolean).length;
+
+test("a summary rewrite of every article is split into calls that fit, in article order", () => {
+  // Widget-guide run 49984223822: once every section changed, one call had to
+  // rewrite main's 20,000-word summary and hit its 16,000 tokens at about
+  // 6,600 words on all three tries (ENG-24855).
+  const slugs = Object.keys(PRODUCT_GUIDE_ARTICLES);
+  const { limits } = previousSummary(PRODUCT_GUIDE, slugs, new Map());
+  const batches = summaryBatches(slugs, limits, 3000, 30);
+  assert.ok(batches.length > 1);
+  assert.deepEqual(batches.flat(), slugs);
+  for (const batch of batches) {
+    const words = batch.reduce((sum, slug) => {
+      const was = limits.get(slug);
+      return (
+        sum +
+        Math.max(
+          summaryWords([...(was?.who ?? []), ...(was?.cannot ?? [])]),
+          30
+        )
+      );
+    }, 0);
+    assert.ok(
+      batch.length === 1 || words <= 3000,
+      `${batch[0]}: ${words} words`
+    );
+  }
+});
+
+test("an article whose lines alone pass the allowance gets a call of its own", () => {
+  const limits = new Map([
+    ["a", { cannot: ["- one two three {slug: a}"], who: [] }],
+    [
+      "b",
+      { cannot: [], who: ["- one two three four five six seven {slug: b}"] },
+    ],
+    ["c", { cannot: ["- one {slug: c}"], who: [] }],
+  ]);
+  assert.deepEqual(summaryBatches(["a", "b", "c", "d"], limits, 6, 2), [
+    ["a"],
+    ["b"],
+    ["c", "d"],
+  ]);
+  assert.deepEqual(summaryBatches([], limits, 6, 2), []);
 });
