@@ -123,11 +123,11 @@ const FUTURE_FACT = /\bwhether\b.*\b(will|going to)\b/iu;
 // inbox whose saved reason is unknown in 18 of 20 runs, which is a real gap (ENG-24296). Write-ups also hyphenate it (ENG-24695).
 const SAVED_PLATFORM_ERROR = /\bsending[ -]platform (error|refused|reported)/iu;
 // With that saved reason given, an inboxes fact asking for more than it is the same withheld text whatever reason the model gives it:
-// the screen-recording replay of ENG-24695 tagged it no_read in 1 of 200 probes (ENG-24861). Only "beyond" a reason, error or what
-// was recorded counts, so history beyond a recorded window still files, and so does a bare "why reconnect is unavailable", which may be
-// another inbox in the same write-up whose reason was never recorded.
+// the screen-recording replay of ENG-24695 tagged it no_read in 1 of 200 probes (ENG-24861). Only "beyond" a reason or error, or a fact
+// ending "beyond what is recorded", counts, so history beyond a recorded window still files, and so does a bare "why reconnect is
+// unavailable", which may be another inbox in the same write-up whose reason was never recorded.
 const BEYOND_SAVED_REASON =
-  /\bbeyond\b.*\b(reasons?|errors?|messages?|text|status)\b|\bbeyond what (is|was) (recorded|saved)\b/iu;
+  /\bbeyond\b.*\b(reasons?|errors?|messages?|text|status)\b|\bbeyond what (is|was) (recorded|saved)$/iu;
 // What sits inside a customer's mailboxes (spam or junk folders, messages the sending platform hasn't synced) is never read
 // by Acquisity, so a tool fact naming it files nothing, even tagged read_failed (1 of 10 replays); one naming a failed event or read is a real gap.
 // Matched in code, because adding it to the prompt made the model over-list other items in four replays (ENG-24363).

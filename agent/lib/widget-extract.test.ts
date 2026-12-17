@@ -523,6 +523,11 @@ test("the platform's error text beyond an inbox's saved reason files nothing, wh
       reason: "no_read",
     },
     {
+      area: "inboxes",
+      fact: "whether there were reconnect attempts beyond what is recorded in the last seven days",
+      reason: "no_read",
+    },
+    {
       area: "campaigns",
       fact: "why the campaign stopped beyond the recorded reason",
       reason: "no_read",
