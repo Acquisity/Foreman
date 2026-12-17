@@ -442,7 +442,7 @@ test("a latest message that only answers Support files only a failed read and a 
   ];
   const answered = await extractWidgetFindings(input, {
     generate: () =>
-      Promise.resolve({ ...lenient, latestOnlyAnswers: true, unchecked }),
+      Promise.resolve({ ...lenient, answersSupportOnly: true, unchecked }),
   });
   assert.deepEqual(answered?.unchecked, [
     { area: "billing", fact: "the latest charge", kind: "tool" },
@@ -450,7 +450,7 @@ test("a latest message that only answers Support files only a failed read and a 
   ]);
   const asked = await extractWidgetFindings(input, {
     generate: () =>
-      Promise.resolve({ ...lenient, latestOnlyAnswers: false, unchecked }),
+      Promise.resolve({ ...lenient, answersSupportOnly: false, unchecked }),
   });
   assert.equal(asked?.unchecked?.length, 4);
 });
