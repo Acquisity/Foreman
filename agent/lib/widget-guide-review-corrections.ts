@@ -340,6 +340,9 @@ const AFTER_WARM_UP =
 const NONE_AFTER_WARM_UP = /\bnone after (?:3|three) weeks\b/iu;
 /** The workspace limit: 50 unless changed, at most 75. */
 const WORKSPACE_LIMIT = /\bworkspace\b[^\n]*\b50\b[^\n]*\b75\b/iu;
+/** A number's daily limit is the smaller of the workspace and warm-up limits, on one line (ENG-25080). */
+const DAILY_LIMIT_SMALLER =
+  /^(?=[^\n]*\b(?:smaller|lower|lesser)\b)(?=[^\n]*\bworkspace limit\b)[^\n]*\bwarm-?up limit\b/imu;
 /** A "Watch" number gets half its limit. */
 const WATCH_HALVES =
   /"Watch"[^\n]*\bhal(?:f|ves?)\b|\bhal(?:f|ves?)\b[^\n]*"Watch"/iu;
@@ -677,7 +680,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 200,
-    note: 'The article is for reps too. Only "Phone & dialling", where the "Numbers" tab and its health words are, is for owners and admins, so a rep asks an owner or admin to check a number\'s health word. Never say the article or the health words are for owners and admins only without naming "Phone & dialling" (ENG-24353). Give each warm-up limit with its week: a new number calls at most 20 new people a day in its first week, 35 in its second week and 50 in its third week, and after 3 weeks only the workspace limit applies. Keep the workspace limit (50 unless changed, at most 75) and that "Watch" halves the limit. Never write the three numbers as a bare list such as "20/35/50" (ENG-25040). A retired number is replaced only when someone was using it: say "A retired number nobody was using is not replaced", that new numbers are bought this way only in the United States, and that nothing is bought when phone funds are too low or no number with that area code is free. Never say every retired number is replaced. Say once that a "Watch" number gets half its limit, rounded down (50 becomes 25) (ENG-25051). Say after 3 weeks only the workspace limit applies in those words, never "none after 3 weeks", which reads as if calls stop. Keep the page\'s how-to and troubleshooting parts, not only the health words (ENG-25058): we ask the phone company to remove a spam label and ask again if it is still there after about 3.5 days; owners with High-volume Calling see "Numbers for each rep" on the "Numbers" tab, where each rep shows "Enough numbers" or "Needs N more"; "Assign Numbers" fills every rep who is short, first says how many unused numbers it will use and how many it will buy from phone funds, and never buys more than you confirm; a number with fewer than 30 calls in the last 3 days keeps its word; and "All your calling numbers have reached their daily limit" means every number the rep can call from is a "Watch" number at its limit, so add another number. Write each of those facts whole, on one line of its own.',
+    note: 'The article is for reps too. Only "Phone & dialling", where the "Numbers" tab and its health words are, is for owners and admins, so a rep asks an owner or admin to check a number\'s health word. Never say the article or the health words are for owners and admins only without naming "Phone & dialling" (ENG-24353). Give each warm-up limit with its week: a new number calls at most 20 new people a day in its first week, 35 in its second week and 50 in its third week, and after 3 weeks only the workspace limit applies. Keep the workspace limit (50 unless changed, at most 75) and that "Watch" halves the limit. Never write the three numbers as a bare list such as "20/35/50" (ENG-25040). A retired number is replaced only when someone was using it: say "A retired number nobody was using is not replaced", that new numbers are bought this way only in the United States, and that nothing is bought when phone funds are too low or no number with that area code is free. Never say every retired number is replaced. Say once that a "Watch" number gets half its limit, rounded down (50 becomes 25) (ENG-25051). Say after 3 weeks only the workspace limit applies in those words, never "none after 3 weeks", which reads as if calls stop. Keep the page\'s how-to and troubleshooting parts, not only the health words (ENG-25058): we ask the phone company to remove a spam label and ask again if it is still there after about 3.5 days; owners with High-volume Calling see "Numbers for each rep" on the "Numbers" tab, where each rep shows "Enough numbers" or "Needs N more"; "Assign Numbers" fills every rep who is short, first says how many unused numbers it will use and how many it will buy from phone funds, and never buys more than you confirm; a number with fewer than 30 calls in the last 3 days keeps its word; and "All your calling numbers have reached their daily limit" means every number the rep can call from is a "Watch" number at its limit, so add another number. Write each of those facts whole, on one line of its own. Under "What Acquisity cannot do", keep one summary line each for: a number\'s daily limit is the smaller of the workspace limit (50 unless changed, at most 75) or the warm-up limit; a new number calls at most 20 new people a day in its first week, 35 in its second week and 50 in its third week; and a "Watch" number gets half its daily limit, rounded down (50 becomes 25) (ENG-25080).',
     reject: [
       WARM_UP_LIST,
       NONE_AFTER_WARM_UP,
@@ -704,6 +707,15 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
       FEW_CALLS_KEEPS_WORD,
       ALL_NUMBERS_AT_LIMIT,
     ],
+    requireSummary: {
+      cannot: [
+        DAILY_LIMIT_SMALLER,
+        inWeek(20, "first", 1, "one"),
+        inWeek(35, "second", 2, "two"),
+        inWeek(50, "third", 3, "three"),
+        WATCH_HALVES,
+      ],
+    },
     slugs: ["crm/keeping-your-numbers-healthy"],
   },
   {
