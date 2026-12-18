@@ -114,6 +114,15 @@ const spelledOut = (inner: string, note: string) => {
   return `\n${opening}${text}\n(End of the part that is ${note.charAt(0).toLowerCase()}${note.slice(1, -1)}.)\n`;
 };
 
+/** Whether a page's front matter (`features: [...]`) puts it behind an opt-in feature. */
+export const pageIsOptIn = (
+  frontMatter: string,
+  optIn: ReadonlySet<string>
+): boolean =>
+  (frontMatter.match(PAGE_FEATURES)?.[1].match(FEATURE_KEY) ?? []).some((key) =>
+    optIn.has(key)
+  );
+
 // Gated parts (ENG-25041): a `<FeatureGate>` block the app can report as off
 // becomes its own guide section, `<page>@<feature>`, so the chat drops it for
 // a customer whose workspace lacks the feature, as it drops a whole page.
@@ -176,15 +185,6 @@ export const markGates = (
     const slug = partSlug(page, key);
     return `\n[GATED PART ${slug}]\n${text.trim()}\n[END GATED PART ${slug}]\n`;
   });
-
-/** Whether a page's front matter (`features: [...]`) puts it behind an opt-in feature. */
-export const pageIsOptIn = (
-  frontMatter: string,
-  optIn: ReadonlySet<string>
-): boolean =>
-  (frontMatter.match(PAGE_FEATURES)?.[1].match(FEATURE_KEY) ?? []).some((key) =>
-    optIn.has(key)
-  );
 
 const PART_HEADING = /^#{1,6}[ \t]+(.+?)[ \t]*$/u;
 
