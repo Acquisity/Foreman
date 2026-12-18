@@ -32,9 +32,13 @@ const BIGGER_TEST_KNOWN_NICHE = new RegExp(
 const NOTE =
   'Wherever you give the 2,000-2,500 lead test size, say in the same sentence that it is for when you already know the niche is worth testing, as the article does. 1,000-1,500 leads is the quick test. A past version dropped "already know", and most customers think their niche is worth testing.';
 
-/** Direct's proof as a precondition: "only with proof", "needs a case study". */
+/**
+ * Direct's proof as a precondition: "only with proof", "needs a case study",
+ * or case studies in a list of what Direct needs. "Needs no case studies" and
+ * a need the rest of the sentence calls optional pass.
+ */
 const DIRECT_NEEDS_PROOF =
-  /(?:^|[.;])(?=[^.;\n]*\bDirect\b)[^.;\n]*(?:\bonly\s+(?:with|if|when)\b[^.;\n]{0,30}|(?<!\b(?:not|never)\s+|n['’]t\s+)\b(?:requires?|needs?|must have)\s+(?:\w+\s+){0,3})(?:proof|case stud)/imu;
+  /(?:^|[.;])(?=[^.;\n]*\bDirect\b)[^.;\n]*(?:\bonly\s+(?:with|if|when)\b[^.;\n]{0,30}|(?<!\b(?:not|never)\s+|n['’]t\s+)\b(?:requires?|needs?|must have)\s+(?!no\b)(?![^.;\n]*\boptional\b)(?:(?:\w+\s+){0,3}|[^.;\n]*(?:,|\band\b)\s*(?:and\s+)?))(?:proof|case stud)/imu;
 
 /**
  * Every article that gives the bigger test size, each with its condition
@@ -61,7 +65,7 @@ export const LEAD_TEST_SIZE_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    note: `${NOTE} Direct works best with strong proof, such as a real case study with specific numbers; case studies are optional. Never say Direct works only with proof, or needs it.`,
+    note: `${NOTE} Direct works best with strong proof, such as a real case study with specific numbers; case studies are optional, including in the list of fields Direct needs. Never say Direct works only with proof, or needs it.`,
     reject: [BIGGER_TEST_UNCONDITIONED, DIRECT_NEEDS_PROOF],
     slugs: [
       "cold-email-agent/best-practices",
