@@ -145,7 +145,7 @@ test("Email methods refuses Direct as needing proof, and keeps the article's own
   }
   const right = [
     'Use **Direct**. It works best with at least one solid case study with real numbers (like "+147% demos in 6 months"). Case studies are optional, but without proof, Direct emails can feel empty.',
-    "- Direct needs extra fields: core offer, value prop, pain points, case studies. See \"What fields does the Direct method need?\". Others need target and sender info.",
+    '- Direct needs extra fields: core offer, value prop, pain points, case studies. See "What fields does the Direct method need?". Others need target and sender info.',
     "- Direct works best with strong proof (a real case study with numbers); case studies are optional. Podcast or Interview suits beginners.",
   ];
   for (const line of right) {
