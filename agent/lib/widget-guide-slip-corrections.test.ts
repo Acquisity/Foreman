@@ -483,3 +483,56 @@ test("the AI SDR settings section says Guests never pay is under Show advanced s
     []
   );
 });
+
+const LIFECYCLE = "cold-email-agent/concepts/lead-lifecycle";
+
+// The wrong line is Foreman#694's guide at Acquisity 506266a9b09e (ENG-25019).
+test("a line letting a new reply change any hand-set interest is refused", () => {
+  const wrong = [
+    "- Status follows each reply: Interested, Not interested, Out of office, or none. Interested counts as positive reply. A new reply can change Interested or Not interested, even set by hand. Booked or completed meeting, Won, Wrong person, Bounced, Unsubscribed stay; only a newly booked meeting replaces them.",
+    "- A new reply can change Interested or Not interested, even one you set manually.",
+    "- Even a status set by hand can be changed by a new reply.",
+  ];
+  const right = [
+    "- A new reply can change Interested or Not interested, even one set by hand outside Acquisity. Booked or completed meeting, Won, Wrong person, Bounced, Unsubscribed stay.",
+    '- Once you or a Workflow set "Stage" or interest, AI SDR stops changing status except meeting booked; a handed-over reply changes nothing unless marked Not interested.',
+    "- A new label never replaces yours or a Workflow's.",
+  ];
+  for (const line of wrong) {
+    assert.ok(
+      failedChecks(LIFECYCLE, section(LIFECYCLE, line, right[0])).some(
+        (c) => c.kind === "claim"
+      ),
+      line
+    );
+  }
+  assert.deepEqual(
+    sectionProblems(LIFECYCLE, section(LIFECYCLE, ...right)),
+    []
+  );
+  assert.deepEqual(
+    refusedLines([...wrong, ...right].map((line) => `${line} {${LIFECYCLE}}`)),
+    wrong.map((line) => `${line} {${LIFECYCLE}}`)
+  );
+});
+
+test("the lead lifecycle section must keep the outside Acquisity limit", () => {
+  assert.deepEqual(
+    failedChecks(
+      LIFECYCLE,
+      section(
+        LIFECYCLE,
+        "- Status follows each reply: Interested, Not interested, Out of office, or none."
+      )
+    ).map((c) => c.kind),
+    ["missing"]
+  );
+});
+
+test("main's guide lines citing the lead lifecycle article pass its checks", () => {
+  const lines = PRODUCT_GUIDE.split("\n").filter(
+    (line) => line.startsWith("- ") && line.includes(`{${LIFECYCLE}}`)
+  );
+  assert.ok(lines.length > 0);
+  assert.deepEqual(refusedLines(lines), []);
+});
