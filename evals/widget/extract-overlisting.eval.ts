@@ -86,7 +86,7 @@ const CASES = [
       "Ok, now I am not even getting the same screen but you see how it says: We couldn't check your list (Something went wrong on our side. Try again in a moment.) Try again button. I am going to press that.",
   },
   // ENG-25013: on unchanged main this replay slipped in 4 of 260 runs (2 of 200 probes, 2 of 60 in six full runs), listing why the
-  // build failed or how to fix it, so a 10 of 10 bar went red in about 1 full run in 7. A second miss in ten still fails.
+  // build failed or how to fix it, so a 10 of 10 bar went red in about 1 full run in 7.
   {
     allowed: NOTHING,
     investigatorText:
@@ -442,7 +442,7 @@ I filed a ticket for the team to look at the inbox.
   // campaign swapped and its two open questions as Not checked lines. It filed ENG-24972 for which cause is behind the spam placement, a
   // judgement no record holds, and ENG-24968 for the domain's partial status, a stored value nothing explains, which must still file.
   // ENG-25013: on unchanged main it slipped in 5 of 260 runs (3 of 200 probes, 2 of 60 in six full runs), mostly marking the partial
-  // gap not needed, so a 10 of 10 bar went red in about 1 full run in 6. A second miss in ten still fails.
+  // gap not needed, so a 10 of 10 bar went red in about 1 full run in 6.
   {
     allowed: (unchecked: Unchecked) =>
       unchecked.some((gap) => PARTIAL.test(gap.fact)) &&
