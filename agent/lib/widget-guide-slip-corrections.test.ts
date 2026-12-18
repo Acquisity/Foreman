@@ -492,6 +492,9 @@ test("a line letting a new reply change any hand-set interest is refused", () =>
     "- Status follows each reply: Interested, Not interested, Out of office, or none. Interested counts as positive reply. A new reply can change Interested or Not interested, even set by hand. Booked or completed meeting, Won, Wrong person, Bounced, Unsubscribed stay; only a newly booked meeting replaces them.",
     "- A new reply can change Interested or Not interested, even one you set manually.",
     "- Even a status set by hand can be changed by a new reply.",
+    "- A new reply can change a status set by hand, even if it never sent an email.",
+    "- A new reply can change Interested or Not-interested, even set by hand.",
+    "- A new reply changes Interested or Not interested, even one set manually.",
   ];
   const right = [
     "- A new reply can change Interested or Not interested, even one set by hand outside Acquisity. Booked or completed meeting, Won, Wrong person, Bounced, Unsubscribed stay.",
@@ -499,6 +502,9 @@ test("a line letting a new reply change any hand-set interest is refused", () =>
     "- A new label never replaces yours or a Workflow's.",
     "- A new reply never changes an interest you set by hand in the AI SDR inbox, except to mark a meeting booked.",
     "- A reply doesn't change a status set manually in Acquisity.",
+    "- Set Stage or interest by hand in the AI SDR inbox and the AI SDR leaves the status alone, except a booked meeting from a new reply.",
+    "- Interest you set by hand in the AI SDR inbox stays put when the lead replies, except a booked meeting.",
+    "- A new reply cannot change an interest set by hand in the AI SDR inbox.",
   ];
   for (const line of wrong) {
     assert.ok(
@@ -518,17 +524,20 @@ test("a line letting a new reply change any hand-set interest is refused", () =>
   );
 });
 
-test("the lead lifecycle section must keep the outside Acquisity limit", () => {
-  assert.deepEqual(
-    failedChecks(
-      LIFECYCLE,
-      section(
-        LIFECYCLE,
-        "- Status follows each reply: Interested, Not interested, Out of office, or none."
-      )
-    ).map((c) => c.kind),
-    ["missing"]
-  );
+test("the lead lifecycle section must keep both limits on hand-set statuses", () => {
+  const outside =
+    "- A new reply can change Interested or Not interested, even one set by hand outside Acquisity.";
+  const inbox =
+    '- Once you or a Workflow set "Stage" or interest, AI SDR stops changing status except meeting booked.';
+  const missing = (...lines: string[]) =>
+    failedChecks(LIFECYCLE, section(LIFECYCLE, ...lines)).map((c) =>
+      String(c.pattern)
+    );
+  assert.equal(missing(inbox).length, 1);
+  assert.match(missing(inbox)[0], /outside/u);
+  assert.equal(missing(outside).length, 1);
+  assert.match(missing(outside)[0], /AI SDR/u);
+  assert.deepEqual(missing(outside, inbox), []);
 });
 
 test("main's guide lines citing the lead lifecycle article pass its checks", () => {

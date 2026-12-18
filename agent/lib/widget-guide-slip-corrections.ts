@@ -78,14 +78,17 @@ const UNSUBSCRIBE_PREVIEW_WITHOUT_SENT = new RegExp(
   "iu"
 );
 
+/** A reply said to change a status, never with a negation before the verb. */
+const CHANGES = String.raw`\b(?:can|may|will|could)\s+(?:still\s+|also\s+)?(?:be\s+)?(?:changed?|overrid(?:e|den)|overwrit(?:e|ten)|replaced?|updated?)\b|(?<!\b(?:never|not|no longer|n['’]t)\s)\b(?:changes|overrides|overwrites|replaces|updates)\b`;
 /**
  * A clause letting a new reply change a hand-set Interested or Not interested
  * without "outside Acquisity": interest set in the AI SDR inbox stops the AI
- * SDR changing the status (ENG-25019). A clause saying a reply doesn't change
- * a hand-set status is right, so it isn't refused.
+ * SDR changing the status (ENG-25019).
  */
-const REPLY_CHANGES_ANY_HAND_SET =
-  /(?:^|[.;])(?=[^.;\n]*\brepl(?:y|ies)\b)(?![^.;\n]*\b(?:outside|never|not(?! interested)|no longer|stops?)\b|[^.;\n]*n['’]t\b)[^.;\n]*\b(?:by hand|manually|hand-set)\b/imu;
+const REPLY_CHANGES_ANY_HAND_SET = new RegExp(
+  String.raw`(?:^|[.;])(?![^.;\n]*\boutside\b)(?=[^.;\n]*\brepl(?:y|ies)\b)(?=[^.;\n]*(?:${CHANGES}))[^.;\n]*\b(?:by hand|manually|hand-set)\b`,
+  "imu"
+);
 
 /**
  * Outcomes as a per-team list: outcome names are the workspace's, and only a
@@ -536,10 +539,13 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    keepWords: 12,
+    keepWords: 30,
     note: 'A new reply can change Interested or Not interested set by hand only when it was set outside Acquisity: always write "outside Acquisity" with "by hand", never just "even set by hand". Once you or a Workflow set "Stage" or interest in the AI SDR inbox, the AI SDR stops changing the status, except to mark a meeting booked (ENG-25019).',
     reject: [REPLY_CHANGES_ANY_HAND_SET],
-    require: [/\boutside Acquisity\b/iu],
+    require: [
+      /\boutside Acquisity\b/iu,
+      /\bAI SDR\b[^.\n]*\b(?:stops|no longer)\b[^.\n]*\bstatus\b/iu,
+    ],
     slugs: ["cold-email-agent/concepts/lead-lifecycle"],
   },
 ];
