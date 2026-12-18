@@ -342,25 +342,39 @@ const WORKSPACE_LIMIT = /\bworkspace\b[^\n]*\b50\b[^\n]*\b75\b/iu;
 const WATCH_HALVES =
   /"Watch"[^\n]*\bhal(?:f|ves?)\b|\bhal(?:f|ves?)\b[^\n]*"Watch"/iu;
 
-/** Words saying whether anyone was using a retired number (ENG-25051). */
-const IN_USE = String.raw`\b(?:nobody|no one|unused|someone|anyone|in use|(?:was|were|being) us(?:ing|ed)|used it)\b`;
+/** A retired number nobody was using (ENG-25051). */
+const UNUSED = String.raw`\b(?:nobody|no one|unused|not (?:being )?used|(?:was|is)n['’]?t (?:being )?used|not in use)\b`;
+/** Someone was using the number. */
+const USED = String.raw`\b(?:someone|anyone|a rep|it)\s+(?:was|is|has been)\s+(?:us(?:ing|ed)|in use)\b|\b(?:was|is) (?:in use|being used)\b`;
+const REPLACED = String.raw`\b(?:replac(?:ed|es|ement)|bought|buys?|purchas(?:ed|es)|gets? a new (?:one|number))\b`;
+/** Not replaced or bought, with the negation on the verb itself. */
+const NOT_REPLACED = String.raw`(?:\b(?:not|never)\s+(?:be\s+|get\s+)?|\b(?:is|are|was|does|do|wo|will)n['’]t\s+(?:be\s+|get\s+)?)(?:replac\w*|bought)\b|\bno replacement\b|\bnothing is bought\b`;
 /**
  * A line saying a retired number is replaced or a new one bought, with no
  * word of whether anyone was using it: one nobody was using is not replaced
  * (ENG-25051).
  */
 const RETIRED_ALWAYS_REPLACED = new RegExp(
-  String.raw`^(?=[^\n]*\bretire[ds]?\b)(?![^\n]*${IN_USE})[^\n]*\b(?:replac(?:ed|es|ement)|bought|buys?)\b`,
+  String.raw`^(?=[^\n]*\bretire[ds]?\b)(?![^\n]*(?:${UNUSED}|${USED}))[^\n]*${REPLACED}`,
   "imu"
 );
-/** A retired number nobody was using is not replaced (ENG-25051). */
-const UNUSED_NOT_REPLACED =
-  /(?=[^\n]*\b(?:nobody|no one|unused|not (?:being )?used|wasn['’]?t (?:being )?used)\b)[^\n]*(?:\b(?:not|never|no)\b|n['’]t\b)[^\n]{0,20}?\b(?:replac\w*|bought)\b/iu;
+/**
+ * A retired number nobody was using is not replaced, or is replaced only if
+ * someone was using it (ENG-25051).
+ */
+const UNUSED_NOT_REPLACED = new RegExp(
+  String.raw`${UNUSED}[^\n.;,]*?(?:${NOT_REPLACED})|(?:${NOT_REPLACED})[^\n.;]*\b(?:if|when)\b[^\n.;]*${UNUSED}|\b(?:replac\w*|bought)\b[^\n.;]*\bonly (?:if|when)\b[^\n.;]*(?:${USED})|\bonly (?:if|when)\b[^\n.;]*(?:${USED})[^\n.;]*\b(?:replac\w*|bought)\b`,
+  "iu"
+);
 /** Replacements are bought only in the US. */
-const US_ONLY = /\b(?:US|United States)\b/u;
-/** Nothing is bought when phone funds are too low. */
-const FUNDS_TOO_LOW =
-  /\bfunds?\b[^\n]*\b(?:too low|low|not enough|insufficient|run out)\b|\b(?:too low|not enough|insufficient)\b[^\n]*\bfunds?\b/iu;
+const US_ONLY =
+  /\bonly\b[^\n]*\b(?:US|United States)\b|\b(?:US|United States)\b[^\n]*\bonly\b/u;
+const LOW_FUNDS = String.raw`\bfunds?\b[^\n]*(?<!\bnot (?:too )?)\b(?:too low|low|insufficient|run out)\b|(?<!\bnot )\b(?:not enough|insufficient)\b[^\n]*\bfunds?\b`;
+/** Nothing is bought when phone funds are too low, or only with enough funds. */
+const FUNDS_TOO_LOW = new RegExp(
+  String.raw`(?:${LOW_FUNDS})[^\n]*(?:${NOT_REPLACED})|(?:${NOT_REPLACED})[^\n]*(?:${LOW_FUNDS})|\b(?:needs?|requires?|with|only if there are) enough (?:phone )?funds\b`,
+  "iu"
+);
 /** A "Watch" number's half limit is rounded down: 50 becomes 25. */
 const WATCH_ROUNDED_DOWN =
   /\bWatch\b[^\n]*\b(?:rounded|rounds?|rounding) down\b|\bWatch\b[^\n]*\b50\b[^\n]*\b25\b/iu;

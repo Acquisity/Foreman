@@ -533,3 +533,49 @@ test("the page's own wording and a right section keep every number fact (ENG-250
     assert.deepEqual(failedChecks(HEALTHY, text), [], lines.join("\n"));
   }
 });
+
+test("the retired number checks read meaning, not stray words (ENG-25051 review)", () => {
+  for (const line of [
+    `- A retired number is replaced for someone else in the same area code. {${HEALTHY}}`,
+    `- Retired numbers are replaced; anyone can check health words. {${HEALTHY}}`,
+    `- A retired number is purchased again automatically. {${HEALTHY}}`,
+  ]) {
+    assert.equal(
+      refuseSummaryLines({ cannot: [line], who: [] }).refused.length,
+      1,
+      line
+    );
+  }
+  const withFacts = (...lines: string[]) =>
+    missingFacts(HEALTHY, section(HEALTHY, ...WARM_UP_RIGHT, ...lines));
+  const [, , rounding] = RETIRED_RIGHT;
+  for (const [line, fact] of [
+    [
+      "- A retired number no one used gets replaced, only in the US, if phone funds are too low nothing is bought.",
+      "nobody",
+    ],
+    [
+      "- A retired number that wasn't used is replaced too. Only in the US; if phone funds are too low nothing is bought.",
+      "nobody",
+    ],
+    [
+      "- A retired number nobody was using is not replaced. New numbers are bought outside the United States. If phone funds are too low, nothing is bought.",
+      "United States",
+    ],
+    [
+      "- A retired number nobody was using is not replaced. Only in the US. If phone funds are not too low, nothing is bought.",
+      "funds",
+    ],
+  ]) {
+    assert.ok(
+      withFacts(line, rounding).some((pattern) => pattern.includes(fact)),
+      line
+    );
+  }
+  for (const line of [
+    "- A retired number is replaced only if someone was using it, only in the US, and only with enough phone funds.",
+    "- Not replaced if nobody was using it. Bought only in the United States. No replacement when phone funds are too low.",
+  ]) {
+    assert.deepEqual(withFacts(line, rounding), [], line);
+  }
+});
