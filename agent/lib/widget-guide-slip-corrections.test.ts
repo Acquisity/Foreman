@@ -495,6 +495,10 @@ test("a line letting a new reply change any hand-set interest is refused", () =>
     "- A new reply can change a status set by hand, even if it never sent an email.",
     "- A new reply can change Interested or Not-interested, even set by hand.",
     "- A new reply changes Interested or Not interested, even one set manually.",
+    "- A new reply can change Interested or Not interested, even set by hand, but Booked or completed meeting, Won, Wrong person, Bounced, Unsubscribed stay.",
+    "- A new reply can change Interested or Not interested, even set by hand (Booked meeting and Won stay).",
+    "- A new reply can change Interested or Not interested, even set by hand, unless a meeting is booked.",
+    "- A new reply can change Interested or Not interested, even set by hand in Acquisity or other tools.",
   ];
   const right = [
     "- A new reply can change Interested or Not interested, even one set by hand outside Acquisity. Booked or completed meeting, Won, Wrong person, Bounced, Unsubscribed stay.",
@@ -508,6 +512,7 @@ test("a line letting a new reply change any hand-set interest is refused", () =>
     "- Interest set by hand in the AI SDR inbox stays, though a reply that books a meeting can change it.",
     "- Interest set manually in the AI SDR inbox can be replaced only by a meeting booked from a new reply.",
     "- A new reply can change Interested or Not interested, even one set by hand in another tool.",
+    "- Once you set interest by hand in the AI SDR inbox, only a new reply that books a meeting can change it.",
   ];
   for (const line of wrong) {
     assert.ok(
