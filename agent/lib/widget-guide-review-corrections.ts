@@ -342,6 +342,40 @@ const WORKSPACE_LIMIT = /\bworkspace\b[^\n]*\b50\b[^\n]*\b75\b/iu;
 const WATCH_HALVES =
   /"Watch"[^\n]*\bhal(?:f|ves?)\b|\bhal(?:f|ves?)\b[^\n]*"Watch"/iu;
 
+/** A retired number nobody was using (ENG-25051). */
+const UNUSED = String.raw`\b(?:nobody|no one|unused|not (?:being )?used|(?:was|is)n['’]?t (?:being )?used|not in use)\b`;
+/** Someone was using this number. */
+const USED = String.raw`\b(?:someone|anyone|a rep)\s+(?:was|is|has been)\s+using (?:it|the number|that number)\b|\b(?:it|the number|that number) (?:was|is) (?:in use|being used)\b`;
+const REPLACED = String.raw`\b(?:replac(?:ed|es|ement)|bought|buys?|purchas(?:ed|es)|gets? a new (?:one|number))\b`;
+/** Not replaced or bought, with the negation on the verb itself. */
+const NOT_REPLACED = String.raw`(?:\b(?:not|never)\s+(?:be\s+|get\s+)?|\b(?:is|are|was|does|do|wo|will)n['’]t\s+(?:be\s+|get\s+)?)(?:replac\w*|bought)\b|\bno replacement\b|\bnothing is bought\b`;
+/**
+ * A retired number nobody was using is not replaced, or is replaced only if
+ * someone was using it (ENG-25051).
+ */
+const NOT_REPLACED_UNLESS_USED = String.raw`${UNUSED}[^\n.;,]*?(?:${NOT_REPLACED})|(?:${NOT_REPLACED})[^\n.;]*\b(?:if|when)\b[^\n.;]*${UNUSED}|\b(?:replac\w*|bought)\b[^\n.;]*\bonly (?:if|when)\b[^\n.;]*(?:${USED})|\bonly (?:if|when)\b[^\n.;]*(?:${USED})[^\n.;]*\b(?:replac\w*|bought)\b`;
+const UNUSED_NOT_REPLACED = new RegExp(NOT_REPLACED_UNLESS_USED, "iu");
+/**
+ * A line saying a retired number is replaced or a new one bought, without
+ * saying one nobody was using is not (ENG-25051).
+ */
+const RETIRED_ALWAYS_REPLACED = new RegExp(
+  String.raw`^(?=[^\n]*\bretire[ds]?\b)(?![^\n]*(?:${NOT_REPLACED_UNLESS_USED}))[^\n]*${REPLACED}`,
+  "imu"
+);
+/** Replacements are bought only in the US. */
+const US_ONLY =
+  /^(?![^\n]*\boutside\b)[^\n]*(?:\bonly\b[^\n]*\b(?:US|United States)\b|\b(?:US|United States)\b[^\n]*\bonly\b)/mu;
+const LOW_FUNDS = String.raw`\bfunds?\b[^\n]*(?<!\bnot (?:too )?)\b(?:too low|low|insufficient|run out)\b|(?<!\bnot )\b(?:not enough|insufficient)\b[^\n]*\bfunds?\b`;
+/** Nothing is bought when phone funds are too low, or only with enough funds. */
+const FUNDS_TOO_LOW = new RegExp(
+  String.raw`(?:${LOW_FUNDS})[^\n]*(?:${NOT_REPLACED})|(?:${NOT_REPLACED})[^\n]*(?:${LOW_FUNDS})|\b(?:needs?|requires?|with|only if there are) enough (?:phone )?funds\b`,
+  "iu"
+);
+/** A "Watch" number's half limit is rounded down: 50 becomes 25. */
+const WATCH_ROUNDED_DOWN =
+  /\bWatch\b[^\n]*\b(?:rounded|rounds?|rounding) down\b|\bWatch\b[^\n]*\b50\b[^\n]*\b25\b/iu;
+
 /**
  * Corrections for the Help Centre facts Foreman#518's reviews found dropped or
  * garbled and the guide on main still lacks (ENG-23227). Each has a note, and
@@ -594,12 +628,13 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    keepWords: 20,
-    note: 'The article is for reps too. Only "Phone & dialling", where the "Numbers" tab and its health words are, is for owners and admins, so a rep asks an owner or admin to check a number\'s health word. Never say the article or the health words are for owners and admins only without naming "Phone & dialling" (ENG-24353). Give each warm-up limit with its week: a new number calls at most 20 new people a day in its first week, 35 in its second week and 50 in its third week, and after 3 weeks only the workspace limit applies. Keep the workspace limit (50 unless changed, at most 75) and that "Watch" halves the limit. Never write the three numbers as a bare list such as "20/35/50" (ENG-25040).',
+    keepWords: 50,
+    note: 'The article is for reps too. Only "Phone & dialling", where the "Numbers" tab and its health words are, is for owners and admins, so a rep asks an owner or admin to check a number\'s health word. Never say the article or the health words are for owners and admins only without naming "Phone & dialling" (ENG-24353). Give each warm-up limit with its week: a new number calls at most 20 new people a day in its first week, 35 in its second week and 50 in its third week, and after 3 weeks only the workspace limit applies. Keep the workspace limit (50 unless changed, at most 75) and that "Watch" halves the limit. Never write the three numbers as a bare list such as "20/35/50" (ENG-25040). A retired number is replaced only when someone was using it: say "A retired number nobody was using is not replaced", that new numbers are bought this way only in the United States, and that nothing is bought when phone funds are too low or no number with that area code is free. Never say every retired number is replaced. Say once that a "Watch" number gets half its limit, rounded down (50 becomes 25) (ENG-25051).',
     reject: [
       WARM_UP_LIST,
       /^(?![^\n]*Phone & dialling)(?:[^\n]*\b(?:article|page|Keeping Your Numbers Healthy|health words?)\b[^.;\n]*\b(?:(?:is|are) for owners?(?:\/| and | or )admins? only|only for owners? (?:and|or) admins?)\b|\s*(?:-\s+)?Owners?(?:\/| and | or )admins? only\.)/imu,
     ],
+    rejectSummary: [RETIRED_ALWAYS_REPLACED],
     require: [
       inWeek(20, "first", 1, "one"),
       inWeek(35, "second", 2, "two"),
@@ -607,6 +642,10 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
       AFTER_WARM_UP,
       WORKSPACE_LIMIT,
       WATCH_HALVES,
+      WATCH_ROUNDED_DOWN,
+      UNUSED_NOT_REPLACED,
+      US_ONLY,
+      FUNDS_TOO_LOW,
     ],
     slugs: ["crm/keeping-your-numbers-healthy"],
   },
