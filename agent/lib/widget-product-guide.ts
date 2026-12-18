@@ -1756,12 +1756,13 @@ Each article below opens with "Get here:", the path to the page it describes.
 - "Suggested rules" are rolling out gradually, apply only after "Add to rules", skip replies from a self-connected Gmail or Outlook mailbox and "Teach and reply", add none while 50 wait, and read 25 replies a day. {ai-sdr/knowledge-base}
 - Follow-up pictures accept PNG or JPEG up to 10 MB only, and are used in follow-ups only. {ai-sdr/follow-up-resources}
 - Acquisity takes no credits for the personal video; HeyGen charges per video. {ai-sdr/personal-video}
-- Each workspace can read 500 websites in 24 hours. {ai-sdr/personal-video}
-- Past the 500-website limit, or when a site can't be read, the video uses a plain background. {ai-sdr/personal-video}
-- If "Make Personal Video" is not connected directly to one "Publish Report" step in "Prospect Said Yes", the workflow stops before it requests the video. {ai-sdr/personal-video}
-- If a video fails, the conversation goes to a person. {ai-sdr/personal-video}
-- The personal video script must be 150 words or fewer. {ai-sdr/personal-video}
-- The feature needs a HeyGen look ID, voice ID and API key to work. {ai-sdr/personal-video}
+- Each workspace can read 500 websites in 24 hours; past that limit, or when a site can't be read, the video uses the details you already have and a plain background. {ai-sdr/personal-video}
+- If only the screenshot fails, the script still uses the website. {ai-sdr/personal-video}
+- If the video fails or takes too long, the conversation goes to a person, and no broken link goes out. {ai-sdr/personal-video}
+- In "Prospect Said Yes", if "Make Personal Video" is not connected directly to one "Publish Report" step, the workflow stops before it requests the video. {ai-sdr/personal-video}
+- The personal video script must be 150 words or fewer, including the greeting. {ai-sdr/personal-video}
+- The feature needs a HeyGen look ID, voice ID and API key (API access, balance) to work. {ai-sdr/personal-video}
+- If a video fails, check its video ID in HeyGen before retrying, so you don't pay twice. {ai-sdr/personal-video}
 - No custom follow-up send time for the AI SDR. {ai-sdr/faq/configuration/can-i-manually-setoverride-when-the-ai-sdr-sends-a-follow-up}
 - Disconnecting the calendar doesn't stop auto-booking, because the AI SDR can't be switched on without one. {ai-sdr/faq/configuration/can-i-prevent-the-ai-sdr-from-auto-booking-into-the-clients-calendar-gate-interested-calls-instead}
 - A Knowledge Base instruction to gate booking may not be consistent. {ai-sdr/faq/configuration/can-i-prevent-the-ai-sdr-from-auto-booking-into-the-clients-calendar-gate-interested-calls-instead}
@@ -5865,15 +5866,18 @@ Get here: "Settings" > "AI SDR Agent" > "Show advanced settings" > "Resources".
 
 ### Send a personal video {slug: ai-sdr/personal-video}
 Get here: "Campaign brief" > "When they say yes" > "Make something for them" > "Personal video"
-- Makes a video per interested prospect, linked in the reply.
-- Needs HeyGen look ID, voice ID, API key.
-- In "Make Personal Video": "Add new", "Test connection", "Create"; script 150 words or fewer; "Publish".
+- Video per interested prospect, linked in the reply with the booking link or invitation to reply.
+- Needs HeyGen look ID, voice ID, API key (API access, balance).
+- Empty "Campaign brief": "Write it myself". In "Make Personal Video": "Add new" (or "+"), name, key, "Test connection", "Create".
+- Paste avatar and voice IDs; "Write Script": offer sentence, 150 words or fewer with greeting; "Publish"; pick it in campaign, "Save changes".
+- Script: four sentences, about 30 seconds; no first name, name skipped.
 - HeyGen charges per video; Acquisity takes no credits for the video.
 - Each workspace can read 500 websites in 24 hours.
-- Past that limit, or when a site can't be read, the video uses a plain background.
+- Past that limit, or when a site can't be read, the video uses the details you already have and a plain background.
+- If only the screenshot fails, the script still uses the website.
+- If the video fails or takes too long, the conversation goes to a person; no broken link goes out.
 - "Prospect Said Yes": connect "Make Personal Video" directly to one "Publish Report" step, or the workflow stops before it requests the video.
-- Failed video: conversation goes to a person.
-- Check the video ID in HeyGen before trying again, so you don't pay twice.
+- If a video fails, check its video ID in HeyGen before retrying, so you don't pay twice.
 
 ### Frequently Asked Questions {slug: ai-sdr/faq}
 - Index only: Getting started, Knowledge Base, Inbox & Replies, Scheduling & Calendar, Configuration.
