@@ -631,6 +631,26 @@ test("a judgement about which cause is behind a result files nothing, while a ca
           },
           {
             area: "inboxes",
+            fact: "whether the recorded bounce events caused the error",
+            reason: "no_read",
+          },
+          {
+            area: "inboxes",
+            fact: "which of the bounces or the copy caused the spam placement",
+            reason: "no_read",
+          },
+          {
+            area: "inboxes",
+            fact: "whether the lead list contributed to the low replies",
+            reason: "no_read",
+          },
+          {
+            area: "inboxes",
+            fact: "which factor explains the spam placement",
+            reason: "no_read",
+          },
+          {
+            area: "inboxes",
             fact: "what partial means for a managed domain and what triggered it",
             reason: "no_read",
           },
@@ -642,6 +662,26 @@ test("a judgement about which cause is behind a result files nothing, while a ca
           {
             area: "inboxes",
             fact: "whether a cause was recorded for the domain suspension",
+            reason: "no_read",
+          },
+          {
+            area: "inboxes",
+            fact: "whether the cause of the suspension appears in the audit log",
+            reason: "no_read",
+          },
+          {
+            area: "inboxes",
+            fact: "whether the domain is behind a proxy",
+            reason: "no_read",
+          },
+          {
+            area: "billing",
+            fact: "whether the cancellation led to a refund",
+            reason: "no_read",
+          },
+          {
+            area: "campaigns",
+            fact: "which sequence step is behind schedule",
             reason: "no_read",
           },
           {
@@ -667,6 +707,26 @@ test("a judgement about which cause is behind a result files nothing, while a ca
     {
       area: "inboxes",
       fact: "whether a cause was recorded for the domain suspension",
+      kind: "tool",
+    },
+    {
+      area: "inboxes",
+      fact: "whether the cause of the suspension appears in the audit log",
+      kind: "tool",
+    },
+    {
+      area: "inboxes",
+      fact: "whether the domain is behind a proxy",
+      kind: "tool",
+    },
+    {
+      area: "billing",
+      fact: "whether the cancellation led to a refund",
+      kind: "tool",
+    },
+    {
+      area: "campaigns",
+      fact: "which sequence step is behind schedule",
       kind: "tool",
     },
     {
