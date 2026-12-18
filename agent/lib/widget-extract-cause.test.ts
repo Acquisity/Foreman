@@ -40,6 +40,7 @@ const judgements = [
   "why the spam placement is occurring",
   "what is causing the low reply rate",
   "what led to the spam placement",
+  "what led to the drop in replies",
   "what caused the low open rates",
 ];
 const storedCauses = [

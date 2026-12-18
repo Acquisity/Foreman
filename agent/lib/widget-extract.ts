@@ -168,7 +168,7 @@ const WEIGHED_CAUSE =
 // and so do bounces, whose reason can be recorded. The ENG-24990 replay kept "what caused the email spam placement" in 1 of 200
 // runs and "why the spam placement is occurring" in 1 of 30 (ENG-25022).
 const DELIVERABILITY_CAUSE =
-  /^(what (caused|is causing|was causing|led to)|why) (the |its |their |this )?((low|poor) )?((test |seed )?emails?'? )?(spam( or junk)? placement|junk placement|placement in (spam|junk)|reply rates?|replies|open rates?)( (is|was|are|were) (occurring|happening|(so )?low))?$/iu;
+  /^(what (caused|is causing|was causing|led to)|why) (the |its |their |this )?((drop|fall|decline) in (the )?)?((low|poor) )?((test |seed )?emails?'? )?(spam( or junk)? placement|junk placement|placement in (spam|junk)|reply rates?|replies|open rates?)( (is|was|are|were) (occurring|happening|(so )?low))?$/iu;
 const causeJudgement = (fact: string) =>
   CAUSE_JUDGEMENT.test(fact) && !RECORDED_CAUSE.test(fact);
 const workspaceText = (fact: string) =>
