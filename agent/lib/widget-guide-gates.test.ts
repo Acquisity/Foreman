@@ -4,12 +4,12 @@ import { failedChecks } from "./widget-guide-corrections.js";
 import {
   featureMark,
   foldParts,
+  type GuideGates,
   gatedParts,
-  markGatedParts,
-  OPT_IN_NOTE,
+  gateNote,
+  markGates,
   pageIsOptIn,
   partOf,
-  spellOutOptInGates,
   versionFeatures,
   withFeaturesOff,
 } from "./widget-guide-gates.js";
@@ -21,7 +21,28 @@ const OPT_IN = new Set([
   "phone_calling",
 ]);
 
-test("an opt-in section gate keeps its condition on exactly its own text", () => {
+const TITLES = new Map([
+  ["acquisity_agent", "Acquisity Agent"],
+  ["cold_email_engine", "Cold Email Engine"],
+  ["crm_payments", "CRM Payments"],
+  ["local_business_leads", "Local Business Leads"],
+  ["my_day", "My Day"],
+  ["parallel_dialer", "Parallel Dialler"],
+  ["phone_calling", "Phone Calling"],
+]);
+/** Gates as at Acquisity 30919913e52f, where these four have `not` gates (ENG-25087). */
+const GATES: GuideGates = {
+  titles: TITLES,
+  version: new Set([
+    "acquisity_agent",
+    "crm_payments",
+    "my_day",
+    "phone_calling",
+  ]),
+};
+const spelled = (mdx: string) => markGates(mdx, "page", GATES);
+
+test("a version feature's gate keeps its feature, named, on exactly its own text", () => {
   // Shaped like crm/payments.mdx at Acquisity 2e4352eedb8f (ENG-20607).
   const mdx = [
     "Templates only: your admin chose templates.",
@@ -32,16 +53,62 @@ test("an opt-in section gate keeps its condition on exactly its own text", () =>
     "Click a lead's status to see its history.",
   ].join("\n");
   assert.equal(
-    spellOutOptInGates(mdx, OPT_IN),
+    spelled(mdx),
     [
       "Templates only: your admin chose templates.",
       "",
       "### From a Call",
-      `Note: ${OPT_IN_NOTE}`,
+      "Note: Only on workspaces with CRM Payments.",
       "Send a payment link while you're on a call.",
-      "(End of the part that is only on workspaces where it has been turned on.)",
+      "(End of the part that is only on workspaces with CRM Payments.)",
       "",
       "Click a lead's status to see its history.",
+    ].join("\n")
+  );
+});
+
+test("each version feature's block in a page names its own feature", () => {
+  // crm/sequences.mdx at Acquisity 30919913e52f: a regeneration called the
+  // my_day and crm_payments blocks "With phone calling on" (ENG-25087).
+  const out = spelled(
+    [
+      '<FeatureGate feature="my_day">',
+      "Due call tasks show in the My Day queue.",
+      "</FeatureGate>",
+      '<FeatureGate feature="phone_calling">',
+      "A sequence can also hold **Text** steps.",
+      "</FeatureGate>",
+      '<FeatureGate feature="crm_payments">',
+      "Two more starts: a payment is made, a payment fails.",
+      "</FeatureGate>",
+      '<FeatureGate feature="crm_payments" not>',
+      "Sequences start only by hand or from a stage.",
+      "</FeatureGate>",
+    ].join("\n")
+  );
+  assert.equal(
+    out,
+    [
+      "",
+      "Note: Only on workspaces with My Day.",
+      "Due call tasks show in the My Day queue.",
+      "(End of the part that is only on workspaces with My Day.)",
+      "",
+      "",
+      "Note: Only on workspaces with Phone Calling.",
+      "A sequence can also hold **Text** steps.",
+      "(End of the part that is only on workspaces with Phone Calling.)",
+      "",
+      "",
+      "Note: Only on workspaces with CRM Payments.",
+      "Two more starts: a payment is made, a payment fails.",
+      "(End of the part that is only on workspaces with CRM Payments.)",
+      "",
+      "",
+      "Note: Only on workspaces without CRM Payments.",
+      "Sequences start only by hand or from a stage.",
+      "(End of the part that is only on workspaces without CRM Payments.)",
+      "",
     ].join("\n")
   );
 });
@@ -61,17 +128,17 @@ test("a gate that opens with a heading leaves the section before it ungated", ()
     "</FeatureGate>",
   ].join("\n");
   assert.equal(
-    spellOutOptInGates(mdx, OPT_IN),
+    spelled(mdx),
     [
       "### More than one start, and extra checks",
       "**Keep my changes** lets you save yours over theirs.",
       "",
       "",
       "## Texts and Call Tasks in Sequences",
-      `Note: ${OPT_IN_NOTE}`,
+      "Note: Only on workspaces with Phone Calling.",
       "",
       "With phone calling on, a sequence can also hold **Text** steps.",
-      "(End of the part that is only on workspaces where it has been turned on.)",
+      "(End of the part that is only on workspaces with Phone Calling.)",
       "",
     ].join("\n")
   );
@@ -89,17 +156,17 @@ test("every section in a gate carries the note, not only the first", () => {
     "</FeatureGate>",
   ].join("\n");
   assert.equal(
-    spellOutOptInGates(mdx, OPT_IN),
+    spelled(mdx),
     [
       "",
       "## Power Dialer",
-      `Note: ${OPT_IN_NOTE}`,
+      "Note: Only on workspaces with Phone Calling.",
       "Call a list one person after another.",
       "",
       "## Power Dialer Setup Check",
-      `Note: ${OPT_IN_NOTE}`,
+      "Note: Only on workspaces with Phone Calling.",
       "Check your number before you start.",
-      "(End of the part that is only on workspaces where it has been turned on.)",
+      "(End of the part that is only on workspaces with Phone Calling.)",
       "",
     ].join("\n")
   );
@@ -108,47 +175,118 @@ test("every section in a gate carries the note, not only the first", () => {
 test("an accordion's heading in a gate carries the note", () => {
   // crm/calling-a-list.mdx at Acquisity 51877a5e20c, after stripMdx turns the
   // accordion into a heading (ENG-24517).
-  const out = spellOutOptInGates(
+  const out = markGates(
     '<FeatureGate feature="parallel_dialer">\n#### Someone Rang Me Back\n\n    Their name shows under **Missed callbacks**.\n  </FeatureGate>',
-    OPT_IN
+    "crm/calling-a-list",
+    { ...GATES, version: new Set(["parallel_dialer"]) }
   );
   assert.ok(
     out.includes(
-      `#### Someone Rang Me Back\nNote: ${OPT_IN_NOTE}\n\n    Their name`
+      "#### Someone Rang Me Back\nNote: Only on workspaces with Parallel Dialler.\n\n    Their name"
     )
   );
   assert.ok(!out.startsWith("\nNote:"));
 });
 
 test("a not gate says its text is for workspaces without the feature", () => {
-  const out = spellOutOptInGates(
-    '<FeatureGate feature="local_business_leads" not>Ask support to turn it on.</FeatureGate>',
-    OPT_IN
-  );
-  assert.ok(
-    out.includes("Note: Only on workspaces where it has not been turned on.")
-  );
-  assert.ok(!out.includes(OPT_IN_NOTE));
   assert.equal(
-    spellOutOptInGates(
-      '<FeatureGate feature="local_business_leads" not>\n### Turning it on\nAsk support.\n</FeatureGate>',
-      OPT_IN
+    spelled(
+      '<FeatureGate feature="local_business_leads" not>\n### Turning it on\nAsk support.\n</FeatureGate>'
     ),
     [
       "",
       "### Turning it on",
-      "Note: Only on workspaces where it has not been turned on.",
+      "Note: Only on workspaces without Local Business Leads.",
       "Ask support.",
-      "(End of the part that is only on workspaces where it has not been turned on.)",
+      "(End of the part that is only on workspaces without Local Business Leads.)",
       "",
+    ].join("\n")
+  );
+  assert.equal(gateNote("My Day", true), "Only on workspaces without My Day.");
+});
+
+test("a nested gate keeps every enclosing feature and closes only its own text", () => {
+  // cold-email-agent/campaigns/managing-campaigns/ai-agent.mdx:14-37 at
+  // Acquisity 30919913e52f: the inner close used to end the outer gate, so the
+  // `not` block landed ungated (ENG-25087).
+  const mdx = [
+    "The Cold Email Agent is the whole outreach product.",
+    '<FeatureGate feature="cold_email_engine">',
+    "## When the Cold Email Agent checks your campaigns",
+    "The AI Agent tab shows its activity.",
+    '<FeatureGate feature="acquisity_agent">',
+    "Click **Change a rule** and tell the Acquisity Agent.",
+    "</FeatureGate>",
+    '<FeatureGate feature="acquisity_agent" not>',
+    "To change a rule, click **Edit** on it, or click **Remove**.",
+    "</FeatureGate>",
+    "</FeatureGate>",
+    "## The short version",
+  ].join("\n");
+  assert.deepEqual([...versionFeatures([mdx])], ["acquisity_agent"]);
+  const page = "cold-email-agent/campaigns/managing-campaigns/ai-agent";
+  const { parts, text } = gatedParts(
+    markGates(mdx, page, {
+      titles: TITLES,
+      version: versionFeatures([mdx]),
+    })
+  );
+  assert.deepEqual(parts, [`${page}@cold_email_engine`]);
+  assert.equal(
+    text,
+    [
+      "The Cold Email Agent is the whole outreach product.",
+      "",
+      `[GATED PART ${page}@cold_email_engine]`,
+      "## When the Cold Email Agent checks your campaigns",
+      "The AI Agent tab shows its activity.",
+      "",
+      "Note: Only on workspaces with Acquisity Agent.",
+      "Click **Change a rule** and tell the Acquisity Agent.",
+      "(End of the part that is only on workspaces with Acquisity Agent.)",
+      "",
+      "",
+      "Note: Only on workspaces without Acquisity Agent.",
+      "To change a rule, click **Edit** on it, or click **Remove**.",
+      "(End of the part that is only on workspaces without Acquisity Agent.)",
+      `[END GATED PART ${page}@cold_email_engine]`,
+      "",
+      "## The short version",
     ].join("\n")
   );
 });
 
-test("a gate on a feature that is on by default is left for the MDX strip", () => {
-  const gate =
-    '<FeatureGate feature="cold_email_agent">Open Campaigns.</FeatureGate>';
-  assert.equal(spellOutOptInGates(gate, OPT_IN), gate);
+test("a gate inside a version feature's gate carries both notes", () => {
+  const out = spelled(
+    [
+      '<FeatureGate feature="phone_calling">',
+      "## Calling",
+      "Call from a deal.",
+      '<FeatureGate feature="parallel_dialer">',
+      "### Several at once",
+      "Ring three people.",
+      "</FeatureGate>",
+      "</FeatureGate>",
+    ].join("\n")
+  );
+  assert.ok(
+    out.includes(
+      "### Several at once\nNote: Only on workspaces with Phone Calling.\nNote: Only on workspaces with Parallel Dialler.\nRing three people."
+    )
+  );
+  assert.ok(!out.includes("GATED PART"));
+});
+
+test("a spelled-out gate on a feature the app doesn't name stops the run", () => {
+  assert.throws(
+    () => spelled('<FeatureGate feature="new_thing" not>Text.</FeatureGate>'),
+    { message: 'no app name for the docs feature gate "new_thing"' }
+  );
+});
+
+test("a gate never closed is left as text", () => {
+  const mdx = '<FeatureGate feature="my_day">\nOpen My Day.';
+  assert.equal(spelled(mdx), mdx);
 });
 
 test("a page is opt-in only when its front matter names an opt-in feature", () => {
@@ -186,7 +324,7 @@ test("a gate the app can report as off becomes a part of its page", () => {
   ]);
   assert.deepEqual([...version], ["acquisity_agent"]);
   const { parts, text } = gatedParts(
-    markGatedParts(deals, "crm/deals", version)
+    markGates(deals, "crm/deals", { titles: TITLES, version })
   );
   assert.deepEqual(parts, [
     "crm/deals@crm_payments",
@@ -211,10 +349,12 @@ test("a gate the app can report as off becomes a part of its page", () => {
       "Payments show on the deal's timeline.",
       "[END GATED PART crm/deals@crm_payments]",
       "",
-      // A version feature's gate stays in the page for the MDX strip.
-      '<FeatureGate feature="acquisity_agent">',
+      // A version feature's gate stays in the page, its feature named.
+      "",
+      "Note: Only on workspaces with Acquisity Agent.",
       "Ask the Agent about a deal.",
-      "</FeatureGate>",
+      "(End of the part that is only on workspaces with Acquisity Agent.)",
+      "",
     ].join("\n")
   );
   assert.deepEqual(partOf("crm/deals@crm_payments"), {

@@ -89,6 +89,7 @@ import {
   fromFirstSidebarPage,
   getHereFor,
   labelsIn,
+  parseFeatureTitles,
   parseGuideSidebar,
   parseSettingsMenu,
   retiredFor,
@@ -318,10 +319,11 @@ const order = (path: string): string[] => {
 };
 
 const pagePaths = order(root);
-/** Gates on these stay in their page: the app never reports them off. */
-const VERSION_FEATURES = versionFeatures(
-  pagePaths.map((path) => readFileSync(path, "utf8"))
-);
+/** Version features' gates stay in their page, each note naming its feature. */
+const GUIDE_GATES = {
+  titles: parseFeatureTitles(git("show", `${sha}:${FEATURES}`)),
+  version: versionFeatures(pagePaths.map((path) => readFileSync(path, "utf8"))),
+};
 
 const articles: GuideArticle[] = pagePaths.map((path) => {
   const slug =
@@ -330,7 +332,7 @@ const articles: GuideArticle[] = pagePaths.map((path) => {
     scrub(readFileSync(path, "utf8")),
     slug,
     GUIDE_SIDEBAR.optInFeatures,
-    VERSION_FEATURES
+    GUIDE_GATES
   );
   return {
     file: join(DOCS, relative(root, path)),
@@ -523,7 +525,7 @@ const mainPageText = (a: GuideArticle): string | undefined => {
           scrub(git("show", `${MAIN_SHA}:${a.file}`)),
           a.slug,
           GUIDE_SIDEBAR.optInFeatures,
-          VERSION_FEATURES
+          GUIDE_GATES
         ).body
       : undefined;
   } catch {

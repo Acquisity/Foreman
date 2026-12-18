@@ -6,50 +6,113 @@
 export const OPT_IN_NOTE = "Only on workspaces where it has been turned on.";
 /** Said of a gated part whose feature is on by default (ENG-25041). */
 export const GATED_NOTE = "Only on workspaces that have this feature.";
-const OPT_OUT_NOTE = "Only on workspaces where it has not been turned on.";
 
-const FEATURE_GATE =
-  /<FeatureGate\s+feature="([^"]+)"(\s+not)?\s*>([\s\S]*?)<\/FeatureGate>/gu;
+const GATE_TAG =
+  /<FeatureGate\s+(feature|tool)="([^"]+)"(\s+not)?\s*>|<\/FeatureGate>/gu;
 const PAGE_FEATURES = /^features:\s*\[([^\]]*)\]/mu;
 const FEATURE_KEY = /[a-z0-9_]+/gu;
 const HEADING = /^ {0,3}#{1,6}[ \t].*$/mu;
 const HEADINGS = new RegExp(HEADING.source, "gmu");
 
-/**
- * MDX with each opt-in `<FeatureGate>` section spelled out: its text is opened
- * with OPT_IN_NOTE and closed with an end marker, so the condition stays with
- * exactly that text. The note goes under every heading in the text, not above
- * the first, or it reads as the end of the section before and misses the
- * sections after (ENG-24517). A `not` gate shows its text only where the feature is
- * off, and says so. Any other gate is left for the MDX strip.
- */
-export const spellOutOptInGates = (
-  mdx: string,
-  optIn: ReadonlySet<string>
-): string =>
-  mdx.replace(
-    FEATURE_GATE,
-    (gate, key: string, not: string | undefined, inner: string) => {
-      if (!optIn.has(key)) {
-        return gate;
-      }
-      const note = not ? OPT_OUT_NOTE : OPT_IN_NOTE;
-      const text = inner
-        .trim()
-        .replace(HEADINGS, (heading) => `${heading.trim()}\nNote: ${note}`);
-      const opening = text.search(HEADING) === 0 ? "" : `Note: ${note}\n`;
-      return `\n${opening}${text}\n(End of the part that is ${note.charAt(0).toLowerCase()}${note.slice(1, -1)}.)\n`;
-    }
-  );
+/** One `<FeatureGate>` block, closed at its own closing tag. */
+interface Gate {
+  end: number;
+  inner: string;
+  /** The feature key, or nothing for a `tool` gate. */
+  key?: string;
+  not: boolean;
+  start: number;
+}
 
-/** Whether a page's front matter (`features: [...]`) puts it behind an opt-in feature. */
-export const pageIsOptIn = (
-  frontMatter: string,
-  optIn: ReadonlySet<string>
-): boolean =>
-  (frontMatter.match(PAGE_FEATURES)?.[1].match(FEATURE_KEY) ?? []).some((key) =>
-    optIn.has(key)
-  );
+/**
+ * The outermost gates in `mdx`, each closed at its own matching tag, so a
+ * gate inside a gate never closes the outer one (ENG-25087). An opening tag
+ * never closed, and a closing tag never opened, are left as text.
+ */
+function outerGates(mdx: string): Gate[] {
+  const gates: Gate[] = [];
+  const open: {
+    attribute: string;
+    key: string;
+    not: boolean;
+    start: number;
+    innerStart: number;
+  }[] = [];
+  for (const tag of mdx.matchAll(GATE_TAG)) {
+    const [text, attribute, key, not] = tag;
+    if (attribute) {
+      open.push({
+        attribute,
+        innerStart: tag.index + text.length,
+        key,
+        not: Boolean(not),
+        start: tag.index,
+      });
+      continue;
+    }
+    const opened = open.pop();
+    if (opened && open.length === 0) {
+      gates.push({
+        end: tag.index + text.length,
+        inner: mdx.slice(opened.innerStart, tag.index),
+        key: opened.attribute === "feature" ? opened.key : undefined,
+        not: opened.not,
+        start: opened.start,
+      });
+    }
+  }
+  return gates;
+}
+
+/** `mdx` with each outermost gate replaced by what `render` makes of it. */
+const replaceGates = (mdx: string, render: (gate: Gate) => string) => {
+  let out = "";
+  let at = 0;
+  for (const gate of outerGates(mdx)) {
+    out += mdx.slice(at, gate.start) + render(gate);
+    at = gate.end;
+  }
+  return out + mdx.slice(at);
+};
+
+/** Every gate in `mdx`, nested ones included. */
+const allGates = (mdx: string): Gate[] =>
+  outerGates(mdx).flatMap((gate) => [gate, ...allGates(gate.inner)]);
+
+/** What the generator knows about the features the docs gate on. */
+export interface GuideGates {
+  /** Each feature's name as the app shows it (`FEATURE_DESCRIPTIONS`), by key. */
+  titles: ReadonlyMap<string, string>;
+  /** Features the app never reports off (versionFeatures). */
+  version: ReadonlySet<string>;
+}
+
+/** The note on text a gate shows only with, or only without, its feature. */
+export const gateNote = (title: string, not: boolean) =>
+  `Only on workspaces ${not ? "without" : "with"} ${title}.`;
+
+const titleOf = (key: string, gates: GuideGates) => {
+  const title = gates.titles.get(key);
+  // An unnamed note is what let the model guess the feature (ENG-25087).
+  if (!title) {
+    throw new Error(`no app name for the docs feature gate "${key}"`);
+  }
+  return title;
+};
+
+/**
+ * A gate's text, opened with its note and closed with an end marker, so the
+ * condition stays with exactly that text. The note goes under every heading
+ * in the text, not above the first, or it reads as the end of the section
+ * before and misses the sections after (ENG-24517).
+ */
+const spelledOut = (inner: string, note: string) => {
+  const text = inner
+    .trim()
+    .replace(HEADINGS, (heading) => `${heading.trim()}\nNote: ${note}`);
+  const opening = text.search(HEADING) === 0 ? "" : `Note: ${note}\n`;
+  return `\n${opening}${text}\n(End of the part that is ${note.charAt(0).toLowerCase()}${note.slice(1, -1)}.)\n`;
+};
 
 // Gated parts (ENG-25041): a `<FeatureGate>` block the app can report as off
 // becomes its own guide section, `<page>@<feature>`, so the chat drops it for
@@ -74,40 +137,53 @@ export const partOf = (
 };
 
 /**
- * Features with a `not` gate anywhere in the docs. Acquisity's `featuresOffFor`
- * never names these (`versionFlags` in apps/web/lib/docs/feature-gates.ts):
- * the docs show one version where it is on and another where it is off, so
- * their gates stay in the page with their notes.
+ * Features with a `not` gate anywhere in the docs, nested ones included.
+ * Acquisity's `featuresOffFor` never names these (`versionFlags` in
+ * apps/web/lib/docs/feature-gates.ts): the docs show one version where it is
+ * on and another where it is off, so their gates stay in the page with notes
+ * naming them.
  */
 export const versionFeatures = (pages: readonly string[]): Set<string> =>
   new Set(
     pages.flatMap((mdx) =>
-      [...mdx.matchAll(FEATURE_GATE)].flatMap(([, key, not]) =>
-        not ? [key] : []
-      )
+      allGates(mdx).flatMap(({ key, not }) => (key && not ? [key] : []))
     )
   );
 
 /**
- * MDX with each gate on a feature the app can report as off marked as a part
- * of `page`, between `[GATED PART <slug>]` and `[END GATED PART <slug>]`
- * lines, which survive the MDX strip. Version features' gates are left as
- * they were.
+ * MDX with its feature gates written out for the model. A top-level gate on
+ * a feature the app can report as off becomes a part of `page`, between
+ * `[GATED PART <slug>]` and `[END GATED PART <slug>]` lines, which survive the
+ * MDX strip. Every other gate, a version feature's or one inside another
+ * gate, is spelled out in place with a note naming its feature, so the model
+ * never has to guess which feature a fact needs (ENG-25087). A `tool` gate
+ * keeps its text with no note, as before.
  */
-export const markGatedParts = (
+export const markGates = (
   mdx: string,
   page: string,
-  version: ReadonlySet<string>
+  gates: GuideGates,
+  nested = false
 ): string =>
-  mdx.replace(
-    FEATURE_GATE,
-    (gate, key: string, not: string | undefined, inner: string) => {
-      if (not || version.has(key)) {
-        return gate;
-      }
-      const slug = partSlug(page, key);
-      return `\n[GATED PART ${slug}]\n${inner.trim()}\n[END GATED PART ${slug}]\n`;
+  replaceGates(mdx, ({ inner, key, not }) => {
+    const text = markGates(inner, page, gates, true);
+    if (!key) {
+      return text;
     }
+    if (nested || not || gates.version.has(key)) {
+      return spelledOut(text, gateNote(titleOf(key, gates), not));
+    }
+    const slug = partSlug(page, key);
+    return `\n[GATED PART ${slug}]\n${text.trim()}\n[END GATED PART ${slug}]\n`;
+  });
+
+/** Whether a page's front matter (`features: [...]`) puts it behind an opt-in feature. */
+export const pageIsOptIn = (
+  frontMatter: string,
+  optIn: ReadonlySet<string>
+): boolean =>
+  (frontMatter.match(PAGE_FEATURES)?.[1].match(FEATURE_KEY) ?? []).some((key) =>
+    optIn.has(key)
   );
 
 const PART_HEADING = /^#{1,6}[ \t]+(.+?)[ \t]*$/u;

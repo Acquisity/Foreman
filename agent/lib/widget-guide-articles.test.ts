@@ -36,12 +36,10 @@ const DEALS = [
 ].join("\n");
 
 test("a page's gated blocks become its parts, and the rest stays its text", () => {
-  const page = stripGuideMdx(
-    DEALS,
-    "crm/deals",
-    new Set(["crm_payments"]),
-    new Set(["acquisity_agent"])
-  );
+  const page = stripGuideMdx(DEALS, "crm/deals", new Set(["crm_payments"]), {
+    titles: new Map([["acquisity_agent", "Acquisity Agent"]]),
+    version: new Set(["acquisity_agent"]),
+  });
   assert.equal(page.title, "Deals and Pipelines");
   assert.equal(page.optIn, false);
   // The power_dialer block held only a question list, which the strip removes.
@@ -57,7 +55,9 @@ test("a page's gated blocks become its parts, and the rest stays its text", () =
       "Deals also have a **Payments** tab.",
       "[END GATED PART crm/deals@crm_payments]",
       "",
+      "Note: Only on workspaces with Acquisity Agent.",
       "Ask the Agent about a deal.",
+      "(End of the part that is only on workspaces with Acquisity Agent.)",
     ].join("\n")
   );
 });

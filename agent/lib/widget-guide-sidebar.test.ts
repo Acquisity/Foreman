@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   fromFirstSidebarPage,
   getHereFor,
+  parseFeatureTitles,
   parseGuideSidebar,
   parseSettingsMenu,
   RETIRED_LABELS,
@@ -183,6 +184,31 @@ test("a heading written as a click is taken out of the path", () => {
     withoutHeadings(sidebar, 'Go to "Build" > "Sites"'),
     'Go to "Sites"'
   );
+});
+
+test("each feature's app name is read by its key", () => {
+  const titles = parseFeatureTitles(`${FEATURES}
+
+export const FEATURE_DESCRIPTIONS: Record<FeatureName, string> = {
+  [FEATURES.MY_DAY]: 'My Day',
+  // Core tools
+  [FEATURES.CRM_PAYMENTS]: 'CRM Payments',
+  [FEATURES.WORKFLOWS]:
+    'Workflows',
+  [FEATURES.AI_WEBSITE_CREATOR]: "What's New",
+};`);
+  assert.deepEqual(
+    [...titles],
+    [
+      ["my_day", "My Day"],
+      ["crm_payments", "CRM Payments"],
+      ["workflow_builder", "Workflows"],
+      ["ai_website_creator", "What's New"],
+    ]
+  );
+  assert.throws(() => parseFeatureTitles(FEATURES), {
+    message: "features parse found no FEATURE_DESCRIPTIONS",
+  });
 });
 
 test("a reshaped catalog fails instead of shipping a guide without a sidebar", () => {
