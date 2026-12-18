@@ -60,7 +60,7 @@ const PART_SLUG = /^([^@\s]+)@([a-z0-9_]+)$/u;
 const PART_OR_STRAY =
   /\[GATED PART ([^\]\s]+)\]\n([\s\S]*?)\n?\[END GATED PART \1\]|^\[(?:END )?GATED PART [^\]\n]+\]\n?/gmu;
 
-export const partSlug = (page: string, feature: string) => `${page}@${feature}`;
+const partSlug = (page: string, feature: string) => `${page}@${feature}`;
 
 /** The page and feature of a gated part's slug, or nothing for a page's own slug. */
 export const partOf = (
