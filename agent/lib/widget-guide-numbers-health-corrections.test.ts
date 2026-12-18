@@ -5,7 +5,7 @@ import {
   section,
   wrongClaims,
 } from "./widget-guide-corrections.fixture.js";
-import { failedChecks } from "./widget-guide-corrections.js";
+import { failedChecks, summaryOutcome } from "./widget-guide-corrections.js";
 
 const HEALTHY = "crm/keeping-your-numbers-healthy";
 const missing = (lines: string[]) =>
@@ -171,5 +171,65 @@ test("none after 3 weeks is refused, the page's wording passes (ENG-25058)", () 
       [],
       line
     );
+  }
+});
+
+const summary = (cannot: string[]) =>
+  [
+    "## Who can do what",
+    "",
+    "## What Acquisity cannot do",
+    ...cannot.map((line) => `- ${line} {${HEALTHY}}`),
+  ].join("\n");
+const summaryGaps = (cannot: string[]) =>
+  summaryOutcome(summary(cannot), [HEALTHY]).missing;
+
+// Main's summary lines at c40a7ccd, which keep the daily-limit facts.
+const MAIN_SUMMARY = [
+  "A retired number nobody was using is not replaced.",
+  "A number's daily limit is the smaller of the workspace limit (50 unless changed, at most 75) or the warm-up limit.",
+  "A new number calls at most 20 new people a day in its first week, 35 in its second week and 50 in its third week; after 3 weeks only the workspace limit applies.",
+  'A "Watch" number gets half its daily limit, rounded down (50 becomes 25).',
+];
+
+// Foreman#719's lines at 193b1e82, which dropped them.
+const PR_719_SUMMARY = [
+  "A retired number nobody was using is not replaced.",
+  "A number's workspace limit is 50 new people a day unless you change it, and it can be at most 75.",
+  '"Assign Numbers" never buys more numbers than you confirm.',
+];
+
+test("the summary keeps the daily-limit rule, each warm-up week and the Watch half (ENG-25080)", () => {
+  assert.deepEqual(summaryGaps(MAIN_SUMMARY), []);
+  assert.equal(summaryGaps(PR_719_SUMMARY).length, 5);
+  for (const [cut, fact] of [
+    [1, "smaller"],
+    [2, "first"],
+    [3, "Watch"],
+  ] as const) {
+    const lines = MAIN_SUMMARY.filter((_, i) => i !== cut);
+    assert.ok(
+      summaryGaps(lines).some((gap) => gap.includes(fact)),
+      `${fact}: ${summaryGaps(lines).join(" | ")}`
+    );
+  }
+});
+
+test("the daily-limit rule names both limits on one line (ENG-25080)", () => {
+  const without = MAIN_SUMMARY.filter((_, i) => i !== 1);
+  for (const line of [
+    "A number's daily limit is the smaller of the workspace limit and its warm-up limit.",
+    "Each number calls at most the lower of the workspace limit or its warm-up limit.",
+    "A number calls at most the smaller of the workspace and warm-up limits each day.",
+    "A number's daily limit is the lower of the workspace limit or the warm up limit.",
+  ]) {
+    assert.deepEqual(summaryGaps([...without, line]), [], line);
+  }
+  for (const line of [
+    "A number's daily limit is the workspace limit.",
+    "The warm-up limit is the smaller limit for a new number.",
+    "The daily limit is the workspace limit, which is smaller than the warm-up limit.",
+  ]) {
+    assert.equal(summaryGaps([...without, line]).length, 1, line);
   }
 });
