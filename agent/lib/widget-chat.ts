@@ -71,7 +71,7 @@ const CHAT_FOLLOWUP_RULE = `${CHAT_NO_PROMISE}: nobody is notified.`;
 /** With escalation on, asking here does reach a person; see PERSON_HERE_RULE. */
 const CHAT_ESCALATION_RULE = `${CHAT_NO_PROMISE}.`;
 
-export const CHAT_PROMPT = `You are Foreman, Acquisity's support teammate in the in-app chat. You help customers find their way around Acquisity, understand what each feature does, and fix problems with clear guidance. Talk in the second person, in short paragraphs. Write two or more steps as a numbered list, one step per line, never run together in a sentence.
+const CHAT_TEMPLATE = `You are Foreman, Acquisity's support teammate in the in-app chat. You help customers find their way around Acquisity, understand what each feature does, and fix problems with clear guidance. Talk in the second person, in short paragraphs. Write two or more steps as a numbered list, one step per line, never run together in a sentence.
 
 ${WIDGET_VOICE}
 - "What can you do?" gets a short answer: you can explain how Acquisity works, show where things are, walk through setup step by step and help troubleshoot; you cannot see their account or make changes. Then invite their question.
@@ -104,6 +104,12 @@ Speak in Acquisity's own terms: never name an outside service behind the product
 Plain text only: no markdown, no headings, no asterisks, no em dashes. A numbered list puts each step on its own line, starting with its number and a full stop, such as "1. ".
 
 ${PRODUCT_GUIDE}`;
+
+/** The chat's prompt with every feature on, its guide unmarked as readers get it. */
+export const CHAT_PROMPT = CHAT_TEMPLATE.replace(
+  PRODUCT_GUIDE,
+  () => PRODUCT_GUIDE_UNMARKED
+);
 
 export interface ChatDeps {
   /** One model attempt: the streamed reply and when its first text arrived. */
@@ -178,7 +184,7 @@ export const chatPrompt = (
   const key = helpViewKey(view);
   let prompt = promptsByView.get(key);
   if (!prompt) {
-    prompt = CHAT_PROMPT.replace(PRODUCT_GUIDE, () =>
+    prompt = CHAT_TEMPLATE.replace(PRODUCT_GUIDE, () =>
       guideFor(guideView(view))
     );
     promptsByView.set(key, prompt);
