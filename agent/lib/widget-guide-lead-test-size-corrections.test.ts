@@ -10,7 +10,8 @@ import {
   refuseSummaryLines,
 } from "./widget-guide-corrections.js";
 
-const SCRAPE_LEADS = "cold-email-agent/campaigns/managing-campaigns/scrape-leads";
+const SCRAPE_LEADS =
+  "cold-email-agent/campaigns/managing-campaigns/scrape-leads";
 const VALIDATE_NICHE =
   "niche-researcher/faq/how-do-i-validate-whether-my-niche-can-actually-pay";
 
@@ -69,7 +70,7 @@ test("every article's own sentence and the guide's kept wordings pass", () => {
     "- Test small first; 1,000-1,500 leads for a quick test, 2,000-2,500 for a known niche.",
     "- For a test, import 1,000-1,500 leads (2,000-2,500 if you already know the niche is worth testing).",
     "- 2,000-2,500 leads once you know the niche works.",
-    "- With \"Agent mode\", the agent tries a new niche only when search finds at least 2,000 fitting people.",
+    '- With "Agent mode", the agent tries a new niche only when search finds at least 2,000 fitting people.',
     "- Avoid going above 5,000 leads in one campaign.",
   ];
   for (const line of right) {
@@ -88,7 +89,13 @@ test("the condition counts only in the size's own sentence", () => {
 });
 
 test("the AI Lead Search section that drops the bigger size and its condition is asked again", () => {
-  assert.deepEqual(missingFacts(SCRAPE_LEADS, section(SCRAPE_LEADS, SOURCES[SCRAPE_LEADS] ?? "")), []);
+  assert.deepEqual(
+    missingFacts(
+      SCRAPE_LEADS,
+      section(SCRAPE_LEADS, SOURCES[SCRAPE_LEADS] ?? "")
+    ),
+    []
+  );
   assert.equal(
     missingFacts(
       SCRAPE_LEADS,
