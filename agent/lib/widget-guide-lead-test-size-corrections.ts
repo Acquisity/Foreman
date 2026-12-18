@@ -18,7 +18,7 @@ const KNOWN_NICHE = String.raw`(?:\b(?:know|knows|known|proven|validated)\s+(?:(
  * niche. Foreman#693 wrote "if the niche is worth testing", and main had "if
  * sure", which most customers would say of their own niche (ENG-25016).
  */
-export const BIGGER_TEST_UNCONDITIONED = new RegExp(
+const BIGGER_TEST_UNCONDITIONED = new RegExp(
   `(?:^|[.;])(?!${CLAUSE_CHAR}*${KNOWN_NICHE})${CLAUSE_CHAR}*(?:${BIGGER_TEST})`,
   "imu"
 );
@@ -29,22 +29,28 @@ const BIGGER_TEST_KNOWN_NICHE = new RegExp(
   "imu"
 );
 
-export const LEAD_TEST_NOTE =
+const NOTE =
   'Wherever you give the 2,000-2,500 lead test size, say in the same sentence that it is for when you already know the niche is worth testing, as the article does. 1,000-1,500 leads is the quick test. A past version dropped "already know", and most customers think their niche is worth testing.';
+
+/** Direct's proof as a precondition: "only with proof", "needs a case study". */
+const DIRECT_NEEDS_PROOF =
+  /(?:^|[.;])(?=[^.;\n]*\bDirect\b)[^.;\n]*(?:\bonly\s+(?:with|if|when)\b[^.;\n]{0,30}|(?<!\b(?:not|never)\s+|n['’]t\s+)\b(?:requires?|needs?|must have)\s+(?:\w+\s+){0,3})(?:proof|case stud)/imu;
 
 /**
  * Every article that gives the bigger test size, each with its condition
- * (ENG-25016). Best Practices has its own entry with its other checks.
+ * (ENG-25016). An article takes one correction, so Best Practices' entry also
+ * holds its Direct check: Foreman#703 said Direct works "only with strong
+ * proof", where the article says it works best with proof (ENG-25031).
  */
 export const LEAD_TEST_SIZE_CORRECTIONS: GuideCorrection[] = [
   {
-    note: LEAD_TEST_NOTE,
+    note: NOTE,
     reject: [BIGGER_TEST_UNCONDITIONED],
     require: [BIGGER_TEST_KNOWN_NICHE],
     slugs: ["cold-email-agent/campaigns/managing-campaigns/scrape-leads"],
   },
   {
-    note: LEAD_TEST_NOTE,
+    note: NOTE,
     reject: [BIGGER_TEST_UNCONDITIONED],
     slugs: [
       "cold-email-agent/concepts/email-methods",
@@ -52,5 +58,10 @@ export const LEAD_TEST_SIZE_CORRECTIONS: GuideCorrection[] = [
       "cold-email-agent/faq/sequences-and-variants/how-many-email-variants-should-i-use-per-campaign-for-ab-testing",
       "niche-researcher/faq/how-do-i-validate-whether-my-niche-can-actually-pay",
     ],
+  },
+  {
+    note: `${NOTE} Direct works best with strong proof, such as a real case study with specific numbers; case studies are optional. Never say Direct works only with proof, or needs it.`,
+    reject: [BIGGER_TEST_UNCONDITIONED, DIRECT_NEEDS_PROOF],
+    slugs: ["cold-email-agent/best-practices"],
   },
 ];

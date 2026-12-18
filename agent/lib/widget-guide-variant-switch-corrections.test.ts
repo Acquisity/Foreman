@@ -20,9 +20,14 @@ const ON_SWITCH_SOURCE = [
   "  - **An email with several variants:** you can turn variants off until one is left on. To turn off that last one, turn on another variant of the email first.",
 ];
 
-/** Foreman#703's Analytics section line, which says the rule right. */
+/** Foreman#703's Analytics section line: the rule per email, but "the only one" for the draft exception. */
 const PR_703_SECTION =
   '- Variant "On" switch (not shown to Client users): with one variant, off stops new leads getting the email; in a draft it removes the email unless it\'s the only one. With several, turn off until one is left on; to turn off the last, turn another on first.';
+
+const PR_703_SECTION_FIXED = PR_703_SECTION.replace(
+  "unless it's the only one",
+  "unless it's the sequence's only email"
+);
 
 const claims = (slug: string, ...lines: string[]) =>
   wrongClaims(slug, section(slug, ...lines));
@@ -37,15 +42,25 @@ test("Foreman#703's and main's campaign-wide variant rules are refused", () => {
     "- A campaign must keep at least one variant on.",
     "- You can't turn all variants off.",
     "- Each email keeps one variant on.",
+    "- A campaign with several variants can't have them all off.",
+    "- An email with one variant cannot be turned off; with several variants, keep one on.",
   ];
   for (const line of wrong) {
     assert.notDeepEqual(claims(ANALYTICS, line), [], line);
   }
 });
 
-test("the Help Centre's bullets and Foreman#703's section pass", () => {
+test("Foreman#703's draft exception, \"unless it's the only one\", is refused", () => {
+  assert.equal(claims(ANALYTICS, PR_703_SECTION).length, 1);
+});
+
+test("the Help Centre's bullets pass, and Foreman#703's section with the sequence's only email", () => {
   assert.deepEqual(claims(ANALYTICS, ...ON_SWITCH_SOURCE), []);
-  assert.deepEqual(claims(ANALYTICS, PR_703_SECTION), []);
+  assert.deepEqual(
+    missingFacts(ANALYTICS, section(ANALYTICS, ...ON_SWITCH_SOURCE)),
+    []
+  );
+  assert.deepEqual(claims(ANALYTICS, PR_703_SECTION_FIXED), []);
   const right = [
     "- An email with several variants keeps one on: turn off variants until one is left on.",
     "- In a campaign, an email with several variants can't have all of them off.",
@@ -58,9 +73,9 @@ test("the Help Centre's bullets and Foreman#703's section pass", () => {
   }
 });
 
-test("an Analytics section that drops the one-variant case is asked again", () => {
+test("an Analytics section that drops the one-variant case or the sequence's only email is asked again", () => {
   assert.deepEqual(
-    missingFacts(ANALYTICS, section(ANALYTICS, PR_703_SECTION)),
+    missingFacts(ANALYTICS, section(ANALYTICS, PR_703_SECTION_FIXED)),
     []
   );
   assert.equal(
@@ -68,19 +83,30 @@ test("an Analytics section that drops the one-variant case is asked again", () =
       ANALYTICS,
       section(
         ANALYTICS,
-        '- Variant "On" switch: turn off until one is left on; Client users don\'t see it.'
+        "- Variant \"On\" switch: with several, turn off until one is left on; Client users don't see it. In a draft, turning off the sequence's only email's variant isn't allowed."
+      )
+    ).length,
+    1
+  );
+  assert.equal(
+    missingFacts(
+      ANALYTICS,
+      section(
+        ANALYTICS,
+        "- An email with one variant can be turned off; with several, keep one on."
       )
     ).length,
     1
   );
 });
 
-test("a summary line on the variant rule must say it is per email", () => {
+test("a summary line on the variant rule must say it is per email, whatever its citation says", () => {
   const wrong = `- With several variants, turn off variants until one is left on. {${ANALYTICS}}`;
+  const noStop = `- A campaign with several variants can't have all of them off {${ANALYTICS}}`;
   const right = `- An email with several variants keeps one on; one with a single variant can be turned off. {${ANALYTICS}}`;
   assert.deepEqual(
-    refuseSummaryLines({ cannot: [wrong, right], who: [] }).refused,
-    [wrong]
+    refuseSummaryLines({ cannot: [wrong, noStop, right], who: [] }).refused,
+    [wrong, noStop]
   );
 });
 
@@ -100,6 +126,10 @@ test("Direct said to work only with proof is refused, and the Help Centre's line
     "- Direct works best with strong proof: at least one real case study with specific numbers (case studies are optional).",
     "- Direct: give a specific core offer and case studies with company, result and timeframe.",
     "- One Direct campaign under 1% isn't automatically broken.",
+    "- Direct does not require proof, but it works best with strong proof.",
+    "- Direct doesn't need a case study, though proof helps.",
+    "- Direct needs a core offer, and case studies are optional.",
+    "- Direct: case studies must include company, result and timeframe.",
   ];
   for (const line of right) {
     assert.deepEqual(claims(BEST_PRACTICES, line), [], line);
@@ -119,4 +149,5 @@ test("Best Practices keeps its lead test size check", () => {
 test("the correction goes into the Analytics cache key, so the next run redoes it", () => {
   const [key] = correctionKeyInputs(ANALYTICS);
   assert.ok(key?.includes("per email"));
+  assert.ok(key?.includes("the sequence's only email"));
 });
