@@ -157,7 +157,7 @@ const WORDING_SOURCE =
 const CAUSE_JUDGEMENT =
   /\b(whether|which)\b.*\b(caus(e|es|ed|ing)|contributed to)\b|\bwhich\b.*\bexplains?\b|\bwhich of\b.*\b((is|was) behind|led to|resulted in)\b/iu;
 const RECORDED_CAUSE =
-  /\b(causes?|reasons?)\b.*\b(recorded|saved|logged|stored|in the [a-z ]*log)\b/iu;
+  /\b(causes?|reasons?)\b.*\b(recorded|saved|logged|stored|in the [a-z ]*log)\b|\b(recorded|saved|logged|stored) (causes?|reasons?)\b/iu;
 const causeJudgement = (fact: string) =>
   CAUSE_JUDGEMENT.test(fact) && !RECORDED_CAUSE.test(fact);
 const workspaceText = (fact: string) =>
