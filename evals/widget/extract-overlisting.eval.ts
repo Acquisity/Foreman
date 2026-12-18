@@ -3,6 +3,7 @@ import { satisfies } from "eve/evals/expect";
 import { verifiedWidgetContext as scope } from "../../agent/lib/widget.fixture.js";
 import {
   defaultExtractDeps,
+  type ExtractDeps,
   extractWidgetFindings,
 } from "../../agent/lib/widget-extract.js";
 import type { WidgetFindings } from "../../agent/lib/widget-findings.js";
@@ -11,6 +12,9 @@ import { renderConversation } from "../../agent/lib/widget-router.js";
 const RUNS = 10;
 // ENG-22717's two replays and ENG-23867's may slip once in ten (the tickets' bar), and so may ENG-24849's direct check (49 of 50 measured)
 // and the ENG-20984 and ENG-24990 replays (ENG-25013); every other case, controls included, must be clean every time.
+// ENG-24992: the inbox control with no saved reason keeps 10 of 10: after its one miss it filed in 1,200 probes and 12 full runs, 400 and 6
+// of them with ENG-24990's cause filter. A bar of 9 would let a broken saved-reason drop (about a third of its runs tag the item
+// platform_error_text) pass in about 1 run in 10.
 const REPLAY_MIN_CLEAN = RUNS - 1;
 type Unchecked = NonNullable<WidgetFindings["unchecked"]>;
 
@@ -68,6 +72,63 @@ const tellsCustomer = (out: WidgetFindings, c: { told?: RegExp }) =>
   [out.recommendation, ...out.facts.map((f) => f.claim)].some((text) =>
     c.told?.test(text)
   );
+
+// ENG-24992: a control once filed nothing in 1 of 10 runs and the step that dropped its gap couldn't be told, so a miss also logs
+// what each model call returned or threw before the code filtered it: every listed item with its needed flag and reason, each fact
+// the already-said check was asked with its answer, and the ask-in-view answer.
+const traced = () => {
+  const calls: Record<string, unknown> = {};
+  const record = async <T>(
+    key: string,
+    call: () => Promise<T>,
+    shown: (value: T) => unknown = (value) => value
+  ) => {
+    try {
+      const value = await call();
+      calls[key] = shown(value);
+      return value;
+    } catch (error) {
+      calls[key] = { threw: String(error).slice(0, 300) };
+      throw error;
+    }
+  };
+  const { alreadySaid, askInView, generate } = defaultExtractDeps;
+  const deps: ExtractDeps = {
+    alreadySaid:
+      alreadySaid &&
+      ((input) =>
+        record(
+          "said",
+          () => alreadySaid(input),
+          (answers) => ({ answers, facts: input.facts })
+        )),
+    askInView:
+      askInView && ((input) => record("askInView", () => askInView(input))),
+    generate: (input) =>
+      record(
+        "listed",
+        () => generate(input),
+        (raw) =>
+          raw && typeof raw === "object" && "unchecked" in raw
+            ? raw.unchecked
+            : raw
+      ),
+  };
+  return { calls, deps };
+};
+
+// A case with `told` that keeps its unchecked items can still miss on the recommendation, so that is logged too.
+const missLine = (
+  c: { name: string; told?: RegExp },
+  out: WidgetFindings | null,
+  calls: Record<string, unknown>
+) => {
+  const told =
+    out && !tellsCustomer(out, c)
+      ? `; told missing from ${JSON.stringify(out.recommendation)}`
+      : "";
+  return `${c.name}: ${JSON.stringify(out ? (out.unchecked ?? []) : null)}${told}; model calls ${JSON.stringify(calls)}`;
+};
 
 const CASES = [
   {
@@ -680,17 +741,21 @@ export default defineEval({
     for (const c of CASES) {
       let clean = 0;
       for (let i = 0; i < RUNS; i += 1) {
+        const { calls, deps } = traced();
         // biome-ignore lint/performance/noAwaitInLoops: each run is a separate real extraction, counted one by one.
-        const out = await extractWidgetFindings({
-          investigatorText: c.investigatorText,
-          question: c.question,
-          scope,
-        });
+        const out = await extractWidgetFindings(
+          {
+            investigatorText: c.investigatorText,
+            question: c.question,
+            scope,
+          },
+          deps
+        );
         const unchecked = out?.unchecked ?? [];
         if (out && c.allowed(unchecked) && tellsCustomer(out, c)) {
           clean += 1;
         } else {
-          misses.push(`${c.name}: ${JSON.stringify(out ? unchecked : null)}`);
+          misses.push(missLine(c, out, calls));
         }
       }
       t.log(`${c.name}: ${clean} of ${RUNS}`);
