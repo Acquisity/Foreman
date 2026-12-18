@@ -111,26 +111,33 @@ const FEATURELESS_GROUP = /\((?:(?!FEATURES)[^()])*\)/gu;
 const ONE_FEATURE_HELPER =
   /\bfunction (\w+)\((?:(?!\bfunction\b|\n\}\s*\n)[\s\S])*?\{\s*return (?:feature|isFeatureAllowed)\(\s*[\w.]+,\s*FEATURES\.(\w+)\s*\);\s*\}/gu;
 
-/** Each one-feature helper in `source`, as the feature check a call to it stands for. */
-const oneFeatureHelpers = (source: string) =>
-  [...source.matchAll(ONE_FEATURE_HELPER)].map(([, name, feature]) => ({
-    call: new RegExp(`\\b${name}\\(`, "gu"),
-    check: `isFeatureAllowed(_, FEATURES.${feature}) && (`,
-  }));
+/** Each one-feature helper in `source`, by name, with the feature it checks. */
+const oneFeatureHelpers = (source: string): ReadonlyMap<string, string> =>
+  new Map(
+    [...source.matchAll(ONE_FEATURE_HELPER)].map(([, name, feature]) => [
+      name,
+      feature,
+    ])
+  );
+const CALL = /\b(\w+)\(/gu;
 
 /**
  * The feature names an entry's `isVisible` needs, all of them; none when the
  * gate is an "or", a negation or a call this reader doesn't follow, so a page
  * is never dropped for a feature it may not need. A call to one of `helpers`
- * reads as its feature check.
+ * reads as its feature check, and its own brackets stay as a group that names
+ * no feature.
  */
 function requiredFeatureNames(
   entry: string,
-  helpers: ReturnType<typeof oneFeatureHelpers> = []
+  helpers: ReadonlyMap<string, string> = new Map()
 ): string[] {
-  const visible = helpers.reduce(
-    (gate, { call, check }) => gate.replace(call, check),
-    VISIBLE.exec(entry)?.[1] ?? ""
+  const visible = (VISIBLE.exec(entry)?.[1] ?? "").replace(
+    CALL,
+    (call, name: string) =>
+      helpers.has(name)
+        ? `isFeatureAllowed(_, FEATURES.${helpers.get(name)}) && (`
+        : call
   );
   if (NOT_ALL_REQUIRED.test(visible.replace(FEATURELESS_GROUP, ""))) {
     return [];
