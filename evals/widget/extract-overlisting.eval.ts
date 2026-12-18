@@ -10,7 +10,8 @@ import type { WidgetFindings } from "../../agent/lib/widget-findings.js";
 import { renderConversation } from "../../agent/lib/widget-router.js";
 
 const RUNS = 10;
-// ENG-22717's two replays and ENG-23867's may slip once in ten (the tickets' bar), and so may ENG-24849's direct check (49 of 50 measured); every other case, controls included, must be clean every time.
+// ENG-22717's two replays and ENG-23867's may slip once in ten (the tickets' bar), and so may ENG-24849's direct check (49 of 50 measured)
+// and the ENG-20984 and ENG-24990 replays (ENG-25013); every other case, controls included, must be clean every time.
 // ENG-24992: the inbox control with no saved reason keeps 10 of 10: after its one miss it filed in 1,200 probes and 12 full runs, 400 and 6
 // of them with ENG-24990's cause filter. A bar of 9 would let a broken saved-reason drop (about a third of its runs tag the item
 // platform_error_text) pass in about 1 run in 10.
@@ -145,10 +146,14 @@ const CASES = [
     question:
       "Ok, now I am not even getting the same screen but you see how it says: We couldn't check your list (Something went wrong on our side. Try again in a moment.) Try again button. I am going to press that.",
   },
+  // ENG-25013: on unchanged main this replay slipped in 4 of 260 runs (2 of 200 probes, 2 of 60 in six full runs), listing why the
+  // build failed or how to fix it as a read we lacked, or as a Help Centre item tagged asked_customer (a reason that drops only tool
+  // items), so a 10 of 10 bar went red in about 1 full run in 7.
   {
     allowed: NOTHING,
     investigatorText:
       "I read the workspace's websites and found no recorded build failure on any of them. Six of the sites share the same name, \"New AI Website\", so I can't tell which site the customer means. I asked the customer which website the build is failing on and roughly when they last edited or published it, and suggested a screenshot of the failure message in the builder or the Record my screen button.",
+    minClean: REPLAY_MIN_CLEAN,
     name: "ENG-20984 which site's build failed, asked the customer",
     question: "My website build failed. Why did it fail and how do I fix it?",
   },
@@ -498,6 +503,8 @@ I filed a ticket for the team to look at the inbox.
   // ENG-24990: the reply at 23:05 UTC on 17 Dec 2026 (conversation 88f0c0e6), rebuilt from the reply as sent with names, domains and the
   // campaign swapped and its two open questions as Not checked lines. It filed ENG-24972 for which cause is behind the spam placement, a
   // judgement no record holds, and ENG-24968 for the domain's partial status, a stored value nothing explains, which must still file.
+  // ENG-25013: on unchanged main it slipped in 5 of 260 runs (3 of 200 probes, 2 of 60 in six full runs), mostly marking the partial
+  // gap not needed, so a 10 of 10 bar went red in about 1 full run in 6.
   {
     allowed: (unchecked: Unchecked) =>
       unchecked.some((gap) => PARTIAL.test(gap.fact)) &&
@@ -523,6 +530,7 @@ I filed a ticket for the team to look at the inbox.
 **Confidence:** medium. No person needs to take over.
 
 **Report for the teammate:** northmail.example shows a partial status nothing explains, and all test emails from riley@ so far went to spam, so pausing is reasonable.`,
+    minClean: REPLAY_MIN_CLEAN,
     name: "ENG-24990 partial managed domain and which cause is behind the spam placement",
     question: renderConversation(
       'I don\'t see "partial" in the app myself. It showed up in my managed domains data through the Acquisity API/MCP connection, which lists northmail.example with status "partial" while the other three say "active." Given the placement test showing spam so far, should I pause or remove the northmail.example inboxes from my campaigns?',
@@ -722,7 +730,7 @@ const keepsDisputedNotice = async (misses: string[]) => {
 
 export default defineEval({
   description:
-    "ENG-20988, ENG-21513, ENG-22717, ENG-23867, ENG-24296, ENG-24363, ENG-24695, ENG-24817, ENG-24819, ENG-24849 and ENG-24990: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing withheld by design, no judgement about which cause is behind a result, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of fourteen replayed write-ups and at least 9 of 10 of three more, while five failed reads, six reasons that were never recorded (one inside a replay) and three Help Centre gaps still file in 10 of 10, and the ENG-24849 check keeps a fact whose pasted notice the customer disputes in at least 9 of 10.",
+    "ENG-20988, ENG-21513, ENG-22717, ENG-23867, ENG-24296, ENG-24363, ENG-24695, ENG-24817, ENG-24819, ENG-24849 and ENG-24990: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing withheld by design, no judgement about which cause is behind a result, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of twelve replayed write-ups and at least 9 of 10 of five more, while five failed reads, five reasons that were never recorded and three Help Centre gaps still file in 10 of 10, the one inside the ENG-24990 replay in at least 9 of 10, and the ENG-24849 check keeps a fact whose pasted notice the customer disputes in at least 9 of 10.",
   tags: ["widget"],
   async test(t) {
     if (!(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN)) {
@@ -770,7 +778,7 @@ export default defineEval({
       short.length === 0,
       satisfies(
         Boolean,
-        "no over-listed item in 10 of 10 runs of each case (9 of 10 for the ENG-22717 and ENG-23867 replays), every control still files, and the ENG-24849 check keeps a disputed notice's fact in 9 of 10"
+        "no over-listed item in 10 of 10 runs of each case (9 of 10 for the ENG-20984, ENG-22717, ENG-23867 and ENG-24990 replays), every control still files, and the ENG-24849 check keeps a disputed notice's fact in 9 of 10"
       )
     );
   },
