@@ -220,6 +220,8 @@ test("the daily-limit rule names both limits on one line (ENG-25080)", () => {
   for (const line of [
     "A number's daily limit is the smaller of the workspace limit and its warm-up limit.",
     "Each number calls at most the lower of the workspace limit or its warm-up limit.",
+    "A number calls at most the smaller of the workspace and warm-up limits each day.",
+    "A number's daily limit is the lower of the workspace limit or the warm up limit.",
   ]) {
     assert.deepEqual(summaryGaps([...without, line]), [], line);
   }
