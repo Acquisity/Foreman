@@ -21,12 +21,14 @@ import {
 } from "./widget-support-guide.js";
 
 const FEATURE_OFF_NAMES =
-  /These features are not turned on for this workspace: \["AI Website Creator"\]/u;
+  /These features are not available in this workspace: \["AI Website Creator"\]/u;
 const FEATURE_OFF_NO_ASK =
   /do not say it could not be read or checked, and do not ask for details of it/u;
 const FEATURE_OFF_NOT_GAP = /not a capability gap/u;
+const FEATURE_OFF_NOT_OFFERED =
+  /never says how to get it, that other workspaces have it, or that it can be turned on/u;
 const FEATURE_OFF_AREAS =
-  /These features are not turned on for this workspace: \["ai website creator"\]\. A feature that is off closes these whole areas for this workspace, so nothing in them can be read: \["website"\]/u;
+  /These features are not available in this workspace: \["ai website creator"\]\. A feature that is off closes these whole areas for this workspace, so nothing in them can be read: \["website"\]/u;
 
 test("shared support facts keep unpaid cleanup guidance without investigator tool commands", () => {
   for (const tool of [
@@ -217,16 +219,17 @@ test("an investigation in a workspace with a feature off is told the feature is 
   assert.match(text, FEATURE_OFF_NAMES);
   assert.match(text, FEATURE_OFF_NO_ASK);
   assert.match(text, FEATURE_OFF_NOT_GAP);
+  assert.match(text, FEATURE_OFF_NOT_OFFERED);
   assert.equal(
     widgetInstructions(widgetAuth(scope)).includes(
-      "not turned on for this workspace"
+      "not available in this workspace"
     ),
     false
   );
   assert.equal(
     widgetInstructions(
       widgetAuth({ ...scope, helpCenter: { ...helpCenter, featuresOff: [] } })
-    ).includes("not turned on for this workspace"),
+    ).includes("not available in this workspace"),
     false
   );
 });

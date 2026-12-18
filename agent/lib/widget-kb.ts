@@ -9,6 +9,7 @@ import {
   type HelpCenterView,
   type HelpIndex,
   helpArticleSlug,
+  NO_ENABLE_ASK,
   readHelpIndex,
   searchHelpPages,
 } from "./help-center.js";
@@ -264,6 +265,8 @@ Go through the reply sentence by sentence and find every claim about Acquisity i
 
 Two examples. An article says "Paste your Zoom or Riverside room link into Meeting Link." A reply saying "Yes, you can paste your Teams link there" is unsupported, because no article names Teams: write "I'm not sure a Teams link works there" and keep the steps for the links the article names. An article says "New inboxes warm up for 14 days before sending." A reply saying "You can't skip warmup" is unsupported, because the article does not say whether it can be skipped: write "I'm not sure whether warmup can be skipped" and keep the 14 days.
 
+A sentence that breaks this rule is unsupported even when an article says it: ${NO_ENABLE_ASK}.
+
 A promise that you, we, a person or anyone will look, check, see or follow up is unsupported however it is worded, and so is a mention of the magnifying glass that nextStep or promptFacts does not give.
 
 In unsupported, list each unsupported claim as it is written in the reply, or nothing. Then return in reply the reply with each unsupported claim removed, or replaced by a short sentence saying you are not sure about that specific thing, and edit only as much of the surrounding sentence as it needs to still read naturally. Keep every supported sentence and step. When nothing the customer can do is left, no step, question or referral, add nextStep in one short sentence. Change nothing else: keep the tone, wording, questions, numbered steps, line breaks, referrals and bracketed article numbers such as [1] exactly as they are, and never add a bracketed number. When unsupported is empty, return the reply exactly as given.
@@ -310,7 +313,7 @@ const promptFacts = (customer: KbCustomer | undefined) => [
   ...(customer?.officeSchedule ? [customer.officeSchedule] : []),
   ...(customer?.ticketNote ? [customer.ticketNote] : []),
   ...featuresOffNames(customer?.helpCenter).map(
-    (name) => `${name} is not turned on for this customer's workspace.`
+    (name) => `${name} is not available in this customer's workspace.`
   ),
 ];
 

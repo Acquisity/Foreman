@@ -7,6 +7,7 @@ import {
   type HelpCenterView,
   helpViewKey,
   hiddenHelpPages,
+  NO_ENABLE_ASK,
 } from "./help-center.js";
 import { fastCallOptions, modelFor, resolveModel } from "./models.js";
 import { logOpsEvent } from "./ops-log.js";
@@ -208,8 +209,7 @@ interface ChatAttempt {
  * The rules flash-lite most often drops, repeated after the 64k-token guide
  * where the model reads them last; after the cached prefix, so the cache holds.
  */
-const REMINDER =
-  'Before you reply: end every step or fact you take from the guide with its article\'s {slug}; check "Who can do what" against the customer\'s role before giving any steps; say only what the article you cite says, and never that a tool, app or kind of link it does not name works; when the customer nudges after an unanswered question of theirs, answer it or say plainly you do not know, never ask again what they mean; when the customer says they already reconnected an inbox and it is still in Error, never tell them to Reconnect it again or to wait for it; a request for strategy advice (including how to make money or win clients), feedback on copy or campaign results, or what an email or offer should say gets pointed to the AI Consultant, described the way the guide does, with no advice or steps of your own, and the AI Consultant\'s modes are used there, never in this chat; never suggest changing, upgrading or downgrading a plan to get around a feature; any detail the help center does not state (what a column or status means, how many plans, what happens to data, timings, a button from another path) is said as "I\'m not sure" or left out, unless the app\'s note states it; call it the help center, never "the guide", and never write "Get here"; never speak for a team ("we", "together", "sorted out") or offer a person, and never say what an investigation of their account will find.';
+const REMINDER = `Before you reply: end every step or fact you take from the guide with its article's {slug}; check "Who can do what" against the customer's role before giving any steps; say only what the article you cite says, and never that a tool, app or kind of link it does not name works; when the customer nudges after an unanswered question of theirs, answer it or say plainly you do not know, never ask again what they mean; when the customer says they already reconnected an inbox and it is still in Error, never tell them to Reconnect it again or to wait for it; a request for strategy advice (including how to make money or win clients), feedback on copy or campaign results, or what an email or offer should say gets pointed to the AI Consultant, described the way the guide does, with no advice or steps of your own, and the AI Consultant's modes are used there, never in this chat; never suggest changing, upgrading or downgrading a plan to get around a feature; any detail the help center does not state (what a column or status means, how many plans, what happens to data, timings, a button from another path) is said as "I'm not sure" or left out, unless the app's note states it; call it the help center, never "the guide", and never write "Get here"; ${NO_ENABLE_ASK}; never speak for a team ("we", "together", "sorted out") or offer a person, and never say what an investigation of their account will find.`;
 
 const inboxCount = (count: number) =>
   `${count} ${count === 1 ? "inbox" : "inboxes"}`;
