@@ -607,6 +607,146 @@ test("what is inside a customer's mailboxes files nothing, while a failed sync r
   ]);
 });
 
+test("a judgement about which cause is behind a result files nothing, while a cause that should be recorded still files", async () => {
+  // ENG-24990: the triage dismissed ENG-24701 and ENG-24972, both judgements the reply weighed from what it read, not facts any data holds.
+  const out = await extractWidgetFindings(input, {
+    generate: () =>
+      Promise.resolve({
+        ...lenient,
+        unchecked: [
+          {
+            area: "inboxes",
+            fact: "whether the bounces on 12-15 caused the error state or followed it",
+            reason: "no_read",
+          },
+          {
+            area: "inboxes",
+            fact: "whether the cause is the email copy, the lead list or the domain reputation",
+            reason: "read_failed",
+          },
+          {
+            area: "inboxes",
+            fact: "which of the lead list or the domain reputation is behind the spam placement",
+            reason: "no_read",
+          },
+          {
+            area: "inboxes",
+            fact: "whether the recorded bounce events caused the error",
+            reason: "no_read",
+          },
+          {
+            area: "inboxes",
+            fact: "which of the bounces or the copy caused the spam placement",
+            reason: "no_read",
+          },
+          {
+            area: "inboxes",
+            fact: "whether the lead list contributed to the low replies",
+            reason: "no_read",
+          },
+          {
+            area: "inboxes",
+            fact: "which factor explains the spam placement",
+            reason: "no_read",
+          },
+          {
+            area: "inboxes",
+            fact: "what partial means for a managed domain and what triggered it",
+            reason: "no_read",
+          },
+          {
+            area: "inboxes",
+            fact: "the underlying cause of the error",
+            reason: "no_read",
+          },
+          {
+            area: "inboxes",
+            fact: "whether a cause was recorded for the domain suspension",
+            reason: "no_read",
+          },
+          {
+            area: "inboxes",
+            fact: "whether the cause of the suspension appears in the audit log",
+            reason: "no_read",
+          },
+          {
+            area: "inboxes",
+            fact: "whether there is a recorded cause for the inbox error",
+            reason: "no_read",
+          },
+          {
+            area: "inboxes",
+            fact: "whether the domain is behind a proxy",
+            reason: "no_read",
+          },
+          {
+            area: "billing",
+            fact: "whether the cancellation led to a refund",
+            reason: "no_read",
+          },
+          {
+            area: "campaigns",
+            fact: "which sequence step is behind schedule",
+            reason: "no_read",
+          },
+          {
+            area: "campaigns",
+            fact: "whether pausing a campaign causes its leads to be removed",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+        ],
+      }),
+  });
+  assert.deepEqual(out?.unchecked, [
+    {
+      area: "inboxes",
+      fact: "what partial means for a managed domain and what triggered it",
+      kind: "tool",
+    },
+    {
+      area: "inboxes",
+      fact: "the underlying cause of the error",
+      kind: "tool",
+    },
+    {
+      area: "inboxes",
+      fact: "whether a cause was recorded for the domain suspension",
+      kind: "tool",
+    },
+    {
+      area: "inboxes",
+      fact: "whether the cause of the suspension appears in the audit log",
+      kind: "tool",
+    },
+    {
+      area: "inboxes",
+      fact: "whether there is a recorded cause for the inbox error",
+      kind: "tool",
+    },
+    {
+      area: "inboxes",
+      fact: "whether the domain is behind a proxy",
+      kind: "tool",
+    },
+    {
+      area: "billing",
+      fact: "whether the cancellation led to a refund",
+      kind: "tool",
+    },
+    {
+      area: "campaigns",
+      fact: "which sequence step is behind schedule",
+      kind: "tool",
+    },
+    {
+      area: "campaigns",
+      fact: "whether pausing a campaign causes its leads to be removed",
+      kind: "docs",
+    },
+  ]);
+});
+
 test("a workspace's own Knowledge Base text or email wording files no Help Centre gap, while a product question that mentions them still does", async () => {
   // ENG-24819: a replayed reply filed these, worded as the model wrote them, as docs_missing in 8 of 40 runs.
   const out = await extractWidgetFindings(input, {
