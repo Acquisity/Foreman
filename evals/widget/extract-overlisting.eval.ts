@@ -11,8 +11,9 @@ import { renderConversation } from "../../agent/lib/widget-router.js";
 
 const RUNS = 10;
 // ENG-22717's two replays and ENG-23867's may slip once in ten (the tickets' bar), and so may ENG-24849's direct check (49 of 50 measured); every other case, controls included, must be clean every time.
-// ENG-24992: the inbox control with no saved reason keeps 10 of 10, since it filed in 1,000 probes and 6 full runs after its one miss; a
-// bar of 9 would let a broken saved-reason drop (about a third of its runs tag the item platform_error_text) pass in about 1 run in 10.
+// ENG-24992: the inbox control with no saved reason keeps 10 of 10: after its one miss it filed in 1,200 probes and 12 full runs, 400 and 6
+// of them with ENG-24990's cause filter. A bar of 9 would let a broken saved-reason drop (about a third of its runs tag the item
+// platform_error_text) pass in about 1 run in 10.
 const REPLAY_MIN_CLEAN = RUNS - 1;
 type Unchecked = NonNullable<WidgetFindings["unchecked"]>;
 
