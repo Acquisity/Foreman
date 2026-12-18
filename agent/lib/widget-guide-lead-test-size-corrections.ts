@@ -40,7 +40,9 @@ const DIRECT_NEEDS_PROOF =
  * Every article that gives the bigger test size, each with its condition
  * (ENG-25016). An article takes one correction, so Best Practices' entry also
  * holds its Direct check: Foreman#703 said Direct works "only with strong
- * proof", where the article says it works best with proof (ENG-25031).
+ * proof", where the article says it works best with proof (ENG-25031). Email
+ * methods says the same, and main's guide had "Direct needs strong proof"
+ * there (ENG-25042).
  */
 export const LEAD_TEST_SIZE_CORRECTIONS: GuideCorrection[] = [
   {
@@ -53,7 +55,6 @@ export const LEAD_TEST_SIZE_CORRECTIONS: GuideCorrection[] = [
     note: NOTE,
     reject: [BIGGER_TEST_UNCONDITIONED],
     slugs: [
-      "cold-email-agent/concepts/email-methods",
       "cold-email-agent/faq/lead-search/how-do-lead-credits-work-when-are-they-consumed-during-setup",
       "cold-email-agent/faq/sequences-and-variants/how-many-email-variants-should-i-use-per-campaign-for-ab-testing",
       "niche-researcher/faq/how-do-i-validate-whether-my-niche-can-actually-pay",
@@ -62,6 +63,9 @@ export const LEAD_TEST_SIZE_CORRECTIONS: GuideCorrection[] = [
   {
     note: `${NOTE} Direct works best with strong proof, such as a real case study with specific numbers; case studies are optional. Never say Direct works only with proof, or needs it.`,
     reject: [BIGGER_TEST_UNCONDITIONED, DIRECT_NEEDS_PROOF],
-    slugs: ["cold-email-agent/best-practices"],
+    slugs: [
+      "cold-email-agent/best-practices",
+      "cold-email-agent/concepts/email-methods",
+    ],
   },
 ];
