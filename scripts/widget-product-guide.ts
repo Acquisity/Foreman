@@ -319,9 +319,20 @@ const order = (path: string): string[] => {
 };
 
 const pagePaths = order(root);
+/**
+ * Feature names a customer wouldn't find in the app under their
+ * FEATURE_DESCRIPTIONS label, named as the Help Centre names them (ENG-25087).
+ */
+const CUSTOMER_FEATURE_NAMES: Record<string, string> = {
+  zoom_cloud_recording_sync: "Zoom Cloud Recordings",
+};
 /** Version features' gates stay in their page, each note naming its feature. */
 const GUIDE_GATES = {
-  titles: parseFeatureTitles(git("show", `${sha}:${FEATURES}`)),
+  optIn: GUIDE_SIDEBAR.optInFeatures,
+  titles: new Map([
+    ...parseFeatureTitles(git("show", `${sha}:${FEATURES}`)),
+    ...Object.entries(CUSTOMER_FEATURE_NAMES),
+  ]),
   version: versionFeatures(pagePaths.map((path) => readFileSync(path, "utf8"))),
 };
 

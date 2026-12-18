@@ -21,9 +21,11 @@ import {
 } from "./widget-guide-roles-portal-checks.js";
 import { HELP_CENTRE_SLIP_CORRECTIONS } from "./widget-guide-slip-corrections.js";
 import {
+  DO_NOT_CONTACT_TO_SUPPORT,
   MULTI_START_GATED,
   PHONE_BILLING_FIRST,
   REMINDER_EXCEPTION,
+  SUGGESTED_RULES_ROLLING_OUT,
   SUMMARY_HEADING_IN_SECTION,
   SUMMARY_HEADING_NOTE,
   WINDOW_WITHOUT_MEETING_CONDITION,
@@ -75,16 +77,6 @@ export interface GuideCorrection {
   requireSummary?: Partial<Record<keyof GuideLimits, RegExp[]>>;
   slugs: string[];
 }
-
-/** The rollout sentence ai-sdr/knowledge-base dropped by Acquisity 30919913e52f (ENG-25087). */
-const SUGGESTED_RULES_ROLLING_OUT = /\brolling out\b|\bgradually\b/iu;
-/**
- * A line sending a Do not contact stage to support: ai-sdr/inbox.mdx sends
- * only "AI SDR paused" there, and the customer takes the address off Do not
- * contact themselves (ENG-25087).
- */
-const DO_NOT_CONTACT_TO_SUPPORT =
-  /^(?=[^\n]*\bDo[- ]not[- ]contact\b)(?![^\n]*\b(?:remov|tak)\w*\b[^\n]*\b(?:off|from) (?:the )?Do[- ]not[- ]contact\b)[^\n]*\bsupport\b/imu;
 
 const CREDITS_NOTE =
   'Only plan credits and one-time packs never expire. No credit resets on the billing date. Say the never-expire rule in its own sentence, apart from monthly packs. Monthly-pack credits carry over only while the pack is active, so also say: "If the pack ends, its credits end with it."';

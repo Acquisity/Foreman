@@ -22,6 +22,8 @@ const RIGHT = [
   "- Clients see only their own AI Account Manager chats. {client-portal}",
   "- Dialling speed numbers start from the day it was switched on; only the last 90 days can be picked. {crm/calling-and-texting}",
   "- The Power Dialer only calls inside Contact hours when your workspace has them on. {crm/calling-and-texting@power_dialer}",
+  "- On Dialling speed, overlapping calls count as one busy period. {crm/calling-and-texting@power_dialer}",
+  "- Call suggestions in the Power Dialer wrap-up are only on workspaces where the Power Dialer has been turned on. {crm/call-suggestions@power_dialer}",
   '- Call suggestions only suggest; nothing is logged until you click "Log call". {crm/call-suggestions}',
   '- "Clear out old leads" removes finished leads in three cases: clearing space, making room in your other campaigns, running ones included, and bounced leads when it pauses a campaign. {cold-email-agent/faq/campaigns/does-acquisity-delete-my-leads-automatically@cold_email_engine}',
   '- A thread showing "AI SDR paused" blocks stage changes; ask for a person in the support chat with the prospect\'s email address. {ai-sdr/inbox}',

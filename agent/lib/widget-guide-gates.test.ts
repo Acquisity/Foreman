@@ -32,6 +32,7 @@ const TITLES = new Map([
 ]);
 /** Gates as at Acquisity 30919913e52f, where these four have `not` gates (ENG-25087). */
 const GATES: GuideGates = {
+  optIn: new Set(["local_business_leads"]),
   titles: TITLES,
   version: new Set([
     "acquisity_agent",
@@ -196,13 +197,20 @@ test("a not gate says its text is for workspaces without the feature", () => {
     [
       "",
       "### Turning it on",
-      "Note: Only on workspaces without Local Business Leads.",
+      "Note: Only on workspaces where Local Business Leads has not been turned on.",
       "Ask support.",
-      "(End of the part that is only on workspaces without Local Business Leads.)",
+      "(End of the part that is only on workspaces where Local Business Leads has not been turned on.)",
       "",
     ].join("\n")
   );
-  assert.equal(gateNote("My Day", true), "Only on workspaces without My Day.");
+  assert.equal(
+    gateNote("My Day", true, false),
+    "Only on workspaces without My Day."
+  );
+  assert.equal(
+    gateNote("Phone Calling", false, true),
+    "Only on workspaces where Phone Calling has been turned on."
+  );
 });
 
 test("a nested gate keeps every enclosing feature and closes only its own text", () => {
@@ -227,6 +235,7 @@ test("a nested gate keeps every enclosing feature and closes only its own text",
   const page = "cold-email-agent/campaigns/managing-campaigns/ai-agent";
   const { parts, text } = gatedParts(
     markGates(mdx, page, {
+      optIn: new Set(),
       titles: TITLES,
       version: versionFeatures([mdx]),
     })
@@ -277,11 +286,15 @@ test("a gate inside a version feature's gate carries both notes", () => {
   assert.ok(!out.includes("GATED PART"));
 });
 
-test("a spelled-out gate on a feature the app doesn't name stops the run", () => {
-  assert.throws(
-    () => spelled('<FeatureGate feature="new_thing" not>Text.</FeatureGate>'),
-    { message: 'no app name for the docs feature gate "new_thing"' }
-  );
+test("a gate on a feature with no name stops the run, part or not", () => {
+  for (const gate of [
+    '<FeatureGate feature="new_thing" not>Text.</FeatureGate>',
+    '<FeatureGate feature="new_thing">Text.</FeatureGate>',
+  ]) {
+    assert.throws(() => spelled(gate), {
+      message: 'no name for the docs feature gate "new_thing"',
+    });
+  }
 });
 
 test("a gate never closed is left as text", () => {
@@ -324,7 +337,7 @@ test("a gate the app can report as off becomes a part of its page", () => {
   ]);
   assert.deepEqual([...version], ["acquisity_agent"]);
   const { parts, text } = gatedParts(
-    markGates(deals, "crm/deals", { titles: TITLES, version })
+    markGates(deals, "crm/deals", { optIn: new Set(), titles: TITLES, version })
   );
   assert.deepEqual(parts, [
     "crm/deals@crm_payments",

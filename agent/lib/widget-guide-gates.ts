@@ -81,21 +81,30 @@ const allGates = (mdx: string): Gate[] =>
 
 /** What the generator knows about the features the docs gate on. */
 export interface GuideGates {
-  /** Each feature's name as the app shows it (`FEATURE_DESCRIPTIONS`), by key. */
+  /** Features that are off until turned on for a workspace. */
+  optIn: ReadonlySet<string>;
+  /** Each feature's name as a customer knows it, by key. */
   titles: ReadonlyMap<string, string>;
   /** Features the app never reports off (versionFeatures). */
   version: ReadonlySet<string>;
 }
 
-/** The note on text a gate shows only with, or only without, its feature. */
-export const gateNote = (title: string, not: boolean) =>
-  `Only on workspaces ${not ? "without" : "with"} ${title}.`;
+/**
+ * The note on text a gate shows only with, or only without, its feature. An
+ * opt-in feature is off until it is turned on, so its note says so.
+ */
+export const gateNote = (title: string, not: boolean, optIn: boolean) => {
+  if (optIn) {
+    return `Only on workspaces where ${title} has ${not ? "not " : ""}been turned on.`;
+  }
+  return `Only on workspaces ${not ? "without" : "with"} ${title}.`;
+};
 
 const titleOf = (key: string, gates: GuideGates) => {
   const title = gates.titles.get(key);
   // An unnamed note is what let the model guess the feature (ENG-25087).
   if (!title) {
-    throw new Error(`no app name for the docs feature gate "${key}"`);
+    throw new Error(`no name for the docs feature gate "${key}"`);
   }
   return title;
 };
@@ -159,32 +168,37 @@ export const versionFeatures = (pages: readonly string[]): Set<string> =>
     )
   );
 
+const writeGates = (
+  mdx: string,
+  page: string,
+  gates: GuideGates,
+  nested: boolean
+): string =>
+  replaceGates(mdx, ({ inner, key, not }) => {
+    const text = writeGates(inner, page, gates, true);
+    if (!key) {
+      return text;
+    }
+    const title = titleOf(key, gates);
+    if (nested || not || gates.version.has(key)) {
+      return spelledOut(text, gateNote(title, not, gates.optIn.has(key)));
+    }
+    const slug = partSlug(page, key);
+    return `\n[GATED PART ${slug}]\n${text.trim()}\n[END GATED PART ${slug}]\n`;
+  });
+
 /**
  * MDX with its feature gates written out for the model. A top-level gate on
  * a feature the app can report as off becomes a part of `page`, between
  * `[GATED PART <slug>]` and `[END GATED PART <slug>]` lines, which survive the
  * MDX strip. Every other gate, a version feature's or one inside another
  * gate, is spelled out in place with a note naming its feature, so the model
- * never has to guess which feature a fact needs (ENG-25087). A `tool` gate
- * keeps its text with no note, as before.
+ * never has to guess which feature a fact needs (ENG-25087). Every feature
+ * gate needs a name in `gates.titles`, or the run stops. A `tool` gate keeps
+ * its text with no note, as before.
  */
-export const markGates = (
-  mdx: string,
-  page: string,
-  gates: GuideGates,
-  nested = false
-): string =>
-  replaceGates(mdx, ({ inner, key, not }) => {
-    const text = markGates(inner, page, gates, true);
-    if (!key) {
-      return text;
-    }
-    if (nested || not || gates.version.has(key)) {
-      return spelledOut(text, gateNote(titleOf(key, gates), not));
-    }
-    const slug = partSlug(page, key);
-    return `\n[GATED PART ${slug}]\n${text.trim()}\n[END GATED PART ${slug}]\n`;
-  });
+export const markGates = (mdx: string, page: string, gates: GuideGates) =>
+  writeGates(mdx, page, gates, false);
 
 const PART_HEADING = /^#{1,6}[ \t]+(.+?)[ \t]*$/u;
 

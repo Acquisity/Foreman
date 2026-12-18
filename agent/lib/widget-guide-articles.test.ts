@@ -37,7 +37,12 @@ const DEALS = [
 
 test("a page's gated blocks become its parts, and the rest stays its text", () => {
   const page = stripGuideMdx(DEALS, "crm/deals", new Set(["crm_payments"]), {
-    titles: new Map([["acquisity_agent", "Acquisity Agent"]]),
+    optIn: new Set(["crm_payments"]),
+    titles: new Map([
+      ["acquisity_agent", "Acquisity Agent"],
+      ["crm_payments", "CRM Payments"],
+      ["power_dialer", "Power Dialer"],
+    ]),
     version: new Set(["acquisity_agent"]),
   });
   assert.equal(page.title, "Deals and Pipelines");
