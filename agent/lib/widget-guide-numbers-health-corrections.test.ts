@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import {
+  missingFacts,
+  section,
+  wrongClaims,
+} from "./widget-guide-corrections.fixture.js";
 import { failedChecks } from "./widget-guide-corrections.js";
 
 const HEALTHY = "crm/keeping-your-numbers-healthy";
-const section = (...lines: string[]) =>
-  [`### Keeping Your Numbers Healthy {slug: ${HEALTHY}}`, ...lines].join("\n");
 const missing = (lines: string[]) =>
-  failedChecks(HEALTHY, section(...lines)).map((c) => String(c.pattern));
+  missingFacts(HEALTHY, section(HEALTHY, ...lines));
+const lacksFact = (lines: string[], fact: string) =>
+  missing(lines).some((pattern) => pattern.includes(fact));
 
 // Foreman#713's section at 61b54d71 (Acquisity 2dad12711bad), which kept the
 // page's how-to and troubleshooting parts.
@@ -73,13 +78,12 @@ const THIN = [
 ];
 
 test("the full section passes every check for the page (ENG-25058)", () => {
-  assert.deepEqual(failedChecks(HEALTHY, section(...FULL)), []);
+  assert.deepEqual(failedChecks(HEALTHY, section(HEALTHY, ...FULL)), []);
 });
 
 test("the short section is asked again for each how-to and troubleshooting fact it drops (ENG-25058)", () => {
-  const lacks = missing(THIN);
   for (const fact of [
-    "label",
+    "company",
     "3\\.5 days",
     "Numbers for each rep",
     "Needs N more",
@@ -89,66 +93,84 @@ test("the short section is asked again for each how-to and troubleshooting fact 
     "reached their daily limit",
     "after (?:3|three) weeks",
   ]) {
-    assert.ok(
-      lacks.some((pattern) => pattern.includes(fact)),
-      `${fact}: ${lacks.join(" | ")}`
-    );
+    assert.ok(lacksFact(THIN, fact), `${fact}: ${missing(THIN).join(" | ")}`);
   }
-  assert.equal(lacks.length, 9, lacks.join("\n"));
+  assert.equal(wrongClaims(HEALTHY, section(HEALTHY, ...THIN)).length, 1);
 });
 
-// Each cuts one fact from FULL.
-const CUTS: [string, string][] = [
-  ["We ask the company to remove the label.", ""],
-  ["If it is still labelled after about 3.5 days, we ask again.", ""],
-  ['a "Numbers for each rep" list', "a list"],
-  [' or "Needs N more"', ""],
-  ["It first says how many", "It says how many"],
-  ["it never buys more than you confirm", "it buys them"],
-  ["fewer than 30 calls in the last 3 days, so it", "it"],
-  ['is a "Watch" number at its limit', "is busy"],
+// Each cuts one fact from FULL, and names the check that asks for it again.
+const CUTS: [string, string, string][] = [
+  ["We ask the company to remove the label.", "", "company"],
+  ["We ask the company to", "We ask the customer to", "company"],
+  ["If it is still labelled after about 3.5 days, we ask again.", "", "3\\.5"],
+  ['a "Numbers for each rep" list', "a list", "Numbers for each rep"],
+  ["With High-volume Calling, the", "The", "Numbers for each rep"],
+  [' or "Needs N more"', "", "Needs N more"],
+  ["It first says how many", "It says how many", "Assign Numbers"],
+  [
+    "It first says how many unused numbers it will use and how many it will buy from your phone funds.",
+    "It first says it will buy numbers.",
+    "Assign Numbers",
+  ],
+  ["it never buys more than you confirm", "it buys them", "confirm"],
+  ["fewer than 30 calls in the last 3 days, so it", "it", "30 calls"],
+  [
+    'every number the rep can call from is a "Watch" number at its limit',
+    'a "Watch" number hit its limit',
+    "reached their daily limit",
+  ],
+  [
+    "every number the rep can call from",
+    "all numbers",
+    "reached their daily limit",
+  ],
   [
     "After 3 weeks there is no warm-up limit and only your workspace limit applies.",
     "",
+    "after (?:3|three) weeks",
   ],
 ];
 
 test("each how-to fact is asked for until a line says it (ENG-25058)", () => {
-  for (const [cut, put] of CUTS) {
+  for (const [cut, put, fact] of CUTS) {
     const lines = FULL.map((line) => line.replace(cut, put));
     assert.notDeepEqual(lines, FULL, cut);
-    const lacks = missing(lines);
-    assert.equal(lacks.length, 1, `${cut}: ${lacks.join(" | ")}`);
+    assert.ok(lacksFact(lines, fact), `${cut}: ${missing(lines).join(" | ")}`);
   }
 });
 
-test("the warm-up line saying none after 3 weeks is asked again, the page's wording passes (ENG-25058)", () => {
+test("a heading alone doesn't count as the rep list (ENG-25058)", () => {
+  const lines = FULL.filter((line) => !line.includes("High-volume Calling"));
+  assert.ok(
+    lacksFact([...lines, "**Numbers for each rep**"], "Numbers for each rep")
+  );
+});
+
+test("none after 3 weeks is refused, the page's wording passes (ENG-25058)", () => {
   const without = FULL.map((line) =>
     line.replace(
       " After 3 weeks there is no warm-up limit and only your workspace limit applies.",
       ""
     )
   );
-  for (const [line, fails] of [
-    [
-      "- Daily limit: smaller of workspace limit (50 unless changed, max 75) or warm-up (20 new people first week, 35 second, 50 third, none after 3 weeks).",
-      true,
-    ],
-    [
-      "- Warm-up: 20 a day in its first week, 35 in its second and 50 in its third; none after 3 weeks.",
-      true,
-    ],
-    [
-      "- After 3 weeks there is no warm-up limit and only your workspace limit applies.",
-      false,
-    ],
-    [
-      "- Warm-up: 20, 35 and 50 a day in the first, second and third weeks; after 3 weeks, the workspace limit only.",
-      false,
-    ],
-    ["- Only the workspace limit applies after three weeks.", false],
-  ] as const) {
-    const lacks = missing([...without, line]);
-    assert.equal(lacks.length, fails ? 1 : 0, `${line}: ${lacks.join(" | ")}`);
+  for (const line of [
+    "- Daily limit: smaller of workspace limit (50 unless changed, max 75) or warm-up (20 new people first week, 35 second, 50 third, none after 3 weeks).",
+    "- Daily limit: smaller of workspace limit or warm-up limit, none after 3 weeks.",
+    "- Warm-up: 20 a day in its first week, 35 in its second and 50 in its third; none after 3 weeks.",
+  ]) {
+    const text = section(HEALTHY, ...without, line);
+    assert.equal(wrongClaims(HEALTHY, text).length, 1, line);
+    assert.ok(lacksFact([...without, line], "after (?:3|three) weeks"), line);
+  }
+  for (const line of [
+    "- After 3 weeks there is no warm-up limit and only your workspace limit applies.",
+    "- Warm-up: 20, 35 and 50 a day in the first, second and third weeks; after 3 weeks, the workspace limit only.",
+    "- Only the workspace limit applies after three weeks.",
+  ]) {
+    assert.deepEqual(
+      failedChecks(HEALTHY, section(HEALTHY, ...without, line)),
+      [],
+      line
+    );
   }
 });
