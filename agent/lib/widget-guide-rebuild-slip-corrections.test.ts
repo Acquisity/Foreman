@@ -402,6 +402,14 @@ const WARM_UP_RIGHT = [
   '- "Watch" halves the limit.',
 ];
 
+// Wrong lines are Foreman#710's. Right lines follow the Help Centre's
+// "Keeping Your Numbers Healthy" at Acquisity 9c554550b014 (ENG-25051).
+const RETIRED_RIGHT = [
+  "- Retired: never used for new calls and does not come back. We buy a new number with the same area code from your phone funds, for the same person; it warms up over 3 weeks.",
+  "- A retired number nobody was using is not replaced. New numbers are only bought this way in the United States. If phone funds are too low, or no number with that area code is free, nothing is bought.",
+  '- "Watch" gets half its limit, rounded down: a number that could call 50 people calls 25.',
+];
+
 test("a bare list of the warm-up limits is refused, with or without other facts (ENG-25040)", () => {
   for (const line of [
     '- Daily limit: the smaller of the workspace limit (50, max 75) or warm-up (20/35/50 weekly). "Watch" halves it.',
@@ -434,7 +442,13 @@ test("the warm-up limits pass with their weeks however they're worded (ENG-25040
     "- Warm-up: first week 20 a day, second week 35, third week 50; after three weeks only the workspace limit.",
     "- Warm-up: 20 a day in week 1, 35 in week 2, 50 in week 3; after 3 weeks the workspace limit applies.",
   ]) {
-    const text = section(HEALTHY, WARM_UP_RIGHT[0], warmUp, WARM_UP_RIGHT[2]);
+    const text = section(
+      HEALTHY,
+      WARM_UP_RIGHT[0],
+      warmUp,
+      WARM_UP_RIGHT[2],
+      ...RETIRED_RIGHT
+    );
     assert.deepEqual(failedChecks(HEALTHY, text), [], warmUp);
   }
 });
@@ -467,14 +481,6 @@ test("the warm-up section is asked again for each fact it drops (ENG-25040)", ()
     );
   }
 });
-
-// Wrong lines are Foreman#710's. Right lines follow the Help Centre's
-// "Keeping Your Numbers Healthy" at Acquisity 9c554550b014 (ENG-25051).
-const RETIRED_RIGHT = [
-  "- Retired: never used for new calls and does not come back. We buy a new number with the same area code from your phone funds, for the same person; it warms up over 3 weeks.",
-  "- A retired number nobody was using is not replaced. New numbers are only bought this way in the United States. If phone funds are too low, or no number with that area code is free, nothing is bought.",
-  '- "Watch" gets half its limit, rounded down: a number that could call 50 people calls 25.',
-];
 
 test("a summary line saying every retired number is replaced is refused (ENG-25051)", () => {
   for (const line of [

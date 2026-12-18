@@ -342,6 +342,29 @@ const WORKSPACE_LIMIT = /\bworkspace\b[^\n]*\b50\b[^\n]*\b75\b/iu;
 const WATCH_HALVES =
   /"Watch"[^\n]*\bhal(?:f|ves?)\b|\bhal(?:f|ves?)\b[^\n]*"Watch"/iu;
 
+/** Words saying whether anyone was using a retired number (ENG-25051). */
+const IN_USE = String.raw`\b(?:nobody|no one|unused|someone|anyone|in use|(?:was|were|being) us(?:ing|ed)|used it)\b`;
+/**
+ * A line saying a retired number is replaced or a new one bought, with no
+ * word of whether anyone was using it: one nobody was using is not replaced
+ * (ENG-25051).
+ */
+const RETIRED_ALWAYS_REPLACED = new RegExp(
+  String.raw`^(?=[^\n]*\bretire[ds]?\b)(?![^\n]*${IN_USE})[^\n]*\b(?:replac(?:ed|es|ement)|bought|buys?)\b`,
+  "imu"
+);
+/** A retired number nobody was using is not replaced (ENG-25051). */
+const UNUSED_NOT_REPLACED =
+  /(?=[^\n]*\b(?:nobody|no one|unused|not (?:being )?used|wasn['’]?t (?:being )?used)\b)[^\n]*(?:\b(?:not|never|no)\b|n['’]t\b)[^\n]{0,20}?\b(?:replac\w*|bought)\b/iu;
+/** Replacements are bought only in the US. */
+const US_ONLY = /\b(?:US|United States)\b/u;
+/** Nothing is bought when phone funds are too low. */
+const FUNDS_TOO_LOW =
+  /\bfunds?\b[^\n]*\b(?:too low|low|not enough|insufficient|run out)\b|\b(?:too low|not enough|insufficient)\b[^\n]*\bfunds?\b/iu;
+/** A "Watch" number's half limit is rounded down: 50 becomes 25. */
+const WATCH_ROUNDED_DOWN =
+  /\bWatch\b[^\n]*\b(?:rounded|rounds?|rounding) down\b|\bWatch\b[^\n]*\b50\b[^\n]*\b25\b/iu;
+
 /**
  * Corrections for the Help Centre facts Foreman#518's reviews found dropped or
  * garbled and the guide on main still lacks (ENG-23227). Each has a note, and
@@ -594,12 +617,13 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    keepWords: 20,
-    note: 'The article is for reps too. Only "Phone & dialling", where the "Numbers" tab and its health words are, is for owners and admins, so a rep asks an owner or admin to check a number\'s health word. Never say the article or the health words are for owners and admins only without naming "Phone & dialling" (ENG-24353). Give each warm-up limit with its week: a new number calls at most 20 new people a day in its first week, 35 in its second week and 50 in its third week, and after 3 weeks only the workspace limit applies. Keep the workspace limit (50 unless changed, at most 75) and that "Watch" halves the limit. Never write the three numbers as a bare list such as "20/35/50" (ENG-25040).',
+    keepWords: 50,
+    note: 'The article is for reps too. Only "Phone & dialling", where the "Numbers" tab and its health words are, is for owners and admins, so a rep asks an owner or admin to check a number\'s health word. Never say the article or the health words are for owners and admins only without naming "Phone & dialling" (ENG-24353). Give each warm-up limit with its week: a new number calls at most 20 new people a day in its first week, 35 in its second week and 50 in its third week, and after 3 weeks only the workspace limit applies. Keep the workspace limit (50 unless changed, at most 75) and that "Watch" halves the limit. Never write the three numbers as a bare list such as "20/35/50" (ENG-25040). A retired number is replaced only when someone was using it: say "A retired number nobody was using is not replaced", that new numbers are bought this way only in the United States, and that nothing is bought when phone funds are too low or no number with that area code is free. Never say every retired number is replaced. Say once that a "Watch" number gets half its limit, rounded down (50 becomes 25) (ENG-25051).',
     reject: [
       WARM_UP_LIST,
       /^(?![^\n]*Phone & dialling)(?:[^\n]*\b(?:article|page|Keeping Your Numbers Healthy|health words?)\b[^.;\n]*\b(?:(?:is|are) for owners?(?:\/| and | or )admins? only|only for owners? (?:and|or) admins?)\b|\s*(?:-\s+)?Owners?(?:\/| and | or )admins? only\.)/imu,
     ],
+    rejectSummary: [RETIRED_ALWAYS_REPLACED],
     require: [
       inWeek(20, "first", 1, "one"),
       inWeek(35, "second", 2, "two"),
@@ -607,6 +631,10 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
       AFTER_WARM_UP,
       WORKSPACE_LIMIT,
       WATCH_HALVES,
+      WATCH_ROUNDED_DOWN,
+      UNUSED_NOT_REPLACED,
+      US_ONLY,
+      FUNDS_TOO_LOW,
     ],
     slugs: ["crm/keeping-your-numbers-healthy"],
   },
