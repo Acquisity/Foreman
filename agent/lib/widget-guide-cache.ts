@@ -58,6 +58,8 @@ export interface GuideArticleCall {
   article: { slug: string; text: string; title: string };
   corrections: readonly string[];
   model: string;
+  /** Instructions only some articles get, such as how to write their gated parts. */
+  notes?: readonly string[];
   prompt: string;
 }
 
@@ -65,11 +67,12 @@ export interface GuideArticleCall {
  * An article's cache key. The navigation stays out of it: a page added, moved
  * or renamed elsewhere would otherwise redo every article (ENG-22818).
  */
-const articleInputs = ({ article, corrections }: GuideArticleCall) => [
+const articleInputs = ({ article, corrections, notes }: GuideArticleCall) => [
   article.title,
   article.slug,
   article.text,
   ...corrections,
+  ...(notes ?? []),
 ];
 
 export const guideArticleKey = (call: GuideArticleCall): string =>

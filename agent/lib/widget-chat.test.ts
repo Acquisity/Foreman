@@ -10,6 +10,7 @@ import {
   defaultChatDeps,
   guideCitations,
   guideFor,
+  numberSlugs,
 } from "./widget-chat.js";
 import { GUIDE_CITATION } from "./widget-guide-cache.js";
 import { PRODUCT_GUIDE } from "./widget-product-guide.js";
@@ -487,10 +488,17 @@ test("the guide drops the articles and summary lines for pages the customer's fe
     "- Rename the workspace.",
     "",
   ].join("\n");
-  assert.equal(guideFor(new Set(), guide), guide);
-  assert.equal(guideFor(new Set(["no-such-page"])), PRODUCT_GUIDE);
+  const none = new Set<string>();
+  assert.equal(guideFor({ hidden: none, off: none }, guide), guide);
   assert.equal(
-    guideFor(new Set(helpCenter.featuresOff[0].pages), guide),
+    guideFor({ hidden: new Set(["no-such-page"]), off: none }),
+    guideFor()
+  );
+  assert.equal(
+    guideFor(
+      { hidden: new Set(helpCenter.featuresOff[0].pages), off: none },
+      guide
+    ),
     [
       "## What Acquisity cannot do",
       "- Workspaces cannot be deleted {workspace-settings/general}",
@@ -592,4 +600,90 @@ test("a member's role limits come from their own guide, never a hidden page", ()
       },
     ]).includes(line)
   );
+});
+
+/** A guide in the shape ENG-25041's generator writes: gated parts and marked entries. */
+const GATED_GUIDE = [
+  "## Navigation",
+  '- Under the "CRM" heading: "My Day" (only where turned on) [feature: my_day], "Deals"',
+  '- Settings menu, by group, as an owner sees it: "Workspace": "General", "Teams" [feature: workspace_rbac], "Roles & Permissions" [feature: workspace_rbac], "Billing". A page shows only when the workspace has its feature.',
+  "",
+  "## Who can do what",
+  "- Only owners and admins take payments on a deal {crm/deals@crm_payments}",
+  "- Anyone can edit a deal {crm/deals}",
+  "",
+  "## Articles",
+  "",
+  "### Deals {slug: crm/deals}",
+  "- Each deal has a Notes tab.",
+  "",
+  "### Deals {slug: crm/deals@crm_payments}",
+  "- Only on workspaces where it has been turned on.",
+  "- Deals also have a Payments tab.",
+  "",
+  "### Billing {slug: workspace-settings/billing}",
+  "- Plans and credits.",
+  "",
+].join("\n");
+
+test("the guide drops the gated parts and menu entries for features the customer lacks", () => {
+  const none = new Set<string>();
+  const view = (off: string[], hidden: string[] = []) => ({
+    hidden: new Set(hidden),
+    off: new Set(off),
+  });
+  const full = guideFor(view([]), GATED_GUIDE);
+  assert.ok(!full.includes("[feature:"));
+  assert.ok(full.includes('"Teams", "Roles & Permissions", "Billing"'));
+  assert.ok(full.includes("{slug: crm/deals@crm_payments}"));
+  assert.equal(guideFor({ hidden: none, off: none }, GATED_GUIDE), full);
+
+  const lacking = guideFor(
+    view(["crm_payments", "workspace_rbac"]),
+    GATED_GUIDE
+  );
+  assert.ok(!lacking.includes("[feature:"));
+  assert.ok(!lacking.includes("Payments tab"));
+  assert.ok(!lacking.includes("take payments"));
+  assert.ok(!lacking.includes('"Teams"'));
+  assert.ok(!lacking.includes('"Roles & Permissions"'));
+  assert.ok(lacking.includes('"Workspace": "General", "Billing".'));
+  assert.ok(lacking.includes("### Deals {slug: crm/deals}"));
+  assert.ok(lacking.includes("- Anyone can edit a deal {crm/deals}"));
+  assert.ok(lacking.includes('"My Day" (only where turned on), "Deals"'));
+
+  // A hidden page takes its parts with it.
+  const pageHidden = guideFor(view([], ["crm/deals"]), GATED_GUIDE);
+  assert.ok(!pageHidden.includes("crm/deals"));
+  assert.ok(pageHidden.includes("{slug: workspace-settings/billing}"));
+});
+
+test("a citation of a gated part links its page once, and none where the feature is off", () => {
+  const known = {
+    "crm/deals": "Deals and Pipelines",
+    "crm/deals@crm_payments": "Deals and Pipelines",
+  };
+  const lacking = (features: string[]) => ({
+    hidden: new Set<string>(),
+    off: new Set(features),
+  });
+  const on = numberSlugs(
+    "Open it. {crm/deals} Pay. {slug: crm/deals@crm_payments, crm/deals}",
+    lacking([]),
+    known
+  );
+  assert.equal(on.numbered, "Open it. [1] Pay. [1]");
+  assert.deepEqual(on.articles, [
+    {
+      title: "Deals and Pipelines",
+      url: "https://app.acquisity.ai/docs/crm/deals",
+    },
+  ]);
+  const off = numberSlugs(
+    "Pay. {crm/deals@crm_payments}",
+    lacking(["crm_payments"]),
+    known
+  );
+  assert.equal(off.numbered, "Pay. ");
+  assert.deepEqual(off.articles, []);
 });

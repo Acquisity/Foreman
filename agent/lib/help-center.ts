@@ -39,6 +39,10 @@ export const helpViewerHeaders = (
 export const hiddenHelpPages = (view: HelpCenterView | undefined) =>
   new Set(view?.featuresOff.flatMap((feature) => feature.pages) ?? []);
 
+/** The keys of the features the customer lacks, as the docs' gates name them. */
+export const featuresOffKeys = (view: HelpCenterView | undefined) =>
+  new Set(view?.featuresOff.map((feature) => feature.feature) ?? []);
+
 /** No view is the signed-out Help Centre, never the view of a customer with nothing off. */
 export const helpViewKey = (view: HelpCenterView | undefined) =>
   view

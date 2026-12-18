@@ -3,6 +3,8 @@
 // check that a "Get here:" path starting in the sidebar starts at a page it
 // shows (ENG-20311, ENG-20575).
 
+import { featureMark, partOf } from "./widget-guide-gates.js";
+
 const GROUP_IDS_BLOCK = /SIDEBAR_GROUP_IDS = \{([\s\S]*?)\}/u;
 const GROUPS_BLOCK = /SIDEBAR_CATALOG_GROUPS[^=]*= \[([\s\S]*?)\n\];/u;
 const CRM_BLOCK = /CRM_V2_PAGE_SPECS[^=]*= \[([\s\S]*?)\n\];/u;
@@ -39,6 +41,13 @@ const FEATURE_NAME = /FEATURES\.(\w+)/gu;
  */
 const CONTEXT_OPT_IN =
   /crmV2Access\(ctx\)\.(?:myDay|conversations)|ctx\.canViewLeads\b/u;
+/**
+ * My Day and Conversations need MY_DAY, for the entry's marker (ENG-25041).
+ * Leads is left unmarked: `leadsEnabled` also holds without BIG_DADDY_AGENT
+ * on the house and self_serve playbooks (organization-feature-access.ts), so
+ * dropping it for that flag would hide a page some workspaces have.
+ */
+const CONTEXT_GATE = /crmV2Access\(ctx\)\.(?:myDay|conversations)\b/u;
 const OPT_IN_NOTE = " (only where turned on)";
 const UNDER_GROUP = /"([^"]+)" \(under (the )?"([^"]+)"( group)?\)/gu;
 
@@ -80,12 +89,36 @@ function parseOptIn(features: string) {
   if (keys.size === 0) {
     throw new Error("features parse found no FEATURES block");
   }
-  return {
-    keys: new Set(
-      [...names].flatMap((name) => keys.get(name) ?? name.toLowerCase())
-    ),
-    names,
-  };
+  const keyOf = (name: string) => keys.get(name) ?? name.toLowerCase();
+  return { keyOf, keys: new Set([...names].map(keyOf)), names };
+}
+
+/** An entry's `isVisible` expression, up to its next property or the entry's end. */
+const VISIBLE = /isVisible:([\s\S]*?)(?:,\s*[a-zA-Z]+:|,?\s*\})/u;
+const REQUIRED_FEATURE =
+  /(?<!!)\b(?:feature|isFeatureAllowed)\(\s*\w+,\s*FEATURES\.(\w+)\s*\)/gu;
+/** A gate this reader can't read as "needs every feature it names". */
+const NOT_ALL_REQUIRED =
+  /\|\||\?|!\s*(?:feature|isFeatureAllowed)\b|isAnyFeatureAllowed/u;
+/** A bracketed role check, such as `(isOrganizationOwner || isOrganizationAdmin)`, that names no feature. */
+const FEATURELESS_GROUP = /\((?:(?!FEATURES)[^()])*\)/gu;
+
+/**
+ * The feature names an entry's `isVisible` needs, all of them; none when the
+ * gate is an "or", a negation or a call this reader doesn't follow, so a page
+ * is never dropped for a feature it may not need.
+ */
+function requiredFeatureNames(entry: string): string[] {
+  const visible = VISIBLE.exec(entry)?.[1] ?? "";
+  if (NOT_ALL_REQUIRED.test(visible.replace(FEATURELESS_GROUP, ""))) {
+    return [];
+  }
+  return [
+    ...new Set([
+      ...[...visible.matchAll(REQUIRED_FEATURE)].map((m) => m[1]),
+      ...(CONTEXT_GATE.test(visible) ? ["MY_DAY"] : []),
+    ]),
+  ];
 }
 
 interface SidebarGroup {
@@ -176,6 +209,8 @@ export function parseGuideSidebar(
   features: string
 ): GuideSidebar {
   const optIn = parseOptIn(features);
+  const entryLine = (label: string, entry: string) =>
+    `"${label}"${opensOnlyWhereOn(entry) ? OPT_IN_NOTE : ""}${featureMark(requiredFeatureNames(entry).map(optIn.keyOf))}`;
   const opensOnlyWhereOn = (entry: string) =>
     CONTEXT_OPT_IN.test(entry) ||
     [...entry.matchAll(FEATURE_NAME)].some((m) => optIn.names.has(m[1]));
@@ -196,9 +231,7 @@ export function parseGuideSidebar(
     if (label) {
       pages.add(label);
       groupOf.set(label, crmGroup?.label ?? "");
-      crmGroup?.pages.push(
-        `"${label}"${opensOnlyWhereOn(entry) ? OPT_IN_NOTE : ""}`
-      );
+      crmGroup?.pages.push(entryLine(label, entry));
     }
   }
   const labelOfKey = new Map<string, string>();
@@ -214,11 +247,10 @@ export function parseGuideSidebar(
     pages.add(label);
     groupOf.set(label, group.label);
     labelOfKey.set(key, label);
-    const line = `"${label}"${opensOnlyWhereOn(entry) ? OPT_IN_NOTE : ""}`;
     placeAfter(
       group.pages,
       labelOfKey.get(PAGE_AFTER.exec(entry)?.[1] ?? ""),
-      line
+      entryLine(label, entry)
     );
   }
   // A reshaped catalog must fail here, not ship a guide without a sidebar.
@@ -351,7 +383,30 @@ const LEGACY_BLOCK = /LEGACY_CRM_SETTINGS_TARGETS = \{([\s\S]*?)\n\}/u;
 const LEGACY_KEY = /^ {2}'?([a-z0-9-]+)'?:/gmu;
 
 /**
- * The settings menu as an owner sees it with every feature on, one line per
+ * The features each settings page needs, by route segment, from its menu
+ * items' gates: a segment whose items disagree, or one of which needs none,
+ * needs none.
+ */
+function segmentFeatures(menu: string, keyOf: (name: string) => string) {
+  const seen = new Map<string, string[][]>();
+  const items = [...menu.matchAll(MENU_ITEM)];
+  items.forEach((item, at) => {
+    const end = items[at + 1]?.index ?? menu.length;
+    const features = requiredFeatureNames(menu.slice(item.index, end))
+      .map(keyOf)
+      .sort((a, b) => a.localeCompare(b));
+    seen.set(item[2], [...(seen.get(item[2]) ?? []), features]);
+  });
+  return new Map(
+    [...seen].map(([segment, lists]) => [
+      segment,
+      lists.every((list) => list.join() === lists[0].join()) ? lists[0] : [],
+    ])
+  );
+}
+
+/**
+ * The settings menu as an owner sees it, one line per
  * group, such as `"Workspace": "General", "Members"`. It follows the app's
  * `buildKitSettingsGroups` (settings-nav.ts): each grouped route row holds its
  * page, a page that can fill a row's slot (`altSegments`) is named with it, and
@@ -365,8 +420,11 @@ const LEGACY_KEY = /^ {2}'?([a-z0-9-]+)'?:/gmu;
 export function parseSettingsMenu(
   nav: string,
   menu: string,
-  crmRoutes: string
+  crmRoutes: string,
+  features: string
 ): string {
+  const needs = segmentFeatures(menu, parseOptIn(features).keyOf);
+  const marked = (segment: string) => featureMark(needs.get(segment) ?? []);
   const legacy = new Set(
     [...(crmRoutes.match(LEGACY_BLOCK)?.[1] ?? "").matchAll(LEGACY_KEY)].map(
       (m) => m[1]
@@ -409,7 +467,7 @@ export function parseSettingsMenu(
       route.group,
       alternatives.length
         ? `"${route.label}" (or ${alternatives.join(", ")} where turned on)`
-        : `"${route.label}"`
+        : `"${route.label}"${marked(route.segment)}`
     );
   }
   const fallback = FALLBACK.exec(nav)?.[1] ?? "Workspace";
@@ -417,7 +475,7 @@ export function parseSettingsMenu(
     if (
       !(claimed.has(segment) || legacy.has(segment) || NOT_IN_MENU.has(segment))
     ) {
-      add(fallback, `"${label}"`);
+      add(fallback, `"${label}"${marked(segment)}`);
     }
   }
   const pages = [...groups.values()].flat().length;
@@ -498,7 +556,7 @@ export const withoutRetiredStart = (
 
 /**
  * A section's Get here path: its own usable one, or, when it gave none, its
- * nearest parent article's. A section whose own path was refused gets none,
+ * nearest parent article's, a gated part's being its page. A section whose own path was refused gets none,
  * and so does one below a refused parent, since a borrowed path would be a
  * guess (ENG-20607).
  */
@@ -514,7 +572,11 @@ export const getHereFor = (
   if (previous.has(slug)) {
     return previous.get(slug);
   }
-  for (let parent = slug; parent.includes("/"); ) {
+  const page = partOf(slug)?.page;
+  if (page && (paths.has(page) || refused.has(page))) {
+    return paths.get(page);
+  }
+  for (let parent = page ?? slug; parent.includes("/"); ) {
     parent = parent.slice(0, parent.lastIndexOf("/"));
     if (paths.has(parent) || refused.has(parent)) {
       return paths.get(parent);
