@@ -80,6 +80,7 @@ const UNSUBSCRIBE_PREVIEW_WITHOUT_SENT = new RegExp(
 
 /** A reply said to change a status, never with a negation before the verb. */
 const CHANGES = String.raw`\b(?:can|may|will|could)\s+(?:still\s+|also\s+)?(?:be\s+)?(?:changed?|overrid(?:e|den)|overwrit(?:e|ten)|replaced?|updated?)\b|(?<!\b(?:never|not|no longer|n['’]t)\s)\b(?:changes|overrides|overwrites|replaces|updates)\b`;
+
 /**
  * A clause letting a new reply change a hand-set Interested or Not interested
  * without "outside Acquisity": interest set in the AI SDR inbox stops the AI
