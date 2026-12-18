@@ -78,6 +78,58 @@ test("each fact is asked for on its own, and wrong wording doesn't meet it", () 
   }
 });
 
+// Foreman#683's section at bot/widget-guide (Acquisity d1870883bee1): it has
+// ENG-24966's facts but drops the page's fallback details.
+const HALF = [
+  "- Makes a video per interested prospect, linked in the reply.",
+  "- HeyGen charges per video; Acquisity takes no credits for the video.",
+  "- Each workspace can read 500 websites in 24 hours.",
+  "- Past that limit, or when a site can't be read, the video uses a plain background.",
+  '- "Prospect Said Yes": connect "Make Personal Video" directly to one "Publish Report" step, or the workflow stops before it requests the video.',
+  "- Failed video: conversation goes to a person.",
+  "- Check the video ID in HeyGen before trying again, so you don't pay twice.",
+];
+
+const FALLBACKS = [
+  "- Past that limit, or when a site can't be read, the video uses the details you already have and a plain background.",
+  "- If only the screenshot fails, the script still uses the website.",
+  "- If the video fails or takes too long, the conversation goes to a person; no broken link goes out.",
+];
+
+test("Foreman#683's personal video section lacks the fallback facts", () => {
+  assert.equal(missing(...HALF).length, 4);
+});
+
+test("the fallback facts in the guide's style pass", () => {
+  assert.deepEqual(
+    missing(...HALF.slice(0, 3), HALF[4], HALF[6], ...FALLBACKS),
+    []
+  );
+});
+
+test("each fallback fact needs its own wording", () => {
+  const rest = [...HALF.slice(0, 3), HALF[4], HALF[6]];
+  const without = (i: number, line: string) =>
+    missing(...rest, ...FALLBACKS.map((fact, j) => (j === i ? line : fact)));
+  for (const [i, line] of [
+    [0, "- Past that limit, or when a site can't be read, the video uses a plain background."],
+    [1, "- If only the screenshot fails, the script doesn't use the website."],
+    [1, "- If the site can't be read, the script still uses the website."],
+    [2, "- If the video fails, the conversation goes to a person; no broken link goes out."],
+    [2, "- If the video fails or takes too long, the conversation goes to a person."],
+    [2, "- If the video takes too long, a broken link goes out to the person."],
+  ] as const) {
+    assert.equal(without(i, line).length, 1, line);
+  }
+  for (const [i, line] of [
+    [0, "- Over the limit or with an unreadable site, the video uses known details and a plain background."],
+    [1, "- Screenshot fails only: the script still uses the site."],
+    [2, "- Video fails or is too slow: it goes to a person and no broken link is sent."],
+  ] as const) {
+    assert.deepEqual(without(i, line), [], line);
+  }
+});
+
 test("the correction redoes the personal video section", () => {
   assert.equal(correctionKeyInputs(SLUG).length, 1);
 });
