@@ -349,7 +349,7 @@ const NONE_AFTER_WARM_UP = /\bnone after (?:3|three) weeks\b/iu;
 const WORKSPACE_LIMIT = /\bworkspace\b[^\n]*\b50\b[^\n]*\b75\b/iu;
 /** A number's daily limit is the smaller of the workspace and warm-up limits, on one line (ENG-25080). */
 const DAILY_LIMIT_SMALLER =
-  /^(?=[^\n]*\b(?:smaller|lower|lesser)\b)(?=[^\n]*\bworkspace\b)[^\n]*\bwarm[- ]?up limits?\b/imu;
+  /^(?=[^\n]*\b(?:smaller|lower|lesser) of\b)(?=[^\n]*\bworkspace\b)[^\n]*\bwarm[- ]?up limits?\b/imu;
 /** A "Watch" number gets half its limit. */
 const WATCH_HALVES =
   /"Watch"[^\n]*\bhal(?:f|ves?)\b|\bhal(?:f|ves?)\b[^\n]*"Watch"/iu;
