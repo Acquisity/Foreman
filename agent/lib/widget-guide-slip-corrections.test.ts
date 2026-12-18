@@ -534,9 +534,9 @@ test("the lead lifecycle section must keep both limits on hand-set statuses", ()
       String(c.pattern)
     );
   assert.equal(missing(inbox).length, 1);
-  assert.match(missing(inbox)[0], /outside/u);
+  assert.ok(missing(inbox)[0].includes("outside"));
   assert.equal(missing(outside).length, 1);
-  assert.match(missing(outside)[0], /AI SDR/u);
+  assert.ok(missing(outside)[0].includes("AI SDR"));
   assert.deepEqual(missing(outside, inbox), []);
 });
 
