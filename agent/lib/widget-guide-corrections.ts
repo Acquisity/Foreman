@@ -5,15 +5,23 @@ import {
   splitGuideLimits,
 } from "./widget-guide-cache.js";
 import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
+import { partOf } from "./widget-guide-gates.js";
 import { droppedRoles, withoutRoles } from "./widget-guide-validation.js";
 
 const bySlug = new Map(
   GUIDE_CORRECTIONS.flatMap((c) => c.slugs.map((slug) => [slug, c] as const))
 );
 
+/**
+ * A page's correction, for the page or one of its gated parts (ENG-25041): a
+ * part's summary lines are written from the page's text, so the page's note,
+ * keys and refusals reach them too.
+ */
+const pageCorrection = (slug: string) => bySlug.get(partOf(slug)?.page ?? slug);
+
 /** The note the model gets with the article, as a list empty when it has none. */
 export const correctionNotes = (slug: string): string[] => {
-  const note = bySlug.get(slug)?.note;
+  const note = pageCorrection(slug)?.note;
   return note ? [note] : [];
 };
 
@@ -23,7 +31,7 @@ export const correctionNotes = (slug: string): string[] => {
  * check, so its keys stay as they were.
  */
 export const correctionKeyInputs = (slug: string): string[] => {
-  const c = bySlug.get(slug);
+  const c = pageCorrection(slug);
   if (
     !(
       c?.keepWords ||
@@ -145,7 +153,7 @@ const lineRefused = (line: string) =>
   CITES_THE_GUIDE.test(line) ||
   ASKS_A_QUESTION.test(line) ||
   [...line.matchAll(GUIDE_CITATION)].some((m) => {
-    const c = bySlug.get(m[1].trim());
+    const c = pageCorrection(m[1].trim());
     return [...(c?.reject ?? []), ...(c?.rejectSummary ?? [])].some((pattern) =>
       pattern.test(line)
     );

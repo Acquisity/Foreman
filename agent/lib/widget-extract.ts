@@ -162,14 +162,25 @@ const RECORDED_CAUSE =
   /\b(causes?|reasons?)\b.*\b(recorded|saved|logged|stored|in the [a-z ]*log)\b|\b(recorded|saved|logged|stored) (causes?|reasons?)\b/iu;
 const WEIGHED_CAUSE =
   /\bwhether the cause\b|\bcaused\b(?! by)|\bwhich of\b.*\b((is|was) behind|led to|resulted in)\b|\bwhich\b.*\bexplains?\b/iu;
+// "What caused" also words causes our data holds ("what caused the suspension", "what caused the reply to fail"), so without
+// "whether" or "which" a cause question drops only when the whole fact asks what caused, or why, a deliverability result no record
+// explains: spam or junk placement, replies, reply or open rates. Anything more ("… according to the log", "… to fail") still files,
+// and so do bounces, whose reason can be recorded. The ENG-24990 replay kept "what caused the email spam placement" in 1 of 200
+// runs and "why the spam placement is occurring" in 1 of 30 (ENG-25022).
+const DELIVERABILITY_CAUSE =
+  /^(what (caused|is causing|was causing|led to)|why) (the |its |their |this )?((drop|fall|decline) in (the )?)?((low|poor) )?((test |seed )?emails?'? )?(spam( or junk)? placement|junk placement|placement in (spam|junk)|reply rates?|replies|open rates?)( (is|was|are|were) (occurring|happening|(so )?low))?$/iu;
 const causeJudgement = (fact: string) =>
   CAUSE_JUDGEMENT.test(fact) && !RECORDED_CAUSE.test(fact);
 const workspaceText = (fact: string) =>
   WORKSPACE_TEXT_NAME.test(fact) || WORDING_SOURCE.test(fact);
 const noRecordHolds = (kind: string, fact: string) =>
   kind === "tool"
-    ? mailboxContents(fact) || causeJudgement(fact)
-    : workspaceText(fact) || (causeJudgement(fact) && WEIGHED_CAUSE.test(fact));
+    ? mailboxContents(fact) ||
+      causeJudgement(fact) ||
+      DELIVERABILITY_CAUSE.test(fact)
+    : workspaceText(fact) ||
+      (causeJudgement(fact) && WEIGHED_CAUSE.test(fact)) ||
+      DELIVERABILITY_CAUSE.test(fact);
 const droppedFor = (kinds: string[]) =>
   new Set<string>(
     UNCHECKED_REASONS.filter((r) => "drop" in r && kinds.includes(r.drop)).map(

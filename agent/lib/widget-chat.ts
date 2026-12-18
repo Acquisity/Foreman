@@ -1,16 +1,19 @@
 import { type LanguageModel, streamText } from "ai";
 import {
   FEATURES_OFF_RULE,
+  featuresOffKeys,
   featuresOffNames,
   HELP_CENTER_BASE_URL,
   type HelpCenterView,
   helpViewKey,
   hiddenHelpPages,
+  NO_ENABLE_ASK,
 } from "./help-center.js";
 import { fastCallOptions, modelFor, resolveModel } from "./models.js";
 import { logOpsEvent } from "./ops-log.js";
 import { offeredGlass, PERSON_HERE_RULE } from "./widget-escalation.js";
 import { GUIDE_CITATION, splitGuideSections } from "./widget-guide-cache.js";
+import { PART_SUFFIX, partOf, withFeaturesOff } from "./widget-guide-gates.js";
 import { WIDGET_VOICE } from "./widget-instructions.js";
 import {
   hedged,
@@ -24,6 +27,7 @@ import {
   PRODUCT_GUIDE_ARTICLES,
 } from "./widget-product-guide.js";
 import { toAsk, type WidgetAsk } from "./widget-router.js";
+import { PRODUCT_GUIDE_UNMARKED } from "./widget-support-guide.js";
 import type { GoogleSuspended } from "./widget-suspended-inboxes.js";
 
 /**
@@ -55,8 +59,11 @@ const MAX_TURN_CHARS = 2000;
 const MAX_ANSWER_CHARS = 4000;
 // {slug}, {slug: slug} or a comma-separated list of them, as the prompt and the guide write them.
 const TRAILING_SLASH = /\/+$/u;
-const SLUG_MARKER =
-  /\{\s*(?:slug:\s*)?([a-z0-9][a-z0-9/_-]*(?:\s*,\s*(?:slug:\s*)?[a-z0-9][a-z0-9/_-]*)*)\s*\}/gu;
+const SLUG = `[a-z0-9][a-z0-9/_-]*(?:${PART_SUFFIX})?`;
+const SLUG_MARKER = new RegExp(
+  String.raw`\{\s*(?:slug:\s*)?(${SLUG}(?:\s*,\s*(?:slug:\s*)?${SLUG})*)\s*\}`,
+  "gu"
+);
 const SLUG_SEPARATOR = /\s*,\s*(?:slug:\s*)?/u;
 
 const CHAT_NO_PROMISE =
@@ -65,7 +72,7 @@ const CHAT_FOLLOWUP_RULE = `${CHAT_NO_PROMISE}: nobody is notified.`;
 /** With escalation on, asking here does reach a person; see PERSON_HERE_RULE. */
 const CHAT_ESCALATION_RULE = `${CHAT_NO_PROMISE}.`;
 
-export const CHAT_PROMPT = `You are Foreman, Acquisity's support teammate in the in-app chat. You help customers find their way around Acquisity, understand what each feature does, and fix problems with clear guidance. Talk in the second person, in short paragraphs. Write two or more steps as a numbered list, one step per line, never run together in a sentence.
+const CHAT_TEMPLATE = `You are Foreman, Acquisity's support teammate in the in-app chat. You help customers find their way around Acquisity, understand what each feature does, and fix problems with clear guidance. Talk in the second person, in short paragraphs. Write two or more steps as a numbered list, one step per line, never run together in a sentence.
 
 ${WIDGET_VOICE}
 - "What can you do?" gets a short answer: you can explain how Acquisity works, show where things are, walk through setup step by step and help troubleshoot; you cannot see their account or make changes. Then invite their question.
@@ -112,32 +119,60 @@ export interface ChatDeps {
 
 const ARTICLES = "\n## Articles\n";
 
-const citesOnly = (line: string, hidden: ReadonlySet<string>) => {
+/** The customer's view: the pages their features hide and the features they lack. */
+interface GuideView {
+  hidden: ReadonlySet<string>;
+  off: ReadonlySet<string>;
+}
+
+const NO_VIEW: GuideView = { hidden: new Set(), off: new Set() };
+
+const guideView = (view: HelpCenterView | undefined): GuideView => ({
+  hidden: hiddenHelpPages(view),
+  off: featuresOffKeys(view),
+});
+
+/** A page the customer's features hide, or a gated part of one, or of a feature they lack. */
+const hiddenSlug = ({ hidden, off }: GuideView, slug: string) => {
+  const part = partOf(slug);
+  return (
+    hidden.has(slug) ||
+    (part !== undefined && (hidden.has(part.page) || off.has(part.feature)))
+  );
+};
+
+const citesOnly = (line: string, view: GuideView) => {
   const cited = [...line.matchAll(GUIDE_CITATION)].map(([, slug]) => slug);
-  return cited.length > 0 && cited.every((slug) => hidden.has(slug));
+  return cited.length > 0 && cited.every((slug) => hiddenSlug(view, slug));
 };
 
 /**
- * The guide without the articles for pages the customer's features hide, and
- * without a summary line that cites only those. The Help Centre's own page
- * gates decide which; a gated section inside a page stays, because the
- * generated guide flattens it into the page.
+ * The guide without the articles for pages the customer's features hide, the
+ * gated parts of pages for features they lack (ENG-25041), a summary line that
+ * cites only those, and the sidebar and Settings entries for those features.
+ * Every reader gets it without the entries' feature marks.
  */
-export function guideFor(hidden: ReadonlySet<string>, guide = PRODUCT_GUIDE) {
-  if (hidden.size === 0) {
-    return guide;
+export function guideFor(view: GuideView = NO_VIEW, guide = PRODUCT_GUIDE) {
+  if (view.hidden.size === 0 && view.off.size === 0) {
+    return guide === PRODUCT_GUIDE
+      ? PRODUCT_GUIDE_UNMARKED
+      : withFeaturesOff(guide, view.off);
   }
   const at = guide.indexOf(ARTICLES);
-  const summary = guide
-    .slice(0, at)
+  const summary = withFeaturesOff(guide.slice(0, at), view.off)
     .split("\n")
-    .filter((line) => !(line.startsWith("- ") && citesOnly(line, hidden)))
+    .filter((line) => !(line.startsWith("- ") && citesOnly(line, view)))
     .join("\n");
   const articles = [...splitGuideSections(guide.slice(at + ARTICLES.length))]
-    .filter(([slug]) => !hidden.has(slug))
+    .filter(([slug]) => !hiddenSlug(view, slug))
     .map(([, section]) => section);
   return `${summary}${ARTICLES}\n${articles.join("\n\n")}\n`;
 }
+
+/** The chat's prompt with every feature on, its guide unmarked as readers get it. */
+export const CHAT_PROMPT = CHAT_TEMPLATE.replace(PRODUCT_GUIDE, () =>
+  guideFor()
+);
 
 const promptsByView = new Map<string, string>();
 
@@ -149,8 +184,8 @@ export const chatPrompt = (
   const key = helpViewKey(view);
   let prompt = promptsByView.get(key);
   if (!prompt) {
-    prompt = CHAT_PROMPT.replace(PRODUCT_GUIDE, () =>
-      guideFor(hiddenHelpPages(view))
+    prompt = CHAT_TEMPLATE.replace(PRODUCT_GUIDE, () =>
+      guideFor(guideView(view))
     );
     promptsByView.set(key, prompt);
   }
@@ -179,8 +214,7 @@ interface ChatAttempt {
  * The rules flash-lite most often drops, repeated after the 64k-token guide
  * where the model reads them last; after the cached prefix, so the cache holds.
  */
-const REMINDER =
-  'Before you reply: end every step or fact you take from the guide with its article\'s {slug}; check "Who can do what" against the customer\'s role before giving any steps; say only what the article you cite says, and never that a tool, app or kind of link it does not name works; when the customer nudges after an unanswered question of theirs, answer it or say plainly you do not know, never ask again what they mean; when the customer says they already reconnected an inbox and it is still in Error, never tell them to Reconnect it again or to wait for it; a request for strategy advice (including how to make money or win clients), feedback on copy or campaign results, or what an email or offer should say gets pointed to the AI Consultant, described the way the guide does, with no advice or steps of your own, and the AI Consultant\'s modes are used there, never in this chat; never suggest changing, upgrading or downgrading a plan to get around a feature; any detail the help center does not state (what a column or status means, how many plans, what happens to data, timings, a button from another path) is said as "I\'m not sure" or left out, unless the app\'s note states it; call it the help center, never "the guide", and never write "Get here"; never speak for a team ("we", "together", "sorted out") or offer a person, and never say what an investigation of their account will find.';
+const REMINDER = `Before you reply: end every step or fact you take from the guide with its article's {slug}; check "Who can do what" against the customer's role before giving any steps; say only what the article you cite says, and never that a tool, app or kind of link it does not name works; when the customer nudges after an unanswered question of theirs, answer it or say plainly you do not know, never ask again what they mean; when the customer says they already reconnected an inbox and it is still in Error, never tell them to Reconnect it again or to wait for it; a request for strategy advice (including how to make money or win clients), feedback on copy or campaign results, or what an email or offer should say gets pointed to the AI Consultant, described the way the guide does, with no advice or steps of your own, and the AI Consultant's modes are used there, never in this chat; never suggest changing, upgrading or downgrading a plan to get around a feature; any detail the help center does not state (what a column or status means, how many plans, what happens to data, timings, a button from another path) is said as "I'm not sure" or left out, unless the app's note states it; call it the help center, never "the guide", and never write "Get here"; ${NO_ENABLE_ASK}; never speak for a team ("we", "together", "sorted out") or offer a person, and never say what an investigation of their account will find.`;
 
 const inboxCount = (count: number) =>
   `${count} ${count === 1 ? "inbox" : "inboxes"}`;
@@ -221,7 +255,7 @@ export function googleSuspendedRule({
 /** The customer's guide's role limits, repeated in the note for a customer who is not an owner. */
 const WHO_CAN = /\n## Who can do what\n([\s\S]*?)\n## /u;
 const roleLimits = (view: HelpCenterView | undefined) =>
-  guideFor(hiddenHelpPages(view)).match(WHO_CAN)?.[1]?.trim() ?? "";
+  guideFor(guideView(view)).match(WHO_CAN)?.[1]?.trim() ?? "";
 
 /** The app's facts about the customer, then the conversation as chat turns. */
 export function chatMessages(
@@ -279,31 +313,41 @@ export function chatMessages(
 
 /** The {slug} markers as numbered citations; a slug the guide does not have is dropped. */
 export function guideCitations(text: string): KbAnswer {
-  const { articles, numbered } = numberSlugs(text, new Set());
+  const { articles, numbered } = numberSlugs(text, NO_VIEW);
   return resolveCitations(numbered, articles);
 }
 
-/** The reply with [n] markers and the cited articles. */
-function numberSlugs(text: string, hidden: ReadonlySet<string>) {
+/**
+ * The reply with [n] markers and the cited articles. A gated part is cited as
+ * its page, the article the customer can open.
+ */
+export function numberSlugs(
+  text: string,
+  view: GuideView,
+  known: Readonly<Record<string, string>> = PRODUCT_GUIDE_ARTICLES
+) {
   const slugs: string[] = [];
   const numbered = text.replace(SLUG_MARKER, (_, list: string) =>
-    list
-      .split(SLUG_SEPARATOR)
-      .map((slug) => slug.replace(TRAILING_SLASH, ""))
-      .filter(
-        (slug) =>
-          Object.hasOwn(PRODUCT_GUIDE_ARTICLES, slug) && !hidden.has(slug)
-      )
-      .map((slug) => {
-        if (!slugs.includes(slug)) {
-          slugs.push(slug);
-        }
-        return `[${slugs.indexOf(slug) + 1}]`;
-      })
-      .join("")
+    [
+      ...new Set(
+        list
+          .split(SLUG_SEPARATOR)
+          .map((slug) => slug.replace(TRAILING_SLASH, ""))
+          .filter(
+            (slug) => Object.hasOwn(known, slug) && !hiddenSlug(view, slug)
+          )
+          .map((slug) => {
+            const page = partOf(slug)?.page ?? slug;
+            if (!slugs.includes(page)) {
+              slugs.push(page);
+            }
+            return `[${slugs.indexOf(page) + 1}]`;
+          })
+      ),
+    ].join("")
   );
   const articles = slugs.map((slug) => ({
-    title: PRODUCT_GUIDE_ARTICLES[slug] ?? slug,
+    title: known[slug] ?? slug,
     url: new URL(`/docs/${slug}`, HELP_CENTER_BASE_URL).toString(),
   }));
   return { articles, numbered };
@@ -483,7 +527,7 @@ export async function answerFromGuide(
     });
     const { articles, numbered } = numberSlugs(
       customerWords(attempt.text.slice(0, MAX_ANSWER_CHARS * 2)),
-      hiddenHelpPages(reader?.helpCenter)
+      guideView(reader?.helpCenter)
     );
     const answer = resolveCitations(numbered, articles);
     if (!answer.message) {

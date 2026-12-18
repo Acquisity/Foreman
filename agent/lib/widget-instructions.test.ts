@@ -14,17 +14,21 @@ import {
 } from "./widget-instructions.js";
 import { JUDGE_TIMEOUT_MS } from "./widget-judge.js";
 import { DESCRIPTION_CHARS } from "./widget-next-action.js";
-import { PRODUCT_GUIDE } from "./widget-product-guide.js";
 import { widgetAuth, widgetContext } from "./widget-scope.js";
-import { SUPPORT_GUIDE } from "./widget-support-guide.js";
+import {
+  PRODUCT_GUIDE_UNMARKED,
+  SUPPORT_GUIDE,
+} from "./widget-support-guide.js";
 
 const FEATURE_OFF_NAMES =
-  /These features are not turned on for this workspace: \["AI Website Creator"\]/u;
+  /These features are not available in this workspace: \["AI Website Creator"\]/u;
 const FEATURE_OFF_NO_ASK =
   /do not say it could not be read or checked, and do not ask for details of it/u;
 const FEATURE_OFF_NOT_GAP = /not a capability gap/u;
+const FEATURE_OFF_NOT_OFFERED =
+  /never says how to get it, that other workspaces have it, or that it can be turned on/u;
 const FEATURE_OFF_AREAS =
-  /These features are not turned on for this workspace: \["ai website creator"\]\. A feature that is off closes these whole areas for this workspace, so nothing in them can be read: \["website"\]/u;
+  /These features are not available in this workspace: \["ai website creator"\]\. A feature that is off closes these whole areas for this workspace, so nothing in them can be read: \["website"\]/u;
 
 test("shared support facts keep unpaid cleanup guidance without investigator tool commands", () => {
   for (const tool of [
@@ -109,7 +113,7 @@ test("the investigator leads the first user message with the cached guide, the s
     [first, A],
     [second, B],
   ] as const) {
-    assert.ok(!String(prompt[0].content).includes(PRODUCT_GUIDE));
+    assert.ok(!String(prompt[0].content).includes(PRODUCT_GUIDE_UNMARKED));
     assert.ok(String(prompt[0].content).includes(userId));
   }
   const [guide] = first[1].content as {
@@ -125,7 +129,7 @@ test("the investigator leads the first user message with the cached guide, the s
 
 test("the step-filler's prompt carries no guide", () => {
   const { prompt } = withoutGuide({ prompt: investigator(A, "Why?") });
-  assert.ok(!JSON.stringify(prompt).includes(PRODUCT_GUIDE));
+  assert.ok(!JSON.stringify(prompt).includes(PRODUCT_GUIDE_UNMARKED));
   assert.deepEqual(prompt[1], user("Why?"));
 });
 
@@ -137,7 +141,7 @@ test("every composer reply shares one cached guide-first prefix and keeps the gu
     }),
     composerRequest({ findings: { facts: [1] }, question: "Is my inbox ok?" }),
   ];
-  assert.ok(!first.system.includes(PRODUCT_GUIDE));
+  assert.ok(!first.system.includes(PRODUCT_GUIDE_UNMARKED));
   assert.equal(first.system, second.system);
   const [guide, rest] = first.messages[0].content;
   assert.deepEqual(guide, second.messages[0].content[0]);
@@ -215,16 +219,17 @@ test("an investigation in a workspace with a feature off is told the feature is 
   assert.match(text, FEATURE_OFF_NAMES);
   assert.match(text, FEATURE_OFF_NO_ASK);
   assert.match(text, FEATURE_OFF_NOT_GAP);
+  assert.match(text, FEATURE_OFF_NOT_OFFERED);
   assert.equal(
     widgetInstructions(widgetAuth(scope)).includes(
-      "not turned on for this workspace"
+      "not available in this workspace"
     ),
     false
   );
   assert.equal(
     widgetInstructions(
       widgetAuth({ ...scope, helpCenter: { ...helpCenter, featuresOff: [] } })
-    ).includes("not turned on for this workspace"),
+    ).includes("not available in this workspace"),
     false
   );
 });

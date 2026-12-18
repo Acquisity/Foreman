@@ -308,6 +308,123 @@ const MCP_COVERS_COLD_EMAIL_AGENT =
   /\bMCP\b[^\n]*\bCold Email Agent\b|\bCold Email Agent\b[^\n]*\bMCP\b/u;
 
 /**
+ * The warm-up limits as a bare list with no week after them, such as
+ * "20/35/50 weekly" (ENG-25040). A list the weeks follow ("20, 35 and 50 a
+ * day in the first, second and third weeks") is right.
+ */
+const SEP = String.raw`\s*(?:[/,\-–→]|,? and)\s*`;
+const WARM_UP_LIST = new RegExp(
+  String.raw`\b20${SEP}35${SEP}50\b(?![^\d\n]{0,40}\b(?:first|1st|weeks? (?:1|one))\b)`,
+  "iu"
+);
+
+/** The three limits, then their weeks in the same order. */
+const LIMITS_THEN_WEEKS = String.raw`\b20${SEP}35${SEP}50\b[^\d\n]{0,40}\bfirst${SEP}second${SEP}third\b`;
+
+/**
+ * A warm-up limit beside its week, as "first week", "its first" or "week 1",
+ * either way round, or the three limits followed by their three weeks.
+ */
+const inWeek = (limit: number, ordinal: string, n: number, word: string) => {
+  const week = `(?:${ordinal}(?: week)?|week (?:${n}|${word}))`;
+  return new RegExp(
+    String.raw`\b${limit}\b[^\d\n]{0,40}?\b${week}\b|\b${week}\b[^\d\n]{0,25}?\b${limit}\b|${LIMITS_THEN_WEEKS}`,
+    "iu"
+  );
+};
+
+/** After the warm-up only the workspace limit applies (ENG-25040). */
+const AFTER_WARM_UP =
+  /\bafter (?:3|three) weeks\b[^\n]*\bworkspace\b|\bworkspace\b[^\n]*\bafter (?:3|three) weeks\b/iu;
+/** Reads as if calls stop after week 3 (ENG-25058). */
+const NONE_AFTER_WARM_UP = /\bnone after (?:3|three) weeks\b/iu;
+/** The workspace limit: 50 unless changed, at most 75. */
+const WORKSPACE_LIMIT = /\bworkspace\b[^\n]*\b50\b[^\n]*\b75\b/iu;
+/** A "Watch" number gets half its limit. */
+const WATCH_HALVES =
+  /"Watch"[^\n]*\bhal(?:f|ves?)\b|\bhal(?:f|ves?)\b[^\n]*"Watch"/iu;
+
+/** A retired number nobody was using (ENG-25051). */
+const UNUSED = String.raw`\b(?:nobody|no one|unused|not (?:being )?used|(?:was|is)n['’]?t (?:being )?used|not in use)\b`;
+/** Someone was using this number. */
+const USED = String.raw`\b(?:someone|anyone|a rep)\s+(?:was|is|has been)\s+using (?:it|the number|that number)\b|\b(?:it|the number|that number) (?:was|is) (?:in use|being used)\b`;
+const REPLACED = String.raw`\b(?:replac(?:ed|es|ement)|bought|buys?|purchas(?:ed|es)|gets? a new (?:one|number))\b`;
+/** Not replaced or bought, with the negation on the verb itself. */
+const NOT_REPLACED = String.raw`(?:\b(?:not|never)\s+(?:be\s+|get\s+)?|\b(?:is|are|was|does|do|wo|will)n['’]t\s+(?:be\s+|get\s+)?)(?:replac\w*|bought)\b|\bno replacement\b|\bnothing is bought\b`;
+/**
+ * A retired number nobody was using is not replaced, or is replaced only if
+ * someone was using it (ENG-25051).
+ */
+const NOT_REPLACED_UNLESS_USED = String.raw`${UNUSED}[^\n.;,]*?(?:${NOT_REPLACED})|(?:${NOT_REPLACED})[^\n.;]*\b(?:if|when)\b[^\n.;]*${UNUSED}|\b(?:replac\w*|bought)\b[^\n.;]*\bonly (?:if|when)\b[^\n.;]*(?:${USED})|\bonly (?:if|when)\b[^\n.;]*(?:${USED})[^\n.;]*\b(?:replac\w*|bought)\b`;
+const UNUSED_NOT_REPLACED = new RegExp(NOT_REPLACED_UNLESS_USED, "iu");
+/**
+ * A line saying a retired number is replaced or a new one bought, without
+ * saying one nobody was using is not (ENG-25051).
+ */
+const RETIRED_ALWAYS_REPLACED = new RegExp(
+  String.raw`^(?=[^\n]*\bretire[ds]?\b)(?![^\n]*(?:${NOT_REPLACED_UNLESS_USED}))[^\n]*${REPLACED}`,
+  "imu"
+);
+/** Replacements are bought only in the US. */
+const US_ONLY =
+  /^(?![^\n]*\boutside\b)[^\n]*(?:\bonly\b[^\n]*\b(?:US|United States)\b|\b(?:US|United States)\b[^\n]*\bonly\b)/mu;
+const LOW_FUNDS = String.raw`\bfunds?\b[^\n]*(?<!\bnot (?:too )?)\b(?:too low|low|insufficient|run out)\b|(?<!\bnot )\b(?:not enough|insufficient)\b[^\n]*\bfunds?\b`;
+/** Nothing is bought when phone funds are too low, or only with enough funds. */
+const FUNDS_TOO_LOW = new RegExp(
+  String.raw`(?:${LOW_FUNDS})[^\n]*(?:${NOT_REPLACED})|(?:${NOT_REPLACED})[^\n]*(?:${LOW_FUNDS})|\b(?:needs?|requires?|with|only if there are) enough (?:phone )?funds\b`,
+  "iu"
+);
+/** A "Watch" number's half limit is rounded down: 50 becomes 25. */
+const WATCH_ROUNDED_DOWN =
+  /\bWatch\b[^\n]*\b(?:rounded|rounds?|rounding) down\b|\bWatch\b[^\n]*\b50\b[^\n]*\b25\b/iu;
+
+/** The "Numbers for each rep" list, which only High-volume Calling has (ENG-25058). */
+const NUMBERS_FOR_EACH_REP =
+  /^(?=[^\n]*\b[Hh]igh-volume\b)(?=[^\n]*\bNumbers for each rep\b)/mu;
+/** What each rep in that list shows. */
+const ENOUGH_OR_NEEDS_MORE =
+  /^(?=[^\n]*\bEnough numbers\b)(?=[^\n]*\bNeeds N more\b)/imu;
+/** "Assign Numbers" says how many unused numbers it will use and how many it will buy, before it buys. */
+const ASSIGN_SAYS_FIRST =
+  /^(?=[^\n]*\bAssign Numbers\b)(?=[^\n]*\b(?:first|before)\b)(?=[^\n]*\bhow many\b)(?=[^\n]*\bunused\b)[^\n]*\b(?:buy|buys|bought|purchase)\b/imu;
+/** It never buys more numbers than you confirm. */
+const BUYS_ONLY_CONFIRMED =
+  /\b(?:never buys? more than|(?:buys?|purchases?) (?:only|no more than)|only (?:buys?|purchases?))\b[^\n]{0,30}\bconfirm/iu;
+/** A number with fewer than 30 calls in the last 3 days keeps its word. */
+const FEW_CALLS_KEEPS_WORD =
+  /^(?=[^\n]*\b(?:fewer than|under|less than|below) 30 calls\b)(?=[^\n]*\b(?:3|three) days\b)(?=[^\n]*\bkeeps?\b)/imu;
+/** What "All your calling numbers have reached their daily limit" means, and what to do. */
+const ALL_NUMBERS_AT_LIMIT =
+  /^(?=[^\n]*\breached their daily limit\b)(?=[^\n]*\b(?:every|each|all(?: the)?) numbers? (?:the|a) rep can call from\b[^\n]*\bWatch\b[^\n]*\blimit\b)(?=[^\n]*\badd (?:another|a new|more|a)\b[^\n]{0,10}\bnumbers?\b)/imu;
+/** We ask the phone company to remove a spam label. */
+const ASK_LABEL_REMOVED =
+  /^(?=[^\n]*\blabel)(?=[^\n]*\bask\w*\b[^\n]{0,40}\b(?:company|carrier)\b[^\n]{0,20}\bremov)/imu;
+/** Still labelled after about 3.5 days, we ask again. */
+const ASK_AGAIN_AFTER_DAYS =
+  /^(?=[^\n]*\b3\.5 days\b)(?=[^\n]*\b(?:again|second|re-?asks?)\b)/imu;
+
+/** A teammate word (ENG-25060). */
+const TEAMMATE = String.raw`\b(?:teammates?|team members?|colleagues?)\b`;
+/** A sentence's start: a line start, or a full stop not ending "e.g." or "i.e.". */
+const SENTENCE_START = String.raw`(?:^|\n|(?<!\b(?:e\.g|i\.e))\.(?=\s|$))`;
+/** A character inside the same sentence. */
+const IN_SENTENCE = String.raw`(?:[^.\n]|\.(?=\S)|(?<=\b(?:e\.g|i\.e))\.)`;
+const ALL_TIME_TO_THIS_MONTH = String.raw`${IN_SENTENCE}*\bAll time\b${IN_SENTENCE}*\bThis month\b`;
+/**
+ * A sentence saying a counts filter on "All time" becomes "This month" with
+ * no teammate: it changes only when a teammate is picked (ENG-25060).
+ */
+const ALL_TIME_ALWAYS_THIS_MONTH = new RegExp(
+  `${SENTENCE_START}(?!${IN_SENTENCE}*${TEAMMATE})${ALL_TIME_TO_THIS_MONTH}`,
+  "iu"
+);
+/** Picking a teammate turns "All time" into "This month", in one sentence. */
+const TEAMMATE_ALL_TIME = new RegExp(
+  `${SENTENCE_START}(?=${IN_SENTENCE}*${TEAMMATE})${ALL_TIME_TO_THIS_MONTH}`,
+  "iu"
+);
+
+/**
  * Corrections for the Help Centre facts Foreman#518's reviews found dropped or
  * garbled and the guide on main still lacks (ENG-23227). Each has a note, and
  * a check only where one can catch the missing label or wrong claim alone.
@@ -559,9 +676,33 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    note: 'The article is for reps too. Only "Phone & dialling", where the "Numbers" tab and its health words are, is for owners and admins, so a rep asks an owner or admin to check a number\'s health word. Never say the article or the health words are for owners and admins only without naming "Phone & dialling" (ENG-24353).',
+    keepWords: 200,
+    note: 'The article is for reps too. Only "Phone & dialling", where the "Numbers" tab and its health words are, is for owners and admins, so a rep asks an owner or admin to check a number\'s health word. Never say the article or the health words are for owners and admins only without naming "Phone & dialling" (ENG-24353). Give each warm-up limit with its week: a new number calls at most 20 new people a day in its first week, 35 in its second week and 50 in its third week, and after 3 weeks only the workspace limit applies. Keep the workspace limit (50 unless changed, at most 75) and that "Watch" halves the limit. Never write the three numbers as a bare list such as "20/35/50" (ENG-25040). A retired number is replaced only when someone was using it: say "A retired number nobody was using is not replaced", that new numbers are bought this way only in the United States, and that nothing is bought when phone funds are too low or no number with that area code is free. Never say every retired number is replaced. Say once that a "Watch" number gets half its limit, rounded down (50 becomes 25) (ENG-25051). Say after 3 weeks only the workspace limit applies in those words, never "none after 3 weeks", which reads as if calls stop. Keep the page\'s how-to and troubleshooting parts, not only the health words (ENG-25058): we ask the phone company to remove a spam label and ask again if it is still there after about 3.5 days; owners with High-volume Calling see "Numbers for each rep" on the "Numbers" tab, where each rep shows "Enough numbers" or "Needs N more"; "Assign Numbers" fills every rep who is short, first says how many unused numbers it will use and how many it will buy from phone funds, and never buys more than you confirm; a number with fewer than 30 calls in the last 3 days keeps its word; and "All your calling numbers have reached their daily limit" means every number the rep can call from is a "Watch" number at its limit, so add another number. Write each of those facts whole, on one line of its own.',
     reject: [
+      WARM_UP_LIST,
+      NONE_AFTER_WARM_UP,
       /^(?![^\n]*Phone & dialling)(?:[^\n]*\b(?:article|page|Keeping Your Numbers Healthy|health words?)\b[^.;\n]*\b(?:(?:is|are) for owners?(?:\/| and | or )admins? only|only for owners? (?:and|or) admins?)\b|\s*(?:-\s+)?Owners?(?:\/| and | or )admins? only\.)/imu,
+    ],
+    rejectSummary: [RETIRED_ALWAYS_REPLACED],
+    require: [
+      inWeek(20, "first", 1, "one"),
+      inWeek(35, "second", 2, "two"),
+      inWeek(50, "third", 3, "three"),
+      AFTER_WARM_UP,
+      WORKSPACE_LIMIT,
+      WATCH_HALVES,
+      WATCH_ROUNDED_DOWN,
+      UNUSED_NOT_REPLACED,
+      US_ONLY,
+      FUNDS_TOO_LOW,
+      ASK_LABEL_REMOVED,
+      ASK_AGAIN_AFTER_DAYS,
+      NUMBERS_FOR_EACH_REP,
+      ENOUGH_OR_NEEDS_MORE,
+      ASSIGN_SAYS_FIRST,
+      BUYS_ONLY_CONFIRMED,
+      FEW_CALLS_KEEPS_WORD,
+      ALL_NUMBERS_AT_LIMIT,
     ],
     slugs: ["crm/keeping-your-numbers-healthy"],
   },
@@ -615,5 +756,12 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: [
       "account-settings/faq/can-i-connect-acquisity-to-claude-zapier-slack-or-ghl",
     ],
+  },
+  {
+    keepWords: 10,
+    note: 'A counts filter set to "All time" changes to "This month" only when you pick a teammate on it. Say so in one sentence naming the teammate, as the Help Centre does: When you pick a teammate on a filter set to "All time", it changes to "This month". Never say a counts filter on "All time" becomes "This month" without the teammate, so nobody is told they cannot count over all time (ENG-25060).',
+    reject: [ALL_TIME_ALWAYS_THIS_MONTH],
+    require: [TEAMMATE_ALL_TIME],
+    slugs: ["crm/views-and-filters"],
   },
 ];

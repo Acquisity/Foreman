@@ -14,8 +14,8 @@ import { sessionLane } from "./session-lane.js";
 import { verifiedWidgetContext as scope } from "./widget.fixture.js";
 import { widgetInvestigationMiddleware } from "./widget-investigation-model.js";
 import { widgetNextActionMiddleware } from "./widget-next-action.js";
-import { PRODUCT_GUIDE } from "./widget-product-guide.js";
 import { widgetAuth } from "./widget-scope.js";
+import { PRODUCT_GUIDE_UNMARKED } from "./widget-support-guide.js";
 
 const usage = {
   inputTokens: { cacheRead: 0, cacheWrite: 0, noCache: 1, total: 1 },
@@ -807,18 +807,21 @@ describe("what the CLI Proxy receives for a widget investigation", () => {
       );
       for (const body of bodies) {
         assert.equal(
-          JSON.stringify(body.system).includes(PRODUCT_GUIDE),
+          JSON.stringify(body.system).includes(PRODUCT_GUIDE_UNMARKED),
           false
         );
         assert.ok(body.system.some((block) => block.text.includes(userId)));
         const [first, next] = body.messages[0].content;
         if (body.model === "claude-haiku-5-5") {
           // The step-filler only fills in the chosen read: it gets no guide.
-          assert.equal(JSON.stringify(body).includes(PRODUCT_GUIDE), false);
+          assert.equal(
+            JSON.stringify(body).includes(PRODUCT_GUIDE_UNMARKED),
+            false
+          );
           assert.equal(first.text, question);
           continue;
         }
-        assert.ok(first.text?.endsWith(PRODUCT_GUIDE));
+        assert.ok(first.text?.endsWith(PRODUCT_GUIDE_UNMARKED));
         assert.ok(first.cache_control);
         assert.equal(next.text, question);
         const prefix = JSON.stringify({ guide: first, tools: body.tools });

@@ -37,6 +37,13 @@ import {
   batchWords,
 } from "../agent/lib/widget-guide-allowance.js";
 import {
+  type GuideArticle,
+  guideNotes,
+  ownSlugs,
+  partsNote,
+  stripGuideMdx,
+} from "../agent/lib/widget-guide-articles.js";
+import {
   assertGuideCallStopped,
   cachedGuideText,
   checkedGuideCall,
@@ -65,9 +72,12 @@ import {
   reusableSummary,
 } from "../agent/lib/widget-guide-corrections.js";
 import {
+  foldParts,
+  GATED_NOTE,
   OPT_IN_NOTE,
-  pageIsOptIn,
-  spellOutOptInGates,
+  partOf,
+  versionFeatures,
+  withFeaturesOff,
 } from "../agent/lib/widget-guide-gates.js";
 import {
   type MainReference,
@@ -99,7 +109,6 @@ import {
   assertGuideSections,
   assertOwnAnswers,
   bulletedFacts,
-  frontmatterField,
   lostGround,
   plainDashes,
   retryKeeps,
@@ -129,7 +138,6 @@ const SETTINGS_MENU_ITEMS =
   "apps/web/components/organization/settings-menu-items.tsx";
 const CRM_SETTINGS_ROUTES = "apps/web/lib/crm-v2/settings-routes.ts";
 const MDX = /\.mdx$/u;
-const FRONTMATTER = /^---\n([\s\S]*?)\n---\n?/u;
 const INDEX_PAGE = /(^|\/)index$/u;
 const WHITESPACE = /\s+/u;
 const SHORTENED = /^\.\.\.\//u;
@@ -161,7 +169,7 @@ const CLIENT_PAGES =
  */
 const AVAILABILITY = [
   'The AI Website Builder ("Sites" in the sidebar) is not on every workspace: new workspaces may not get it (ENG-14707). Customers who see "Sites" can use it as described below. {slug: ai-website-builder}',
-  "Most features can be turned off for a workspace. When a customer does not see a feature in the sidebar, it may not be on for their workspace or their role.",
+  "Most features can be turned off for a workspace, and some are on only where Acquisity has turned them on. When a customer does not see a feature in the sidebar or Settings, it is not available on their workspace or for their role.",
   `${CLIENT_PAGES} {slug: client-portal}`,
 ];
 
@@ -184,7 +192,7 @@ const ENTRY_POINTS: { starts: string[]; text: string }[] = [
   },
   {
     starts: [],
-    text: 'Settings menu, by group, as an owner sees it on a workspace with every feature on: SETTINGS_MENU. "Account" and "Your calendar" hold each person\'s own settings, which they change for themselves. A page shows only when the workspace has its feature and the role may use it.',
+    text: 'Settings menu, by group, as an owner sees it: SETTINGS_MENU. "Account" and "Your calendar" hold each person\'s own settings, which they change for themselves. A page shows only when the workspace has its feature and the role may use it.',
   },
   {
     starts: [],
@@ -261,24 +269,21 @@ const GUIDE_SIDEBAR = parseGuideSidebar(
 const SETTINGS_MENU = parseSettingsMenu(
   git("show", `${sha}:${SETTINGS_NAV}`),
   git("show", `${sha}:${SETTINGS_MENU_ITEMS}`),
-  git("show", `${sha}:${CRM_SETTINGS_ROUTES}`)
+  git("show", `${sha}:${CRM_SETTINGS_ROUTES}`),
+  git("show", `${sha}:${FEATURES}`)
 );
 
-const SIDEBAR = `Left sidebar, top to bottom (group headings can be collapsed; a customer clicks the page, not the heading). A page marked "(only where turned on)" is off until it is turned on for the workspace, so a new workspace doesn't have it. A page shows only when the workspace has the feature and the role may use it. ${CLIENT_PAGES} Only Client users have "Client Portal" in the sidebar; owners and admins can preview it at the workspace address followed by /client-portal, and invite a client from "Settings" > "Members". A customer can rearrange, hide and add pages with "Edit sidebar" in the account menu, so their sidebar may differ from this.
+/**
+ * The guide's navigation, each gated entry marked with the features it needs
+ * so the chat drops it for a customer without them (ENG-25041). SIDEBAR is
+ * the same text without the marks, as every model call and cache hash reads
+ * it, so the marks change no stored section.
+ */
+const NAVIGATION = `Left sidebar, top to bottom (group headings can be collapsed; a customer clicks the page, not the heading). A page marked "(only where turned on)" is off until it is turned on for the workspace, so a new workspace doesn't have it. A page shows only when the workspace has the feature and the role may use it. ${CLIENT_PAGES} Only Client users have "Client Portal" in the sidebar; owners and admins can preview it at the workspace address followed by /client-portal, and invite a client from "Settings" > "Members". A customer can rearrange, hide and add pages with "Edit sidebar" in the account menu, so their sidebar may differ from this.
 ${GUIDE_SIDEBAR.lines}
 ${ENTRY_POINTS.map((entry) => `- ${entry.text.replace("SETTINGS_MENU", SETTINGS_MENU)}`).join("\n")}`;
-console.log(SIDEBAR);
-
-interface Article {
-  /** The page's path in the Acquisity repository. */
-  file: string;
-  /** The whole page is behind an opt-in feature (front matter `features:`). */
-  optIn: boolean;
-  section: string;
-  slug: string;
-  text: string;
-  title: string;
-}
+const SIDEBAR = withFeaturesOff(NAVIGATION, new Set());
+console.log(NAVIGATION);
 
 /** The help-center sidebar order, from each folder's meta.json. */
 const order = (path: string): string[] => {
@@ -311,60 +316,34 @@ const order = (path: string): string[] => {
   });
 };
 
-/**
- * MDX to plain markdown: components become text, navigation-only lists go. A
- * section behind an opt-in feature gate is spelled out (widget-guide-gates).
- */
-function stripMdx(source: string): {
-  body: string;
-  optIn: boolean;
-  title: string;
-} {
-  const front = source.match(FRONTMATTER);
-  const field = (name: string) => frontmatterField(front?.[1] ?? "", name);
-  const body = spellOutOptInGates(
-    source
-      .slice(front?.[0].length ?? 0)
-      .replace(/<Accordion\s+title="([^"]*)"[^>]*>/gu, "\n#### $1\n"),
-    GUIDE_SIDEBAR.optInFeatures
-  )
-    .replace(/^(import|export) .*$/gmu, "")
-    .replace(/<QuestionList[\s\S]*?<\/QuestionList>/gu, "")
-    .replace(/<InlineSearchBar[^>]*\/>/gu, "")
-    .replace(/<GlossaryList\s*\/>/gu, "")
-    .replace(
-      /<Card\s+title="([^"]*)"\s+href="([^"]*)"(?:\s+description="([^"]*)")?\s*\/>/gu,
-      (_, title, href, summary) =>
-        `- ${title} (${href})${summary ? `: ${summary}` : ""}`
-    )
-    .replace(/<Tab\s+value="([^"]*)"[^>]*>/gu, "\n$1:\n")
-    .replace(/<Callout(?:\s+[^>]*)?>/gu, "\nNote: ")
-    .replace(/<\/?[A-Z][A-Za-z.]*[^>]*>/gu, "")
-    .replace(/!\[[^\]]*\]\([^)]*\)/gu, "")
-    .replace(/\n{3,}/gu, "\n\n")
-    .trim();
-  const description = field("description");
-  return {
-    body: description ? `${description}\n\n${body}` : body,
-    optIn: pageIsOptIn(front?.[1] ?? "", GUIDE_SIDEBAR.optInFeatures),
-    title: field("title"),
-  };
-}
+const pagePaths = order(root);
+/** Gates on these stay in their page: the app never reports them off. */
+const VERSION_FEATURES = versionFeatures(
+  pagePaths.map((path) => readFileSync(path, "utf8"))
+);
 
-const articles: Article[] = order(root).map((path) => {
-  const slug = relative(root, path).replace(MDX, "").replace(INDEX_PAGE, "");
-  const { body, optIn, title } = stripMdx(scrub(readFileSync(path, "utf8")));
+const articles: GuideArticle[] = pagePaths.map((path) => {
+  const slug =
+    relative(root, path).replace(MDX, "").replace(INDEX_PAGE, "") || "index";
+  const { body, optIn, parts, title } = stripGuideMdx(
+    scrub(readFileSync(path, "utf8")),
+    slug,
+    GUIDE_SIDEBAR.optInFeatures,
+    VERSION_FEATURES
+  );
   return {
     file: join(DOCS, relative(root, path)),
     optIn,
-    section: slug.split("/")[0] || "index",
-    slug: slug || "index",
+    parts,
+    section: slug.split("/")[0],
+    slug,
     text: body,
     title: title || slug,
   };
 });
 
 const available = articles;
+const articleBySlug = new Map(available.map((a) => [a.slug, a]));
 
 const DISTILL_PROMPT = `You turn Acquisity help-center articles into sections of a compact product guide. A support chatbot will answer customers from this guide alone, so it must keep every fact a customer could need and drop everything else.
 
@@ -447,7 +426,7 @@ const call = async (
  * one article is restored. Each batch must then head every one of its own
  * articles, or that batch is distilled again.
  */
-const slugs = available.map((a) => a.slug);
+const slugs = available.flatMap(ownSlugs);
 const relink = (text: string) =>
   text.replace(/\{slug: ([^}]+)\}/gu, (marker, slug: string) => {
     const tail = slug.trim().replace(SHORTENED, "/");
@@ -474,16 +453,19 @@ const reviewNote = (slug: string) =>
  * it was, word for word, unless a label its "Get here:" line cites moved or
  * went (ENG-22818).
  */
-const articleCall = (a: Article) => ({
+const articleCall = (a: GuideArticle) => ({
   article: a,
   corrections: correctionKeyInputs(a.slug),
   model: MODEL,
+  notes: a.parts.length ? [partsNote(a)] : [],
   prompt: DISTILL_PROMPT,
 });
 /** The navigation main's guide was distilled under, as its guide shows it. */
-const MAIN_NAVIGATION = MAIN_GUIDE.match(
+const mainNavigationMarked = MAIN_GUIDE.match(
   /\n## Navigation\n([\s\S]*?)\nEach article below opens/u
 )?.[1];
+const MAIN_NAVIGATION =
+  mainNavigationMarked && withFeaturesOff(mainNavigationMarked, new Set());
 const distilled = new Map<string, string>();
 const rewritten: string[] = [];
 const pending = available.filter((a) => {
@@ -496,7 +478,9 @@ const pending = available.filter((a) => {
   );
   if (text !== undefined) {
     const section = bulletedFacts(text);
-    distilled.set(a.slug, section);
+    for (const [slug, part] of splitGuideSections(section)) {
+      distilled.set(slug, part);
+    }
     rewritten.push(...(section === text ? [] : [a.slug]));
   }
   return text === undefined;
@@ -510,9 +494,19 @@ const batches = consecutiveBatches(
   (first, a) => first.section === a.section
 );
 
-/** Main's sections as distilled: the opt-in note is added after this step. */
-const mainSections = MAIN_GUIDE.replaceAll(`\n- ${OPT_IN_NOTE}`, "");
+/** Main's sections as distilled: the opt-in and gated notes are added after this step. */
+const mainSections = MAIN_GUIDE.replaceAll(`\n- ${OPT_IN_NOTE}`, "").replaceAll(
+  `\n- ${GATED_NOTE}`,
+  ""
+);
+/** An article's section with its parts', as distilled so far. */
+const withParts = (a: GuideArticle) =>
+  ownSlugs(a)
+    .map((slug) => distilled.get(slug) ?? "")
+    .join("\n\n");
 const mainBySlug = splitGuideSections(mainSections);
+/** Main's section for each article with its parts', the reference a distill keeps to. */
+const mainWithParts = splitGuideSections(foldParts(mainSections));
 /** Retries a run makes model calls for, worst first; stored ones don't count. */
 const RETRY_LIMIT = 12;
 const sourceText = new Map(available.map((a) => [a.slug, a.text]));
@@ -520,24 +514,29 @@ const sourceText = new Map(available.map((a) => [a.slug, a.text]));
 const MAIN_SHA = MAIN_GUIDE.match(/content\/docs at ([0-9a-f]{12})\)/u)?.[1];
 
 /** Main's page text at the commit its guide was distilled from, if it had the page. */
-const mainPageText = (a: Article): string | undefined => {
+const mainPageText = (a: GuideArticle): string | undefined => {
   try {
     return MAIN_SHA
-      ? stripMdx(scrub(git("show", `${MAIN_SHA}:${a.file}`))).body
+      ? stripGuideMdx(
+          scrub(git("show", `${MAIN_SHA}:${a.file}`)),
+          a.slug,
+          GUIDE_SIDEBAR.optInFeatures,
+          VERSION_FEATURES
+        ).body
       : undefined;
   } catch {
     // The page is new since main's commit, or that commit isn't fetched.
   }
 };
 
-const mainReference = (a: Article, was: number): MainReference =>
-  referenceFor(a.text, mainPageText(a), mainBySlug.get(a.slug) ?? "", was);
+const mainReference = (a: GuideArticle, was: number): MainReference =>
+  referenceFor(a.text, mainPageText(a), mainWithParts.get(a.slug) ?? "", was);
 
 /** Main's section for each article it has, as the first distill's reference. */
-const firstReferences = (batch: Article[]) =>
+const firstReferences = (batch: GuideArticle[]) =>
   new Map(
     batch.flatMap((a) => {
-      const was = answerWords(mainBySlug.get(a.slug) ?? "").get(a.slug);
+      const was = answerWords(mainWithParts.get(a.slug) ?? "").get(a.slug);
       return was === undefined
         ? []
         : [[a.slug, mainReference(a, was)] as const];
@@ -546,7 +545,7 @@ const firstReferences = (batch: Article[]) =>
 
 const DISTILL_MAX_TOKENS = 32_000;
 /** A retry passes its one article's reference; a first distill uses main's for each. */
-const distillPrompts = (batch: Article[], retry?: MainReference) => {
+const distillPrompts = (batch: GuideArticle[], retry?: MainReference) => {
   const references = retry
     ? new Map([[batch[0].slug, retry]])
     : firstReferences(batch);
@@ -554,7 +553,7 @@ const distillPrompts = (batch: Article[], retry?: MainReference) => {
     prompt: batch
       .map((a) => {
         const main = references.get(a.slug);
-        return `ARTICLE title: ${a.title}\nslug: ${a.slug}\nwords: ${articleWords(a, main?.words)}\n\n${a.text}${reviewNote(a.slug).join("")}${main ? previousNote(a.slug, main, Boolean(retry)) : ""}`;
+        return `ARTICLE title: ${a.title}\nslug: ${a.slug}\nwords: ${articleWords(a, main?.words)}\n\n${a.text}${reviewNote(a.slug).join("")}${main ? previousNote(a.slug, main, Boolean(retry)) : ""}${partsNote(a)}`;
       })
       .join("\n\n=====\n\n"),
     system: DISTILL_PROMPT.replace(
@@ -565,7 +564,7 @@ const distillPrompts = (batch: Article[], retry?: MainReference) => {
 };
 
 /** Whether this distill call's output is stored, so making it costs nothing. */
-const distillStored = (batch: Article[], main?: MainReference) => {
+const distillStored = (batch: GuideArticle[], main?: MainReference) => {
   const { prompt, system } = distillPrompts(batch, main);
   return (
     cachedGuideText(
@@ -576,7 +575,11 @@ const distillStored = (batch: Article[], main?: MainReference) => {
   );
 };
 
-const distillBatch = (batch: Article[], label: string, main?: MainReference) =>
+const distillBatch = (
+  batch: GuideArticle[],
+  label: string,
+  main?: MainReference
+) =>
   checkedGuideCall(
     label,
     BATCH_TRIES,
@@ -588,10 +591,10 @@ const distillBatch = (batch: Article[], label: string, main?: MainReference) =>
     },
     (text, last) => {
       const repaired = bulletedFacts(relink(text));
-      const batchSlugs = batch.map((a) => a.slug);
-      assertGuideSections(repaired, batchSlugs);
+      assertGuideSections(repaired, batch.flatMap(ownSlugs));
       assertOwnAnswers(repaired);
-      const sections = splitGuideSections(repaired);
+      const batchSlugs = batch.map((a) => a.slug);
+      const sections = splitGuideSections(foldParts(repaired));
       const refuse = batchRefusals(batchSlugs, sections, last);
       if (refuse.length) {
         console.log(refusedSections(batchSlugs, sections));
@@ -655,14 +658,17 @@ const retryOutputs = new Map<string, { key: string; text: string }>();
 const distilledText = () =>
   slugs.map((slug) => distilled.get(slug)).join("\n\n");
 const losses = (text: string) =>
-  answerLosses(plainDashes(text), mainSections, sourceText);
+  answerLosses(
+    plainDashes(foldParts(text)),
+    foldParts(mainSections),
+    sourceText
+  );
 const lost = losses(distilledText())
   .filter(lostGround)
   .sort(
     (a, b) =>
       b.dropped.length - a.dropped.length || a.now / a.was - b.now / b.was
   );
-const articleBySlug = new Map(available.map((a) => [a.slug, a]));
 let uncached = 0;
 const retries = lost.flatMap(({ slug, was }) => {
   const article = articleBySlug.get(slug);
@@ -684,13 +690,13 @@ const shortened = [
   ...pending.filter(
     (a) =>
       !references.has(a.slug) &&
-      shortAnswers(distilled.get(a.slug) ?? "", [a]).length > 0
+      shortAnswers(foldParts(withParts(a)), [a]).length > 0
   ),
 ];
 const standing = (slug: string, section: string) =>
   losses(section)[0] ?? {
     dropped: [],
-    now: answerWords(section).get(slug) ?? 0,
+    now: answerWords(foldParts(section)).get(slug) ?? 0,
   };
 await inPool(shortened, async (article) => {
   const label = `alone ${article.slug}`;
@@ -701,16 +707,21 @@ await inPool(shortened, async (article) => {
       references.get(article.slug)
     );
     retryOutputs.set(article.slug, { key: out.key, text: out.text });
-    const section = splitGuideSections(out.text).get(article.slug);
-    const before = distilled.get(article.slug) ?? "";
+    const sections = splitGuideSections(out.text);
+    const section = ownSlugs(article)
+      .map((slug) => sections.get(slug) ?? "")
+      .join("\n\n");
+    const before = withParts(article);
     if (
-      section &&
+      sections.has(article.slug) &&
       retryKeeps(
         standing(article.slug, before),
         standing(article.slug, section)
       )
     ) {
-      distilled.set(article.slug, section);
+      for (const slug of ownSlugs(article)) {
+        distilled.set(slug, sections.get(slug) ?? "");
+      }
       // A stored retry that a changed keep rule now takes changes the section
       // with no fresh call, and the PR body must still name it (ENG-21597).
       if (section !== before && !rewritten.includes(article.slug)) {
@@ -723,7 +734,7 @@ await inPool(shortened, async (article) => {
     }
     console.log(`  ${label} failed: ${String(error).slice(0, 160)}`);
   }
-  if (shortAnswers(distilled.get(article.slug) ?? "", [article]).length) {
+  if (shortAnswers(foldParts(withParts(article)), [article]).length) {
     console.log(`  still short ${article.slug}`);
   }
 });
@@ -733,8 +744,8 @@ const lostReport = stillBehind.map(
     `${loss.slug} (${loss.now} words, ${loss.was} on main${loss.dropped.length ? `; dropped "${loss.dropped.join('", "')}"` : ""})`
 );
 // Kept on a last try short of a required fact: reported, and asked again next run.
-const shortOfFacts = slugs.flatMap((slug) =>
-  failedChecks(slug, distilled.get(slug) ?? "")
+const shortOfFacts = available.flatMap((a) =>
+  failedChecks(a.slug, foldParts(withParts(a)))
 );
 lostReport.push(...shortOfFacts.map(describeCheck));
 const unsettled = new Set(shortOfFacts.map((check) => check.slug));
@@ -756,10 +767,10 @@ const GET_HERE = /^Get here: (.*)$/u;
 const MAIN_GET_HERE = /^Get here: (.*)$/mu;
 const HELP_CENTER_PATH =
   /\bnot stated\b|\bFAQ\b|\bhelp center\b|"Getting Started"|\bsee (?:the )?\S+ section\b/iu;
-const pageOptIn = new Set(available.filter((a) => a.optIn).map((a) => a.slug));
+const notes = guideNotes(available, GUIDE_SIDEBAR.optInFeatures);
 const usablePath = (slug: string, path: string): boolean => {
   const labels = labelsIn(path).map((l) => l.label);
-  const source = `${sourceText.get(slug) ?? ""}\n${SIDEBAR}`;
+  const source = `${sourceText.get(partOf(slug)?.page ?? slug) ?? ""}\n${SIDEBAR}`;
   return (
     (labels.length > 0 || UNLABELLED.test(path)) &&
     !HELP_CENTER_PATH.test(path) &&
@@ -825,7 +836,7 @@ const body = lines
     return [
       line,
       ...(path ? [`Get here: ${path}`] : []),
-      ...(pageOptIn.has(slug) ? [`- ${OPT_IN_NOTE}`] : []),
+      ...(notes.has(slug) ? [`- ${notes.get(slug)}`] : []),
     ];
   })
   .join("\n");
@@ -902,7 +913,7 @@ for (const article of available) {
   if (!(retryFailed.has(article.slug) || unsettled.has(article.slug))) {
     cache.set(
       guideArticleKey(articleCall(article)),
-      storedSection(distilled.get(article.slug) ?? "", SIDEBAR)
+      storedSection(withParts(article), SIDEBAR)
     );
   }
 }
@@ -932,7 +943,7 @@ Distilled from the Acquisity help center (apps/web/content/docs at ${sha.slice(0
 ${availability}
 
 ## Navigation
-${SIDEBAR}
+${NAVIGATION}
 Each article below opens with "Get here:", the path to the page it describes.
 
 ${limits}
@@ -955,7 +966,7 @@ const escaped = plain
   .replace(/`/gu, "\\`")
   .replace(/\$\{/gu, "\\${");
 const short = sha.slice(0, 12);
-const generated = `// Generated by scripts/widget-product-guide.ts from Acquisity ${short}. Do not edit by hand; rerun the script.\n\n/** Every distilled article's slug and title: the slugs the guide may cite. */\nexport const PRODUCT_GUIDE_ARTICLES: Record<string, string> = ${JSON.stringify(Object.fromEntries(available.map((a) => [a.slug, a.title])))};\n\nexport const PRODUCT_GUIDE = \`${escaped}\`;\n`;
+const generated = `// Generated by scripts/widget-product-guide.ts from Acquisity ${short}. Do not edit by hand; rerun the script.\n\n/** Every distilled article's slug and title: the slugs the guide may cite. */\nexport const PRODUCT_GUIDE_ARTICLES: Record<string, string> = ${JSON.stringify(Object.fromEntries(available.flatMap((a) => ownSlugs(a).map((slug) => [slug, a.title]))))};\n\nexport const PRODUCT_GUIDE = \`${escaped}\`;\n`;
 // Written as `biome check --write` leaves it (formatted, article keys sorted as
 // lint requires), so validate passes and an unchanged rerun is byte-identical.
 const formatted = execFileSync(

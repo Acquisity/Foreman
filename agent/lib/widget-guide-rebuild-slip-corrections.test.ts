@@ -7,6 +7,7 @@ import {
 } from "./widget-guide-corrections.fixture.js";
 import {
   correctionPath,
+  failedChecks,
   refuseSummaryLines,
   summaryOutcome,
 } from "./widget-guide-corrections.js";
@@ -391,4 +392,271 @@ test("ENG-24404 who lines must say whose each agent setting is and who switches 
   ]) {
     assert.equal(short(CALENDAR, partial).length, 1, partial.join());
   }
+});
+
+// The page's how-to and troubleshooting lines, written to "Keeping Your
+// Numbers Healthy" at Acquisity 2dad12711bad (ENG-25058).
+const HOW_TO_RIGHT = [
+  "- A spam label: we ask the phone company to remove it. If it is still labelled after about 3.5 days, we ask again.",
+  '- With High-volume Calling, owners see "Numbers for each rep" on the "Numbers" tab. Each rep shows "Enough numbers" or "Needs N more".',
+  '- "Assign Numbers" fills every rep who is short. It first says how many unused numbers it will use and how many it will buy; it never buys more than you confirm.',
+  "- A number with fewer than 30 calls in the last 3 days keeps its word.",
+  '- "All your calling numbers have reached their daily limit" means every number the rep can call from is a "Watch" number at its limit. Add another number.',
+];
+
+// Wrong lines are main's at 697b26a9 and Foreman#706's. Right lines follow
+// the Help Centre's warm-up table at Acquisity 22b8ff8b2454 (ENG-25040).
+const WARM_UP_RIGHT = [
+  "- Daily limit: the smaller of the workspace limit (50 unless changed, max 75) or the warm-up limit.",
+  "- Warm-up: 20 new people a day in its first week, 35 in its second and 50 in its third. After 3 weeks only the workspace limit applies.",
+  '- "Watch" halves the limit.',
+];
+
+// Wrong lines are Foreman#710's. Right lines follow the Help Centre's
+// "Keeping Your Numbers Healthy" at Acquisity 9c554550b014 (ENG-25051).
+const RETIRED_RIGHT = [
+  "- Retired: never used for new calls and does not come back. We buy a new number with the same area code from your phone funds, for the same person; it warms up over 3 weeks.",
+  "- A retired number nobody was using is not replaced. New numbers are only bought this way in the United States. If phone funds are too low, or no number with that area code is free, nothing is bought.",
+  '- "Watch" gets half its limit, rounded down: a number that could call 50 people calls 25.',
+];
+
+test("a bare list of the warm-up limits is refused, with or without other facts (ENG-25040)", () => {
+  for (const line of [
+    '- Daily limit: the smaller of the workspace limit (50, max 75) or warm-up (20/35/50 weekly). "Watch" halves it.',
+    '- Limit: smaller of workspace (50, max 75) or warm-up (20/35/50); "Watch" halves.',
+    "- Warm-up: 20, 35, 50 a day, then after 3 weeks the workspace limit.",
+    "- Warm-up: 20 → 35 → 50.",
+    "- Warm-up: 20-35-50 a day.",
+  ]) {
+    assert.equal(
+      wrongClaims(HEALTHY, section(HEALTHY, ...WARM_UP_RIGHT, line)).length,
+      1,
+      line
+    );
+  }
+  assert.equal(
+    refuseSummaryLines({
+      cannot: [
+        `- A number's daily limit cannot exceed the smaller of the workspace limit (50, max 75) or the warm-up limit (20/35/50); "Watch" halves it. {${HEALTHY}}`,
+      ],
+      who: [],
+    }).refused.length,
+    1
+  );
+});
+
+test("the warm-up limits pass with their weeks however they're worded (ENG-25040)", () => {
+  for (const warmUp of [
+    WARM_UP_RIGHT[1],
+    "- Warm-up: 20, 35 and 50 a day in the first, second and third weeks; after 3 weeks, the workspace limit only.",
+    "- Warm-up: first week 20 a day, second week 35, third week 50; after three weeks only the workspace limit.",
+    "- Warm-up: 20 a day in week 1, 35 in week 2, 50 in week 3; after 3 weeks the workspace limit applies.",
+  ]) {
+    const text = section(
+      HEALTHY,
+      WARM_UP_RIGHT[0],
+      warmUp,
+      WARM_UP_RIGHT[2],
+      ...RETIRED_RIGHT,
+      ...HOW_TO_RIGHT
+    );
+    assert.deepEqual(failedChecks(HEALTHY, text), [], warmUp);
+  }
+});
+
+test("the warm-up section is asked again for each fact it drops (ENG-25040)", () => {
+  const dropped: [string[], string][] = [
+    [[WARM_UP_RIGHT[0], WARM_UP_RIGHT[2]], "first"],
+    [
+      [
+        WARM_UP_RIGHT[0],
+        "- Warm-up: 20 a day in its first week, 35 in its second and 50 in its third.",
+        WARM_UP_RIGHT[2],
+      ],
+      "after",
+    ],
+    [
+      [
+        "- Daily limit: the smaller of the workspace limit or the warm-up limit.",
+        ...WARM_UP_RIGHT.slice(1),
+      ],
+      "75",
+    ],
+    [WARM_UP_RIGHT.slice(0, 2), "Watch"],
+  ];
+  for (const [lines, fact] of dropped) {
+    const missing = missingFacts(HEALTHY, section(HEALTHY, ...lines));
+    assert.ok(
+      missing.some((pattern) => pattern.includes(fact)),
+      missing.join(" | ")
+    );
+  }
+});
+
+test("a summary line saying every retired number is replaced is refused (ENG-25051)", () => {
+  for (const line of [
+    `- A number marked "Retired" is never used again; it is replaced (same area code, US only). {${HEALTHY}}`,
+    `- A "Retired" number is replaced for you. {${HEALTHY}}`,
+    `- When a number is retired, a new one with the same area code is bought from phone funds. {${HEALTHY}}`,
+  ]) {
+    assert.equal(
+      refuseSummaryLines({ cannot: [line], who: [] }).refused.length,
+      1,
+      line
+    );
+  }
+  for (const line of [
+    `- A "Retired" number never returns. {${HEALTHY}}`,
+    `- A retired number nobody was using is not replaced, and new numbers are bought only in the US. {${HEALTHY}}`,
+    `- A "Retired" number is replaced only if someone was using it, in the US, with enough phone funds. {${HEALTHY}}`,
+  ]) {
+    assert.deepEqual(
+      refuseSummaryLines({ cannot: [line], who: [] }).refused,
+      [],
+      line
+    );
+  }
+});
+
+test("the retired number's exceptions and the Watch rounding are asked for again when dropped (ENG-25051)", () => {
+  const pr710 = section(
+    HEALTHY,
+    ...WARM_UP_RIGHT,
+    '- "Watch": half daily limit. "Being fixed": spam label rests it; refused calls only if resting on. "Retired": never used, replaced (same area code, US only).'
+  );
+  const missing = missingFacts(HEALTHY, pr710);
+  for (const fact of ["nobody", "funds", "rounded"]) {
+    assert.ok(
+      missing.some((pattern) => pattern.includes(fact)),
+      `${fact}: ${missing.join(" | ")}`
+    );
+  }
+});
+
+test("the page's own wording and a right section keep every number fact (ENG-25051)", () => {
+  const page = [
+    "**Watch** | An early warning. The number makes half its usual calls a day until it recovers",
+    "A **Watch** number gets half its limit, rounded down. A number that could call 50 people calls 25.",
+    "Check your phone funds. If funds are too low, or no number with that area code is free, nothing is bought. Owners and admins get an alert asking them to buy a number. A retired number nobody was using is not replaced. New numbers are only bought this way in the United States.",
+  ];
+  for (const lines of [page, RETIRED_RIGHT]) {
+    const text = section(HEALTHY, ...WARM_UP_RIGHT, ...lines, ...HOW_TO_RIGHT);
+    assert.deepEqual(failedChecks(HEALTHY, text), [], lines.join("\n"));
+  }
+});
+
+test("the retired number checks read meaning, not stray words (ENG-25051 review)", () => {
+  for (const line of [
+    `- A retired number is replaced for someone else in the same area code. {${HEALTHY}}`,
+    `- Retired numbers are replaced; anyone can check health words. {${HEALTHY}}`,
+    `- A retired number is purchased again automatically. {${HEALTHY}}`,
+    `- A retired number is replaced; someone was using another line. {${HEALTHY}}`,
+    `- A retired number is replaced; nobody was using another line. {${HEALTHY}}`,
+  ]) {
+    assert.equal(
+      refuseSummaryLines({ cannot: [line], who: [] }).refused.length,
+      1,
+      line
+    );
+  }
+  const withFacts = (...lines: string[]) =>
+    missingFacts(
+      HEALTHY,
+      section(HEALTHY, ...WARM_UP_RIGHT, ...lines, ...HOW_TO_RIGHT)
+    );
+  const [, , rounding] = RETIRED_RIGHT;
+  for (const [line, fact] of [
+    [
+      "- A retired number no one used gets replaced, only in the US, if phone funds are too low nothing is bought.",
+      "nobody",
+    ],
+    [
+      "- A retired number that wasn't used is replaced too. Only in the US; if phone funds are too low nothing is bought.",
+      "nobody",
+    ],
+    [
+      "- A retired number nobody was using is not replaced. New numbers are bought outside the United States. If phone funds are too low, nothing is bought.",
+      "United States",
+    ],
+    [
+      "- A retired number nobody was using is not replaced. New numbers are bought outside the US only. If phone funds are too low, nothing is bought.",
+      "United States",
+    ],
+    [
+      "- A retired number nobody was using is not replaced. Only in the US. If phone funds are not too low, nothing is bought.",
+      "funds",
+    ],
+  ]) {
+    assert.ok(
+      withFacts(line, rounding).some((pattern) => pattern.includes(fact)),
+      line
+    );
+  }
+  for (const line of [
+    "- A retired number is replaced only if someone was using it, only in the US, and only with enough phone funds.",
+    "- Not replaced if nobody was using it. Bought only in the United States. No replacement when phone funds are too low.",
+  ]) {
+    assert.deepEqual(withFacts(line, rounding), [], line);
+  }
+});
+
+// Wrong lines are Foreman#713's at 219c6859, from Acquisity 2dad12711bad.
+// Right lines follow the Help Centre's "Views and Filters" there (ENG-25060).
+const FILTERS = "crm/views-and-filters";
+
+test('"All time" becoming "This month" is refused without the teammate (ENG-25060)', () => {
+  const summary = `- A counts filter on "All time" becomes "This month". {${FILTERS}}`;
+  assert.equal(
+    refuseSummaryLines({ cannot: [summary], who: [] }).refused.length,
+    1
+  );
+  const pr713 = section(
+    FILTERS,
+    '- Counts ("Call count", "Email count", "SMS count", "Total communications"): "By anyone" or "By me". On People you can also pick a teammate, covering up to 31 days. Pick a period such as "This week". A filter on "All time" becomes "This month".'
+  );
+  assert.equal(wrongClaims(FILTERS, pr713).length, 1);
+  assert.ok(missingFacts(FILTERS, pr713).length > 0);
+});
+
+test('"All time" becoming "This month" passes when it names the teammate (ENG-25060)', () => {
+  for (const line of [
+    `- Counts filters (call, email, SMS, total communications) can be set to a teammate only on People, and only up to 31 days; "All time" becomes "This month". {${FILTERS}}`,
+    `- When you pick a teammate on a counts filter set to "All time", it changes to "This month". {${FILTERS}}`,
+    `- Groups in filters go two levels deep. {${FILTERS}}`,
+  ]) {
+    assert.deepEqual(
+      refuseSummaryLines({ cannot: [line], who: [] }).refused,
+      [],
+      line
+    );
+  }
+  for (const counts of [
+    '- Counts ("Call count", "Email count", "SMS count", "Total communications"): "By anyone" or "By me". On People also a teammate (up to 31 days; "All time" becomes "This month").',
+    '- Counts: "By anyone" or "By me". On People you can also pick a teammate, covering up to 31 days. When you pick a teammate on a filter set to "All time", it changes to "This month".',
+    "A count for a named teammate covers up to 31 days, so pick a period such as **This week** or **Last month**. When you pick a teammate on a filter set to **All time**, it changes to **This month**.",
+  ]) {
+    assert.deepEqual(
+      failedChecks(FILTERS, section(FILTERS, counts)),
+      [],
+      counts
+    );
+  }
+});
+
+test("the teammate check reads whole sentences, in either order (ENG-25060 review)", () => {
+  for (const counts of [
+    '- Counts: "By anyone" or "By me". On People also a teammate (up to 31 days, e.g. "This week"; "All time" becomes "This month").',
+    '- Counts: "By anyone" or "By me". "All time" becomes "This month" when you pick a teammate.',
+  ]) {
+    assert.deepEqual(
+      failedChecks(FILTERS, section(FILTERS, counts)),
+      [],
+      counts
+    );
+  }
+  const wrong = section(
+    FILTERS,
+    '- On People you can pick a teammate, e.g. Sam. Pick a period, e.g. "This week". A filter on "All time" becomes "This month".'
+  );
+  assert.equal(wrongClaims(FILTERS, wrong).length, 1);
 });
