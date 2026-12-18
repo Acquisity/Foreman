@@ -3,6 +3,7 @@ import { satisfies } from "eve/evals/expect";
 import { verifiedWidgetContext as scope } from "../../agent/lib/widget.fixture.js";
 import {
   defaultExtractDeps,
+  type ExtractDeps,
   extractWidgetFindings,
 } from "../../agent/lib/widget-extract.js";
 import type { WidgetFindings } from "../../agent/lib/widget-findings.js";
@@ -65,6 +66,33 @@ const tellsCustomer = (out: WidgetFindings, c: { told?: RegExp }) =>
   [out.recommendation, ...out.facts.map((f) => f.claim)].some((text) =>
     c.told?.test(text)
   );
+
+// ENG-24992: a control once listed nothing in 1 of 10 runs and never again in 820 probes, so a miss also logs what each model
+// call returned before the code filtered it (every item with its needed flag and reason, the already-said and ask-in-view answers).
+const traced = () => {
+  const calls: { askInView?: boolean; listed?: unknown; said?: boolean[] } = {};
+  const { alreadySaid, askInView, generate } = defaultExtractDeps;
+  const deps: ExtractDeps = {
+    alreadySaid:
+      alreadySaid &&
+      (async (input) => {
+        calls.said = await alreadySaid(input);
+        return calls.said;
+      }),
+    askInView:
+      askInView &&
+      (async (input) => {
+        calls.askInView = await askInView(input);
+        return calls.askInView;
+      }),
+    async generate(input) {
+      const raw = await generate(input);
+      calls.listed = (raw as { unchecked?: unknown } | null)?.unchecked;
+      return raw;
+    },
+  };
+  return { calls, deps };
+};
 
 const CASES = [
   {
@@ -635,17 +663,23 @@ export default defineEval({
     for (const c of CASES) {
       let clean = 0;
       for (let i = 0; i < RUNS; i += 1) {
+        const { calls, deps } = traced();
         // biome-ignore lint/performance/noAwaitInLoops: each run is a separate real extraction, counted one by one.
-        const out = await extractWidgetFindings({
-          investigatorText: c.investigatorText,
-          question: c.question,
-          scope,
-        });
+        const out = await extractWidgetFindings(
+          {
+            investigatorText: c.investigatorText,
+            question: c.question,
+            scope,
+          },
+          deps
+        );
         const unchecked = out?.unchecked ?? [];
         if (out && c.allowed(unchecked) && tellsCustomer(out, c)) {
           clean += 1;
         } else {
-          misses.push(`${c.name}: ${JSON.stringify(out ? unchecked : null)}`);
+          misses.push(
+            `${c.name}: ${JSON.stringify(out ? unchecked : null)}; model calls ${JSON.stringify(calls)}`
+          );
         }
       }
       t.log(`${c.name}: ${clean} of ${RUNS}`);
