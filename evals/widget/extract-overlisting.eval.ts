@@ -67,7 +67,7 @@ const tellsCustomer = (out: WidgetFindings, c: { told?: RegExp }) =>
     c.told?.test(text)
   );
 
-// ENG-24992: a control once listed nothing in 1 of 10 runs and never again in 820 probes, so a miss also logs what each model
+// ENG-24992: a control once listed nothing in 1 of 10 runs and never again in 820 probes or 6 full runs, so a miss also logs what each model
 // call returned before the code filtered it (every item with its needed flag and reason, the already-said and ask-in-view answers).
 const traced = () => {
   const calls: { askInView?: boolean; listed?: unknown; said?: boolean[] } = {};
