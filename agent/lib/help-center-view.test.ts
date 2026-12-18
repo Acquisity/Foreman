@@ -68,7 +68,7 @@ test("every help-center read is as the customer sees it", async () => {
   assert.ok(views.every(([, view]) => view === helpCenter));
 });
 
-test("the writer gets the features that are off by name, never the viewer token, and explains one in general but not as theirs to use (ENG-22914)", () => {
+test("the writer gets the features that are off by name, never the viewer token, and never explains or offers one (ENG-25036)", () => {
   const customer = {
     canInvestigate: false,
     helpCenter,
@@ -88,10 +88,13 @@ test("the writer gets the features that are off by name, never the viewer token,
     }),
     { canInvestigate: false, role: "member", workspace: "w" }
   );
-  assert.ok(REPLY_PROMPT.includes("not turned on for their workspace"));
-  assert.ok(REPLY_PROMPT.includes("how it works in general"));
-  assert.ok(REPLY_PROMPT.includes("Never say or suggest they can use it now"));
-  assert.equal(REPLY_PROMPT.includes("do not explain it"), false);
+  assert.ok(
+    REPLY_PROMPT.includes(
+      "Never bring one up, explain how it works, say other workspaces have it"
+    )
+  );
+  assert.ok(REPLY_PROMPT.includes("say how to get it or who could turn it on"));
+  assert.equal(REPLY_PROMPT.includes("how it works in general"), false);
 });
 
 test("the index, search and article reads send the customer's view, and the index is cached per view, never shared with the signed-out view", async (t) => {

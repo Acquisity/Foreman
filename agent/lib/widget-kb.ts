@@ -310,7 +310,7 @@ const promptFacts = (customer: KbCustomer | undefined) => [
   ...(customer?.officeSchedule ? [customer.officeSchedule] : []),
   ...(customer?.ticketNote ? [customer.ticketNote] : []),
   ...featuresOffNames(customer?.helpCenter).map(
-    (name) => `${name} is not turned on for this customer's workspace.`
+    (name) => `${name} is not available in this customer's workspace.`
   ),
 ];
 

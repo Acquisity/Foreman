@@ -546,7 +546,7 @@ test("the guide writer answers from the customer's guide, is told what is off, a
           cachedTokens: 0,
           inputTokens: 0,
           model: "m",
-          text: "That is not turned on for your workspace. {dashboard} See {faq}.",
+          text: "That isn't available in your workspace. {dashboard} See {faq}.",
           ttftMs: 1,
         });
       },
@@ -554,7 +554,9 @@ test("the guide writer answers from the customer's guide, is told what is off, a
   );
   assert.equal(generated[0].view, customer.helpCenter);
   assert.ok(generated[0].system.includes('"featuresOff":["Deliverability"]'));
-  assert.ok(generated[0].system.includes("not turned on for their workspace"));
+  assert.ok(
+    generated[0].system.includes("say how to get it or who could turn it on")
+  );
   assert.ok(!generated[0].system.includes(helpCenter.viewer));
   assert.deepEqual(
     answer.citations.map((citation) => citation.url),
