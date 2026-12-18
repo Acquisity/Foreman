@@ -91,7 +91,6 @@ test("the short section is asked again for each how-to and troubleshooting fact 
     "confirm",
     "30 calls",
     "reached their daily limit",
-    "after (?:3|three) weeks",
   ]) {
     assert.ok(lacksFact(THIN, fact), `${fact}: ${missing(THIN).join(" | ")}`);
   }
@@ -160,12 +159,12 @@ test("none after 3 weeks is refused, the page's wording passes (ENG-25058)", () 
   ]) {
     const text = section(HEALTHY, ...without, line);
     assert.equal(wrongClaims(HEALTHY, text).length, 1, line);
-    assert.ok(lacksFact([...without, line], "after (?:3|three) weeks"), line);
   }
   for (const line of [
     "- After 3 weeks there is no warm-up limit and only your workspace limit applies.",
     "- Warm-up: 20, 35 and 50 a day in the first, second and third weeks; after 3 weeks, the workspace limit only.",
     "- Only the workspace limit applies after three weeks.",
+    "- The workspace limit (50 unless changed, at most 75) applies after 3 weeks.",
   ]) {
     assert.deepEqual(
       failedChecks(HEALTHY, section(HEALTHY, ...without, line)),

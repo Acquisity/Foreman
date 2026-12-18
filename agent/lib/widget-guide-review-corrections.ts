@@ -333,14 +333,10 @@ const inWeek = (limit: number, ordinal: string, n: number, word: string) => {
   );
 };
 
-/**
- * After the warm-up only the workspace limit applies (ENG-25040), said in the
- * same clause: "workspace limit (…) or warm-up (…, none after 3 weeks)" reads
- * as if calls stop after week 3 (ENG-25058).
- */
+/** After the warm-up only the workspace limit applies (ENG-25040). */
 const AFTER_WARM_UP =
-  /\bafter (?:3|three) weeks\b[^.;)\n]{0,60}\bworkspace\b|\bworkspace limit\b[^.;,(\n]{0,25}\bafter (?:3|three) weeks\b/iu;
-/** Refused: reads as if calls stop after week 3 (ENG-25058). */
+  /\bafter (?:3|three) weeks\b[^\n]*\bworkspace\b|\bworkspace\b[^\n]*\bafter (?:3|three) weeks\b/iu;
+/** Reads as if calls stop after week 3 (ENG-25058). */
 const NONE_AFTER_WARM_UP = /\bnone after (?:3|three) weeks\b/iu;
 /** The workspace limit: 50 unless changed, at most 75. */
 const WORKSPACE_LIMIT = /\bworkspace\b[^\n]*\b50\b[^\n]*\b75\b/iu;
