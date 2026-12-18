@@ -11,6 +11,7 @@ import type { WidgetFindings } from "./widget-findings.js";
 
 const UNCHECKED_RULE =
   /list in unchecked each thing the investigator said it could not check, verify or see because of something on our side \(a read that failed, timed out or was unavailable, something our data should hold that it had no way to read, or a product question the Help Centre does not explain\)/;
+const PROMPT_EXAMPLE = /\(for example "why a managed domain is suspended"\)/;
 const FAILED_STEP_RULE =
   /a documented step the customer already tried that failed are filed as a ticket, not handed to a person[^)]*never tells them to repeat that step or wait it out/;
 
@@ -212,7 +213,7 @@ test("what the investigator could not check comes back as unchecked facts for th
         unchecked: [
           {
             area: "orders",
-            fact: " Why a managed  domain is suspended",
+            fact: " Why a domain  order is stuck",
             kind: "tool",
           },
           {
@@ -231,7 +232,7 @@ test("what the investigator could not check comes back as unchecked facts for th
   });
   // Kept as written: replyGaps decides what reaches a ticket.
   assert.deepEqual(out?.unchecked, [
-    { area: "orders", fact: "Why a managed domain is suspended", kind: "tool" },
+    { area: "orders", fact: "Why a domain order is stuck", kind: "tool" },
     { area: "other", fact: "what partial means for a domain", kind: "docs" },
     { area: "inboxes", fact: "why sam@acme.com is disconnected", kind: "tool" },
   ]);
@@ -745,6 +746,147 @@ test("a judgement about which cause is behind a result files nothing, while a ca
       kind: "docs",
     },
   ]);
+});
+
+test("a Help Centre item weighing which cause was behind this workspace's result files nothing, while a product question about a cause still files", async () => {
+  // ENG-25014: the ENG-24990 replay tagged its spam placement judgement docs in 1 of 20 runs, which the tool-only match let through.
+  const out = await extractWidgetFindings(input, {
+    generate: () =>
+      Promise.resolve({
+        ...lenient,
+        unchecked: [
+          {
+            area: "inboxes",
+            fact: "whether the cause of the spam placement is the email copy, the lead list or the domain reputation",
+            kind: "docs",
+            needed: true,
+            reason: "docs_missing",
+          },
+          {
+            area: "inboxes",
+            fact: "whether email copy, lead list or domain reputation caused spam placement",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "inboxes",
+            fact: "which of the lead list or the domain reputation is behind the spam placement",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "inboxes",
+            fact: "which factor explains the spam placement",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "campaigns",
+            fact: "whether pausing a campaign causes its leads to be removed",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "inboxes",
+            fact: "what causes a managed domain to show partial status",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "inboxes",
+            fact: "whether an inbox disconnect is caused by a password change",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "billing",
+            fact: "whether the app shows the cause of a failed payment",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "campaigns",
+            fact: "which of the campaign settings causes its leads to be removed",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "inboxes",
+            fact: "whether the cause of a domain suspension is recorded",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+        ],
+      }),
+  });
+  assert.deepEqual(out?.unchecked, [
+    {
+      area: "campaigns",
+      fact: "whether pausing a campaign causes its leads to be removed",
+      kind: "docs",
+    },
+    {
+      area: "inboxes",
+      fact: "what causes a managed domain to show partial status",
+      kind: "docs",
+    },
+    {
+      area: "inboxes",
+      fact: "whether an inbox disconnect is caused by a password change",
+      kind: "docs",
+    },
+    {
+      area: "billing",
+      fact: "whether the app shows the cause of a failed payment",
+      kind: "docs",
+    },
+    {
+      area: "campaigns",
+      fact: "which of the campaign settings causes its leads to be removed",
+      kind: "docs",
+    },
+    {
+      area: "inboxes",
+      fact: "whether the cause of a domain suspension is recorded",
+      kind: "docs",
+    },
+  ]);
+});
+
+test("the prompt's own example fact files only when the write-up mentions a suspension", async () => {
+  // ENG-25014: a reply about a partial domain, with nothing suspended, filed the example word for word in 3 of about 280 replays.
+  const copied = {
+    area: "inboxes",
+    fact: "why a managed domain is suspended",
+    kind: "docs",
+    reason: "docs_missing",
+  };
+  const generate = () => Promise.resolve({ ...lenient, unchecked: [copied] });
+  const partial = await extractWidgetFindings(
+    {
+      ...input,
+      investigatorText:
+        'The domain shows status "partial", which the Help Centre does not explain.',
+    },
+    { generate }
+  );
+  assert.equal(partial?.unchecked, undefined);
+  const suspended = await extractWidgetFindings(
+    {
+      ...input,
+      investigatorText:
+        "The domain is suspended and no reason is recorded, so I couldn't check why.",
+    },
+    { generate }
+  );
+  assert.deepEqual(suspended?.unchecked, [
+    {
+      area: "inboxes",
+      fact: "why a managed domain is suspended",
+      kind: "docs",
+    },
+  ]);
+  assert.match(EXTRACT_PROMPT, PROMPT_EXAMPLE);
 });
 
 test("a workspace's own Knowledge Base text or email wording files no Help Centre gap, while a product question that mentions them still does", async () => {
