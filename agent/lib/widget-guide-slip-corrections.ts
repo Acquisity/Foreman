@@ -79,6 +79,14 @@ const UNSUBSCRIBE_PREVIEW_WITHOUT_SENT = new RegExp(
 );
 
 /**
+ * A clause letting a new reply change a hand-set Interested or Not interested
+ * without "outside Acquisity": interest set in the AI SDR inbox stops the AI
+ * SDR changing the status (ENG-25019).
+ */
+const REPLY_CHANGES_ANY_HAND_SET =
+  /(?:^|[.;])(?=[^.;\n]*\brepl(?:y|ies)\b)(?![^.;\n]*\boutside\b)[^.;\n]*\b(?:by hand|manually|hand-set)\b/imu;
+
+/**
  * Outcomes as a per-team list: outcome names are the workspace's, and only a
  * calling list's choice, order and follow-ups are per team (ENG-24353).
  */
@@ -525,5 +533,12 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: [
       "offer-creator/faq/how-does-my-offer-connect-to-email-campaigns-and-the-ai",
     ],
+  },
+  {
+    keepWords: 12,
+    note: 'A new reply can change Interested or Not interested set by hand only when it was set outside Acquisity: always write "outside Acquisity" with "by hand", never just "even set by hand". Once you or a Workflow set "Stage" or interest in the AI SDR inbox, the AI SDR stops changing the status, except to mark a meeting booked (ENG-25019).',
+    reject: [REPLY_CHANGES_ANY_HAND_SET],
+    require: [/\boutside Acquisity\b/iu],
+    slugs: ["cold-email-agent/concepts/lead-lifecycle"],
   },
 ];
