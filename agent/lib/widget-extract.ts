@@ -149,8 +149,23 @@ const WORKSPACE_TEXT_NAME = new RegExp(
 );
 const WORDING_SOURCE =
   /\bwhere\b.*\b(wording|copy|text)\b.*\bcame from\b|\bwhy\b.*\bwording\b.*\b(came from|appeared|was used)\b|\bwhat\b.*\b(knowledge base text|email copy)\b.*\bsays?$/iu;
+// Which cause is behind a result, or whether one thing caused another, is a judgement the investigator weighs from what it read,
+// never a fact any record holds; the triage dismissed two such tickets (ENG-24701, ENG-24972). Matched in code, not the prompt,
+// because prompt lines moved other replays (ENG-24363). "Led to", "resulted in" and a bare "is behind" also word stored relations
+// (a refund, a proxy, a schedule), so they count only after "which of". A fact asking whether a cause or reason was recorded, or
+// is in a log, still files, and so does a docs item, which is a question about how the product works.
+const CAUSE_JUDGEMENT =
+  /\b(whether|which)\b.*\b(caus(e|es|ed|ing)|contributed to)\b|\bwhich\b.*\bexplains?\b|\bwhich of\b.*\b((is|was) behind|led to|resulted in)\b/iu;
+const RECORDED_CAUSE =
+  /\b(causes?|reasons?)\b.*\b(recorded|saved|logged|stored|in the [a-z ]*log)\b|\b(recorded|saved|logged|stored) (causes?|reasons?)\b/iu;
+const causeJudgement = (fact: string) =>
+  CAUSE_JUDGEMENT.test(fact) && !RECORDED_CAUSE.test(fact);
 const workspaceText = (fact: string) =>
   WORKSPACE_TEXT_NAME.test(fact) || WORDING_SOURCE.test(fact);
+const noRecordHolds = (kind: string, fact: string) =>
+  kind === "tool"
+    ? mailboxContents(fact) || causeJudgement(fact)
+    : workspaceText(fact);
 const droppedFor = (kinds: string[]) =>
   new Set<string>(
     UNCHECKED_REASONS.filter((r) => "drop" in r && kinds.includes(r.drop)).map(
@@ -251,10 +266,7 @@ async function uncheckedFacts(
       if (!(askInView || reason === "read_failed" || helpCentreGap)) {
         return false;
       }
-      if (
-        (kind === "tool" && mailboxContents(fact)) ||
-        (kind === "docs" && workspaceText(fact))
-      ) {
+      if (noRecordHolds(kind, fact)) {
         return false;
       }
       if (

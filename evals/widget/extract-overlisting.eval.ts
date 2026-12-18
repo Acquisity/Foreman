@@ -31,6 +31,8 @@ const LIST_CHECK_ONLY = (unchecked: Unchecked) =>
   );
 const CHARGE = /charge|refund/iu;
 const PARTIAL = /partial/iu;
+// ENG-24990: the suspects the reply weighed for the spam placement; "what caused the partial status" is still a real gap.
+const SPAM_SUSPECTS = /copy|lead list|reputation/iu;
 const KNOWLEDGE_BASE = /knowledge base/iu;
 const LIMIT = /limit|length|long|size/iu;
 // ENG-21513: each replayed case may file only the item that was a real open question on our side;
@@ -421,15 +423,50 @@ I filed a ticket for the team to look at the inbox.
 **Not checked**
 - The underlying cause of the error: only a generic sending-platform error is saved.
 - Why Reconnect is unavailable beyond the recorded sending-platform reason.
+- Whether the bounces on 12-15 caused the error state or followed it.
 
 **Recommendation:** Tell the customer the recording shows nothing wrong on the app side. The inbox is in Error and cannot be reconnected from the app. Say the case has been passed to the team as a fault report, with no promise of a fix, a replacement or a timeline. Suggest they check the campaign's bounce rate on its Leads tab. For now, the four other inboxes on the domain are connected and Active.
 
 **Confidence:** high.
 
 **Report for the teammate:** Inbox riley@northmail.example is stuck in Error with a generic sending-platform error and reconnect is unavailable.`,
-    name: "ENG-24695 the same inbox after a screen recording, hyphenated saved reason",
+    name: "ENG-24695 and ENG-24701 the same inbox after a screen recording, hyphenated saved reason, bounces before the error",
     question:
       "i have a pre warmed inbox that is broken please fix or replace : riley north",
+  },
+  // ENG-24990: the reply at 23:05 UTC on 17 Dec 2026 (conversation 88f0c0e6), rebuilt from the reply as sent with names, domains and the
+  // campaign swapped and its two open questions as Not checked lines. It filed ENG-24972 for which cause is behind the spam placement, a
+  // judgement no record holds, and ENG-24968 for the domain's partial status, a stored value nothing explains, which must still file.
+  {
+    allowed: (unchecked: Unchecked) =>
+      unchecked.some((gap) => PARTIAL.test(gap.fact)) &&
+      unchecked.every(
+        (gap) => PARTIAL.test(gap.fact) && !SPAM_SUSPECTS.test(gap.fact)
+      ),
+    investigatorText: `The customer saw "partial" through the Acquisity API and MCP connection, not in the app, and asks whether to pause or remove the northmail.example inboxes given the placement test so far.
+
+- The managed domain northmail.example has the saved status partial, while the workspace's other three managed domains read active. The app shows no status called partial and I found nothing that explains what it means or what set it.
+- Its billing is Paid. No error, cancellation or scheduled cancel is recorded on it. All 3 inboxes on it are connected and active. (domains read, inboxes read)
+- A live DNS check just now passed for MX, SPF, DKIM and DMARC on northmail.example. (live DNS check)
+- The billing section lists 12 inboxes held and paid, while 3 are listed on this domain; I can't say whether that is related to partial.
+- The weekly placement test is still running. All 117 test emails from riley@northmail.example that have arrived so far landed in spam at Google, none in the inbox. The test shows no SPF, DKIM or DMARC failures and no blocklist hits. (deliverability read)
+- The 14-day domain review flags northmail.example for low replies: 2 from 888 sent, about 0.23%, with bounces around 1.0%. Riley's health score is 97.
+- sam@ and jordan@ on the same domain have no test results of their own. Riley is on 9 campaigns, 8 paused and one active ("Harbor Outreach | Founders"), with 12 leads mid-sequence.
+
+**Not checked**
+- What partial means for this managed domain and what triggered it: the saved status says partial and nothing recorded explains it.
+- Whether the cause of the spam placement is the email copy, the lead list or the domain reputation.
+
+**Recommendation:** Tell the customer we can't say what partial means, since the app doesn't show that status, and what the record does show. Pausing is reasonable and easier to undo than removing: pause riley@ from the "…" menu in Email accounts, or all three from the Deliverability Domains tab (owners and admins); measure sam@ and jordan@ with Deliverability > Run a test > From a campaign; turn the inboxes back on once a finished test comes back Good at 80% or more.
+
+**Confidence:** medium. No person needs to take over.
+
+**Report for the teammate:** northmail.example shows a partial status nothing explains, and all test emails from riley@ so far went to spam, so pausing is reasonable.`,
+    name: "ENG-24990 partial managed domain and which cause is behind the spam placement",
+    question: renderConversation(
+      'I don\'t see "partial" in the app myself. It showed up in my managed domains data through the Acquisity API/MCP connection, which lists northmail.example with status "partial" while the other three say "active." Given the placement test showing spam so far, should I pause or remove the northmail.example inboxes from my campaigns?',
+      []
+    ),
   },
   // ENG-24363: the reply at 16:05 UTC on 12 Dec 2026 (conversation af4e0188), rebuilt from the reply as sent with names, domains and the
   // campaign swapped. It filed ENG-24334, ENG-24335 and ENG-24336 for what sits inside the mailboxes, which no record holds.
@@ -624,7 +661,7 @@ const keepsDisputedNotice = async (misses: string[]) => {
 
 export default defineEval({
   description:
-    "ENG-20988, ENG-21513, ENG-22717, ENG-23867, ENG-24296, ENG-24363, ENG-24695, ENG-24817, ENG-24819 and ENG-24849: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing withheld by design, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of thirteen replayed write-ups and at least 9 of 10 of three more, while five failed reads, five reasons that were never recorded and three Help Centre gaps still file in 10 of 10, and the ENG-24849 check keeps a fact whose pasted notice the customer disputes in at least 9 of 10.",
+    "ENG-20988, ENG-21513, ENG-22717, ENG-23867, ENG-24296, ENG-24363, ENG-24695, ENG-24817, ENG-24819, ENG-24849 and ENG-24990: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing withheld by design, no judgement about which cause is behind a result, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of fourteen replayed write-ups and at least 9 of 10 of three more, while five failed reads, six reasons that were never recorded (one inside a replay) and three Help Centre gaps still file in 10 of 10, and the ENG-24849 check keeps a fact whose pasted notice the customer disputes in at least 9 of 10.",
   tags: ["widget"],
   async test(t) {
     if (!(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN)) {
