@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { simulateStreamingMiddleware, wrapLanguageModel } from "ai";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
+import { NO_ENABLE_ASK } from "./help-center.js";
 import {
   answerFromGuide,
   chatGuideEnabled,
@@ -557,6 +558,7 @@ test("the guide writer answers from the customer's guide, is told what is off, a
   assert.ok(
     generated[0].system.includes("say how to get it or who could turn it on")
   );
+  assert.ok(generated[0].system.includes(NO_ENABLE_ASK));
   assert.ok(!generated[0].system.includes(helpCenter.viewer));
   assert.deepEqual(
     answer.citations.map((citation) => citation.url),

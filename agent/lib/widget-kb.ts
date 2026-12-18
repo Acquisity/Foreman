@@ -9,6 +9,7 @@ import {
   type HelpCenterView,
   type HelpIndex,
   helpArticleSlug,
+  NO_ENABLE_ASK,
   readHelpIndex,
   searchHelpPages,
 } from "./help-center.js";
@@ -263,6 +264,8 @@ Go through the reply sentence by sentence and find every claim about Acquisity i
 - What the customer said, what their screenshot showed, and what the reply's writer ("I") can or cannot do for them are not product claims.
 
 Two examples. An article says "Paste your Zoom or Riverside room link into Meeting Link." A reply saying "Yes, you can paste your Teams link there" is unsupported, because no article names Teams: write "I'm not sure a Teams link works there" and keep the steps for the links the article names. An article says "New inboxes warm up for 14 days before sending." A reply saying "You can't skip warmup" is unsupported, because the article does not say whether it can be skipped: write "I'm not sure whether warmup can be skipped" and keep the 14 days.
+
+A sentence that breaks this rule is unsupported even when an article says it: ${NO_ENABLE_ASK}.
 
 A promise that you, we, a person or anyone will look, check, see or follow up is unsupported however it is worded, and so is a mention of the magnifying glass that nextStep or promptFacts does not give.
 

@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   getHelpArticleContent,
+  NO_ENABLE_ASK,
   readHelpIndex,
   searchHelpPages,
 } from "./help-center.js";
 import {
   answerFromHelpCenter,
+  groundPrompt,
   type KbDeps,
   REPLY_PROMPT,
   writerCustomer,
@@ -95,6 +97,10 @@ test("the writer gets the features that are off by name, never the viewer token,
   );
   assert.ok(REPLY_PROMPT.includes("say how to get it or who could turn it on"));
   assert.equal(REPLY_PROMPT.includes("how it works in general"), false);
+  assert.ok(groundPrompt(undefined).includes(NO_ENABLE_ASK));
+  assert.ok(
+    groundPrompt({ ...customer, escalates: true }).includes(NO_ENABLE_ASK)
+  );
 });
 
 test("the index, search and article reads send the customer's view, and the index is cached per view, never shared with the signed-out view", async (t) => {

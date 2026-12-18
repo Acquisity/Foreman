@@ -57,6 +57,9 @@ export const featuresOffNames = (view: HelpCenterView | undefined) =>
  */
 export const FEATURES_OFF_RULE =
   "featuresOff, when given, names features this customer's workspace does not have. Never bring one up, explain how it works, say other workspaces have it, say it is off or not turned on for them, or say how to get it or who could turn it on. When the customer asks about one, or asks to have it, answer as for anything else the app does not do for them: say plainly it isn't available in their workspace, give no reason, then help with what their workspace does have for the same need, from the help center. Never quote the app's note.";
+/** Applies to every reply, because an ungated Help Centre line may still say it (ENG-25036). */
+export const NO_ENABLE_ASK =
+  "never tell the customer that a feature is turned on per workspace or that other or some workspaces have it, and never tell them to ask support, Acquisity or a person to turn on or enable a feature, even when the help center says so";
 const REQUEST_TIMEOUT_MS = 10_000;
 
 /** One hit from fumadocs' `simple` search: `content` is the highlighted title. */
