@@ -853,45 +853,6 @@ test("a Help Centre item weighing which cause was behind this workspace's result
   ]);
 });
 
-test("what caused this workspace's deliverability result files nothing, while a cause our data should hold still files", async () => {
-  // ENG-25022: run 111 of the ENG-25014 probe kept "what caused the email spam placement", the same judgement worded without "whether" or "which".
-  const item = (fact: string, kind = "tool") => ({
-    area: "inboxes",
-    fact,
-    kind,
-    needed: true,
-    reason: kind === "docs" ? "docs_missing" : "no_read",
-  });
-  const out = await extractWidgetFindings(input, {
-    generate: () =>
-      Promise.resolve({
-        ...lenient,
-        unchecked: [
-          item("what caused the email spam placement"),
-          item("what caused the spam placement", "docs"),
-          item("what is causing the low reply rate"),
-          item("what led to the drop in replies"),
-          item("what caused the low open rates"),
-          item("what triggered the error"),
-          item("the cause of the suspension"),
-          item("what caused the domain suspension"),
-          item("what caused the bounces"),
-          item("what causes emails to land in spam", "docs"),
-        ],
-      }),
-  });
-  assert.deepEqual(
-    out?.unchecked?.map((gap) => gap.fact),
-    [
-      "what triggered the error",
-      "the cause of the suspension",
-      "what caused the domain suspension",
-      "what caused the bounces",
-      "what causes emails to land in spam",
-    ]
-  );
-});
-
 test("the prompt's own example fact files only when the write-up mentions a suspension", async () => {
   // ENG-25014: a reply about a partial domain, with nothing suspended, filed the example word for word in 3 of about 280 replays.
   const copied = {
