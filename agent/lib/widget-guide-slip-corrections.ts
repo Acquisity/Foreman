@@ -78,17 +78,19 @@ const UNSUBSCRIBE_PREVIEW_WITHOUT_SENT = new RegExp(
   "iu"
 );
 
+/** The page's own exceptions: set outside Acquisity, or a reply that books a meeting. */
+const HAND_SET_EXCEPTION = String.raw`\boutside\b|\b(?:in|from) another tool\b|\bonly\b[^.;\n]*\bmeeting\b|\breply that books\b`;
+
 /** A reply said to change a status, never with a negation before the verb. */
 const CHANGES = String.raw`\b(?:can|may|will|could)\s+(?:still\s+|also\s+)?(?:be\s+)?(?:changed?|overrid(?:e|den)|overwrit(?:e|ten)|replaced?|updated?)\b|(?<!\b(?:never|not|no longer|n['’]t)\s)\b(?:changes|overrides|overwrites|replaces|updates)\b`;
 
 /**
  * A clause letting a new reply change a hand-set Interested or Not interested
  * without "outside Acquisity": interest set in the AI SDR inbox stops the AI
- * SDR changing the status (ENG-25019). A clause naming another tool or a
- * booked meeting states the page's own exceptions, so it isn't refused.
+ * SDR changing the status (ENG-25019).
  */
 const REPLY_CHANGES_ANY_HAND_SET = new RegExp(
-  String.raw`(?:^|[.;])(?![^.;\n]*\b(?:outside|another tool|other tools?|meetings?|book\w*)\b)(?=[^.;\n]*\brepl(?:y|ies)\b)(?=[^.;\n]*(?:${CHANGES}))[^.;\n]*\b(?:by hand|manually|hand-set)\b`,
+  String.raw`(?:^|[.;])(?![^.;\n]*(?:${HAND_SET_EXCEPTION}))(?=[^.;\n]*\brepl(?:y|ies)\b)(?=[^.;\n]*(?:${CHANGES}))[^.;\n]*\b(?:by hand|manually|hand-set)\b`,
   "imu"
 );
 
