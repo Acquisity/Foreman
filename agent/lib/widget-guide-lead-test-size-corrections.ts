@@ -18,7 +18,7 @@ const KNOWN_NICHE = String.raw`(?:\b(?:know|knows|known|proven|validated)\s+(?:(
  * niche. Foreman#693 wrote "if the niche is worth testing", and main had "if
  * sure", which most customers would say of their own niche (ENG-25016).
  */
-const BIGGER_TEST_UNCONDITIONED = new RegExp(
+export const BIGGER_TEST_UNCONDITIONED = new RegExp(
   `(?:^|[.;])(?!${CLAUSE_CHAR}*${KNOWN_NICHE})${CLAUSE_CHAR}*(?:${BIGGER_TEST})`,
   "imu"
 );
@@ -29,22 +29,24 @@ const BIGGER_TEST_KNOWN_NICHE = new RegExp(
   "imu"
 );
 
-const NOTE =
+export const LEAD_TEST_NOTE =
   'Wherever you give the 2,000-2,500 lead test size, say in the same sentence that it is for when you already know the niche is worth testing, as the article does. 1,000-1,500 leads is the quick test. A past version dropped "already know", and most customers think their niche is worth testing.';
 
-/** Every article that gives the bigger test size, each with its condition (ENG-25016). */
+/**
+ * Every article that gives the bigger test size, each with its condition
+ * (ENG-25016). Best Practices has its own entry with its other checks.
+ */
 export const LEAD_TEST_SIZE_CORRECTIONS: GuideCorrection[] = [
   {
-    note: NOTE,
+    note: LEAD_TEST_NOTE,
     reject: [BIGGER_TEST_UNCONDITIONED],
     require: [BIGGER_TEST_KNOWN_NICHE],
     slugs: ["cold-email-agent/campaigns/managing-campaigns/scrape-leads"],
   },
   {
-    note: NOTE,
+    note: LEAD_TEST_NOTE,
     reject: [BIGGER_TEST_UNCONDITIONED],
     slugs: [
-      "cold-email-agent/best-practices",
       "cold-email-agent/concepts/email-methods",
       "cold-email-agent/faq/lead-search/how-do-lead-credits-work-when-are-they-consumed-during-setup",
       "cold-email-agent/faq/sequences-and-variants/how-many-email-variants-should-i-use-per-campaign-for-ab-testing",
