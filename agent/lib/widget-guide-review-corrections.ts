@@ -333,6 +333,13 @@ const inWeek = (limit: number, ordinal: string, n: number, word: string) => {
   );
 };
 
+/** Each warm-up limit with its week. */
+const WARM_UP_WEEKS = [
+  inWeek(20, "first", 1, "one"),
+  inWeek(35, "second", 2, "two"),
+  inWeek(50, "third", 3, "three"),
+];
+
 /** After the warm-up only the workspace limit applies (ENG-25040). */
 const AFTER_WARM_UP =
   /\bafter (?:3|three) weeks\b[^\n]*\bworkspace\b|\bworkspace\b[^\n]*\bafter (?:3|three) weeks\b/iu;
@@ -688,9 +695,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     ],
     rejectSummary: [RETIRED_ALWAYS_REPLACED],
     require: [
-      inWeek(20, "first", 1, "one"),
-      inWeek(35, "second", 2, "two"),
-      inWeek(50, "third", 3, "three"),
+      ...WARM_UP_WEEKS,
       AFTER_WARM_UP,
       WORKSPACE_LIMIT,
       WATCH_HALVES,
@@ -708,13 +713,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
       ALL_NUMBERS_AT_LIMIT,
     ],
     requireSummary: {
-      cannot: [
-        DAILY_LIMIT_SMALLER,
-        inWeek(20, "first", 1, "one"),
-        inWeek(35, "second", 2, "two"),
-        inWeek(50, "third", 3, "three"),
-        WATCH_HALVES,
-      ],
+      cannot: [DAILY_LIMIT_SMALLER, ...WARM_UP_WEEKS, WATCH_HALVES],
     },
     slugs: ["crm/keeping-your-numbers-healthy"],
   },
