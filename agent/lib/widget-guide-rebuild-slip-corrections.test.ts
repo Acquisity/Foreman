@@ -585,3 +585,64 @@ test("the retired number checks read meaning, not stray words (ENG-25051 review)
     assert.deepEqual(withFacts(line, rounding), [], line);
   }
 });
+
+// Wrong lines are Foreman#713's at 219c6859, from Acquisity 2dad12711bad.
+// Right lines follow the Help Centre's "Views and Filters" there (ENG-25060).
+const FILTERS = "crm/views-and-filters";
+
+test('"All time" becoming "This month" is refused without the teammate (ENG-25060)', () => {
+  const summary = `- A counts filter on "All time" becomes "This month". {${FILTERS}}`;
+  assert.equal(
+    refuseSummaryLines({ cannot: [summary], who: [] }).refused.length,
+    1
+  );
+  const pr713 = section(
+    FILTERS,
+    '- Counts ("Call count", "Email count", "SMS count", "Total communications"): "By anyone" or "By me". On People you can also pick a teammate, covering up to 31 days. Pick a period such as "This week". A filter on "All time" becomes "This month".'
+  );
+  assert.equal(wrongClaims(FILTERS, pr713).length, 1);
+  assert.ok(missingFacts(FILTERS, pr713).length > 0);
+});
+
+test('"All time" becoming "This month" passes when it names the teammate (ENG-25060)', () => {
+  for (const line of [
+    `- Counts filters (call, email, SMS, total communications) can be set to a teammate only on People, and only up to 31 days; "All time" becomes "This month". {${FILTERS}}`,
+    `- When you pick a teammate on a counts filter set to "All time", it changes to "This month". {${FILTERS}}`,
+    `- Groups in filters go two levels deep. {${FILTERS}}`,
+  ]) {
+    assert.deepEqual(
+      refuseSummaryLines({ cannot: [line], who: [] }).refused,
+      [],
+      line
+    );
+  }
+  for (const counts of [
+    '- Counts ("Call count", "Email count", "SMS count", "Total communications"): "By anyone" or "By me". On People also a teammate (up to 31 days; "All time" becomes "This month").',
+    '- Counts: "By anyone" or "By me". On People you can also pick a teammate, covering up to 31 days. When you pick a teammate on a filter set to "All time", it changes to "This month".',
+    "A count for a named teammate covers up to 31 days, so pick a period such as **This week** or **Last month**. When you pick a teammate on a filter set to **All time**, it changes to **This month**.",
+  ]) {
+    assert.deepEqual(
+      failedChecks(FILTERS, section(FILTERS, counts)),
+      [],
+      counts
+    );
+  }
+});
+
+test("the teammate check reads whole sentences, in either order (ENG-25060 review)", () => {
+  for (const counts of [
+    '- Counts: "By anyone" or "By me". On People also a teammate (up to 31 days, e.g. "This week"; "All time" becomes "This month").',
+    '- Counts: "By anyone" or "By me". "All time" becomes "This month" when you pick a teammate.',
+  ]) {
+    assert.deepEqual(
+      failedChecks(FILTERS, section(FILTERS, counts)),
+      [],
+      counts
+    );
+  }
+  const wrong = section(
+    FILTERS,
+    '- On People you can pick a teammate, e.g. Sam. Pick a period, e.g. "This week". A filter on "All time" becomes "This month".'
+  );
+  assert.equal(wrongClaims(FILTERS, wrong).length, 1);
+});
