@@ -105,12 +105,6 @@ Plain text only: no markdown, no headings, no asterisks, no em dashes. A numbere
 
 ${PRODUCT_GUIDE}`;
 
-/** The chat's prompt with every feature on, its guide unmarked as readers get it. */
-export const CHAT_PROMPT = CHAT_TEMPLATE.replace(
-  PRODUCT_GUIDE,
-  () => PRODUCT_GUIDE_UNMARKED
-);
-
 export interface ChatDeps {
   /** One model attempt: the streamed reply and when its first text arrived. */
   generate: (input: {
@@ -173,6 +167,11 @@ export function guideFor(view: GuideView = NO_VIEW, guide = PRODUCT_GUIDE) {
     .map(([, section]) => section);
   return `${summary}${ARTICLES}\n${articles.join("\n\n")}\n`;
 }
+
+/** The chat's prompt with every feature on, its guide unmarked as readers get it. */
+export const CHAT_PROMPT = CHAT_TEMPLATE.replace(PRODUCT_GUIDE, () =>
+  guideFor()
+);
 
 const promptsByView = new Map<string, string>();
 
