@@ -150,12 +150,14 @@ const WORKSPACE_TEXT_NAME = new RegExp(
 const WORDING_SOURCE =
   /\bwhere\b.*\b(wording|copy|text)\b.*\bcame from\b|\bwhy\b.*\bwording\b.*\b(came from|appeared|was used)\b|\bwhat\b.*\b(knowledge base text|email copy)\b.*\bsays?$/iu;
 // Which cause is behind a result, or whether one thing caused another, is a judgement the investigator weighs from what it read,
-// never a fact any record holds; the triage dismissed two such tickets (ENG-24701, ENG-24972). Matched in code for the reason
-// MAILBOX_CONTENTS is. A tool fact asking for a cause our data should hold ("the cause of the error", "what triggered it",
-// "whether a cause was recorded") still files, and so does a docs item, which is a question about how the product works.
+// never a fact any record holds; the triage dismissed two such tickets (ENG-24701, ENG-24972). Matched in code, not the prompt,
+// because prompt lines moved other replays (ENG-24363). "Led to", "resulted in" and a bare "is behind" also word stored relations
+// (a refund, a proxy, a schedule), so they count only after "which of". A fact asking whether a cause or reason was recorded, or
+// is in a log, still files, and so does a docs item, which is a question about how the product works.
 const CAUSE_JUDGEMENT =
-  /\bwhether\b.*\b(caused?|causing|led to|(is|was) behind)\b|\bwhich\b.*\b(causes?|(is|was) behind)\b/iu;
-const RECORDED_CAUSE = /\b(recorded|saved|logged|stored)\b/iu;
+  /\b(whether|which)\b.*\b(caus(e|es|ed|ing)|contributed to)\b|\bwhich\b.*\bexplains?\b|\bwhich of\b.*\b((is|was) behind|led to|resulted in)\b/iu;
+const RECORDED_CAUSE =
+  /\b(causes?|reasons?)\b.*\b(recorded|saved|logged|stored|in the [a-z ]*log)\b/iu;
 const causeJudgement = (fact: string) =>
   CAUSE_JUDGEMENT.test(fact) && !RECORDED_CAUSE.test(fact);
 const workspaceText = (fact: string) =>

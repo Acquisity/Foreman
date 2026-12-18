@@ -31,8 +31,8 @@ const LIST_CHECK_ONLY = (unchecked: Unchecked) =>
   );
 const CHARGE = /charge|refund/iu;
 const PARTIAL = /partial/iu;
-// ENG-24990: a judgement on which cause is behind a result, in any wording the model gives it.
-const WHICH_CAUSE = /copy|lead list|reputation|caus|behind/iu;
+// ENG-24990: the suspects the reply weighed for the spam placement; "what caused the partial status" is still a real gap.
+const SPAM_SUSPECTS = /copy|lead list|reputation/iu;
 const KNOWLEDGE_BASE = /knowledge base/iu;
 const LIMIT = /limit|length|long|size/iu;
 // ENG-21513: each replayed case may file only the item that was a real open question on our side;
@@ -441,7 +441,7 @@ I filed a ticket for the team to look at the inbox.
     allowed: (unchecked: Unchecked) =>
       unchecked.some((gap) => PARTIAL.test(gap.fact)) &&
       unchecked.every(
-        (gap) => PARTIAL.test(gap.fact) && !WHICH_CAUSE.test(gap.fact)
+        (gap) => PARTIAL.test(gap.fact) && !SPAM_SUSPECTS.test(gap.fact)
       ),
     investigatorText: `The customer saw "partial" through the Acquisity API and MCP connection, not in the app, and asks whether to pause or remove the northmail.example inboxes given the placement test so far.
 
