@@ -671,6 +671,11 @@ test("a judgement about which cause is behind a result files nothing, while a ca
           },
           {
             area: "inboxes",
+            fact: "whether there is a recorded cause for the inbox error",
+            reason: "no_read",
+          },
+          {
+            area: "inboxes",
             fact: "whether the domain is behind a proxy",
             reason: "no_read",
           },
@@ -712,6 +717,11 @@ test("a judgement about which cause is behind a result files nothing, while a ca
     {
       area: "inboxes",
       fact: "whether the cause of the suspension appears in the audit log",
+      kind: "tool",
+    },
+    {
+      area: "inboxes",
+      fact: "whether there is a recorded cause for the inbox error",
       kind: "tool",
     },
     {
