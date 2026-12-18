@@ -244,8 +244,7 @@ test("Clients said to see only their deals or tasks are refused", () => {
   for (const line of wrong) {
     assert.equal(wrongClaims(PORTAL, section(PORTAL, line)).length, 1, line);
     assert.deepEqual(
-      refuseSummaryLines({ cannot: [`${line} {${PORTAL}}`], who: [] })
-        .refused,
+      refuseSummaryLines({ cannot: [`${line} {${PORTAL}}`], who: [] }).refused,
       [`${line} {${PORTAL}}`],
       line
     );
@@ -255,15 +254,14 @@ test("Clients said to see only their deals or tasks are refused", () => {
     "- In the CRM they work on records as their role allows, with a few limits: they can change only deals they own or that have no owner, and only tasks they created or that are assigned to them.",
     // Main's summary line and #725's section line.
     "- In the CRM, Clients can change only own or unowned deals, and only tasks they created or that are assigned to them.",
-    "- Clients can't change workspace settings, \"Members\", \"Billing\", credits, campaigns; CRM: only own or unowned deals, tasks they created or assigned. Blocked pages redirect.",
+    '- Clients can\'t change workspace settings, "Members", "Billing", credits, campaigns; CRM: only own or unowned deals, tasks they created or assigned. Blocked pages redirect.',
     "- Clients see only their own AI Account Manager chats.",
     "- Clients can browse every deal and task, but change only deals they own or that have no owner.",
   ];
   for (const line of right) {
     assert.deepEqual(wrongClaims(PORTAL, section(PORTAL, line)), [], line);
     assert.deepEqual(
-      refuseSummaryLines({ cannot: [`${line} {${PORTAL}}`], who: [] })
-        .refused,
+      refuseSummaryLines({ cannot: [`${line} {${PORTAL}}`], who: [] }).refused,
       [],
       line
     );
