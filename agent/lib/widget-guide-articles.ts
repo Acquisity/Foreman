@@ -3,12 +3,12 @@
 // (ENG-25041).
 import {
   GATED_NOTE,
+  type GuideGates,
   gatedParts,
-  markGatedParts,
+  markGates,
   OPT_IN_NOTE,
   pageIsOptIn,
   partOf,
-  spellOutOptInGates,
 } from "./widget-guide-gates.js";
 import { frontmatterField } from "./widget-guide-validation.js";
 
@@ -31,29 +31,25 @@ const FRONTMATTER = /^---\n([\s\S]*?)\n---\n?/u;
 
 /**
  * MDX to plain markdown: components become text, navigation-only lists go. A
- * gate the app can report as off is marked as a part of the page, and any
- * other section behind an opt-in feature gate is spelled out
- * (widget-guide-gates).
+ * gate the app can report as off is marked as a part of the page, and every
+ * other feature gate is spelled out with its feature named (markGates).
  */
 export function stripGuideMdx(
   source: string,
   slug: string,
   optIn: ReadonlySet<string>,
-  version: ReadonlySet<string>
+  gates: GuideGates
 ): Pick<GuideArticle, "optIn" | "parts" | "partTitles" | "title"> & {
   body: string;
 } {
   const front = source.match(FRONTMATTER);
   const field = (name: string) => frontmatterField(front?.[1] ?? "", name);
-  const stripped = spellOutOptInGates(
-    markGatedParts(
-      source
-        .slice(front?.[0].length ?? 0)
-        .replace(/<Accordion\s+title="([^"]*)"[^>]*>/gu, "\n#### $1\n"),
-      slug,
-      version
-    ),
-    optIn
+  const stripped = markGates(
+    source
+      .slice(front?.[0].length ?? 0)
+      .replace(/<Accordion\s+title="([^"]*)"[^>]*>/gu, "\n#### $1\n"),
+    slug,
+    gates
   )
     .replace(/^(import|export) .*$/gmu, "")
     .replace(/<QuestionList[\s\S]*?<\/QuestionList>/gu, "")

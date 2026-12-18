@@ -31,6 +31,8 @@ const OPT_IN_BLOCK = /OPT_IN_FEATURES[^=]*= \[([\s\S]*?)\];/u;
 const FEATURES_BLOCK = /export const FEATURES = \{([\s\S]*?)\n\}/u;
 const FEATURE_VALUE = /(\w+): '([a-z0-9_]+)'/gu;
 const FEATURE_NAME = /FEATURES\.(\w+)/gu;
+const DESCRIPTIONS_BLOCK = /FEATURE_DESCRIPTIONS[^=]*= \{([\s\S]*?)\n\};/u;
+const FEATURE_TITLE = /\[FEATURES\.(\w+)\]:\s*(?:'([^'\n]*)'|"([^"\n]*)")/gu;
 /**
  * Pages gated through the sidebar context rather than a feature name: the
  * CRM's My Day and Conversations follow the opt-in MY_DAY feature
@@ -80,6 +82,15 @@ function parseOptIn(features: string) {
   if (names.size === 0) {
     throw new Error("features parse found no OPT_IN_FEATURES");
   }
+  const keyOf = featureKeyOf(features);
+  return { keyOf, keys: new Set([...names].map(keyOf)), names };
+}
+
+/**
+ * A feature's key from its constant name in features.ts. A key set through
+ * an imported constant (CRM_PAYMENTS) is taken as the lowercased name.
+ */
+function featureKeyOf(features: string) {
   const keys = new Map(
     [
       ...(features.match(FEATURES_BLOCK)?.[1] ?? "").matchAll(FEATURE_VALUE),
@@ -89,8 +100,26 @@ function parseOptIn(features: string) {
   if (keys.size === 0) {
     throw new Error("features parse found no FEATURES block");
   }
-  const keyOf = (name: string) => keys.get(name) ?? name.toLowerCase();
-  return { keyOf, keys: new Set([...names].map(keyOf)), names };
+  return (name: string) => keys.get(name) ?? name.toLowerCase();
+}
+
+/**
+ * Each feature's name as the app shows it, by key, from features.ts's
+ * `FEATURE_DESCRIPTIONS`: what the guide calls a gated feature (ENG-25087).
+ */
+export function parseFeatureTitles(features: string): Map<string, string> {
+  const keyOf = featureKeyOf(features);
+  const titles = new Map(
+    [
+      ...(features.match(DESCRIPTIONS_BLOCK)?.[1] ?? "").matchAll(
+        FEATURE_TITLE
+      ),
+    ].map((m) => [keyOf(m[1]), m[2] ?? m[3]])
+  );
+  if (titles.size === 0) {
+    throw new Error("features parse found no FEATURE_DESCRIPTIONS");
+  }
+  return titles;
 }
 
 /** An entry's `isVisible` expression, up to its next property or the entry's end. */

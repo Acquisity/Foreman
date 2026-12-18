@@ -173,7 +173,6 @@ const RIGHT_SECTIONS: [string, string[]][] = [
     [
       "- About 1,500-3,500 characters; recommended maximum around 6,000.",
       "- If you are past the recommended maximum, trim repeated claims.",
-      '- "Suggested rules" are rolling out to workspaces gradually.',
       "- Replies from a Gmail or Outlook mailbox you connected yourself aren't read for suggestions.",
       '- "Teach it something new" saves one sentence to your Brain; the AI SDR follows it from its next reply.',
       "- If you changed that part in Brain yourself, Brain keeps your version and offers the new text for you to accept.",

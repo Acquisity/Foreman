@@ -75,3 +75,13 @@ export const MULTI_START_GATED = new RegExp(
   String.raw`(?:^|[.;])(?![^.;\n]*${TRUE_CONDITION})(?=[^.;\n]*${MULTI_START})(?=[^.;\n]*${GATED_TO_SOME})`,
   "imu"
 );
+
+/** The rollout sentence ai-sdr/knowledge-base dropped by Acquisity 30919913e52f (ENG-25087). */
+export const SUGGESTED_RULES_ROLLING_OUT = /\brolling out\b|\bgradually\b/iu;
+/**
+ * A line sending a Do not contact stage to support: ai-sdr/inbox.mdx sends
+ * only "AI SDR paused" there, and the customer takes the address off Do not
+ * contact themselves (ENG-25087).
+ */
+export const DO_NOT_CONTACT_TO_SUPPORT =
+  /^(?=[^\n]*\bDo[- ]not[- ]contact\b)(?![^\n]*\b(?:remov|tak)\w*\b[^\n]*\b(?:off|from) (?:the )?Do[- ]not[- ]contact\b)[^\n]*\bsupport\b/imu;

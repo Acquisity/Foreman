@@ -1,6 +1,8 @@
+import { CLAUSE, IN_CLAUSE } from "./widget-guide-clause.js";
 import type { GuideCorrection } from "./widget-guide-correction-data.js";
 import {
   BRIEF_TAB_CONDITION,
+  DO_NOT_CONTACT_TO_SUPPORT,
   SUMMARY_HEADING_IN_SECTION,
   SUMMARY_HEADING_NOTE,
 } from "./widget-guide-ticket-checks.js";
@@ -235,6 +237,19 @@ const ON_ONE_LINE = (...words: string[]) =>
  * 4 Dec 2026 (ENG-23810's sub-issues) and later ones found dropped or garbled.
  * Each has a note, and a check only where one can catch the wrong claim alone.
  */
+/**
+ * Client members said to see "Not called" for calls, where they see each
+ * call's outcome and summary and get "Not called" only for a call not placed
+ * for a workspace reason (ENG-23024).
+ */
+const CLIENT_CALLS_NOT_CALLED = new RegExp(
+  CLAUSE +
+    String.raw`(?![^.;\n]*\b(?:when|if|unless|wasn[’']?t placed|not placed|isn[’']?t placed|credits?|billing|reason)\b)` +
+    IN_CLAUSE(String.raw`\bclients?\b`) +
+    IN_CLAUSE(String.raw`\bNot called\b`),
+  "imu"
+);
+
 export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   {
     path: '"Chat" in the "Home" / "Chat" toggle at the top of the left sidebar',
@@ -557,5 +572,19 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     reject: [/(?<!\bvery )\blarge lists?\b[^.\n]*\bemail/iu],
     require: [/\bvery large lists?\b/iu],
     slugs: ["crm/faq/how-do-i-export-my-crm-people-list-to-a-spreadsheet"],
+  },
+  {
+    note: 'Call suggestions on a deal need no feature of their own; only the Power Dialer wrap-up section needs the Power Dialer. Never write a feature\'s key, such as "phone_basic", and never say call suggestions outside the Power Dialer are only where turned on (ENG-25087).',
+    reject: [/(?<!@)\bphone_basic\b/u],
+    rejectSummary: [
+      /^(?![^\n]*(?:\bPower Dialer\b|@power_dialer\}))[^\n]*\bCall suggestions\b[^\n]*\b(?:only on workspaces where|turned on)\b/imu,
+    ],
+    slugs: ["crm/call-suggestions"],
+  },
+  {
+    note: 'Client members see each AI phone call\'s outcome and summary, but not the recording or transcript. They see "Not called", without the reason, only when a call wasn\'t placed for a reason about the workspace, such as credits or phone billing. Never say Client members see "Not called" for calls without that reason in the same sentence. Only an "AI SDR paused" thread needs a person in the support chat to change its stage. While the address is on Do not contact, the customer removes it from Do not contact first, themselves: never send a Do not contact stage to support (ENG-25087).',
+    reject: [CLIENT_CALLS_NOT_CALLED],
+    rejectSummary: [DO_NOT_CONTACT_TO_SUPPORT],
+    slugs: ["ai-sdr/inbox"],
   },
 ];

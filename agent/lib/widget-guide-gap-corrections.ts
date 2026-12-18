@@ -34,13 +34,21 @@ const TRANSCRIPTS_OFF_TWICE = new RegExp(
 );
 
 /**
+ * A "Dialling speed" line cited to the Power Dialer part: the page is gated
+ * on phone_calling, and only its overlapping-calls rule is the Power
+ * Dialer's (ENG-25087).
+ */
+const DIALLING_SPEED_IN_POWER_DIALER =
+  /\bDialling speed\b(?![^\n]*\boverlap)[^\n]*@power_dialer\}/iu;
+
+/**
  * Corrections for the wording gaps two guide regenerations left against the
  * Help Centre (ENG-22419), kept apart so the main list stays under its size.
  */
 export const GAP_CORRECTIONS: GuideCorrection[] = [
   {
     note:
-      '"US numbers only" is said of the phone line search, not of iMessage lines. Do not contact status and the do-not-contact list block calls and texts; only a STOP reply leaves calls unaffected. Caller ID is the assigned number or a verified personal phone, and an owner or admin verifies it on "My phone"; say both options. Keep the workspace recording default ("Record outgoing calls by default" on the "Calling" tab, owners and admins) and that "Dialling speed" is for owners and admins (ENG-21319). Say in its own "What Acquisity cannot do" line: when Contact hours is on, the Power Dialer only calls inside them, in the person\'s own time zone (ENG-22370). Wherever you say workspace admins can add a calling list as "Team", say in the same line that everyone can add calling lists as "Personal" (ENG-22419). Say once that "Call transcripts" is off until an owner or admin turns it on: the article says it twice, but the guide says it once (ENG-24534). ' +
+      '"US numbers only" is said of the phone line search, not of iMessage lines. Do not contact status and the do-not-contact list block calls and texts; only a STOP reply leaves calls unaffected. Caller ID is the assigned number or a verified personal phone, and an owner or admin verifies it on "My phone"; say both options. Keep the workspace recording default ("Record outgoing calls by default" on the "Calling" tab, owners and admins) and that "Dialling speed" is for owners and admins (ENG-21319). Say in its own "What Acquisity cannot do" line: when Contact hours is on, the Power Dialer only calls inside them, in the person\'s own time zone (ENG-22370). Wherever you say workspace admins can add a calling list as "Team", say in the same line that everyone can add calling lists as "Personal" (ENG-22419). Say once that "Call transcripts" is off until an owner or admin turns it on: the article says it twice, but the guide says it once (ENG-24534). The "Dialling speed" page needs phone calling, not the Power Dialer: only its rule that overlapping calls count as one busy period goes in the power_dialer part (ENG-25087). ' +
       SUMMARY_HEADING_NOTE,
     reject: [
       SUMMARY_HEADING_IN_SECTION,
@@ -51,6 +59,7 @@ export const GAP_CORRECTIONS: GuideCorrection[] = [
       /(?<!calls and )texts? (?:are )?blocked by (?:Do not contact|do-not-contact)/iu,
       /(?:Do not contact|do-not-contact)(?:(?!STOP)[^.;\n])*\bblocks? (?:only texts|texts only)/iu,
     ],
+    rejectSummary: [DIALLING_SPEED_IN_POWER_DIALER],
     require: [
       /\bassigned number\b/iu,
       /"My phone"/u,
