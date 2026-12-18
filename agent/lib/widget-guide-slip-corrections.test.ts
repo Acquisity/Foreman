@@ -505,6 +505,9 @@ test("a line letting a new reply change any hand-set interest is refused", () =>
     "- Set Stage or interest by hand in the AI SDR inbox and the AI SDR leaves the status alone, except a booked meeting from a new reply.",
     "- Interest you set by hand in the AI SDR inbox stays put when the lead replies, except a booked meeting.",
     "- A new reply cannot change an interest set by hand in the AI SDR inbox.",
+    "- Interest set by hand in the AI SDR inbox stays, though a reply that books a meeting can change it.",
+    "- Interest set manually in the AI SDR inbox can be replaced only by a meeting booked from a new reply.",
+    "- A new reply can change Interested or Not interested, even one set by hand in another tool.",
   ];
   for (const line of wrong) {
     assert.ok(
