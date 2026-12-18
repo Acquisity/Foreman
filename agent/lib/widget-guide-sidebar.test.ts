@@ -302,7 +302,30 @@ const SETTINGS_NAV = [
 /** Production items shaped like settings-menu-items.tsx. */
 const menuItem = (label: string, segment: string, visible = "true") =>
   `      {\n        label: '${label}',\n        href: \`\${settingsBasePath}/${segment}\`,\n        icon: Icon,\n        isVisible:\n          ${visible},\n        aliases: isFeatureAllowed(orgAllowedFeatures, FEATURES.WORKFLOWS) ? ['A'] : [],\n      },`;
+/** The menu's gate helpers, as settings-menu-items.tsx writes them. */
+const MENU_HELPERS = `function canSeeCalendlySettings({
+  isOwnerOrAdmin,
+  canViewPipelineSettings,
+  allowedFeatures,
+}: {
+  isOwnerOrAdmin: boolean;
+  canViewPipelineSettings: boolean;
+  allowedFeatures: Parameters<typeof isFeatureAllowed>[0];
+}): boolean {
+  return (
+    (isOwnerOrAdmin || canViewPipelineSettings) &&
+    isFeatureAllowed(allowedFeatures, FEATURES.CALENDLY_INTEGRATION)
+  );
+}
+
+function canSeeIntegrationsSettings(args: {
+  allowedFeatures: Parameters<typeof isFeatureAllowed>[0];
+}): boolean {
+  return isFeatureAllowed(args.allowedFeatures, FEATURES.CALENDLY_INTEGRATION);
+}
+`;
 const SETTINGS_MENU = [
+  MENU_HELPERS,
   menuItem("Members", "members"),
   // Shaped like settings-menu-items.tsx at Acquisity 22b8ff8b2454 (ENG-25041).
   menuItem(
@@ -327,15 +350,36 @@ const SETTINGS_MENU = [
     "meetings",
     "isOrganizationAdmin || isFeatureAllowed(allowedFeatures, FEATURES.ZOOM_CLOUD_RECORDING_SYNC)"
   ),
+  // Integrations' gate sits in a one-line helper, as at Acquisity 970c81f71ea (ENG-25069).
   menuItem(
     "Integrations",
     "integrations",
-    "!isFeatureAllowed(orgAllowedFeatures, FEATURES.CRM_V2)"
+    "canSeeIntegrationsSettings({ allowedFeatures })"
+  ),
+  menuItem(
+    "Integrations",
+    "integrations",
+    "isCrmBlocked(orgAllowedFeatures) &&\n          canSeeIntegrationsSettings({\n            allowedFeatures: orgAllowedFeatures,\n          })"
   ),
   menuItem("Scheduling", "scheduling"),
   menuItem("Calendly", "calendly"),
   menuItem("Email Templates", "email-templates"),
-  menuItem("Workflow Notifications", "workflow-notifications"),
+  menuItem(
+    "Workflow Notifications",
+    "workflow-notifications",
+    "!isFeatureAllowed(orgAllowedFeatures, FEATURES.CRM_V2)"
+  ),
+  // A negated helper, and a helper that is more than one feature check, need no feature.
+  menuItem(
+    "Webhooks",
+    "webhooks",
+    "!canSeeIntegrationsSettings({ allowedFeatures })"
+  ),
+  menuItem(
+    "Booking",
+    "booking",
+    "canSeeCalendlySettings({\n            isOwnerOrAdmin,\n            canViewPipelineSettings,\n            allowedFeatures,\n          })"
+  ),
 ].join("\n");
 /** Shaped like Acquisity's apps/web/lib/crm-v2/settings-routes.ts. */
 const CRM_ROUTES = `export const LEGACY_CRM_SETTINGS_TARGETS = {
@@ -346,7 +390,7 @@ const CRM_ROUTES = `export const LEGACY_CRM_SETTINGS_TARGETS = {
 test("the settings menu follows the app's grouping, with alternate slots and its other pages", () => {
   assert.equal(
     parseSettingsMenu(SETTINGS_NAV, SETTINGS_MENU, CRM_ROUTES, FEATURES),
-    '"Account": "Profile", "Notifications", "Appearance", "Security"; "Your calendar": "Email & Calendar", "Availability"; "Workspace": "General", "Members", "Teams" [feature: workspace_rbac], "Billing", "Integrations", "Meetings", "Workflow Notifications"; "CRM": "Pipelines", "Records & fields", "Messaging", "Phone", "Payments" [feature: crm_payments]; "Outreach": "Your Niche & Offer" (or "Acquisity Brain" where turned on), "Cold Email Agent"'
+    '"Account": "Profile", "Notifications", "Appearance", "Security"; "Your calendar": "Email & Calendar", "Availability"; "Workspace": "General", "Members", "Teams" [feature: workspace_rbac], "Billing", "Integrations" [feature: calendly_integration], "Meetings", "Workflow Notifications", "Webhooks", "Booking"; "CRM": "Pipelines", "Records & fields", "Messaging", "Phone", "Payments" [feature: crm_payments]; "Outreach": "Your Niche & Offer" (or "Acquisity Brain" where turned on), "Cold Email Agent"'
   );
   assert.throws(() => parseSettingsMenu("", "", "", FEATURES), {
     message: "settings menu parse found 0 groups, 0 pages",

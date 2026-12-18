@@ -130,3 +130,44 @@ test("the correction goes into every such article's cache key, so the next run r
     assert.ok(key?.includes("already know the niche"), slug);
   }
 });
+
+const EMAIL_METHODS = "cold-email-agent/concepts/email-methods";
+
+test("Email methods refuses Direct as needing proof, and keeps the article's own wording (ENG-25042)", () => {
+  const wrong = [
+    // Main's section line and summary line at Foreman d27bc8c8.
+    "- Direct needs strong proof (a real case study with numbers). Podcast or Interview suits beginners.",
+    "- Direct needs strong proof (a real case study with numbers) and extra fields: core offer, value prop, pain points, case studies.",
+    "- Use Direct only with strong proof.",
+    // Main's other section line: case studies as a required Direct field.
+    '- Direct needs extra fields: core offer, value prop, pain points, case studies. See "What fields does the Direct method need?". Others need target and sender info.',
+    "- Direct requires a core offer, pain points and case studies.",
+  ];
+  for (const line of wrong) {
+    assert.notDeepEqual(claims(EMAIL_METHODS, line), [], line);
+  }
+  const right = [
+    'Use **Direct**. It works best with at least one solid case study with real numbers (like "+147% demos in 6 months"). Case studies are optional, but without proof, Direct emails can feel empty.',
+    "The Direct method asks for extra fields that other methods do not, such as your core offer and your prospects' pain points. Client results (case studies) are optional.",
+    "| **Required fields** | Direct needs more fields. Others need fewer. | Podcast only needs target info and sender info. Direct also needs core offer, value prop and pain points. Case studies are optional for Direct. |",
+    "- Direct needs extra fields: core offer, value prop, pain points, and case studies (optional).",
+    "- Direct needs no case studies, though it works best with proof.",
+    "- Direct requires no case study.",
+    "- Direct needs a core offer; case studies are optional.",
+    "- Direct works best with strong proof (a real case study with numbers); case studies are optional. Podcast or Interview suits beginners.",
+  ];
+  for (const line of right) {
+    assert.deepEqual(claims(EMAIL_METHODS, line), [], line);
+  }
+  const [key] = correctionKeyInputs(EMAIL_METHODS);
+  assert.ok(key?.includes("case studies are optional"));
+});
+
+test("a summary line citing Email methods that says Direct needs proof is refused", () => {
+  const wrong = `- Direct needs strong proof (a real case study with numbers) and extra fields: core offer, value prop, pain points, case studies. {${EMAIL_METHODS}}`;
+  const right = `- Direct works best with strong proof; case studies are optional. {${EMAIL_METHODS}}`;
+  assert.deepEqual(
+    refuseSummaryLines({ cannot: [wrong, right], who: [] }).refused,
+    [wrong]
+  );
+});
