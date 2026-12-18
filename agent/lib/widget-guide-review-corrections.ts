@@ -403,6 +403,27 @@ const ASK_LABEL_REMOVED =
 const ASK_AGAIN_AFTER_DAYS =
   /^(?=[^\n]*\b3\.5 days\b)(?=[^\n]*\b(?:again|second|re-?asks?)\b)/imu;
 
+/** A teammate word (ENG-25060). */
+const TEAMMATE = String.raw`\b(?:teammates?|team members?|colleagues?)\b`;
+/** A sentence's start: a line start, or a full stop not ending "e.g." or "i.e.". */
+const SENTENCE_START = String.raw`(?:^|\n|(?<!\b(?:e\.g|i\.e))\.(?=\s|$))`;
+/** A character inside the same sentence. */
+const IN_SENTENCE = String.raw`(?:[^.\n]|\.(?=\S)|(?<=\b(?:e\.g|i\.e))\.)`;
+const ALL_TIME_TO_THIS_MONTH = String.raw`${IN_SENTENCE}*\bAll time\b${IN_SENTENCE}*\bThis month\b`;
+/**
+ * A sentence saying a counts filter on "All time" becomes "This month" with
+ * no teammate: it changes only when a teammate is picked (ENG-25060).
+ */
+const ALL_TIME_ALWAYS_THIS_MONTH = new RegExp(
+  `${SENTENCE_START}(?!${IN_SENTENCE}*${TEAMMATE})${ALL_TIME_TO_THIS_MONTH}`,
+  "iu"
+);
+/** Picking a teammate turns "All time" into "This month", in one sentence. */
+const TEAMMATE_ALL_TIME = new RegExp(
+  `${SENTENCE_START}(?=${IN_SENTENCE}*${TEAMMATE})${ALL_TIME_TO_THIS_MONTH}`,
+  "iu"
+);
+
 /**
  * Corrections for the Help Centre facts Foreman#518's reviews found dropped or
  * garbled and the guide on main still lacks (ENG-23227). Each has a note, and
@@ -735,5 +756,12 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: [
       "account-settings/faq/can-i-connect-acquisity-to-claude-zapier-slack-or-ghl",
     ],
+  },
+  {
+    keepWords: 10,
+    note: 'A counts filter set to "All time" changes to "This month" only when you pick a teammate on it. Say so in one sentence naming the teammate, as the Help Centre does: When you pick a teammate on a filter set to "All time", it changes to "This month". Never say a counts filter on "All time" becomes "This month" without the teammate, so nobody is told they cannot count over all time (ENG-25060).',
+    reject: [ALL_TIME_ALWAYS_THIS_MONTH],
+    require: [TEAMMATE_ALL_TIME],
+    slugs: ["crm/views-and-filters"],
   },
 ];
