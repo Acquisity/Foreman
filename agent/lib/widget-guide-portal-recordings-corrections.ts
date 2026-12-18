@@ -10,10 +10,12 @@ import {
 /**
  * Clients said to see only the deals they own or that have no owner, or only
  * their own tasks: client-portal/index.mdx:8 says they can change only those
- * (ENG-25087, ENG-25096).
+ * (ENG-25087, ENG-25096). "Deals" or "tasks" must be what they see, within a
+ * few plain words, and the clause must name the ownership limit, so a true
+ * "see only" about chats or "Cash Collected" next to a deal isn't refused.
  */
 const CLIENTS_SEE_ONLY_OWN_RECORDS =
-  /\bClients?\b[^.;{\n]*\b(?:(?:can )?(?:see|view)s? only|only (?:see|view)s?)\b[^.;{\n]*\b(?:deals?|tasks?)\b/iu;
+  /\bClients?\b[^.;{\n]*\b(?:(?:can )?(?:see|view)s? only|only (?:see|view)s?)(?=[^.;{\n]*\b(?:own|owns|owner|unowned|created|assigned)\b)\s+(?:[\w'’-]+\s+){0,4}?(?:deals?|tasks?)\b/iu;
 
 export const RECORDINGS_NOTE =
   'Owners and Admins see every call recording and transcript. Others need a role that allows it only when Roles & Permissions is on: say "with Roles & Permissions on" in the same sentence as any line saying others need a role for recordings. While communication sharing is on, anyone who can see the linked person or deal can play its recordings, whatever their role says, but never Clients: keep that on the recordings line (ENG-24687).';
