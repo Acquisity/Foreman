@@ -110,12 +110,21 @@ export const markGatedParts = (
     }
   );
 
+const PART_HEADING = /^#{1,6}[ \t]+(.+?)[ \t]*$/u;
+
 /**
  * The parts still holding text once the MDX is stripped, in page order; the
  * markers of a part left empty go, as does a marker whose pair was stripped.
+ * A part that is one block opening with a heading gets that heading as its
+ * title (sectionTitle heads it with that on an "Overview" page, ENG-25073).
  */
-export function gatedParts(text: string): { parts: string[]; text: string } {
+export function gatedParts(text: string): {
+  parts: string[];
+  text: string;
+  titles: Record<string, string>;
+} {
   const parts: string[] = [];
+  const headings = new Map<string, (string | undefined)[]>();
   const kept = text.replace(
     PART_OR_STRAY,
     (block, slug: string | undefined, inner: string | undefined) => {
@@ -125,10 +134,20 @@ export function gatedParts(text: string): { parts: string[]; text: string } {
       if (!parts.includes(slug)) {
         parts.push(slug);
       }
+      headings.set(slug, [
+        ...(headings.get(slug) ?? []),
+        PART_HEADING.exec(inner.trim().split("\n")[0])?.[1],
+      ]);
       return block;
     }
   );
-  return { parts, text: kept };
+  const titles: Record<string, string> = {};
+  for (const [slug, [heading, ...more]] of headings) {
+    if (heading && more.length === 0) {
+      titles[slug] = heading;
+    }
+  }
+  return { parts, text: kept, titles };
 }
 
 const PART_HEAD = new RegExp(

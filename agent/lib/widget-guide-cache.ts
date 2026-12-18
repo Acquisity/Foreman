@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { partOf } from "./widget-guide-gates.js";
 import { citedNavigation } from "./widget-guide-sidebar.js";
 
 const GENERATED_FROM = /from Acquisity ([0-9a-f]{12})\./u;
@@ -192,6 +193,62 @@ export interface GuideLimits {
   who: string[];
 }
 
+/** Text without its citations, such as {workspace-settings/members}. */
+export const uncited = (text: string) => text.replace(GUIDE_CITATION, "");
+
+/** The share of `of`'s words that `within` holds. */
+export const wordShare = (of: Set<string>, within: Set<string>) =>
+  [...of].filter((word) => within.has(word)).length / of.size;
+
+/** A summary line's share of words a gated part's section must hold for it to cite the part. */
+const PART_SHARE = 0.9;
+/** Words of four letters or more: shorter ones sit in every section and would hide the difference. */
+const LINE_WORD = /[a-z0-9']{4,}/gu;
+const wordsOf = (text: string) =>
+  new Set(uncited(text).toLowerCase().match(LINE_WORD));
+
+/**
+ * Summary lines with each citation of a page that has gated parts moved to
+ * the part whose section holds at least PART_SHARE of the line's words, when
+ * the page's own section holds fewer, so the chat drops the line with the
+ * part (ENG-25073). Main's summary predates the parts, and its lines for a
+ * part's facts, kept as told, still cited the page.
+ */
+export function citeParts(
+  text: string,
+  sections: ReadonlyMap<string, string>
+): string {
+  const parts = new Map<string, string[]>();
+  for (const slug of sections.keys()) {
+    const page = partOf(slug)?.page;
+    if (page) {
+      parts.set(page, [...(parts.get(page) ?? []), slug]);
+    }
+  }
+  const sectionWords = new Map(
+    [...sections].map(([slug, section]) => [slug, wordsOf(section)])
+  );
+  return text
+    .split("\n")
+    .map((line) => {
+      const words = wordsOf(line);
+      if (!(line.startsWith("- ") && words.size)) {
+        return line;
+      }
+      const share = (slug: string) =>
+        wordShare(words, sectionWords.get(slug) ?? new Set());
+      return line.replace(GUIDE_CITATION, (citation, cited: string) => {
+        const own = share(cited.trim());
+        const [best] = (parts.get(cited.trim()) ?? [])
+          .map((part) => ({ part, share: share(part) }))
+          .filter((p) => p.share >= PART_SHARE && p.share > own)
+          .sort((a, b) => b.share - a.share);
+        return best ? citation.replace(cited, best.part) : citation;
+      });
+    })
+    .join("\n");
+}
+
 /**
  * The role and limit summary split by article: each line goes to the first
  * article it cites among `slugs`, so a rerun only rewrites the lines of the
@@ -236,6 +293,23 @@ export const guideLimitsCitations = (limits: GuideLimits): string[] =>
 export const joinGuideLimits = (limits: readonly GuideLimits[]): string =>
   `${WHO}\n\n${limits.flatMap((l) => l.who).join("\n")}\n\n${CANNOT}\n\n${limits.flatMap((l) => l.cannot).join("\n")}`;
 
+/**
+ * The guide's role and limit summary from each article's lines, in article
+ * order, each line citing the gated part that holds its facts: a stored line
+ * still cites its page until it is written again (citeParts).
+ */
+export const finishedSummary = (
+  slugs: readonly string[],
+  summarised: ReadonlyMap<string, GuideLimits>,
+  sections: ReadonlyMap<string, string>
+) =>
+  citeParts(
+    joinGuideLimits(
+      slugs.map((slug) => summarised.get(slug) ?? { cannot: [], who: [] })
+    ),
+    sections
+  );
+
 /** Main's summary lines and this run's finished sections, by article. */
 export interface PreviousSummary {
   limits: ReadonlyMap<string, GuideLimits>;
@@ -244,7 +318,8 @@ export interface PreviousSummary {
 
 /**
  * Main's summary lines by article (only its summary, since article bullets
- * below it can cite a slug too), with this run's finished sections.
+ * below it can cite a slug too), each filed under the gated part that holds
+ * its facts (citeParts), with this run's finished sections.
  */
 export function previousSummary(
   mainGuide: string,
@@ -256,7 +331,10 @@ export function previousSummary(
     Math.max(0, mainGuide.indexOf(WHO)),
     end < 0 ? undefined : end
   );
-  return { limits: splitGuideLimits(summary, slugs).limits, sections };
+  return {
+    limits: splitGuideLimits(citeParts(summary, sections), slugs).limits,
+    sections,
+  };
 }
 
 /**

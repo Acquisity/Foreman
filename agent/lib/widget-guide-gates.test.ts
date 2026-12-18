@@ -230,11 +230,11 @@ test("a part the MDX strip emptied, or broke, leaves no marker behind", () => {
     gatedParts(
       "Questions:\n[GATED PART crm/faq@power_dialer]\n\n[END GATED PART crm/faq@power_dialer]\nMore."
     ),
-    { parts: [], text: "Questions:\n\nMore." }
+    { parts: [], text: "Questions:\n\nMore.", titles: {} }
   );
   assert.deepEqual(
     gatedParts("Intro.\n[GATED PART crm/faq@power_dialer]\nKept text."),
-    { parts: [], text: "Intro.\nKept text." }
+    { parts: [], text: "Intro.\nKept text.", titles: {} }
   );
 });
 
@@ -327,4 +327,29 @@ test("dropping the last of adjacent marked entries leaves no dangling comma", ()
     ),
     '"U", "E"'
   );
+});
+
+test("a part that is one headed block is titled by its heading, any other by its page", () => {
+  // Shaped like cold-email-agent/settings/index.mdx and crm/calling-and-texting.mdx
+  // at Acquisity 1e3ba1bff20b (ENG-25073).
+  const settings = "cold-email-agent/settings@big_daddy_agent";
+  const dialer = "crm/calling-and-texting@power_dialer";
+  const { parts, titles } = gatedParts(
+    [
+      `[GATED PART ${settings}]`,
+      "## Preview a new email template",
+      "Open **Agent activity** and select **Email templates**.",
+      `[END GATED PART ${settings}]`,
+      `[GATED PART ${dialer}]`,
+      "**Live coaching**: listen to calls live.",
+      `[END GATED PART ${dialer}]`,
+      "## Texting",
+      `[GATED PART ${dialer}]`,
+      "## Power Dialer",
+      "It calls the people in a saved view.",
+      `[END GATED PART ${dialer}]`,
+    ].join("\n")
+  );
+  assert.deepEqual(parts, [settings, dialer]);
+  assert.deepEqual(titles, { [settings]: "Preview a new email template" });
 });

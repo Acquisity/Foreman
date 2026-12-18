@@ -3,6 +3,8 @@ import {
   type GuideLimits,
   type PreviousSummary,
   splitGuideLimits,
+  uncited,
+  wordShare,
 } from "./widget-guide-cache.js";
 import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
 import { partOf } from "./widget-guide-gates.js";
@@ -186,13 +188,10 @@ export interface SummaryOutcome {
   short: Set<string>;
 }
 
-/** A citation such as {workspace-settings/members} names no role. */
-const uncited = (text: string) => text.replace(GUIDE_CITATION, "");
 const WORDS = /[a-z0-9]+/gu;
+/** A line's words other than role names; a citation names no role. */
 const summaryWords = (line: string) =>
   new Set(withoutRoles(uncited(line)).toLowerCase().match(WORDS) ?? []);
-const share = (of: Set<string>, within: Set<string>) =>
-  [...of].filter((word) => within.has(word)).length / of.size;
 
 /** Lines sharing at least this share of each other's words are one line. */
 const SAME_LINE_SHARE = 0.75;
@@ -207,7 +206,7 @@ function rewriteOf(line: string, lines: readonly string[]): string | undefined {
   let best = SAME_LINE_SHARE;
   for (const candidate of lines) {
     const kept = summaryWords(candidate);
-    const score = Math.min(share(words, kept), share(kept, words));
+    const score = Math.min(wordShare(words, kept), wordShare(kept, words));
     if (score >= best) {
       rewrite = candidate;
       best = score;

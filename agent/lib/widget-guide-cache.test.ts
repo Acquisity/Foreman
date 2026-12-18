@@ -4,6 +4,7 @@ import {
   assertGuideCallStopped,
   cachedGuideText,
   checkedGuideCall,
+  citeParts,
   countedGuideAttempt,
   guideArticleKey,
   guideArtifactsEqual,
@@ -457,6 +458,61 @@ test("a stale article's summary call carries its lines from main, with their exc
     ),
     ""
   );
+});
+
+// Shaped like Foreman#713 at 0dd3cfc2: main's summary predates gated parts,
+// so its Power Dialer lines cite the page and were kept citing it (ENG-25073).
+const CALLING = "crm/calling-and-texting";
+const DIALER = `${CALLING}@power_dialer`;
+const PART_SECTIONS = new Map([
+  [
+    CALLING,
+    `### Calling and Texting {slug: ${CALLING}}\n- Owners and admins see one "Phone & dialling" entry in "Settings". Until you complete A2P registration, texts from your numbers may be blocked.`,
+  ],
+  [
+    DIALER,
+    `### Calling and Texting {slug: ${DIALER}}\n- Owners and admins choose how many people the Power Dialer calls at once, on the "Team calls" tab under "How many people at once".\n- The setup check never shows how much money is in your phone funds.`,
+  ],
+]);
+
+test("a summary line whose words sit only in a gated part cites the part", () => {
+  const moved = `- Owners and admins choose how many people the Power Dialer calls at once, on the "Team calls" tab under "How many people at once". {${CALLING}}`;
+  const page = `- Until you complete A2P registration, texts from your numbers may be blocked. {${CALLING}}`;
+  const shared = `- Owners and admins see one "Phone & dialling" entry in "Settings". {slug: ${CALLING}}`;
+  const other = "- No undo {slug: c}.";
+  assert.equal(
+    citeParts(
+      ["## Who can do what", "", moved, page, shared, other].join("\n"),
+      PART_SECTIONS
+    ),
+    [
+      "## Who can do what",
+      "",
+      moved.replace(`{${CALLING}}`, `{${DIALER}}`),
+      page,
+      shared,
+      other,
+    ].join("\n")
+  );
+});
+
+test("main's lines for a gated part's facts are filed under the part, not its page", () => {
+  const main = `## Who can do what
+
+- Owners and admins choose how many people the Power Dialer calls at once, on the "Team calls" tab under "How many people at once". {${CALLING}}
+
+## What Acquisity cannot do
+
+- Until you complete A2P registration, texts from your numbers may be blocked. {${CALLING}}
+
+## Articles
+`;
+  const { limits } = previousSummary(main, [CALLING, DIALER], PART_SECTIONS);
+  assert.deepEqual(limits.get(CALLING)?.who, []);
+  assert.equal(limits.get(CALLING)?.cannot.length, 1);
+  assert.deepEqual(limits.get(DIALER)?.who, [
+    `- Owners and admins choose how many people the Power Dialer calls at once, on the "Team calls" tab under "How many people at once". {${DIALER}}`,
+  ]);
 });
 
 test("each try is told whether it is the last, so the last can think less", async () => {

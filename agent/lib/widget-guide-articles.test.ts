@@ -4,6 +4,7 @@ import {
   guideNotes,
   ownSlugs,
   partsNote,
+  sectionTitle,
   stripGuideMdx,
 } from "./widget-guide-articles.js";
 import { GATED_NOTE, OPT_IN_NOTE } from "./widget-guide-gates.js";
@@ -66,6 +67,7 @@ test("only an article with parts is told how to write them, and each part gets i
     file: "apps/web/content/docs/crm/deals.mdx",
     optIn: false,
     parts: ["crm/deals@crm_payments", "crm/deals@phone_calling"],
+    partTitles: { "crm/deals@phone_calling": "From a Call" },
     section: "crm",
     slug: "crm/deals",
     text: "",
@@ -79,10 +81,25 @@ test("only an article with parts is told how to write them, and each part gets i
   const note = partsNote(article);
   assert.ok(
     note.includes(
-      "in this order: crm/deals@crm_payments, crm/deals@phone_calling"
+      '"### Deals and Pipelines {slug: crm/deals@crm_payments}", "### Deals and Pipelines {slug: crm/deals@phone_calling}"'
     )
   );
-  assert.ok(note.includes('"### Deals and Pipelines {slug: <that slug>}"'));
+  const settings = {
+    ...article,
+    parts: ["cold-email-agent/settings@big_daddy_agent"],
+    partTitles: {
+      "cold-email-agent/settings@big_daddy_agent":
+        "Preview a new email template",
+    },
+    slug: "cold-email-agent/settings",
+    title: "Overview",
+  };
+  assert.equal(
+    sectionTitle(settings, "cold-email-agent/settings@big_daddy_agent"),
+    "Preview a new email template"
+  );
+  assert.equal(sectionTitle(settings, "cold-email-agent/settings"), "Overview");
+  assert.ok(note.includes("never write that condition in the part's section"));
   assert.equal(partsNote({ ...article, parts: [] }), "");
   assert.deepEqual(
     [

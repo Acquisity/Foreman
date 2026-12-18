@@ -19,6 +19,8 @@ export interface GuideArticle {
   optIn: boolean;
   /** Its gated parts' slugs, each distilled as its own section after the page's. */
   parts: string[];
+  /** A part's own heading, for a part that is one headed block (gatedParts). */
+  partTitles: Record<string, string>;
   section: string;
   slug: string;
   text: string;
@@ -38,7 +40,9 @@ export function stripGuideMdx(
   slug: string,
   optIn: ReadonlySet<string>,
   version: ReadonlySet<string>
-): { body: string; optIn: boolean; parts: string[]; title: string } {
+): Pick<GuideArticle, "optIn" | "parts" | "partTitles" | "title"> & {
+  body: string;
+} {
   const front = source.match(FRONTMATTER);
   const field = (name: string) => frontmatterField(front?.[1] ?? "", name);
   const stripped = spellOutOptInGates(
@@ -64,13 +68,14 @@ export function stripGuideMdx(
     .replace(/<Callout(?:\s+[^>]*)?>/gu, "\nNote: ")
     .replace(/<\/?[A-Z][A-Za-z.]*[^>]*>/gu, "")
     .replace(/!\[[^\]]*\]\([^)]*\)/gu, "");
-  const { parts, text } = gatedParts(stripped);
+  const { parts, text, titles } = gatedParts(stripped);
   const body = text.replace(/\n{3,}/gu, "\n\n").trim();
   const description = field("description");
   return {
     body: description ? `${description}\n\n${body}` : body,
     optIn: pageIsOptIn(front?.[1] ?? "", optIn),
     parts,
+    partTitles: titles,
     title: field("title"),
   };
 }
@@ -78,15 +83,28 @@ export function stripGuideMdx(
 /** An article's own slug, then its gated parts'. */
 export const ownSlugs = (a: GuideArticle) => [a.slug, ...a.parts];
 
+/** A page title that names nothing on its own, as a section's index page has. */
+const GENERIC_TITLE = "Overview";
+
+/**
+ * The heading a section of the article, or of one of its parts, is written
+ * under: the page's title, or a part's own heading when the page's title is
+ * generic, since "Overview" says nothing about the part (ENG-25073).
+ */
+export const sectionTitle = (a: GuideArticle, slug: string) =>
+  (a.title === GENERIC_TITLE && a.partTitles[slug]) || a.title;
+
 /**
  * How an article with gated parts is written: the parts' facts in their own
  * sections after the article's, so the chat can leave a part out for a
- * customer without its feature. It goes into the article's cache key, so only
- * articles with parts are distilled again for it.
+ * customer without its feature. Each part's heading gets its condition from
+ * the generator (guideNotes), so the section never states it again
+ * (ENG-25073). It goes into the article's cache key, so only articles with
+ * parts are distilled again for it.
  */
 export const partsNote = (a: GuideArticle) =>
   a.parts.length
-    ? `\n\nGATED PARTS of ${a.slug} (not part of the article): each "[GATED PART <slug>]" block, up to its "[END GATED PART <slug>]" line, shows only on workspaces that have one feature. After this article's own section, write one section for each of these slugs, in this order: ${a.parts.join(", ")}. Head each exactly "### ${a.title} {slug: <that slug>}", give it its own "Get here:" line, and put in it every fact from its blocks. Those facts go only in their part's section, never in the article's own section, even when a previous section below has them there; the article's own section must read as complete without them. A fact the article also states outside the blocks stays in its own section too. Never write the block markers.`
+    ? `\n\nGATED PARTS of ${a.slug} (not part of the article): each "[GATED PART <slug>]" block, up to its "[END GATED PART <slug>]" line, shows only on workspaces that have one feature. After this article's own section, write one section for each of these slugs, in this order, with exactly these headings: ${a.parts.map((part) => `"### ${sectionTitle(a, part)} {slug: ${part}}"`).join(", ")}. Give each its own "Get here:" line, and put in it every fact from its blocks. Those facts go only in their part's section, never in the article's own section, even when a previous section below has them there; the article's own section must read as complete without them. A fact the article also states outside the blocks stays in its own section too. A line saying which workspaces have the part is added under its heading for you, so never write that condition in the part's section ("only on workspaces where it is turned on", "for workspaces that have calling"); keep every other condition a fact has. Never write the block markers.`
     : "";
 
 /** The note each opt-in page and each gated part carries under its heading. */
