@@ -66,6 +66,7 @@ test("only an article with parts is told how to write them, and each part gets i
     file: "apps/web/content/docs/crm/deals.mdx",
     optIn: false,
     parts: ["crm/deals@crm_payments", "crm/deals@phone_calling"],
+    partTitles: { "crm/deals@phone_calling": "From a Call" },
     section: "crm",
     slug: "crm/deals",
     text: "",
@@ -79,10 +80,10 @@ test("only an article with parts is told how to write them, and each part gets i
   const note = partsNote(article);
   assert.ok(
     note.includes(
-      "in this order: crm/deals@crm_payments, crm/deals@phone_calling"
+      '"### Deals and Pipelines {slug: crm/deals@crm_payments}", "### From a Call {slug: crm/deals@phone_calling}"'
     )
   );
-  assert.ok(note.includes('"### Deals and Pipelines {slug: <that slug>}"'));
+  assert.ok(note.includes("never write that condition in the part's section"));
   assert.equal(partsNote({ ...article, parts: [] }), "");
   assert.deepEqual(
     [

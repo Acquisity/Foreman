@@ -552,4 +552,10 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     ],
     slugs: ["cold-email-agent/concepts/lead-lifecycle"],
   },
+  {
+    note: 'Only very large lists are emailed to you as a download link; any other export downloads straight away. Always write "Very large lists", never just "Large lists" (ENG-25073).',
+    reject: [/(?<!\bvery )\blarge lists?\b[^.\n]*\bemail/iu],
+    require: [/\bvery large lists?\b/iu],
+    slugs: ["crm/faq/how-do-i-export-my-crm-people-list-to-a-spreadsheet"],
+  },
 ];
