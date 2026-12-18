@@ -7,6 +7,13 @@ import {
   RECORDINGS_ROLE_UNCONDITIONED,
 } from "./widget-guide-roles-portal-checks.js";
 
+/**
+ * Clients said to see only the deals they own or that have no owner:
+ * client-portal/index.mdx:8 says they can change only those (ENG-25087).
+ */
+const CLIENTS_SEE_ONLY_OWN_DEALS =
+  /\bClients?\b[^.;{\n]*\b(?:(?:can )?(?:see|view)s? only|only (?:see|view)s?)\b[^.;{\n]*\bdeals?\b/iu;
+
 export const RECORDINGS_NOTE =
   'Owners and Admins see every call recording and transcript. Others need a role that allows it only when Roles & Permissions is on: say "with Roles & Permissions on" in the same sentence as any line saying others need a role for recordings. While communication sharing is on, anyone who can see the linked person or deal can play its recordings, whatever their role says, but never Clients: keep that on the recordings line (ENG-24687).';
 
@@ -14,13 +21,14 @@ export const RECORDINGS_NOTE =
 export const PORTAL_RECORDINGS_CORRECTIONS: readonly GuideCorrection[] = [
   {
     keepWords: 30,
-    note: 'Clients lose only workspace settings, "Members", "Billing" and credits. They keep personal settings (Profile, Appearance, Security, Availability, Email & Calendar, Conferencing), so say "workspace settings", never just "settings", and list personal settings whenever you list what Clients see. When campaigns are shared, the AI Account Manager\'s placeholder reads "Ask me about your campaigns, meetings, or strategy..." and its help cards are "Campaign Progress", "Meetings & Next Steps" and "Strategic Consultation": keep the placeholder and all three cards, as well as the placeholder for unshared campaigns (ENG-24677). Owners and Admins preview the portal at the workspace address followed by /client-portal: say "workspace address followed by /client-portal" every time, never a bare /client-portal (ENG-24687).',
+    note: 'Clients lose only workspace settings, "Members", "Billing" and credits. They keep personal settings (Profile, Appearance, Security, Availability, Email & Calendar, Conferencing), so say "workspace settings", never just "settings", and list personal settings whenever you list what Clients see. When campaigns are shared, the AI Account Manager\'s placeholder reads "Ask me about your campaigns, meetings, or strategy..." and its help cards are "Campaign Progress", "Meetings & Next Steps" and "Strategic Consultation": keep the placeholder and all three cards, as well as the placeholder for unshared campaigns (ENG-24677). Owners and Admins preview the portal at the workspace address followed by /client-portal: say "workspace address followed by /client-portal" every time, never a bare /client-portal (ENG-24687). In the CRM, Clients can change only deals they own or that have no owner: never write that they can see only those (ENG-25087).',
     path: 'In the left sidebar, click "Client Portal" (Owners and Admins: your workspace address followed by /client-portal)',
     reject: [
       BARE_PORTAL_URL,
       /\b(?:never|no|not|can[’']?t|cannot|don[’']?t|doesn[’']?t)(?: (?:see|open|change|access|use|get|have))?(?: access to)?(?: (?:any|the))? "?settings\b/iu,
       /^(?!#)(?![^{\n]*\bpersonal)[^{\n]*(?:\b(?:sees?|gets?) only\b|\bonly (?:sees?|gets?)\b)[^.;{\n]*"[^.;{\n]*,.*$/imu,
     ],
+    rejectSummary: [CLIENTS_SEE_ONLY_OWN_DEALS],
     require: [...PORTAL_CHAT_SHARED, PORTAL_PREVIEW_ADDRESS],
     requireSummary: { who: [PORTAL_PREVIEW_ADDRESS] },
     slugs: ["client-portal"],

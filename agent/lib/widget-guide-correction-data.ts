@@ -76,6 +76,16 @@ export interface GuideCorrection {
   slugs: string[];
 }
 
+/** The rollout sentence ai-sdr/knowledge-base dropped by Acquisity 30919913e52f (ENG-25087). */
+const SUGGESTED_RULES_ROLLING_OUT = /\brolling out\b|\bgradually\b/iu;
+/**
+ * A line sending a Do not contact stage to support: ai-sdr/inbox.mdx sends
+ * only "AI SDR paused" there, and the customer takes the address off Do not
+ * contact themselves (ENG-25087).
+ */
+const DO_NOT_CONTACT_TO_SUPPORT =
+  /^(?=[^\n]*\bDo[- ]not[- ]contact\b)(?![^\n]*\b(?:remov|tak)\w*\b[^\n]*\b(?:off|from) (?:the )?Do[- ]not[- ]contact\b)[^\n]*\bsupport\b/imu;
+
 const CREDITS_NOTE =
   'Only plan credits and one-time packs never expire. No credit resets on the billing date. Say the never-expire rule in its own sentence, apart from monthly packs. Monthly-pack credits carry over only while the pack is active, so also say: "If the pack ends, its credits end with it."';
 
@@ -788,12 +798,13 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     ],
   },
   {
-    note: '"Clear out old leads" removes leads in two cases. Clearing space: when a check finds fewer than 2,000 free lead slots, it removes people who got every email or whose email bounced, from paused or completed campaigns at least 90 days old that haven\'t changed for 30 days. Pausing a campaign: when the agent pauses a campaign, it can remove that campaign\'s bounced leads, however much space you have. A summary line about when it removes leads names both cases. Answer the question with "Not on its own", never a bare "No.": "Clear out old leads" is the exception. Say "haven\'t changed for 30 days" with the 90 days, and that archived campaigns and campaigns others were copied from are left alone. Any deleted lead is gone for good, however it was deleted: never give clearing out old leads as the reason.',
+    note: '"Clear out old leads" removes leads in three cases. Clearing space: when a check finds fewer than 2,000 free lead slots, it removes people who got every email or whose email bounced, from paused or completed campaigns at least 90 days old that haven\'t changed for 30 days. Making room for your best campaigns: when the leads it wants to add don\'t fit in the free space, it can also remove people who got every email or whose email bounced from your other campaigns, running ones included. Bounces: when the agent pauses a campaign, or a campaign\'s bounce rate gets too high, it can remove that campaign\'s bounced leads, however much space you have. A summary line about when it removes leads names all three cases, never "two cases" (ENG-25087). Answer the question with "Not on its own", never a bare "No.": "Clear out old leads" is the exception. Say "haven\'t changed for 30 days" with the 90 days, and that archived campaigns and campaigns others were copied from are left alone. Any deleted lead is gone for good, however it was deleted: never give clearing out old leads as the reason.',
     reject: [
       new RegExp(`${CLAUSE}${IN_CLAUSE(PAUSES)}(?=${ONLY_LOW_SPACE})`, "imu"),
       /\bbecause\b[^.;\n]*\bclear\w* out old leads\b/iu,
     ],
     rejectSummary: [
+      /\btwo cases\b/iu,
       new RegExp(String.raw`^(?![^{\n]*${PAUSES})[^{\n]*${LOW_SPACE}`, "iu"),
       new RegExp(
         String.raw`\b(?:remov|delet|clear)[^{\n]*\bonly\b[^{\n]*${TOO_LITTLE_SPACE}`,
@@ -933,12 +944,11 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   },
   {
     keepWords: 90,
-    note: 'Around 6,000 characters is the recommended maximum, not a limit: say "recommended maximum" with it. "Suggested rules" are rolling out to workspaces gradually; a workspace that sees none isn\'t included yet. Replies sent from a Gmail or Outlook mailbox you connected yourself aren\'t read for suggestions, and "Teach and reply" answers aren\'t either, because "Teach and reply" already saves the answer to the knowledge base. A dismissed suggestion isn\'t suggested again; no new ones are added while 50 are waiting; at most 25 replies a day are read. Save unsaved "Rules" changes before adding a suggestion. The facts are plain-text, and a clear hand-off instruction is followed. Keep "Teach it something new" (owners and admins, only with Acquisity Brain): it saves one sentence to the Brain as a rule or fact, and the AI SDR follows it from its next reply; "Used in" is "All campaigns" by default, or "Choose campaigns". Resources are separate: "Show advanced settings" > "Resources". What you save in "Business notes" copies into Brain within a minute; if you changed that part in Brain yourself, Brain keeps your version and offers the new text for you to accept: say both (ENG-22419).',
-    reject: [KB_SIX_THOUSAND_LIMIT],
+    note: 'Around 6,000 characters is the recommended maximum, not a limit: say "recommended maximum" with it. The page no longer says "Suggested rules" are rolling out: never write that they roll out gradually or that a workspace may not be included yet (ENG-25087). Replies sent from a Gmail or Outlook mailbox you connected yourself aren\'t read for suggestions, and "Teach and reply" answers aren\'t either, because "Teach and reply" already saves the answer to the knowledge base. A dismissed suggestion isn\'t suggested again; no new ones are added while 50 are waiting; at most 25 replies a day are read. Save unsaved "Rules" changes before adding a suggestion. The facts are plain-text, and a clear hand-off instruction is followed. Keep "Teach it something new" (owners and admins, only with Acquisity Brain): it saves one sentence to the Brain as a rule or fact, and the AI SDR follows it from its next reply; "Used in" is "All campaigns" by default, or "Choose campaigns". Resources are separate: "Show advanced settings" > "Resources". What you save in "Business notes" copies into Brain within a minute; if you changed that part in Brain yourself, Brain keeps your version and offers the new text for you to accept: say both (ENG-22419).',
+    reject: [KB_SIX_THOUSAND_LIMIT, SUGGESTED_RULES_ROLLING_OUT],
     require: [
       BRAIN_OFFERS_NEW_TEXT,
       /Teach it something new/u,
-      /\brolling out\b|\bgradual/iu,
       /\bGmail\b[^\n]*\bOutlook\b|\bOutlook\b[^\n]*\bGmail\b/iu,
     ],
     slugs: ["ai-sdr/knowledge-base"],
@@ -958,8 +968,9 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     ],
   },
   {
-    note: 'Client members see each AI phone call\'s outcome and summary, but not the recording or transcript. They see "Not called", without the reason, only when a call wasn\'t placed for a reason about the workspace, such as credits or phone billing. Never say Client members see "Not called" for calls without that reason in the same sentence.',
+    note: 'Client members see each AI phone call\'s outcome and summary, but not the recording or transcript. They see "Not called", without the reason, only when a call wasn\'t placed for a reason about the workspace, such as credits or phone billing. Never say Client members see "Not called" for calls without that reason in the same sentence. Only an "AI SDR paused" thread needs a person in the support chat to change its stage. While the address is on Do not contact, the customer removes it from Do not contact first, themselves: never send a Do not contact stage to support (ENG-25087).',
     reject: [CLIENT_CALLS_NOT_CALLED],
+    rejectSummary: [DO_NOT_CONTACT_TO_SUPPORT],
     slugs: ["ai-sdr/inbox"],
   },
   {

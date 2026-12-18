@@ -558,4 +558,12 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     require: [/\bvery large lists?\b/iu],
     slugs: ["crm/faq/how-do-i-export-my-crm-people-list-to-a-spreadsheet"],
   },
+  {
+    note: 'Call suggestions need no feature of their own: only the "Calling and Texting" link under "Related" shows with a feature. Never write a feature\'s key, such as "phone_basic", and never say call suggestions are only where turned on (ENG-25087).',
+    reject: [/(?<!@)\bphone_basic\b/u],
+    rejectSummary: [
+      /\bCall suggestions\b[^\n]*\b(?:only on workspaces where|turned on)\b/iu,
+    ],
+    slugs: ["crm/call-suggestions"],
+  },
 ];
