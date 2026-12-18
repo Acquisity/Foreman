@@ -460,13 +460,8 @@ const TEST_RECIPIENTS_FIXED = new RegExp(
   "imu"
 );
 
-/**
- * Scheduling an email given as a feature only some workspaces have (ENG-22976).
- * A clause whose gate is "Conversations", which only some workspaces have, is
- * true: scheduling from there is the extra place, not email scheduling itself
- * (ENG-25085).
- */
-const CONVERSATIONS_GATE = String.raw`"?Conversations"?\s+(?:is|are)\s+(?:turned|switched)\s+on\b|\balso\b[^.;\n]*\bConversations\b`;
+/** Scheduling an email given as a feature only some workspaces have (ENG-22976); scheduling from "Conversations" where it's on is true (ENG-25085). */
+const CONVERSATIONS_GATE = String.raw`"?Conversations"?\s+(?:is|are)\s+(?:turned|switched)\s+on\b[^.;\n]*\bfrom there\b|\balso\s+schedul\w*[^.;\n]*\bfrom "?Conversations\b`;
 const EMAIL_SCHEDULING_GATED = new RegExp(
   CLAUSE +
     String.raw`(?![^.;\n]*\btexts?\b)` +

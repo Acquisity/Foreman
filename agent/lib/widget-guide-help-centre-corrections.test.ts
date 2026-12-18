@@ -379,6 +379,19 @@ test("rewordings of the wrong claims are still refused", () => {
       TASKS,
       '- "Schedule send" only where enabled, on a record or in "Conversations".',
     ],
+    [
+      TASKS,
+      "- Schedule send is only available where enabled, and also in Conversations.",
+    ],
+    [
+      TASKS,
+      "- Email scheduling is only available if enabled, also from Conversations.",
+    ],
+    [TASKS, '- Schedule send only works where "Conversations" is turned on.'],
+    [
+      TASKS,
+      '- "Schedule send" only where enabled. Where "Conversations" is turned on, you can also schedule from there.',
+    ],
     [KB_FAQ, "- Only admins can edit the knowledge base."],
     [BOOKED, "- Excludes imported leads and non-campaign calls."],
     [
