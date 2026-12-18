@@ -394,6 +394,16 @@ test("ENG-24404 who lines must say whose each agent setting is and who switches 
   }
 });
 
+// The page's how-to and troubleshooting lines, written to "Keeping Your
+// Numbers Healthy" at Acquisity 2dad12711bad (ENG-25058).
+const HOW_TO_RIGHT = [
+  "- A spam label: we ask the phone company to remove it. If it is still labelled after about 3.5 days, we ask again.",
+  '- With High-volume Calling, owners see "Numbers for each rep" on the "Numbers" tab. Each rep shows "Enough numbers" or "Needs N more".',
+  '- "Assign Numbers" fills every rep who is short. It first says how many unused numbers it will use and how many it will buy; it never buys more than you confirm.',
+  "- A number with fewer than 30 calls in the last 3 days keeps its word.",
+  '- "All your calling numbers have reached their daily limit" means every number the rep can call from is a "Watch" number at its limit. Add another number.',
+];
+
 // Wrong lines are main's at 697b26a9 and Foreman#706's. Right lines follow
 // the Help Centre's warm-up table at Acquisity 22b8ff8b2454 (ENG-25040).
 const WARM_UP_RIGHT = [
@@ -447,7 +457,8 @@ test("the warm-up limits pass with their weeks however they're worded (ENG-25040
       WARM_UP_RIGHT[0],
       warmUp,
       WARM_UP_RIGHT[2],
-      ...RETIRED_RIGHT
+      ...RETIRED_RIGHT,
+      ...HOW_TO_RIGHT
     );
     assert.deepEqual(failedChecks(HEALTHY, text), [], warmUp);
   }
@@ -529,7 +540,7 @@ test("the page's own wording and a right section keep every number fact (ENG-250
     "Check your phone funds. If funds are too low, or no number with that area code is free, nothing is bought. Owners and admins get an alert asking them to buy a number. A retired number nobody was using is not replaced. New numbers are only bought this way in the United States.",
   ];
   for (const lines of [page, RETIRED_RIGHT]) {
-    const text = section(HEALTHY, ...WARM_UP_RIGHT, ...lines);
+    const text = section(HEALTHY, ...WARM_UP_RIGHT, ...lines, ...HOW_TO_RIGHT);
     assert.deepEqual(failedChecks(HEALTHY, text), [], lines.join("\n"));
   }
 });
@@ -549,7 +560,10 @@ test("the retired number checks read meaning, not stray words (ENG-25051 review)
     );
   }
   const withFacts = (...lines: string[]) =>
-    missingFacts(HEALTHY, section(HEALTHY, ...WARM_UP_RIGHT, ...lines));
+    missingFacts(
+      HEALTHY,
+      section(HEALTHY, ...WARM_UP_RIGHT, ...lines, ...HOW_TO_RIGHT)
+    );
   const [, , rounding] = RETIRED_RIGHT;
   for (const [line, fact] of [
     [
