@@ -81,10 +81,11 @@ const UNSUBSCRIBE_PREVIEW_WITHOUT_SENT = new RegExp(
 /**
  * A clause letting a new reply change a hand-set Interested or Not interested
  * without "outside Acquisity": interest set in the AI SDR inbox stops the AI
- * SDR changing the status (ENG-25019).
+ * SDR changing the status (ENG-25019). A clause saying a reply doesn't change
+ * a hand-set status is right, so it isn't refused.
  */
 const REPLY_CHANGES_ANY_HAND_SET =
-  /(?:^|[.;])(?=[^.;\n]*\brepl(?:y|ies)\b)(?![^.;\n]*\boutside\b)[^.;\n]*\b(?:by hand|manually|hand-set)\b/imu;
+  /(?:^|[.;])(?=[^.;\n]*\brepl(?:y|ies)\b)(?![^.;\n]*\b(?:outside|never|not(?! interested)|no longer|stops?)\b|[^.;\n]*n['’]t\b)[^.;\n]*\b(?:by hand|manually|hand-set)\b/imu;
 
 /**
  * Outcomes as a per-team list: outcome names are the workspace's, and only a

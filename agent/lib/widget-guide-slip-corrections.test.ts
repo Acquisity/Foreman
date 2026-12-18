@@ -497,6 +497,8 @@ test("a line letting a new reply change any hand-set interest is refused", () =>
     "- A new reply can change Interested or Not interested, even one set by hand outside Acquisity. Booked or completed meeting, Won, Wrong person, Bounced, Unsubscribed stay.",
     '- Once you or a Workflow set "Stage" or interest, AI SDR stops changing status except meeting booked; a handed-over reply changes nothing unless marked Not interested.',
     "- A new label never replaces yours or a Workflow's.",
+    "- A new reply never changes an interest you set by hand in the AI SDR inbox, except to mark a meeting booked.",
+    "- A reply doesn't change a status set manually in Acquisity.",
   ];
   for (const line of wrong) {
     assert.ok(
