@@ -130,3 +130,36 @@ test("the correction goes into every such article's cache key, so the next run r
     assert.ok(key?.includes("already know the niche"), slug);
   }
 });
+
+const EMAIL_METHODS = "cold-email-agent/concepts/email-methods";
+
+test("Email methods refuses Direct as needing proof, and keeps the article's own wording (ENG-25042)", () => {
+  const wrong = [
+    // Main's section line and summary line at Foreman d27bc8c8.
+    "- Direct needs strong proof (a real case study with numbers). Podcast or Interview suits beginners.",
+    "- Direct needs strong proof (a real case study with numbers) and extra fields: core offer, value prop, pain points, case studies.",
+    "- Use Direct only with strong proof.",
+  ];
+  for (const line of wrong) {
+    assert.notDeepEqual(claims(EMAIL_METHODS, line), [], line);
+  }
+  const right = [
+    'Use **Direct**. It works best with at least one solid case study with real numbers (like "+147% demos in 6 months"). Case studies are optional, but without proof, Direct emails can feel empty.',
+    "- Direct needs extra fields: core offer, value prop, pain points, case studies. See \"What fields does the Direct method need?\". Others need target and sender info.",
+    "- Direct works best with strong proof (a real case study with numbers); case studies are optional. Podcast or Interview suits beginners.",
+  ];
+  for (const line of right) {
+    assert.deepEqual(claims(EMAIL_METHODS, line), [], line);
+  }
+  const [key] = correctionKeyInputs(EMAIL_METHODS);
+  assert.ok(key?.includes("case studies are optional"));
+});
+
+test("a summary line citing Email methods that says Direct needs proof is refused", () => {
+  const wrong = `- Direct needs strong proof (a real case study with numbers) and extra fields: core offer, value prop, pain points, case studies. {${EMAIL_METHODS}}`;
+  const right = `- Direct works best with strong proof; case studies are optional. {${EMAIL_METHODS}}`;
+  assert.deepEqual(
+    refuseSummaryLines({ cannot: [wrong, right], who: [] }).refused,
+    [wrong]
+  );
+});
