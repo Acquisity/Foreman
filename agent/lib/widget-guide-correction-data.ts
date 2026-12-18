@@ -4,6 +4,7 @@ import {
   BRAIN_OFFERS_NEW_TEXT,
   GAP_CORRECTIONS,
 } from "./widget-guide-gap-corrections.js";
+import { LEAD_TEST_SIZE_CORRECTIONS } from "./widget-guide-lead-test-size-corrections.js";
 import { PAYMENTS_CORRECTIONS } from "./widget-guide-payments-corrections.js";
 import { PERSONAL_VIDEO_CORRECTIONS } from "./widget-guide-personal-video-corrections.js";
 import {
@@ -989,4 +990,5 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   ...PORTAL_RECORDINGS_CORRECTIONS,
   ...ZOOM_RECORDING_CORRECTIONS,
   ...PERSONAL_VIDEO_CORRECTIONS,
+  ...LEAD_TEST_SIZE_CORRECTIONS,
 ];
