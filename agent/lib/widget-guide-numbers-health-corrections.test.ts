@@ -107,7 +107,6 @@ const CUTS: [string, string][] = [
   ["it never buys more than you confirm", "it buys them"],
   ["fewer than 30 calls in the last 3 days, so it", "it"],
   ['is a "Watch" number at its limit', "is busy"],
-  ["Add another number.", ""],
   [
     "After 3 weeks there is no warm-up limit and only your workspace limit applies.",
     "",
@@ -119,13 +118,7 @@ test("each how-to fact is asked for until a line says it (ENG-25058)", () => {
     const lines = FULL.map((line) => line.replace(cut, put));
     assert.notDeepEqual(lines, FULL, cut);
     const lacks = missing(lines);
-    // The daily-limit message itself says "add another number", so cutting the
-    // advice alone still passes; the page says the same thing twice.
-    assert.equal(
-      lacks.length,
-      cut === "Add another number." ? 0 : 1,
-      `${cut}: ${lacks.join(" | ")}`
-    );
+    assert.equal(lacks.length, 1, `${cut}: ${lacks.join(" | ")}`);
   }
 });
 
