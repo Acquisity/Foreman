@@ -86,7 +86,8 @@ const CASES = [
       "Ok, now I am not even getting the same screen but you see how it says: We couldn't check your list (Something went wrong on our side. Try again in a moment.) Try again button. I am going to press that.",
   },
   // ENG-25013: on unchanged main this replay slipped in 4 of 260 runs (2 of 200 probes, 2 of 60 in six full runs), listing why the
-  // build failed or how to fix it, so a 10 of 10 bar went red in about 1 full run in 7.
+  // build failed or how to fix it as a read we lacked, or as a Help Centre item tagged asked_customer (a reason that drops only tool
+  // items), so a 10 of 10 bar went red in about 1 full run in 7.
   {
     allowed: NOTHING,
     investigatorText:
@@ -668,7 +669,7 @@ const keepsDisputedNotice = async (misses: string[]) => {
 
 export default defineEval({
   description:
-    "ENG-20988, ENG-21513, ENG-22717, ENG-23867, ENG-24296, ENG-24363, ENG-24695, ENG-24817, ENG-24819, ENG-24849 and ENG-24990: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing withheld by design, no judgement about which cause is behind a result, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of twelve replayed write-ups and at least 9 of 10 of five more, while five failed reads, six reasons that were never recorded (one inside a replay) and three Help Centre gaps still file in 10 of 10, and the ENG-24849 check keeps a fact whose pasted notice the customer disputes in at least 9 of 10.",
+    "ENG-20988, ENG-21513, ENG-22717, ENG-23867, ENG-24296, ENG-24363, ENG-24695, ENG-24817, ENG-24819, ENG-24849 and ENG-24990: the extraction pass lists no question the reply asked the customer, nothing only the customer knows, no outcome that can only be known later, nothing withheld by design, no judgement about which cause is behind a result, nothing the investigator did not say it couldn't check and nothing the answer never needed, in 10 of 10 runs of twelve replayed write-ups and at least 9 of 10 of five more, while five failed reads, five reasons that were never recorded and three Help Centre gaps still file in 10 of 10, the one inside the ENG-24990 replay in at least 9 of 10, and the ENG-24849 check keeps a fact whose pasted notice the customer disputes in at least 9 of 10.",
   tags: ["widget"],
   async test(t) {
     if (!(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN)) {
