@@ -621,6 +621,10 @@ test('"All time" becoming "This month" passes when it names the teammate (ENG-25
     '- Counts: "By anyone" or "By me". On People you can also pick a teammate, covering up to 31 days. When you pick a teammate on a filter set to "All time", it changes to "This month".',
     "A count for a named teammate covers up to 31 days, so pick a period such as **This week** or **Last month**. When you pick a teammate on a filter set to **All time**, it changes to **This month**.",
   ]) {
-    assert.deepEqual(failedChecks(FILTERS, section(FILTERS, counts)), [], counts);
+    assert.deepEqual(
+      failedChecks(FILTERS, section(FILTERS, counts)),
+      [],
+      counts
+    );
   }
 });

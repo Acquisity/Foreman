@@ -376,6 +376,23 @@ const FUNDS_TOO_LOW = new RegExp(
 const WATCH_ROUNDED_DOWN =
   /\bWatch\b[^\n]*\b(?:rounded|rounds?|rounding) down\b|\bWatch\b[^\n]*\b50\b[^\n]*\b25\b/iu;
 
+/** A named teammate on a counts filter (ENG-25060). */
+const TEAMMATE = String.raw`\b(?:teammates?|team members?|colleagues?)\b`;
+const ALL_TIME_TO_THIS_MONTH = String.raw`\bAll time\b[^.\n]*\bThis month\b`;
+/**
+ * A sentence saying a counts filter on "All time" becomes "This month" with
+ * no teammate: it changes only when a teammate is picked (ENG-25060).
+ */
+const ALL_TIME_ALWAYS_THIS_MONTH = new RegExp(
+  String.raw`(?:^|[.\n])(?![^.\n]*${TEAMMATE})[^.\n]*${ALL_TIME_TO_THIS_MONTH}`,
+  "iu"
+);
+/** Picking a teammate turns "All time" into "This month". */
+const TEAMMATE_ALL_TIME = new RegExp(
+  String.raw`${TEAMMATE}[^.\n]*${ALL_TIME_TO_THIS_MONTH}`,
+  "iu"
+);
+
 /**
  * Corrections for the Help Centre facts Foreman#518's reviews found dropped or
  * garbled and the guide on main still lacks (ENG-23227). Each has a note, and
@@ -699,5 +716,12 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: [
       "account-settings/faq/can-i-connect-acquisity-to-claude-zapier-slack-or-ghl",
     ],
+  },
+  {
+    keepWords: 10,
+    note: 'A counts filter set to "All time" changes to "This month" only when you pick a teammate on it. Say so in one sentence naming the teammate, as the Help Centre does: When you pick a teammate on a filter set to "All time", it changes to "This month". Never say a counts filter on "All time" becomes "This month" without the teammate, so nobody is told they cannot count over all time (ENG-25060).',
+    reject: [ALL_TIME_ALWAYS_THIS_MONTH],
+    require: [TEAMMATE_ALL_TIME],
+    slugs: ["crm/views-and-filters"],
   },
 ];
