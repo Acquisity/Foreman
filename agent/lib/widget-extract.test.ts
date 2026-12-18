@@ -747,6 +747,55 @@ test("a judgement about which cause is behind a result files nothing, while a ca
   ]);
 });
 
+test("a Help Centre item weighing which cause was behind this workspace's result files nothing, while a product question about a cause still files", async () => {
+  // ENG-25014: the ENG-24990 replay tagged its spam placement judgement docs in 1 of 20 runs, which the tool-only match let through.
+  const out = await extractWidgetFindings(input, {
+    generate: () =>
+      Promise.resolve({
+        ...lenient,
+        unchecked: [
+          {
+            area: "inboxes",
+            fact: "whether the cause of the spam placement is the email copy, the lead list or the domain reputation",
+            kind: "docs",
+            needed: true,
+            reason: "docs_missing",
+          },
+          {
+            area: "inboxes",
+            fact: "whether email copy, lead list or domain reputation caused spam placement",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "campaigns",
+            fact: "whether pausing a campaign causes its leads to be removed",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
+            area: "inboxes",
+            fact: "what causes a managed domain to show partial status",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+        ],
+      }),
+  });
+  assert.deepEqual(out?.unchecked, [
+    {
+      area: "campaigns",
+      fact: "whether pausing a campaign causes its leads to be removed",
+      kind: "docs",
+    },
+    {
+      area: "inboxes",
+      fact: "what causes a managed domain to show partial status",
+      kind: "docs",
+    },
+  ]);
+});
+
 test("a workspace's own Knowledge Base text or email wording files no Help Centre gap, while a product question that mentions them still does", async () => {
   // ENG-24819: a replayed reply filed these, worded as the model wrote them, as docs_missing in 8 of 40 runs.
   const out = await extractWidgetFindings(input, {
