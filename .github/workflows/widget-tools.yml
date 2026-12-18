@@ -105,8 +105,11 @@ jobs:
             exit 0
           fi
           if [[ "$previous" != "$file" ]] && cmp -s "$file" "$previous"; then
-            echo "Pending tools PR already has this manifest; no commit or push."
-            exit 0
+            current=$(scripts/generated-pr.sh contains-main bot/widget-tools)
+            if [[ "$current" == yes ]]; then
+              echo "Pending manifest matches, and the branch includes main."
+              exit 0
+            fi
           fi
           cat > "$RUNNER_TEMP/body.md" <<EOF_BODY
           Regenerated from Acquisity [${commit:0:12}](https://github.com/Acquisity/Acquisity/commit/$commit) by [this run]($RUN_URL), with no model: \`$file\` is Acquisity's \`serializeForemanManifest()\` at that commit.
