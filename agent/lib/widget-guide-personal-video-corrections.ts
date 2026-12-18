@@ -23,19 +23,28 @@ const SITES_A_DAY =
  * its causes: the limit and an unreadable site.
  */
 const PLAIN_BACKGROUND =
-  /^(?=[^\n]*\bplain background\b)(?=[^\n]*\b(?:details|info(?:rmation)?)\b)(?=[^\n]*\b(?:limit|past that|over that|beyond that|more than 500)\b)[^\n]*(?:\bcan['’]?t be read\b|\bcannot be read\b|\bcouldn['’]?t be read\b|\bunreadable\b|\bnot readable\b)/imu;
+  /^(?=[^\n]*\bplain background\b)(?=[^\n]*(?:\bdetails\b|\binfo(?:rmation)?\b|\bdata\b|\balready (?:have|know)\b|\bwhat you know\b))(?=[^\n]*\b(?:limit|past that|over that|beyond that|more than 500)\b)[^\n]*(?:\bcan['’]?t be read\b|\bcannot be read\b|\bcouldn['’]?t be read\b|\bunreadable\b|\bnot readable\b)/imu;
 
-/** A failed screenshot alone still leaves the website in the script. */
-const SCREENSHOT_ONLY =
-  /^(?=[^\n]*\bscreenshot\b)(?=[^\n]*\bscript\b)[^\n]*\bstill\s+uses?\s+(?:the\s+)?(?:web)?(?:site|page)\b/imu;
+/** A failure word, as a pattern fragment. */
+const FAILS = String.raw`\b(?:fail|error)\w*`;
 
-/** A video that fails or takes too long goes to a person, on one line. */
-const SLOW_VIDEO_TO_PERSON =
-  /^(?=[^\n]*\bfail)(?=[^\n]*\b(?:too long|too slow|times? out)\b)[^\n]*\b(?:person|human|teammate)\b/imu;
+/** Only the screenshot failing still leaves the website in the script. */
+const SCREENSHOT_ONLY = new RegExp(
+  String.raw`^(?=[^\n]*\bonly\b)(?=[^\n]*\bscreenshot\b)(?=[^\n]*${FAILS})(?=[^\n]*\bscript\b)(?=[^\n]*\b(?:web)?(?:site|page)\b)(?![^\n]*\bstill\b[^.;\n]*${NOT})[^\n]*\bstill\b`,
+  "imu"
+);
 
-/** No broken link goes out when the video fails. */
-const NO_BROKEN_LINK =
-  /\b(?:no|never)\s+(?:\w+\s+){0,2}broken links?\b|\bbroken links?\s+(?:never|isn['’]?t|is not|won['’]?t|doesn['’]?t|does not)\b/iu;
+/** A video that fails or is slow goes to a person, on one line. */
+const SLOW_VIDEO_TO_PERSON = new RegExp(
+  String.raw`^(?=[^\n]*\bvideos?\b)(?=[^\n]*${FAILS})(?=[^\n]*\b(?:too long|slow|late|times? out|timed out)\b)[^\n]*\b(?:person|human|teammate|team|someone)\b`,
+  "imu"
+);
+
+/** No broken link going out, on the failed video's line. */
+const NO_BROKEN_LINK = new RegExp(
+  String.raw`^(?=[^\n]*\bvideos?\b)(?=[^\n]*${FAILS})[^\n]*(?:(?:\bno|\bnever|\bwithout|\bnot|n['’]t)\s+(?:\w+\s+){0,2}broken links?\b|\bbroken links?\s+(?:never|isn['’]?t|is not|won['’]?t|doesn['’]?t|does not)\b)`,
+  "imu"
+);
 
 /** "Make Personal Video" connected directly to "Publish Report", on one line. */
 const PUBLISH_REPORT_WIRING =

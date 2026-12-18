@@ -80,8 +80,8 @@ test("each fact is asked for on its own, and wrong wording doesn't meet it", () 
   }
 });
 
-// Foreman#683's section at bot/widget-guide (Acquisity d1870883bee1): it has
-// ENG-24966's facts but drops the page's fallback details.
+// The lines of Foreman#683's section (bot/widget-guide, Acquisity d1870883bee1)
+// that bear on the checks: ENG-24966's facts, but not the page's fallbacks.
 const HALF = [
   "- Makes a video per interested prospect, linked in the reply.",
   "- HeyGen charges per video; Acquisity takes no credits for the video.",
@@ -132,6 +132,8 @@ test("each fallback fact needs its own wording", () => {
       2,
       "- If the video fails or takes too long, it goes to a person and a broken link goes out.",
     ],
+    [1, "- If the screenshot succeeds, the script still uses the website."],
+    [1, "- If the screenshot fails, the script still uses the website."],
   ] as const) {
     assert.equal(without(i, line).length, 1, line);
   }
@@ -145,9 +147,43 @@ test("each fallback fact needs its own wording", () => {
       2,
       "- Video fails or is too slow: it goes to a person and no broken link is sent.",
     ],
+    [
+      0,
+      "- Past the limit, or when a site can't be read, the video uses what you already have and a plain background.",
+    ],
+    [
+      1,
+      "- If only the screenshot fails, the website is still used in the script.",
+    ],
+    [
+      2,
+      "- Failed or slow video: conversation goes to a person; no broken link goes out.",
+    ],
+    [
+      2,
+      "- If the video errors or takes too long, it's handed to your team without sending a broken link.",
+    ],
+    [
+      2,
+      "- If the video fails or takes too long, it goes to a person and doesn't send a broken link.",
+    ],
   ] as const) {
     assert.deepEqual(without(i, line), [], line);
   }
+});
+
+test("no broken link must be said on the failed video's line", () => {
+  assert.equal(
+    missing(
+      ...HALF.slice(0, 3),
+      HALF[4],
+      HALF[6],
+      ...FALLBACKS.slice(0, 2),
+      "- If the video fails or takes too long, the conversation goes to a person.",
+      "- No broken links are sent in email previews."
+    ).length,
+    1
+  );
 });
 
 test("the correction redoes the personal video section", () => {
