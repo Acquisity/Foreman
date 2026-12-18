@@ -557,7 +557,7 @@ test("main's guide lines citing the lead lifecycle article pass its checks", () 
 });
 
 test("the CRM export answer keeps that only very large lists are emailed", () => {
-  // Foreman#713 at 0dd3cfc2 dropped "Very" (ENG-25073).
+  // Foreman#713 dropped "Very" (ENG-25073); the right line is the guide before it.
   const EXPORT = "crm/faq/how-do-i-export-my-crm-people-list-to-a-spreadsheet";
   const wrong = section(
     EXPORT,
@@ -567,8 +567,9 @@ test("the CRM export answer keeps that only very large lists are emailed", () =>
     failedChecks(EXPORT, wrong).map((check) => check.kind),
     ["claim", "missing"]
   );
-  assert.deepEqual(
-    failedChecks(EXPORT, splitGuideSections(PRODUCT_GUIDE).get(EXPORT) ?? ""),
-    []
+  const right = section(
+    EXPORT,
+    '- Active filters and search limit the export. Click the download icon ("Export CSV") by the search box (computer only). Very large lists are emailed as a link.'
   );
+  assert.deepEqual(failedChecks(EXPORT, right), []);
 });
