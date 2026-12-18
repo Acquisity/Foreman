@@ -4,6 +4,8 @@
 
 /** Said of a page or section behind an opt-in feature. */
 export const OPT_IN_NOTE = "Only on workspaces where it has been turned on.";
+/** Said of a gated part whose feature is on by default (ENG-25041). */
+export const GATED_NOTE = "Only on workspaces that have this feature.";
 const OPT_OUT_NOTE = "Only on workspaces where it has not been turned on.";
 
 const FEATURE_GATE =
@@ -48,3 +50,131 @@ export const pageIsOptIn = (
   (frontMatter.match(PAGE_FEATURES)?.[1].match(FEATURE_KEY) ?? []).some((key) =>
     optIn.has(key)
   );
+
+// Gated parts (ENG-25041): a `<FeatureGate>` block the app can report as off
+// becomes its own guide section, `<page>@<feature>`, so the chat drops it for
+// a customer whose workspace lacks the feature, as it drops a whole page.
+
+const PART_SLUG = /^([^@\s]+)@([a-z0-9_]+)$/u;
+/** A whole part, or a marker left without its pair once the MDX was stripped. */
+const PART_OR_STRAY =
+  /\[GATED PART ([^\]\s]+)\]\n([\s\S]*?)\n?\[END GATED PART \1\]|^\[(?:END )?GATED PART [^\]\n]+\]\n?/gmu;
+
+export const partSlug = (page: string, feature: string) => `${page}@${feature}`;
+
+/** The page and feature of a gated part's slug, or nothing for a page's own slug. */
+export const partOf = (
+  slug: string
+): { feature: string; page: string } | undefined => {
+  const match = PART_SLUG.exec(slug);
+  return match ? { feature: match[2], page: match[1] } : undefined;
+};
+
+/**
+ * Features with a `not` gate anywhere in the docs. Acquisity's `featuresOffFor`
+ * never names these (`versionFlags` in apps/web/lib/docs/feature-gates.ts):
+ * the docs show one version where it is on and another where it is off, so
+ * their gates stay in the page with their notes.
+ */
+export const versionFeatures = (pages: readonly string[]): Set<string> =>
+  new Set(
+    pages.flatMap((mdx) =>
+      [...mdx.matchAll(FEATURE_GATE)].flatMap(([, key, not]) =>
+        not ? [key] : []
+      )
+    )
+  );
+
+/**
+ * MDX with each gate on a feature the app can report as off marked as a part
+ * of `page`, between `[GATED PART <slug>]` and `[END GATED PART <slug>]`
+ * lines, which survive the MDX strip. Version features' gates are left as
+ * they were.
+ */
+export const markGatedParts = (
+  mdx: string,
+  page: string,
+  version: ReadonlySet<string>
+): string =>
+  mdx.replace(
+    FEATURE_GATE,
+    (gate, key: string, not: string | undefined, inner: string) => {
+      if (not || version.has(key)) {
+        return gate;
+      }
+      const slug = partSlug(page, key);
+      return `\n[GATED PART ${slug}]\n${inner.trim()}\n[END GATED PART ${slug}]\n`;
+    }
+  );
+
+/**
+ * The parts still holding text once the MDX is stripped, in page order; the
+ * markers of a part left empty go, as does a marker whose pair was stripped.
+ */
+export function gatedParts(text: string): { parts: string[]; text: string } {
+  const parts: string[] = [];
+  const kept = text.replace(
+    PART_OR_STRAY,
+    (block, slug: string | undefined, inner: string | undefined) => {
+      if (!(slug && inner?.trim())) {
+        return "";
+      }
+      if (!parts.includes(slug)) {
+        parts.push(slug);
+      }
+      return block;
+    }
+  );
+  return { parts, text: kept };
+}
+
+const PART_HEAD = /^### .+ \{slug: [^}\n]+@[a-z0-9_]+\}\n/gmu;
+
+/** Guide text with each gated part's heading taken out, so its facts count as its page's. */
+export const foldParts = (text: string) => text.replace(PART_HEAD, "");
+
+/**
+ * A navigation entry's marker naming the features it needs, such as
+ * `"Teams" [feature: workspace_rbac]`. Only the generated guide carries it:
+ * every reader of the guide drops the entry or the marker first
+ * (withFeaturesOff).
+ */
+export const featureMark = (features: readonly string[]) =>
+  features.length ? ` [feature: ${features.join(", ")}]` : "";
+
+/** A quoted entry, its bracketed qualifier, its marker, and the list commas around it. */
+const MARKED_ENTRY =
+  /(, )?"[^"\n]+"(?: \((?:[^()\n]|\([^()\n]*\))*\))? \[feature: ([a-z0-9_, ]+)\](, )?/gu;
+const MARK = / \[feature: [a-z0-9_, ]+\]/gu;
+const EMPTY_SIDEBAR_LINE =
+  /^- (?:Under the "[^"\n]+" heading|At the top): *\n/gmu;
+const EMPTY_GROUP_FIRST = /"[^"\n]+": ; /gu;
+const EMPTY_GROUP_LAST = /; "[^"\n]+": (?=\. )/gu;
+
+/**
+ * Navigation without the entries whose features are in `off`, and with every
+ * other entry's marker taken out. A sidebar heading or Settings group left
+ * with no entry goes too.
+ */
+export const withFeaturesOff = (
+  text: string,
+  off: ReadonlySet<string>
+): string =>
+  text
+    .replace(
+      MARKED_ENTRY,
+      (
+        entry,
+        before: string | undefined,
+        features: string,
+        after: string | undefined
+      ) => {
+        if (features.split(", ").some((feature) => off.has(feature))) {
+          return before && after ? ", " : "";
+        }
+        return entry.replace(MARK, "");
+      }
+    )
+    .replace(EMPTY_SIDEBAR_LINE, "")
+    .replace(EMPTY_GROUP_FIRST, "")
+    .replace(EMPTY_GROUP_LAST, "");

@@ -487,10 +487,17 @@ test("the guide drops the articles and summary lines for pages the customer's fe
     "- Rename the workspace.",
     "",
   ].join("\n");
-  assert.equal(guideFor(new Set(), guide), guide);
-  assert.equal(guideFor(new Set(["no-such-page"])), PRODUCT_GUIDE);
+  const none = new Set<string>();
+  assert.equal(guideFor({ hidden: none, off: none }, guide), guide);
   assert.equal(
-    guideFor(new Set(helpCenter.featuresOff[0].pages), guide),
+    guideFor({ hidden: new Set(["no-such-page"]), off: none }),
+    guideFor()
+  );
+  assert.equal(
+    guideFor(
+      { hidden: new Set(helpCenter.featuresOff[0].pages), off: none },
+      guide
+    ),
     [
       "## What Acquisity cannot do",
       "- Workspaces cannot be deleted {workspace-settings/general}",
@@ -592,4 +599,118 @@ test("a member's role limits come from their own guide, never a hidden page", ()
       },
     ]).includes(line)
   );
+});
+
+/** A guide in the shape ENG-25041's generator writes: gated parts and marked entries. */
+const GATED_GUIDE = [
+  "## Navigation",
+  '- Under the "CRM" heading: "My Day" (only where turned on) [feature: my_day], "Deals"',
+  '- Settings menu, by group, as an owner sees it: "Workspace": "General", "Teams" [feature: workspace_rbac], "Roles & Permissions" [feature: workspace_rbac], "Billing". A page shows only when the workspace has its feature.',
+  "",
+  "## Who can do what",
+  "- Only owners and admins take payments on a deal {crm/deals@crm_payments}",
+  "- Anyone can edit a deal {crm/deals}",
+  "",
+  "## Articles",
+  "",
+  "### Deals {slug: crm/deals}",
+  "- Each deal has a Notes tab.",
+  "",
+  "### Deals {slug: crm/deals@crm_payments}",
+  "- Only on workspaces where it has been turned on.",
+  "- Deals also have a Payments tab.",
+  "",
+  "### Billing {slug: workspace-settings/billing}",
+  "- Plans and credits.",
+  "",
+].join("\n");
+
+test("the guide drops the gated parts and menu entries for features the customer lacks", () => {
+  const none = new Set<string>();
+  const view = (off: string[], hidden: string[] = []) => ({
+    hidden: new Set(hidden),
+    off: new Set(off),
+  });
+  const full = guideFor(view([]), GATED_GUIDE);
+  assert.ok(!full.includes("[feature:"));
+  assert.ok(full.includes('"Teams", "Roles & Permissions", "Billing"'));
+  assert.ok(full.includes("{slug: crm/deals@crm_payments}"));
+  assert.equal(guideFor({ hidden: none, off: none }, GATED_GUIDE), full);
+
+  const lacking = guideFor(
+    view(["crm_payments", "workspace_rbac"]),
+    GATED_GUIDE
+  );
+  assert.ok(!lacking.includes("[feature:"));
+  assert.ok(!lacking.includes("Payments tab"));
+  assert.ok(!lacking.includes("take payments"));
+  assert.ok(!lacking.includes('"Teams"'));
+  assert.ok(!lacking.includes('"Roles & Permissions"'));
+  assert.ok(lacking.includes('"Workspace": "General", "Billing".'));
+  assert.ok(lacking.includes("### Deals {slug: crm/deals}"));
+  assert.ok(lacking.includes("- Anyone can edit a deal {crm/deals}"));
+  assert.ok(lacking.includes('"My Day" (only where turned on), "Deals"'));
+
+  // A hidden page takes its parts with it.
+  const pageHidden = guideFor(view([], ["crm/deals"]), GATED_GUIDE);
+  assert.ok(!pageHidden.includes("crm/deals"));
+  assert.ok(pageHidden.includes("{slug: workspace-settings/billing}"));
+});
+
+test("the investigator's guide carries no feature marks", async () => {
+  const { SUPPORT_GUIDE } = await import("./widget-support-guide.js");
+  assert.ok(!SUPPORT_GUIDE.includes("[feature:"));
+  const { chatPrompt } = await import("./widget-chat.js");
+  assert.ok(!chatPrompt(undefined, undefined).includes("[feature:"));
+});
+
+test("a citation of a gated part links its page once, and none where the feature is off", async () => {
+  const { PRODUCT_GUIDE_ARTICLES } = await import("./widget-product-guide.js");
+  const [page] = Object.keys(PRODUCT_GUIDE_ARTICLES);
+  const part = `${page}@crm_payments`;
+  PRODUCT_GUIDE_ARTICLES[part] = PRODUCT_GUIDE_ARTICLES[page];
+  try {
+    const reply = (text: string, off: string[]) =>
+      answerFromGuide(
+        "q",
+        { conversationId: "c", runId: "r" },
+        {
+          canInvestigate: false,
+          helpCenter: {
+            featuresOff: off.map((feature) => ({
+              feature,
+              pages: [],
+              title: feature,
+            })),
+            viewer: "v",
+          },
+          role: "owner",
+          workspace: "w",
+        },
+        undefined,
+        {
+          generate: () =>
+            Promise.resolve({
+              cachedTokens: 0,
+              inputTokens: 0,
+              model: "m",
+              text,
+              ttftMs: 1,
+            }),
+        }
+      );
+    const withFeature = await reply(
+      `Open it. {${page}} Pay. {slug: ${part}, ${page}}`,
+      []
+    );
+    assert.deepEqual(
+      withFeature.citations.map((citation) => citation.url),
+      [`https://app.acquisity.ai/docs/${page}`]
+    );
+    assert.ok(!withFeature.message.includes("@"));
+    const without = await reply(`Pay. {${part}}`, ["crm_payments"]);
+    assert.deepEqual(without.citations, []);
+  } finally {
+    delete PRODUCT_GUIDE_ARTICLES[part];
+  }
 });

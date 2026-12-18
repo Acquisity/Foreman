@@ -1,3 +1,4 @@
+import { withFeaturesOff } from "./widget-guide-gates.js";
 import { PRODUCT_GUIDE } from "./widget-product-guide.js";
 
 /**
@@ -28,4 +29,4 @@ Confirmed by Acquisity's support team. They count as product facts, like the gui
 - Personal emails in the CRM: the guide's "How do I keep personal emails out of my CRM?" covers the email and calendar settings. Where the guide says "Add new people from email" works with Gmail, it applies to Outlook inboxes too: only the "Copy emails into this workspace" switch is Gmail-only. Whether a teammate can read the emails on a record they can open also depends on the workspace's Communication sharing setting (Messaging > Sharing, owners and admins only), not only on their CRM role. A workspace still on the older "Everyone new" setting can add a new person from an email even when nobody in the workspace emailed them directly. There is no way to delete a single conversation, only the whole person.`;
 
 /** What the investigator, the reply composer and the judge read as product knowledge. */
-export const SUPPORT_GUIDE = `${SUPPORT_FACTS}\n\n${PRODUCT_GUIDE}`;
+export const SUPPORT_GUIDE = `${SUPPORT_FACTS}\n\n${withFeaturesOff(PRODUCT_GUIDE, new Set())}`;

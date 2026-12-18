@@ -129,9 +129,9 @@ test("the guide's sidebar lists no page the app never shows", () => {
   assert.equal(
     sidebar.lines,
     [
-      '- Under the "CRM" heading: "My Day" (only where turned on), "Deals", "People", "Companies", "Meetings", "Tasks", "Notes"',
-      '- Under the "Cold Email" heading: "Campaigns", "Leads" (only where turned on), "AI Inbox", "Email accounts", "Deliverability"',
-      '- Under the "Build" heading: "Workflows" (only where turned on), "Sites", "Growth Plan Creator", "Market Researcher", "Offer Creator"',
+      '- Under the "CRM" heading: "My Day" (only where turned on) [feature: my_day], "Deals", "People", "Companies", "Meetings", "Tasks", "Notes"',
+      '- Under the "Cold Email" heading: "Campaigns", "Leads" (only where turned on) [feature: big_daddy_agent], "AI Inbox", "Email accounts", "Deliverability"',
+      '- Under the "Build" heading: "Workflows" (only where turned on) [feature: workflow_builder], "Sites", "Growth Plan Creator", "Market Researcher", "Offer Creator"',
     ].join("\n")
   );
   assert.ok(!sidebar.pages.has("CRM"));
@@ -225,7 +225,7 @@ test("a catalog page written in another layout is still listed", () => {
   const leads = (catalog: string) =>
     parseGuideSidebar(catalog, FEATURES).lines.split("\n")[1];
   const expected =
-    '- Under the "Cold Email" heading: "Campaigns", "Leads" (only where turned on), "AI Inbox", "Email accounts", "Deliverability"';
+    '- Under the "Cold Email" heading: "Campaigns", "Leads" (only where turned on) [feature: big_daddy_agent], "AI Inbox", "Email accounts", "Deliverability"';
   assert.equal(
     leads(
       CATALOG.replace(
@@ -278,8 +278,11 @@ const SETTINGS_NAV = [
   ...[
     ["Account", ["Profile", "Notifications", "Appearance", "Security"]],
     ["Your calendar", ["Email & Calendar", "Availability"]],
-    ["Workspace", ["General", "Members", "Billing", "Integrations"]],
-    ["CRM", ["Pipelines", "Records & fields", "Messaging", "Phone"]],
+    ["Workspace", ["General", "Members", "Teams", "Billing", "Integrations"]],
+    [
+      "CRM",
+      ["Pipelines", "Records & fields", "Messaging", "Phone", "Payments"],
+    ],
   ].flatMap(([group, labels]) =>
     (labels as string[]).map((label) =>
       route(label.toLowerCase(), group as string, label)
@@ -297,10 +300,38 @@ const SETTINGS_NAV = [
   "  { segment: 'scheduling', tool: ACTIVATION_TOOLS.SettingsScheduling },",
 ].join("\n");
 /** Production items shaped like settings-menu-items.tsx. */
-const menuItem = (label: string, segment: string) =>
-  `      {\n        label: '${label}',\n        href: \`\${settingsBasePath}/${segment}\`,\n      },`;
+const menuItem = (label: string, segment: string, visible = "true") =>
+  `      {\n        label: '${label}',\n        href: \`\${settingsBasePath}/${segment}\`,\n        icon: Icon,\n        isVisible:\n          ${visible},\n        aliases: isFeatureAllowed(orgAllowedFeatures, FEATURES.WORKFLOWS) ? ['A'] : [],\n      },`;
 const SETTINGS_MENU = [
   menuItem("Members", "members"),
+  // Shaped like settings-menu-items.tsx at Acquisity 22b8ff8b2454 (ENG-25041).
+  menuItem(
+    "Teams",
+    "teams",
+    "isOrganizationAdmin &&\n          isFeatureAllowed(orgAllowedFeatures, FEATURES.WORKSPACE_RBAC)"
+  ),
+  menuItem(
+    "Payments",
+    "payments",
+    "isOwnerOrAdmin &&\n        isFeatureAllowed(allowedFeatures, FEATURES.CRM_PAYMENTS)"
+  ),
+  // The same page in another menu list, behind a bracketed role check.
+  menuItem(
+    "Payments",
+    "payments",
+    "(isOrganizationOwner || isOrganizationAdmin) &&\n          isFeatureAllowed(orgAllowedFeatures, FEATURES.CRM_PAYMENTS)"
+  ),
+  // An "or" gate, or a negated one, needs neither feature: never marked.
+  menuItem(
+    "Meetings",
+    "meetings",
+    "isOrganizationAdmin || isFeatureAllowed(allowedFeatures, FEATURES.ZOOM_CLOUD_RECORDING_SYNC)"
+  ),
+  menuItem(
+    "Integrations",
+    "integrations",
+    "!isFeatureAllowed(orgAllowedFeatures, FEATURES.CRM_V2)"
+  ),
   menuItem("Scheduling", "scheduling"),
   menuItem("Calendly", "calendly"),
   menuItem("Email Templates", "email-templates"),
@@ -314,10 +345,10 @@ const CRM_ROUTES = `export const LEGACY_CRM_SETTINGS_TARGETS = {
 
 test("the settings menu follows the app's grouping, with alternate slots and its other pages", () => {
   assert.equal(
-    parseSettingsMenu(SETTINGS_NAV, SETTINGS_MENU, CRM_ROUTES),
-    '"Account": "Profile", "Notifications", "Appearance", "Security"; "Your calendar": "Email & Calendar", "Availability"; "Workspace": "General", "Members", "Billing", "Integrations", "Workflow Notifications"; "CRM": "Pipelines", "Records & fields", "Messaging", "Phone"; "Outreach": "Your Niche & Offer" (or "Acquisity Brain" where turned on), "Cold Email Agent"'
+    parseSettingsMenu(SETTINGS_NAV, SETTINGS_MENU, CRM_ROUTES, FEATURES),
+    '"Account": "Profile", "Notifications", "Appearance", "Security"; "Your calendar": "Email & Calendar", "Availability"; "Workspace": "General", "Members", "Teams" [feature: workspace_rbac], "Billing", "Integrations", "Meetings", "Workflow Notifications"; "CRM": "Pipelines", "Records & fields", "Messaging", "Phone", "Payments" [feature: crm_payments]; "Outreach": "Your Niche & Offer" (or "Acquisity Brain" where turned on), "Cold Email Agent"'
   );
-  assert.throws(() => parseSettingsMenu("", "", ""), {
+  assert.throws(() => parseSettingsMenu("", "", "", FEATURES), {
     message: "settings menu parse found 0 groups, 0 pages",
   });
 });
@@ -472,4 +503,28 @@ test("a section the model gave no Get here line keeps main's before borrowing a 
     '"Campaigns" > "New"'
   );
   assert.equal(getHereFor(city, paths, new Set([city]), previous), undefined);
+});
+
+test("a gated part with no Get here path takes its page's", () => {
+  const paths = new Map([
+    ["crm", 'In the left sidebar, click "Deals"'],
+    ["crm/deals", 'In the left sidebar, click "Deals", then open a deal'],
+  ]);
+  assert.equal(
+    getHereFor("crm/deals@crm_payments", paths, new Set()),
+    'In the left sidebar, click "Deals", then open a deal'
+  );
+  // A refused page lends its part no path, as it lends a child article none.
+  assert.equal(
+    getHereFor("crm/deals@crm_payments", paths, new Set(["crm/deals"])),
+    'In the left sidebar, click "Deals", then open a deal'
+  );
+  assert.equal(
+    getHereFor("crm/people@crm_payments", paths, new Set(["crm/people"])),
+    undefined
+  );
+  assert.equal(
+    getHereFor("crm/people@crm_payments", paths, new Set()),
+    'In the left sidebar, click "Deals"'
+  );
 });

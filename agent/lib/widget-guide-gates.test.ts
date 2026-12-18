@@ -1,9 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { failedChecks } from "./widget-guide-corrections.js";
 import {
+  featureMark,
+  foldParts,
+  gatedParts,
+  markGatedParts,
   OPT_IN_NOTE,
   pageIsOptIn,
+  partOf,
   spellOutOptInGates,
+  versionFeatures,
+  withFeaturesOff,
 } from "./widget-guide-gates.js";
 
 const OPT_IN = new Set([
@@ -153,4 +161,145 @@ test("a page is opt-in only when its front matter names an opt-in feature", () =
     false
   );
   assert.equal(pageIsOptIn("title: Overview", OPT_IN), false);
+});
+
+test("a gate the app can report as off becomes a part of its page", () => {
+  // Shaped like crm/deals.mdx and crm/sequences.mdx at Acquisity 22b8ff8b2454 (ENG-25041).
+  const deals = [
+    "Each deal has a **Notes** tab.",
+    '<FeatureGate feature="crm_payments">',
+    "Deals also have a **Payments** tab.",
+    "</FeatureGate>",
+    '<FeatureGate feature="phone_calling">',
+    "With calling on, deals also have **Call** buttons.",
+    "</FeatureGate>",
+    '<FeatureGate feature="crm_payments">',
+    "Payments show on the deal's timeline.",
+    "</FeatureGate>",
+    '<FeatureGate feature="acquisity_agent">',
+    "Ask the Agent about a deal.",
+    "</FeatureGate>",
+  ].join("\n");
+  const version = versionFeatures([
+    deals,
+    '<FeatureGate feature="acquisity_agent" not>Ask the AI Consultant.</FeatureGate>',
+  ]);
+  assert.deepEqual([...version], ["acquisity_agent"]);
+  const { parts, text } = gatedParts(
+    markGatedParts(deals, "crm/deals", version)
+  );
+  assert.deepEqual(parts, [
+    "crm/deals@crm_payments",
+    "crm/deals@phone_calling",
+  ]);
+  assert.equal(
+    text,
+    [
+      "Each deal has a **Notes** tab.",
+      "",
+      "[GATED PART crm/deals@crm_payments]",
+      "Deals also have a **Payments** tab.",
+      "[END GATED PART crm/deals@crm_payments]",
+      "",
+      "",
+      "[GATED PART crm/deals@phone_calling]",
+      "With calling on, deals also have **Call** buttons.",
+      "[END GATED PART crm/deals@phone_calling]",
+      "",
+      "",
+      "[GATED PART crm/deals@crm_payments]",
+      "Payments show on the deal's timeline.",
+      "[END GATED PART crm/deals@crm_payments]",
+      "",
+      // A version feature's gate stays in the page for the MDX strip.
+      '<FeatureGate feature="acquisity_agent">',
+      "Ask the Agent about a deal.",
+      "</FeatureGate>",
+    ].join("\n")
+  );
+  assert.deepEqual(partOf("crm/deals@crm_payments"), {
+    feature: "crm_payments",
+    page: "crm/deals",
+  });
+  assert.equal(partOf("crm/deals"), undefined);
+});
+
+test("a part the MDX strip emptied, or broke, leaves no marker behind", () => {
+  // The FAQ index pages gate question lists, which the strip removes whole.
+  assert.deepEqual(
+    gatedParts(
+      "Questions:\n[GATED PART crm/faq@power_dialer]\n\n[END GATED PART crm/faq@power_dialer]\nMore."
+    ),
+    { parts: [], text: "Questions:\n\nMore." }
+  );
+  assert.deepEqual(
+    gatedParts("Intro.\n[GATED PART crm/faq@power_dialer]\nKept text."),
+    { parts: [], text: "Intro.\nKept text." }
+  );
+});
+
+const NAVIGATION = [
+  `- Under the "CRM" heading: "My Day" (only where turned on)${featureMark(["my_day"])}, "Deals", "People"`,
+  `- Under the "Build" heading: "Workflows" (only where turned on)${featureMark(["workflow_builder"])}`,
+  `- Settings menu, by group, as an owner sees it: "Account": "Profile"; "Workspace": "General", "Members", "Teams"${featureMark(["workspace_rbac"])}, "Roles & Permissions"${featureMark(["workspace_rbac"])}, "Billing"; "CRM": "Pipelines", "Payments"${featureMark(["crm_payments"])}; "Agents": "Your Niche & Offer" (or "Acquisity Brain" where turned on), "Skills"${featureMark(["acquisity_agent"])}; "Partners": "Earnings"${featureMark(["affiliates"])}. "Account" holds each person's own settings.`,
+].join("\n");
+
+test("navigation drops the entries for features the customer lacks and keeps the rest unmarked", () => {
+  assert.equal(
+    withFeaturesOff(NAVIGATION, new Set()),
+    [
+      '- Under the "CRM" heading: "My Day" (only where turned on), "Deals", "People"',
+      '- Under the "Build" heading: "Workflows" (only where turned on)',
+      '- Settings menu, by group, as an owner sees it: "Account": "Profile"; "Workspace": "General", "Members", "Teams", "Roles & Permissions", "Billing"; "CRM": "Pipelines", "Payments"; "Agents": "Your Niche & Offer" (or "Acquisity Brain" where turned on), "Skills"; "Partners": "Earnings". "Account" holds each person\'s own settings.',
+    ].join("\n")
+  );
+  assert.equal(
+    withFeaturesOff(
+      NAVIGATION,
+      new Set([
+        "my_day",
+        "workflow_builder",
+        "workspace_rbac",
+        "crm_payments",
+        "affiliates",
+      ])
+    ),
+    [
+      '- Under the "CRM" heading: "Deals", "People"',
+      '- Settings menu, by group, as an owner sees it: "Account": "Profile"; "Workspace": "General", "Members", "Billing"; "CRM": "Pipelines"; "Agents": "Your Niche & Offer" (or "Acquisity Brain" where turned on), "Skills". "Account" holds each person\'s own settings.',
+    ].join("\n")
+  );
+});
+
+test("navigation with nothing marked is left as it was", () => {
+  const plain =
+    '- Under the "CRM" heading: "My Day" (only where turned on), "Deals"';
+  assert.equal(withFeaturesOff(plain, new Set(["my_day"])), plain);
+});
+
+const OPT_OUT_CHECK = String(/"Opt-out line on the first text"/u);
+
+test("a page's corrections are checked with its parts folded in", () => {
+  // crm/sequences requires its opt-out line, which sits in a phone_calling
+  // gate at Acquisity b1b9662f4dcd, so it is written in the part (ENG-25041).
+  const page = [
+    "### Sequences {slug: crm/sequences}",
+    'Get here: In the left sidebar, click "Sequences"',
+    "- A sequence sends emails in order.",
+  ].join("\n");
+  const part = [
+    "### Sequences {slug: crm/sequences@phone_calling}",
+    "- Only on workspaces that have this feature.",
+    '- "Opt-out line on the first text" adds a line telling people how to stop texts.',
+  ].join("\n");
+  const missing = (text: string) =>
+    failedChecks("crm/sequences", text)
+      .filter((check) => check.kind === "missing")
+      .map((check) => String(check.pattern));
+  assert.ok(missing(page).includes(OPT_OUT_CHECK));
+  assert.ok(!missing(foldParts(`${page}\n\n${part}`)).includes(OPT_OUT_CHECK));
+  assert.equal(
+    foldParts(`${page}\n\n${part}`),
+    `${page}\n\n${part.split("\n").slice(1).join("\n")}`
+  );
 });

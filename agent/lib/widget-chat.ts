@@ -1,6 +1,7 @@
 import { type LanguageModel, streamText } from "ai";
 import {
   FEATURES_OFF_RULE,
+  featuresOffKeys,
   featuresOffNames,
   HELP_CENTER_BASE_URL,
   type HelpCenterView,
@@ -11,6 +12,7 @@ import { fastCallOptions, modelFor, resolveModel } from "./models.js";
 import { logOpsEvent } from "./ops-log.js";
 import { offeredGlass, PERSON_HERE_RULE } from "./widget-escalation.js";
 import { GUIDE_CITATION, splitGuideSections } from "./widget-guide-cache.js";
+import { partOf, withFeaturesOff } from "./widget-guide-gates.js";
 import { WIDGET_VOICE } from "./widget-instructions.js";
 import {
   hedged,
@@ -56,7 +58,7 @@ const MAX_ANSWER_CHARS = 4000;
 // {slug}, {slug: slug} or a comma-separated list of them, as the prompt and the guide write them.
 const TRAILING_SLASH = /\/+$/u;
 const SLUG_MARKER =
-  /\{\s*(?:slug:\s*)?([a-z0-9][a-z0-9/_-]*(?:\s*,\s*(?:slug:\s*)?[a-z0-9][a-z0-9/_-]*)*)\s*\}/gu;
+  /\{\s*(?:slug:\s*)?([a-z0-9][a-z0-9/_-]*(?:@[a-z0-9_]+)?(?:\s*,\s*(?:slug:\s*)?[a-z0-9][a-z0-9/_-]*(?:@[a-z0-9_]+)?)*)\s*\}/gu;
 const SLUG_SEPARATOR = /\s*,\s*(?:slug:\s*)?/u;
 
 const CHAT_NO_PROMISE =
@@ -112,29 +114,50 @@ export interface ChatDeps {
 
 const ARTICLES = "\n## Articles\n";
 
-const citesOnly = (line: string, hidden: ReadonlySet<string>) => {
+/** The customer's view: the pages their features hide and the features they lack. */
+interface GuideView {
+  hidden: ReadonlySet<string>;
+  off: ReadonlySet<string>;
+}
+
+const NO_VIEW: GuideView = { hidden: new Set(), off: new Set() };
+
+const guideView = (view: HelpCenterView | undefined): GuideView => ({
+  hidden: hiddenHelpPages(view),
+  off: featuresOffKeys(view),
+});
+
+/** A page the customer's features hide, or a gated part of one, or of a feature they lack. */
+const hiddenSlug = ({ hidden, off }: GuideView, slug: string) => {
+  const part = partOf(slug);
+  return (
+    hidden.has(slug) ||
+    (part !== undefined && (hidden.has(part.page) || off.has(part.feature)))
+  );
+};
+
+const citesOnly = (line: string, view: GuideView) => {
   const cited = [...line.matchAll(GUIDE_CITATION)].map(([, slug]) => slug);
-  return cited.length > 0 && cited.every((slug) => hidden.has(slug));
+  return cited.length > 0 && cited.every((slug) => hiddenSlug(view, slug));
 };
 
 /**
- * The guide without the articles for pages the customer's features hide, and
- * without a summary line that cites only those. The Help Centre's own page
- * gates decide which; a gated section inside a page stays, because the
- * generated guide flattens it into the page.
+ * The guide without the articles for pages the customer's features hide, the
+ * gated parts of pages for features they lack (ENG-25041), a summary line that
+ * cites only those, and the sidebar and Settings entries for those features.
+ * Every reader gets it without the entries' feature marks.
  */
-export function guideFor(hidden: ReadonlySet<string>, guide = PRODUCT_GUIDE) {
-  if (hidden.size === 0) {
-    return guide;
+export function guideFor(view: GuideView = NO_VIEW, guide = PRODUCT_GUIDE) {
+  if (view.hidden.size === 0 && view.off.size === 0) {
+    return withFeaturesOff(guide, view.off);
   }
   const at = guide.indexOf(ARTICLES);
-  const summary = guide
-    .slice(0, at)
+  const summary = withFeaturesOff(guide.slice(0, at), view.off)
     .split("\n")
-    .filter((line) => !(line.startsWith("- ") && citesOnly(line, hidden)))
+    .filter((line) => !(line.startsWith("- ") && citesOnly(line, view)))
     .join("\n");
   const articles = [...splitGuideSections(guide.slice(at + ARTICLES.length))]
-    .filter(([slug]) => !hidden.has(slug))
+    .filter(([slug]) => !hiddenSlug(view, slug))
     .map(([, section]) => section);
   return `${summary}${ARTICLES}\n${articles.join("\n\n")}\n`;
 }
@@ -150,7 +173,7 @@ export const chatPrompt = (
   let prompt = promptsByView.get(key);
   if (!prompt) {
     prompt = CHAT_PROMPT.replace(PRODUCT_GUIDE, () =>
-      guideFor(hiddenHelpPages(view))
+      guideFor(guideView(view))
     );
     promptsByView.set(key, prompt);
   }
@@ -221,7 +244,7 @@ export function googleSuspendedRule({
 /** The customer's guide's role limits, repeated in the note for a customer who is not an owner. */
 const WHO_CAN = /\n## Who can do what\n([\s\S]*?)\n## /u;
 const roleLimits = (view: HelpCenterView | undefined) =>
-  guideFor(hiddenHelpPages(view)).match(WHO_CAN)?.[1]?.trim() ?? "";
+  guideFor(guideView(view)).match(WHO_CAN)?.[1]?.trim() ?? "";
 
 /** The app's facts about the customer, then the conversation as chat turns. */
 export function chatMessages(
@@ -279,28 +302,36 @@ export function chatMessages(
 
 /** The {slug} markers as numbered citations; a slug the guide does not have is dropped. */
 export function guideCitations(text: string): KbAnswer {
-  const { articles, numbered } = numberSlugs(text, new Set());
+  const { articles, numbered } = numberSlugs(text, NO_VIEW);
   return resolveCitations(numbered, articles);
 }
 
-/** The reply with [n] markers and the cited articles. */
-function numberSlugs(text: string, hidden: ReadonlySet<string>) {
+/**
+ * The reply with [n] markers and the cited articles. A gated part is cited as
+ * its page, the article the customer can open.
+ */
+function numberSlugs(text: string, view: GuideView) {
   const slugs: string[] = [];
   const numbered = text.replace(SLUG_MARKER, (_, list: string) =>
-    list
-      .split(SLUG_SEPARATOR)
-      .map((slug) => slug.replace(TRAILING_SLASH, ""))
-      .filter(
-        (slug) =>
-          Object.hasOwn(PRODUCT_GUIDE_ARTICLES, slug) && !hidden.has(slug)
-      )
-      .map((slug) => {
-        if (!slugs.includes(slug)) {
-          slugs.push(slug);
-        }
-        return `[${slugs.indexOf(slug) + 1}]`;
-      })
-      .join("")
+    [
+      ...new Set(
+        list
+          .split(SLUG_SEPARATOR)
+          .map((slug) => slug.replace(TRAILING_SLASH, ""))
+          .filter(
+            (slug) =>
+              Object.hasOwn(PRODUCT_GUIDE_ARTICLES, slug) &&
+              !hiddenSlug(view, slug)
+          )
+          .map((slug) => {
+            const page = partOf(slug)?.page ?? slug;
+            if (!slugs.includes(page)) {
+              slugs.push(page);
+            }
+            return `[${slugs.indexOf(page) + 1}]`;
+          })
+      ),
+    ].join("")
   );
   const articles = slugs.map((slug) => ({
     title: PRODUCT_GUIDE_ARTICLES[slug] ?? slug,
@@ -483,7 +514,7 @@ export async function answerFromGuide(
     });
     const { articles, numbered } = numberSlugs(
       customerWords(attempt.text.slice(0, MAX_ANSWER_CHARS * 2)),
-      hiddenHelpPages(reader?.helpCenter)
+      guideView(reader?.helpCenter)
     );
     const answer = resolveCitations(numbered, articles);
     if (!answer.message) {
