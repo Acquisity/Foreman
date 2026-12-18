@@ -102,14 +102,43 @@ const NOT_ALL_REQUIRED =
   /\|\||\?|!\s*(?:feature|isFeatureAllowed)\b|isAnyFeatureAllowed/u;
 /** A bracketed role check, such as `(isOrganizationOwner || isOrganizationAdmin)`, that names no feature. */
 const FEATURELESS_GROUP = /\((?:(?!FEATURES)[^()])*\)/gu;
+/**
+ * A function whose whole body is one feature check, such as
+ * `canSeeIntegrationsSettings` in settings-menu-items.tsx (ENG-25069). The
+ * match stays inside one function: it never crosses a function's closing
+ * line or another `function`.
+ */
+const ONE_FEATURE_HELPER =
+  /\bfunction (\w+)\((?:(?!\bfunction\b|\n\}\s*\n)[\s\S])*?\{\s*return (?:feature|isFeatureAllowed)\(\s*[\w.]+,\s*FEATURES\.(\w+)\s*\);\s*\}/gu;
+
+/** Each one-feature helper in `source`, by name, with the feature it checks. */
+const oneFeatureHelpers = (source: string): ReadonlyMap<string, string> =>
+  new Map(
+    [...source.matchAll(ONE_FEATURE_HELPER)].map(([, name, feature]) => [
+      name,
+      feature,
+    ])
+  );
+const CALL = /\b(\w+)\(/gu;
 
 /**
  * The feature names an entry's `isVisible` needs, all of them; none when the
  * gate is an "or", a negation or a call this reader doesn't follow, so a page
- * is never dropped for a feature it may not need.
+ * is never dropped for a feature it may not need. A call to one of `helpers`
+ * reads as its feature check, and its own brackets stay as a group that names
+ * no feature.
  */
-function requiredFeatureNames(entry: string): string[] {
-  const visible = VISIBLE.exec(entry)?.[1] ?? "";
+function requiredFeatureNames(
+  entry: string,
+  helpers: ReadonlyMap<string, string> = new Map()
+): string[] {
+  const visible = (VISIBLE.exec(entry)?.[1] ?? "").replace(
+    CALL,
+    (call, name: string) =>
+      helpers.has(name)
+        ? `isFeatureAllowed(_, FEATURES.${helpers.get(name)}) && (`
+        : call
+  );
   if (NOT_ALL_REQUIRED.test(visible.replace(FEATURELESS_GROUP, ""))) {
     return [];
   }
@@ -389,10 +418,11 @@ const LEGACY_KEY = /^ {2}'?([a-z0-9-]+)'?:/gmu;
  */
 function segmentFeatures(menu: string, keyOf: (name: string) => string) {
   const seen = new Map<string, string[][]>();
+  const helpers = oneFeatureHelpers(menu);
   const items = [...menu.matchAll(MENU_ITEM)];
   items.forEach((item, at) => {
     const end = items[at + 1]?.index ?? menu.length;
-    const features = requiredFeatureNames(menu.slice(item.index, end))
+    const features = requiredFeatureNames(menu.slice(item.index, end), helpers)
       .map(keyOf)
       .sort((a, b) => a.localeCompare(b));
     seen.set(item[2], [...(seen.get(item[2]) ?? []), features]);
