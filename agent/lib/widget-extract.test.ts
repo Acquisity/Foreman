@@ -881,7 +881,7 @@ test("what caused this workspace's deliverability result files nothing, while a 
       }),
   });
   assert.deepEqual(
-    out?.unchecked.map((gap) => gap.fact),
+    out?.unchecked?.map((gap) => gap.fact),
     [
       "what triggered the error",
       "the cause of the suspension",

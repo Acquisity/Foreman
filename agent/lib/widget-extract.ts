@@ -162,14 +162,23 @@ const RECORDED_CAUSE =
   /\b(causes?|reasons?)\b.*\b(recorded|saved|logged|stored|in the [a-z ]*log)\b|\b(recorded|saved|logged|stored) (causes?|reasons?)\b/iu;
 const WEIGHED_CAUSE =
   /\bwhether the cause\b|\bcaused\b(?! by)|\bwhich of\b.*\b((is|was) behind|led to|resulted in)\b|\bwhich\b.*\bexplains?\b/iu;
+// "What caused" also words causes our data holds ("what caused the suspension"), so without "whether" or "which" it drops only
+// when the result is a deliverability outcome no record explains: spam placement, replies or opens. Bounces stay out, because a
+// bounce's reason can be recorded. The ENG-24990 replay kept "what caused the email spam placement" in 1 of 200 runs (ENG-25022).
+const DELIVERABILITY_CAUSE =
+  /\bwhat\b.*\b(caused|(is|was) causing|led to)\b.*\b(spam|junk|placement|repl(y|ies)|opens?|open rates?|deliverability)\b/iu;
 const causeJudgement = (fact: string) =>
   CAUSE_JUDGEMENT.test(fact) && !RECORDED_CAUSE.test(fact);
+const deliverabilityCause = (fact: string) =>
+  DELIVERABILITY_CAUSE.test(fact) && !RECORDED_CAUSE.test(fact);
 const workspaceText = (fact: string) =>
   WORKSPACE_TEXT_NAME.test(fact) || WORDING_SOURCE.test(fact);
 const noRecordHolds = (kind: string, fact: string) =>
   kind === "tool"
-    ? mailboxContents(fact) || causeJudgement(fact)
-    : workspaceText(fact) || (causeJudgement(fact) && WEIGHED_CAUSE.test(fact));
+    ? mailboxContents(fact) || causeJudgement(fact) || deliverabilityCause(fact)
+    : workspaceText(fact) ||
+      (causeJudgement(fact) && WEIGHED_CAUSE.test(fact)) ||
+      deliverabilityCause(fact);
 const droppedFor = (kinds: string[]) =>
   new Set<string>(
     UNCHECKED_REASONS.filter((r) => "drop" in r && kinds.includes(r.drop)).map(
