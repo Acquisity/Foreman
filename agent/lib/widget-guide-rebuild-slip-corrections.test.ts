@@ -628,3 +628,21 @@ test('"All time" becoming "This month" passes when it names the teammate (ENG-25
     );
   }
 });
+
+test("the teammate check reads whole sentences, in either order (ENG-25060 review)", () => {
+  for (const counts of [
+    '- Counts: "By anyone" or "By me". On People also a teammate (up to 31 days, e.g. "This week"; "All time" becomes "This month").',
+    '- Counts: "By anyone" or "By me". "All time" becomes "This month" when you pick a teammate.',
+  ]) {
+    assert.deepEqual(
+      failedChecks(FILTERS, section(FILTERS, counts)),
+      [],
+      counts
+    );
+  }
+  const wrong = section(
+    FILTERS,
+    '- On People you can pick a teammate, e.g. Sam. Pick a period, e.g. "This week". A filter on "All time" becomes "This month".'
+  );
+  assert.equal(wrongClaims(FILTERS, wrong).length, 1);
+});

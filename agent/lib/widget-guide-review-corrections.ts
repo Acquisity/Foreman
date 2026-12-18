@@ -376,20 +376,24 @@ const FUNDS_TOO_LOW = new RegExp(
 const WATCH_ROUNDED_DOWN =
   /\bWatch\b[^\n]*\b(?:rounded|rounds?|rounding) down\b|\bWatch\b[^\n]*\b50\b[^\n]*\b25\b/iu;
 
-/** A named teammate on a counts filter (ENG-25060). */
+/** A teammate word (ENG-25060). */
 const TEAMMATE = String.raw`\b(?:teammates?|team members?|colleagues?)\b`;
-const ALL_TIME_TO_THIS_MONTH = String.raw`\bAll time\b[^.\n]*\bThis month\b`;
+/** A sentence's start: a line start, or a full stop not ending "e.g." or "i.e.". */
+const SENTENCE_START = String.raw`(?:^|\n|(?<!\b(?:e\.g|i\.e))\.(?=\s|$))`;
+/** A character inside the same sentence. */
+const IN_SENTENCE = String.raw`(?:[^.\n]|\.(?=\S)|(?<=\b(?:e\.g|i\.e))\.)`;
+const ALL_TIME_TO_THIS_MONTH = String.raw`${IN_SENTENCE}*\bAll time\b${IN_SENTENCE}*\bThis month\b`;
 /**
  * A sentence saying a counts filter on "All time" becomes "This month" with
  * no teammate: it changes only when a teammate is picked (ENG-25060).
  */
 const ALL_TIME_ALWAYS_THIS_MONTH = new RegExp(
-  String.raw`(?:^|[.\n])(?![^.\n]*${TEAMMATE})[^.\n]*${ALL_TIME_TO_THIS_MONTH}`,
+  `${SENTENCE_START}(?!${IN_SENTENCE}*${TEAMMATE})${ALL_TIME_TO_THIS_MONTH}`,
   "iu"
 );
-/** Picking a teammate turns "All time" into "This month". */
+/** Picking a teammate turns "All time" into "This month", in one sentence. */
 const TEAMMATE_ALL_TIME = new RegExp(
-  String.raw`${TEAMMATE}[^.\n]*${ALL_TIME_TO_THIS_MONTH}`,
+  `${SENTENCE_START}(?=${IN_SENTENCE}*${TEAMMATE})${ALL_TIME_TO_THIS_MONTH}`,
   "iu"
 );
 
