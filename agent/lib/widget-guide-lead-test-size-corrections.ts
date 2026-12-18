@@ -6,8 +6,12 @@ const BIGGER_TEST = String.raw`\b2,?000\s*(?:-|â€“|to)\s*2,?500\b|\b2k\s*(?:-|â€
 /** Any character of one sentence; "2.5k" keeps its point. */
 const CLAUSE_CHAR = String.raw`(?:[^.;\n]|\.(?=\d))`;
 
-/** The Help Centre's condition, that you already know the niche, in any of the words a kept line uses. */
-const KNOWN_NICHE = String.raw`\b(?:know|knows|known|proven|validated)\b`;
+/**
+ * The Help Centre's condition, that you already know the niche, said of the
+ * niche itself: "already know the niche", "a known niche", "if niche proven".
+ * A known offer or buyer isn't it.
+ */
+const KNOWN_NICHE = String.raw`(?:\b(?:know|knows|known|proven|validated)\s+(?:(?:the|your|a|this|that)\s+)?niches?\b|\bniches?\s+(?:is\s+|has been\s+)?(?:known|proven|validated)\b)`;
 
 /**
  * The bigger test size in a sentence that doesn't say you already know the
@@ -26,7 +30,7 @@ const BIGGER_TEST_KNOWN_NICHE = new RegExp(
 );
 
 const NOTE =
-  'Wherever you give the 2,000-2,500 lead test size, keep its condition in the same sentence: only when you already know the niche (is worth testing). 1,000-1,500 leads is the quick test. A past version wrote "if the niche is worth testing" or "if sure", which most customers would say of their own niche.';
+  'Wherever you give the 2,000-2,500 lead test size, say in the same sentence that it is for when you already know the niche is worth testing, as the article does. 1,000-1,500 leads is the quick test. A past version dropped "already know", and most customers think their niche is worth testing.';
 
 /** Every article that gives the bigger test size, each with its condition (ENG-25016). */
 export const LEAD_TEST_SIZE_CORRECTIONS: GuideCorrection[] = [

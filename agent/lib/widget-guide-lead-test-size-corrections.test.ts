@@ -51,6 +51,9 @@ test("the bigger test size without its condition is refused in every article tha
     "- Bigger test: 2,000 to 2,500 leads.",
     "- Use 1,000-1,500 leads for a quick test or 2k-2.5k for a better read.",
     "- If you know your offer, test 1,000-1,500 leads; use 2,000–2,500 when the niche is worth testing.",
+    "- If you know your offer, test 1,000-1,500 leads, or 2,000-2,500 when the niche is worth testing.",
+    "- We already know our offer, so use 2,000-2,500 leads.",
+    "- Once your list is validated, import 2,000-2,500 leads for this niche.",
   ];
   for (const slug of Object.keys(SOURCES)) {
     for (const line of wrong) {
@@ -70,6 +73,8 @@ test("every article's own sentence and the guide's kept wordings pass", () => {
     "- Test small first; 1,000-1,500 leads for a quick test, 2,000-2,500 for a known niche.",
     "- For a test, import 1,000-1,500 leads (2,000-2,500 if you already know the niche is worth testing).",
     "- 2,000-2,500 leads once you know the niche works.",
+    "- Use 2,000-2,500 leads when you already know the niche.",
+    "- Test 1,000-1,500 leads (2,000-2,500 if you already know the niche is worth testing): pricing pushback means reprice.",
     '- With "Agent mode", the agent tries a new niche only when search finds at least 2,000 fitting people.',
     "- Avoid going above 5,000 leads in one campaign.",
   ];
