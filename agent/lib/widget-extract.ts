@@ -155,13 +155,13 @@ const WORDING_SOURCE =
 // (a refund, a proxy, a schedule), so they count only after "which of". A fact asking whether a cause or reason was recorded, or
 // is in a log, still files. A docs item asks how the product works ("whether pausing a campaign causes its leads to be removed",
 // "whether a disconnect is caused by a password change"), so it drops only when it weighs this result's cause: "whether the cause",
-// "caused" with no "by", "which of" or "which … explains". The ENG-24990 replay tagged its judgement docs in 1 of 20 runs (ENG-25014).
+// "caused" with no "by", "which of … is behind" (or led to, resulted in) or "which … explains". The ENG-24990 replay tagged its judgement docs in 1 of 20 runs (ENG-25014).
 const CAUSE_JUDGEMENT =
   /\b(whether|which)\b.*\b(caus(e|es|ed|ing)|contributed to)\b|\bwhich\b.*\bexplains?\b|\bwhich of\b.*\b((is|was) behind|led to|resulted in)\b/iu;
 const RECORDED_CAUSE =
   /\b(causes?|reasons?)\b.*\b(recorded|saved|logged|stored|in the [a-z ]*log)\b|\b(recorded|saved|logged|stored) (causes?|reasons?)\b/iu;
 const WEIGHED_CAUSE =
-  /\bwhether the cause\b|\bcaused\b(?! by)|\bwhich of\b|\bwhich\b.*\bexplains?\b/iu;
+  /\bwhether the cause\b|\bcaused\b(?! by)|\bwhich of\b.*\b((is|was) behind|led to|resulted in)\b|\bwhich\b.*\bexplains?\b/iu;
 const causeJudgement = (fact: string) =>
   CAUSE_JUDGEMENT.test(fact) && !RECORDED_CAUSE.test(fact);
 const workspaceText = (fact: string) =>

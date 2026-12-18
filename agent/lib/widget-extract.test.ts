@@ -805,6 +805,12 @@ test("a Help Centre item weighing which cause was behind this workspace's result
             reason: "docs_missing",
           },
           {
+            area: "campaigns",
+            fact: "which of the campaign settings causes its leads to be removed",
+            kind: "docs",
+            reason: "docs_missing",
+          },
+          {
             area: "inboxes",
             fact: "whether the cause of a domain suspension is recorded",
             kind: "docs",
@@ -832,6 +838,11 @@ test("a Help Centre item weighing which cause was behind this workspace's result
     {
       area: "billing",
       fact: "whether the app shows the cause of a failed payment",
+      kind: "docs",
+    },
+    {
+      area: "campaigns",
+      fact: "which of the campaign settings causes its leads to be removed",
       kind: "docs",
     },
     {
