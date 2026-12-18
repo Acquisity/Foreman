@@ -482,5 +482,5 @@ test("the warm-up limits keep the week each applies to (ENG-25040)", () => {
   for (const lines of right) {
     assert.deepEqual(sectionProblems(HEALTHY, section(HEALTHY, ...lines)), []);
   }
-  assert.match(correctionNotes(HEALTHY).join(""), /third week/u);
+  assert.ok(correctionNotes(HEALTHY).join("").includes("in its third week"));
 });
