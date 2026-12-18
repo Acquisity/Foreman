@@ -151,7 +151,6 @@ export const featureMark = (features: readonly string[]) =>
 /** A quoted entry, with its bracketed qualifier and its marker when it has them. */
 const ENTRY =
   /"[^"\n]+"(?: \((?:[^()\n]|\([^()\n]*\))*\))?(?: \[feature: [a-z0-9_, ]+\])?/gu;
-/** A comma-separated list of entries. */
 const ENTRY_LIST = new RegExp(`${ENTRY.source}(?:, ${ENTRY.source})*`, "gu");
 const MARK = / \[feature: ([a-z0-9_, ]+)\]/u;
 const EMPTY_SIDEBAR_LINE =
