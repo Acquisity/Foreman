@@ -467,3 +467,63 @@ test("the warm-up section is asked again for each fact it drops (ENG-25040)", ()
     );
   }
 });
+
+// Wrong lines are Foreman#710's. Right lines follow the Help Centre's
+// "Keeping Your Numbers Healthy" at Acquisity 9c554550b014 (ENG-25051).
+const RETIRED_RIGHT = [
+  "- Retired: never used for new calls and does not come back. We buy a new number with the same area code from your phone funds, for the same person; it warms up over 3 weeks.",
+  "- A retired number nobody was using is not replaced. New numbers are only bought this way in the United States. If phone funds are too low, or no number with that area code is free, nothing is bought.",
+  '- "Watch" gets half its limit, rounded down: a number that could call 50 people calls 25.',
+];
+
+test("a summary line saying every retired number is replaced is refused (ENG-25051)", () => {
+  for (const line of [
+    `- A number marked "Retired" is never used again; it is replaced (same area code, US only). {${HEALTHY}}`,
+    `- A "Retired" number is replaced for you. {${HEALTHY}}`,
+    `- When a number is retired, a new one with the same area code is bought from phone funds. {${HEALTHY}}`,
+  ]) {
+    assert.equal(
+      refuseSummaryLines({ cannot: [line], who: [] }).refused.length,
+      1,
+      line
+    );
+  }
+  for (const line of [
+    `- A "Retired" number never returns. {${HEALTHY}}`,
+    `- A retired number nobody was using is not replaced, and new numbers are bought only in the US. {${HEALTHY}}`,
+    `- A "Retired" number is replaced only if someone was using it, in the US, with enough phone funds. {${HEALTHY}}`,
+  ]) {
+    assert.deepEqual(
+      refuseSummaryLines({ cannot: [line], who: [] }).refused,
+      [],
+      line
+    );
+  }
+});
+
+test("the retired number's exceptions and the Watch rounding are asked for again when dropped (ENG-25051)", () => {
+  const pr710 = section(
+    HEALTHY,
+    ...WARM_UP_RIGHT,
+    '- "Watch": half daily limit. "Being fixed": spam label rests it; refused calls only if resting on. "Retired": never used, replaced (same area code, US only).'
+  );
+  const missing = missingFacts(HEALTHY, pr710);
+  for (const fact of ["nobody", "funds", "rounded"]) {
+    assert.ok(
+      missing.some((pattern) => pattern.includes(fact)),
+      `${fact}: ${missing.join(" | ")}`
+    );
+  }
+});
+
+test("the page's own wording and a right section keep every number fact (ENG-25051)", () => {
+  const page = [
+    "**Watch** | An early warning. The number makes half its usual calls a day until it recovers",
+    "A **Watch** number gets half its limit, rounded down. A number that could call 50 people calls 25.",
+    "Check your phone funds. If funds are too low, or no number with that area code is free, nothing is bought. Owners and admins get an alert asking them to buy a number. A retired number nobody was using is not replaced. New numbers are only bought this way in the United States.",
+  ];
+  for (const lines of [page, RETIRED_RIGHT]) {
+    const text = section(HEALTHY, ...WARM_UP_RIGHT, ...lines);
+    assert.deepEqual(failedChecks(HEALTHY, text), [], lines.join("\n"));
+  }
+});
