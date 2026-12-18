@@ -78,6 +78,22 @@ const UNSUBSCRIBE_PREVIEW_WITHOUT_SENT = new RegExp(
   "iu"
 );
 
+/** The page's own exceptions: set outside Acquisity, or a reply that books a meeting. */
+const HAND_SET_EXCEPTION = String.raw`\boutside\b|\b(?:in|from) another tool\b|\bonly\b[^.;\n]*\bmeeting\b|\breply that books\b`;
+
+/** A reply said to change a status, never with a negation before the verb. */
+const CHANGES = String.raw`\b(?:can|may|will|could)\s+(?:still\s+|also\s+)?(?:be\s+)?(?:changed?|overrid(?:e|den)|overwrit(?:e|ten)|replaced?|updated?)\b|(?<!\b(?:never|not|no longer|n['’]t)\s)\b(?:changes|overrides|overwrites|replaces|updates)\b`;
+
+/**
+ * A clause letting a new reply change a hand-set Interested or Not interested
+ * without "outside Acquisity": interest set in the AI SDR inbox stops the AI
+ * SDR changing the status (ENG-25019).
+ */
+const REPLY_CHANGES_ANY_HAND_SET = new RegExp(
+  String.raw`(?:^|[.;])(?![^.;\n]*(?:${HAND_SET_EXCEPTION}))(?=[^.;\n]*\brepl(?:y|ies)\b)(?=[^.;\n]*(?:${CHANGES}))[^.;\n]*\b(?:by hand|manually|hand-set)\b`,
+  "imu"
+);
+
 /**
  * Outcomes as a per-team list: outcome names are the workspace's, and only a
  * calling list's choice, order and follow-ups are per team (ENG-24353).
@@ -525,5 +541,15 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: [
       "offer-creator/faq/how-does-my-offer-connect-to-email-campaigns-and-the-ai",
     ],
+  },
+  {
+    keepWords: 30,
+    note: 'A new reply can change Interested or Not interested set by hand only when it was set outside Acquisity: always write "outside Acquisity" with "by hand", never just "even set by hand". Once you or a Workflow set "Stage" or interest in the AI SDR inbox, the AI SDR stops changing the status, except to mark a meeting booked (ENG-25019).',
+    reject: [REPLY_CHANGES_ANY_HAND_SET],
+    require: [
+      /\boutside Acquisity\b/iu,
+      /\bAI SDR\b[^.\n]*\b(?:stops|no longer)\b[^.\n]*\bstatus\b/iu,
+    ],
+    slugs: ["cold-email-agent/concepts/lead-lifecycle"],
   },
 ];

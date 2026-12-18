@@ -483,3 +483,75 @@ test("the AI SDR settings section says Guests never pay is under Show advanced s
     []
   );
 });
+
+const LIFECYCLE = "cold-email-agent/concepts/lead-lifecycle";
+
+// The wrong line is Foreman#694's guide at Acquisity 506266a9b09e (ENG-25019).
+test("a line letting a new reply change any hand-set interest is refused", () => {
+  const wrong = [
+    "- Status follows each reply: Interested, Not interested, Out of office, or none. Interested counts as positive reply. A new reply can change Interested or Not interested, even set by hand. Booked or completed meeting, Won, Wrong person, Bounced, Unsubscribed stay; only a newly booked meeting replaces them.",
+    "- A new reply can change Interested or Not interested, even one you set manually.",
+    "- Even a status set by hand can be changed by a new reply.",
+    "- A new reply can change a status set by hand, even if it never sent an email.",
+    "- A new reply can change Interested or Not-interested, even set by hand.",
+    "- A new reply changes Interested or Not interested, even one set manually.",
+    "- A new reply can change Interested or Not interested, even set by hand, but Booked or completed meeting, Won, Wrong person, Bounced, Unsubscribed stay.",
+    "- A new reply can change Interested or Not interested, even set by hand (Booked meeting and Won stay).",
+    "- A new reply can change Interested or Not interested, even set by hand, unless a meeting is booked.",
+    "- A new reply can change Interested or Not interested, even set by hand in Acquisity or other tools.",
+  ];
+  const right = [
+    "- A new reply can change Interested or Not interested, even one set by hand outside Acquisity. Booked or completed meeting, Won, Wrong person, Bounced, Unsubscribed stay.",
+    '- Once you or a Workflow set "Stage" or interest, AI SDR stops changing status except meeting booked; a handed-over reply changes nothing unless marked Not interested.',
+    "- A new label never replaces yours or a Workflow's.",
+    "- A new reply never changes an interest you set by hand in the AI SDR inbox, except to mark a meeting booked.",
+    "- A reply doesn't change a status set manually in Acquisity.",
+    "- Set Stage or interest by hand in the AI SDR inbox and the AI SDR leaves the status alone, except a booked meeting from a new reply.",
+    "- Interest you set by hand in the AI SDR inbox stays put when the lead replies, except a booked meeting.",
+    "- A new reply cannot change an interest set by hand in the AI SDR inbox.",
+    "- Interest set by hand in the AI SDR inbox stays, though a reply that books a meeting can change it.",
+    "- Interest set manually in the AI SDR inbox can be replaced only by a meeting booked from a new reply.",
+    "- A new reply can change Interested or Not interested, even one set by hand in another tool.",
+    "- Once you set interest by hand in the AI SDR inbox, only a new reply that books a meeting can change it.",
+  ];
+  for (const line of wrong) {
+    assert.ok(
+      failedChecks(LIFECYCLE, section(LIFECYCLE, line, right[0])).some(
+        (c) => c.kind === "claim"
+      ),
+      line
+    );
+  }
+  assert.deepEqual(
+    sectionProblems(LIFECYCLE, section(LIFECYCLE, ...right)),
+    []
+  );
+  assert.deepEqual(
+    refusedLines([...wrong, ...right].map((line) => `${line} {${LIFECYCLE}}`)),
+    wrong.map((line) => `${line} {${LIFECYCLE}}`)
+  );
+});
+
+test("the lead lifecycle section must keep both limits on hand-set statuses", () => {
+  const outside =
+    "- A new reply can change Interested or Not interested, even one set by hand outside Acquisity.";
+  const inbox =
+    '- Once you or a Workflow set "Stage" or interest, AI SDR stops changing status except meeting booked.';
+  const missing = (...lines: string[]) =>
+    failedChecks(LIFECYCLE, section(LIFECYCLE, ...lines)).map((c) =>
+      String(c.pattern)
+    );
+  assert.equal(missing(inbox).length, 1);
+  assert.ok(missing(inbox)[0].includes("outside"));
+  assert.equal(missing(outside).length, 1);
+  assert.ok(missing(outside)[0].includes("AI SDR"));
+  assert.deepEqual(missing(outside, inbox), []);
+});
+
+test("main's guide lines citing the lead lifecycle article pass its checks", () => {
+  const lines = PRODUCT_GUIDE.split("\n").filter(
+    (line) => line.startsWith("- ") && line.includes(`{${LIFECYCLE}}`)
+  );
+  assert.ok(lines.length > 0);
+  assert.deepEqual(refusedLines(lines), []);
+});
