@@ -8,10 +8,10 @@ const CLAUSE_CHAR = String.raw`(?:[^.;\n]|\.(?=\d))`;
 
 /**
  * The Help Centre's condition, that you already know the niche, said of the
- * niche itself: "already know the niche", "a known niche", "if niche proven".
- * A known offer or buyer isn't it.
+ * niche itself: "already know the niche", "a known niche", "if niche proven",
+ * "a niche you already know works". A known offer or buyer isn't it.
  */
-const KNOWN_NICHE = String.raw`(?:\b(?:know|knows|known|proven|validated)\s+(?:(?:the|your|a|this|that)\s+)?niches?\b|\bniches?\s+(?:is\s+|has been\s+)?(?:known|proven|validated)\b)`;
+const KNOWN_NICHE = String.raw`(?:\b(?:know|knows|known|proven|validated)\s+(?:(?:the|your|a|this|that|which|what|target|own)\s+){0,2}niches?\b|\bniches?\s+(?:(?:is|has been|that is|you)\s+)?(?:already\s+)?(?:know|known|proven|validated)\b)`;
 
 /**
  * The bigger test size in a sentence that doesn't say you already know the
