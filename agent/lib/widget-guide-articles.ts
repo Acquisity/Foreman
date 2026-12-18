@@ -83,9 +83,16 @@ export function stripGuideMdx(
 /** An article's own slug, then its gated parts'. */
 export const ownSlugs = (a: GuideArticle) => [a.slug, ...a.parts];
 
-/** The heading a section of the article, or of one of its parts, is written under. */
+/** A page title that names nothing on its own, as a section's index page has. */
+const GENERIC_TITLE = "Overview";
+
+/**
+ * The heading a section of the article, or of one of its parts, is written
+ * under: the page's title, or a part's own heading when the page's title is
+ * generic, since "Overview" says nothing about the part (ENG-25073).
+ */
 export const sectionTitle = (a: GuideArticle, slug: string) =>
-  a.partTitles[slug] ?? a.title;
+  (a.title === GENERIC_TITLE && a.partTitles[slug]) || a.title;
 
 /**
  * How an article with gated parts is written: the parts' facts in their own

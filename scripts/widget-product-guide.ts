@@ -48,14 +48,13 @@ import {
   assertGuideCallStopped,
   cachedGuideText,
   checkedGuideCall,
-  citeParts,
   countedGuideAttempt,
+  finishedSummary,
   type GuideLimits,
   guideArticleKey,
   guideArtifactsEqual,
   guideCallKey,
   guideLimitsCitations,
-  joinGuideLimits,
   parseGuideCache,
   previousSummary,
   previousSummaryNote,
@@ -909,13 +908,7 @@ lostReport.push(...outcome.missing);
 for (const [slug, kept] of outcome.kept) {
   summarised.set(slug, kept);
 }
-// A stored line for a gated part's fact still cites its page until it is written again.
-const limits = citeParts(
-  joinGuideLimits(
-    slugs.map((slug) => summarised.get(slug) ?? { cannot: [], who: [] })
-  ),
-  finished
-);
+const limits = finishedSummary(slugs, summarised, finished);
 for (const article of available) {
   if (!(retryFailed.has(article.slug) || unsettled.has(article.slug))) {
     cache.set(

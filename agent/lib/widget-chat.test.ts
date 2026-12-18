@@ -13,7 +13,11 @@ import {
   guideFor,
   numberSlugs,
 } from "./widget-chat.js";
-import { GUIDE_CITATION } from "./widget-guide-cache.js";
+import {
+  finishedSummary,
+  GUIDE_CITATION,
+  splitGuideSections,
+} from "./widget-guide-cache.js";
 import { PRODUCT_GUIDE } from "./widget-product-guide.js";
 import type { GoogleSuspended } from "./widget-suspended-inboxes.js";
 
@@ -690,4 +694,32 @@ test("a citation of a gated part links its page once, and none where the feature
   );
   assert.equal(off.numbered, "Pay. ");
   assert.deepEqual(off.articles, []);
+});
+
+test("a stored summary line for a gated part's fact reaches only workspaces with that feature", () => {
+  // Shaped like Foreman#713 at 0dd3cfc2, whose Power Dialer lines cited their page (ENG-25073).
+  const page = "crm/calling-and-texting";
+  const part = `${page}@power_dialer`;
+  const articles = [
+    `### Calling and Texting {slug: ${page}}`,
+    "- Until you complete A2P registration, texts from your numbers may be blocked.",
+    "",
+    `### Calling and Texting {slug: ${part}}`,
+    "- The Power Dialer setup check never shows how much money is in your phone funds.",
+  ].join("\n");
+  const dialer = `- The Power Dialer setup check never shows how much money is in your phone funds. {${page}}`;
+  const texting = `- Until you complete A2P registration, texts from your numbers may be blocked. {${page}}`;
+  const summary = finishedSummary(
+    [page, part],
+    new Map([[page, { cannot: [dialer, texting], who: [] }]]),
+    splitGuideSections(articles)
+  );
+  const guide = `${summary}\n\n## Articles\n\n${articles}\n`;
+  const recited = dialer.replace(`{${page}}`, `{${part}}`);
+  const none = new Set<string>();
+  const on = guideFor({ hidden: none, off: new Set(["texting"]) }, guide);
+  assert.ok(on.includes(recited) && on.includes(texting));
+  const off = guideFor({ hidden: none, off: new Set(["power_dialer"]) }, guide);
+  assert.ok(!off.includes("setup check never shows"));
+  assert.ok(off.includes(texting));
 });

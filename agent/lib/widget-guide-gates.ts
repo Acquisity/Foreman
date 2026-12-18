@@ -115,8 +115,8 @@ const PART_HEADING = /^#{1,6}[ \t]+(.+?)[ \t]*$/u;
 /**
  * The parts still holding text once the MDX is stripped, in page order; the
  * markers of a part left empty go, as does a marker whose pair was stripped.
- * A part that is one block opening with a heading is titled by that heading
- * (ENG-25073: "Preview a new email template", not its page's "Overview").
+ * A part that is one block opening with a heading gets that heading as its
+ * title (sectionTitle heads it with that on an "Overview" page, ENG-25073).
  */
 export function gatedParts(text: string): {
   parts: string[];

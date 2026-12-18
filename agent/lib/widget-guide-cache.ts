@@ -193,11 +193,19 @@ export interface GuideLimits {
   who: string[];
 }
 
+/** Text without its citations, such as {workspace-settings/members}. */
+export const uncited = (text: string) => text.replace(GUIDE_CITATION, "");
+
+/** The share of `of`'s words that `within` holds. */
+export const wordShare = (of: Set<string>, within: Set<string>) =>
+  [...of].filter((word) => within.has(word)).length / of.size;
+
 /** A summary line's share of words a gated part's section must hold for it to cite the part. */
 const PART_SHARE = 0.9;
+/** Words of four letters or more: shorter ones sit in every section and would hide the difference. */
 const LINE_WORD = /[a-z0-9']{4,}/gu;
 const wordsOf = (text: string) =>
-  new Set(text.replace(GUIDE_CITATION, "").toLowerCase().match(LINE_WORD));
+  new Set(uncited(text).toLowerCase().match(LINE_WORD));
 
 /**
  * Summary lines with each citation of a page that has gated parts moved to
@@ -223,14 +231,12 @@ export function citeParts(
   return text
     .split("\n")
     .map((line) => {
-      const words = [...wordsOf(line)];
-      if (!(line.startsWith("- ") && words.length)) {
+      const words = wordsOf(line);
+      if (!(line.startsWith("- ") && words.size)) {
         return line;
       }
-      const share = (slug: string) => {
-        const held = sectionWords.get(slug) ?? new Set();
-        return words.filter((word) => held.has(word)).length / words.length;
-      };
+      const share = (slug: string) =>
+        wordShare(words, sectionWords.get(slug) ?? new Set());
       return line.replace(GUIDE_CITATION, (citation, cited: string) => {
         const own = share(cited.trim());
         const [best] = (parts.get(cited.trim()) ?? [])
@@ -286,6 +292,23 @@ export const guideLimitsCitations = (limits: GuideLimits): string[] =>
 /** The summary's two sections, lines in article order. */
 export const joinGuideLimits = (limits: readonly GuideLimits[]): string =>
   `${WHO}\n\n${limits.flatMap((l) => l.who).join("\n")}\n\n${CANNOT}\n\n${limits.flatMap((l) => l.cannot).join("\n")}`;
+
+/**
+ * The guide's role and limit summary from each article's lines, in article
+ * order, each line citing the gated part that holds its facts: a stored line
+ * still cites its page until it is written again (citeParts).
+ */
+export const finishedSummary = (
+  slugs: readonly string[],
+  summarised: ReadonlyMap<string, GuideLimits>,
+  sections: ReadonlyMap<string, string>
+) =>
+  citeParts(
+    joinGuideLimits(
+      slugs.map((slug) => summarised.get(slug) ?? { cannot: [], who: [] })
+    ),
+    sections
+  );
 
 /** Main's summary lines and this run's finished sections, by article. */
 export interface PreviousSummary {
