@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  correctionKeyInputs,
   correctionNotes,
   refuseSummaryLines,
   summaryOutcome,
@@ -147,4 +148,20 @@ test("the limits summary is asked again until Generate with Acquisity and the dr
     ]).missing.filter((gap) => GATED_REQUIREMENT.test(gap));
   assert.equal(cannotMissing(GATED_WRONG).length, 2);
   assert.deepEqual(cannotMissing(GATED_RIGHT), []);
+});
+
+test("a Brain gated part's summary lines get the Brain page's corrections", () => {
+  // ENG-25041: the generator writes workspace-settings/acquisity-brain's
+  // calendly_integration block as its own section, cited by its own slug.
+  const part = `${BRAIN}@calendly_integration`;
+  const fromPart = GATED_WRONG.map((wrong) =>
+    wrong.replace(`{${BRAIN}}`, `{${part}}`)
+  );
+  assert.deepEqual(
+    refuseSummaryLines({ cannot: fromPart, who: [] }).refused,
+    fromPart
+  );
+  assert.deepEqual(correctionNotes(part), correctionNotes(BRAIN));
+  assert.deepEqual(correctionKeyInputs(part), correctionKeyInputs(BRAIN));
+  assert.notDeepEqual(correctionKeyInputs(part), []);
 });

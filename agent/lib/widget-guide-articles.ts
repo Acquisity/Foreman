@@ -1,0 +1,110 @@
+// A Help Centre page as the widget guide generator reads it: its MDX as plain
+// markdown, with the gated parts the guide writes as their own sections
+// (ENG-25041).
+import {
+  GATED_NOTE,
+  gatedParts,
+  markGatedParts,
+  OPT_IN_NOTE,
+  pageIsOptIn,
+  partOf,
+  spellOutOptInGates,
+} from "./widget-guide-gates.js";
+import { frontmatterField } from "./widget-guide-validation.js";
+
+export interface GuideArticle {
+  /** The page's path in the Acquisity repository. */
+  file: string;
+  /** The whole page is behind an opt-in feature (front matter `features:`). */
+  optIn: boolean;
+  /** Its gated parts' slugs, each distilled as its own section after the page's. */
+  parts: string[];
+  section: string;
+  slug: string;
+  text: string;
+  title: string;
+}
+
+const FRONTMATTER = /^---\n([\s\S]*?)\n---\n?/u;
+
+/**
+ * MDX to plain markdown: components become text, navigation-only lists go. A
+ * gate the app can report as off is marked as a part of the page, and any
+ * other section behind an opt-in feature gate is spelled out
+ * (widget-guide-gates).
+ */
+export function stripGuideMdx(
+  source: string,
+  slug: string,
+  optIn: ReadonlySet<string>,
+  version: ReadonlySet<string>
+): { body: string; optIn: boolean; parts: string[]; title: string } {
+  const front = source.match(FRONTMATTER);
+  const field = (name: string) => frontmatterField(front?.[1] ?? "", name);
+  const stripped = spellOutOptInGates(
+    markGatedParts(
+      source
+        .slice(front?.[0].length ?? 0)
+        .replace(/<Accordion\s+title="([^"]*)"[^>]*>/gu, "\n#### $1\n"),
+      slug,
+      version
+    ),
+    optIn
+  )
+    .replace(/^(import|export) .*$/gmu, "")
+    .replace(/<QuestionList[\s\S]*?<\/QuestionList>/gu, "")
+    .replace(/<InlineSearchBar[^>]*\/>/gu, "")
+    .replace(/<GlossaryList\s*\/>/gu, "")
+    .replace(
+      /<Card\s+title="([^"]*)"\s+href="([^"]*)"(?:\s+description="([^"]*)")?\s*\/>/gu,
+      (_, title, href, summary) =>
+        `- ${title} (${href})${summary ? `: ${summary}` : ""}`
+    )
+    .replace(/<Tab\s+value="([^"]*)"[^>]*>/gu, "\n$1:\n")
+    .replace(/<Callout(?:\s+[^>]*)?>/gu, "\nNote: ")
+    .replace(/<\/?[A-Z][A-Za-z.]*[^>]*>/gu, "")
+    .replace(/!\[[^\]]*\]\([^)]*\)/gu, "");
+  const { parts, text } = gatedParts(stripped);
+  const body = text.replace(/\n{3,}/gu, "\n\n").trim();
+  const description = field("description");
+  return {
+    body: description ? `${description}\n\n${body}` : body,
+    optIn: pageIsOptIn(front?.[1] ?? "", optIn),
+    parts,
+    title: field("title"),
+  };
+}
+
+/** An article's own slug, then its gated parts'. */
+export const ownSlugs = (a: GuideArticle) => [a.slug, ...a.parts];
+
+/**
+ * How an article with gated parts is written: the parts' facts in their own
+ * sections after the article's, so the chat can leave a part out for a
+ * customer without its feature. It goes into the article's cache key, so only
+ * articles with parts are distilled again for it.
+ */
+export const partsNote = (a: GuideArticle) =>
+  a.parts.length
+    ? `\n\nGATED PARTS of ${a.slug} (not part of the article): each "[GATED PART <slug>]" block, up to its "[END GATED PART <slug>]" line, shows only on workspaces that have one feature. After this article's own section, write one section for each of these slugs, in this order: ${a.parts.join(", ")}. Head each exactly "### ${a.title} {slug: <that slug>}", give it its own "Get here:" line, and put in it every fact from its blocks. Those facts go only in their part's section, never in the article's own section, even when a previous section below has them there; the article's own section must read as complete without them. A fact the article also states outside the blocks stays in its own section too. Never write the block markers.`
+    : "";
+
+/** The note each opt-in page and each gated part carries under its heading. */
+export const guideNotes = (
+  articles: readonly GuideArticle[],
+  optIn: ReadonlySet<string>
+): Map<string, string> =>
+  new Map([
+    ...articles
+      .filter((a) => a.optIn)
+      .map((a) => [a.slug, OPT_IN_NOTE] as const),
+    ...articles.flatMap((a) =>
+      a.parts.map(
+        (part) =>
+          [
+            part,
+            optIn.has(partOf(part)?.feature ?? "") ? OPT_IN_NOTE : GATED_NOTE,
+          ] as const
+      )
+    ),
+  ]);
