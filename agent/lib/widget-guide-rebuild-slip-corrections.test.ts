@@ -394,6 +394,16 @@ test("ENG-24404 who lines must say whose each agent setting is and who switches 
   }
 });
 
+// The page's how-to and troubleshooting lines, written to "Keeping Your
+// Numbers Healthy" at Acquisity 2dad12711bad (ENG-25058).
+const HOW_TO_RIGHT = [
+  "- A spam label: we ask the phone company to remove it. If it is still labelled after about 3.5 days, we ask again.",
+  '- With High-volume Calling, owners see "Numbers for each rep" on the "Numbers" tab. Each rep shows "Enough numbers" or "Needs N more".',
+  '- "Assign Numbers" fills every rep who is short. It first says how many unused numbers it will use and how many it will buy; it never buys more than you confirm.',
+  "- A number with fewer than 30 calls in the last 3 days keeps its word.",
+  '- "All your calling numbers have reached their daily limit" means every number the rep can call from is a "Watch" number at its limit. Add another number.',
+];
+
 // Wrong lines are main's at 697b26a9 and Foreman#706's. Right lines follow
 // the Help Centre's warm-up table at Acquisity 22b8ff8b2454 (ENG-25040).
 const WARM_UP_RIGHT = [
@@ -447,7 +457,8 @@ test("the warm-up limits pass with their weeks however they're worded (ENG-25040
       WARM_UP_RIGHT[0],
       warmUp,
       WARM_UP_RIGHT[2],
-      ...RETIRED_RIGHT
+      ...RETIRED_RIGHT,
+      ...HOW_TO_RIGHT
     );
     assert.deepEqual(failedChecks(HEALTHY, text), [], warmUp);
   }
@@ -529,7 +540,7 @@ test("the page's own wording and a right section keep every number fact (ENG-250
     "Check your phone funds. If funds are too low, or no number with that area code is free, nothing is bought. Owners and admins get an alert asking them to buy a number. A retired number nobody was using is not replaced. New numbers are only bought this way in the United States.",
   ];
   for (const lines of [page, RETIRED_RIGHT]) {
-    const text = section(HEALTHY, ...WARM_UP_RIGHT, ...lines);
+    const text = section(HEALTHY, ...WARM_UP_RIGHT, ...lines, ...HOW_TO_RIGHT);
     assert.deepEqual(failedChecks(HEALTHY, text), [], lines.join("\n"));
   }
 });
@@ -549,7 +560,10 @@ test("the retired number checks read meaning, not stray words (ENG-25051 review)
     );
   }
   const withFacts = (...lines: string[]) =>
-    missingFacts(HEALTHY, section(HEALTHY, ...WARM_UP_RIGHT, ...lines));
+    missingFacts(
+      HEALTHY,
+      section(HEALTHY, ...WARM_UP_RIGHT, ...lines, ...HOW_TO_RIGHT)
+    );
   const [, , rounding] = RETIRED_RIGHT;
   for (const [line, fact] of [
     [
@@ -584,4 +598,65 @@ test("the retired number checks read meaning, not stray words (ENG-25051 review)
   ]) {
     assert.deepEqual(withFacts(line, rounding), [], line);
   }
+});
+
+// Wrong lines are Foreman#713's at 219c6859, from Acquisity 2dad12711bad.
+// Right lines follow the Help Centre's "Views and Filters" there (ENG-25060).
+const FILTERS = "crm/views-and-filters";
+
+test('"All time" becoming "This month" is refused without the teammate (ENG-25060)', () => {
+  const summary = `- A counts filter on "All time" becomes "This month". {${FILTERS}}`;
+  assert.equal(
+    refuseSummaryLines({ cannot: [summary], who: [] }).refused.length,
+    1
+  );
+  const pr713 = section(
+    FILTERS,
+    '- Counts ("Call count", "Email count", "SMS count", "Total communications"): "By anyone" or "By me". On People you can also pick a teammate, covering up to 31 days. Pick a period such as "This week". A filter on "All time" becomes "This month".'
+  );
+  assert.equal(wrongClaims(FILTERS, pr713).length, 1);
+  assert.ok(missingFacts(FILTERS, pr713).length > 0);
+});
+
+test('"All time" becoming "This month" passes when it names the teammate (ENG-25060)', () => {
+  for (const line of [
+    `- Counts filters (call, email, SMS, total communications) can be set to a teammate only on People, and only up to 31 days; "All time" becomes "This month". {${FILTERS}}`,
+    `- When you pick a teammate on a counts filter set to "All time", it changes to "This month". {${FILTERS}}`,
+    `- Groups in filters go two levels deep. {${FILTERS}}`,
+  ]) {
+    assert.deepEqual(
+      refuseSummaryLines({ cannot: [line], who: [] }).refused,
+      [],
+      line
+    );
+  }
+  for (const counts of [
+    '- Counts ("Call count", "Email count", "SMS count", "Total communications"): "By anyone" or "By me". On People also a teammate (up to 31 days; "All time" becomes "This month").',
+    '- Counts: "By anyone" or "By me". On People you can also pick a teammate, covering up to 31 days. When you pick a teammate on a filter set to "All time", it changes to "This month".',
+    "A count for a named teammate covers up to 31 days, so pick a period such as **This week** or **Last month**. When you pick a teammate on a filter set to **All time**, it changes to **This month**.",
+  ]) {
+    assert.deepEqual(
+      failedChecks(FILTERS, section(FILTERS, counts)),
+      [],
+      counts
+    );
+  }
+});
+
+test("the teammate check reads whole sentences, in either order (ENG-25060 review)", () => {
+  for (const counts of [
+    '- Counts: "By anyone" or "By me". On People also a teammate (up to 31 days, e.g. "This week"; "All time" becomes "This month").',
+    '- Counts: "By anyone" or "By me". "All time" becomes "This month" when you pick a teammate.',
+  ]) {
+    assert.deepEqual(
+      failedChecks(FILTERS, section(FILTERS, counts)),
+      [],
+      counts
+    );
+  }
+  const wrong = section(
+    FILTERS,
+    '- On People you can pick a teammate, e.g. Sam. Pick a period, e.g. "This week". A filter on "All time" becomes "This month".'
+  );
+  assert.equal(wrongClaims(FILTERS, wrong).length, 1);
 });

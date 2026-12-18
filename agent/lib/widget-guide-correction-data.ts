@@ -28,6 +28,7 @@ import {
   SUMMARY_HEADING_NOTE,
   WINDOW_WITHOUT_MEETING_CONDITION,
 } from "./widget-guide-ticket-checks.js";
+import { VARIANT_SWITCH_CORRECTIONS } from "./widget-guide-variant-switch-corrections.js";
 import { ZOOM_RECORDING_CORRECTIONS } from "./widget-guide-zoom-recording-corrections.js";
 
 /**
@@ -991,4 +992,5 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   ...ZOOM_RECORDING_CORRECTIONS,
   ...PERSONAL_VIDEO_CORRECTIONS,
   ...LEAD_TEST_SIZE_CORRECTIONS,
+  ...VARIANT_SWITCH_CORRECTIONS,
 ];
