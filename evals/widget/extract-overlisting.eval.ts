@@ -11,6 +11,8 @@ import { renderConversation } from "../../agent/lib/widget-router.js";
 
 const RUNS = 10;
 // ENG-22717's two replays and ENG-23867's may slip once in ten (the tickets' bar), and so may ENG-24849's direct check (49 of 50 measured); every other case, controls included, must be clean every time.
+// ENG-24992: the inbox control with no saved reason keeps 10 of 10, since it filed in 1,000 probes and 6 full runs after its one miss; a
+// bar of 9 would let a broken saved-reason drop (about a third of its runs tag the item platform_error_text) pass in about 1 run in 10.
 const REPLAY_MIN_CLEAN = RUNS - 1;
 type Unchecked = NonNullable<WidgetFindings["unchecked"]>;
 
@@ -69,31 +71,61 @@ const tellsCustomer = (out: WidgetFindings, c: { told?: RegExp }) =>
     c.told?.test(text)
   );
 
-// ENG-24992: a control once listed nothing in 1 of 10 runs and never again in 820 probes or 6 full runs, so a miss also logs what each model
-// call returned before the code filtered it (every item with its needed flag and reason, the already-said and ask-in-view answers).
+// ENG-24992: a control once filed nothing in 1 of 10 runs and the step that dropped its gap couldn't be told, so a miss also logs
+// what each model call returned or threw before the code filtered it: every listed item with its needed flag and reason, each fact
+// the already-said check was asked with its answer, and the ask-in-view answer.
 const traced = () => {
-  const calls: { askInView?: boolean; listed?: unknown; said?: boolean[] } = {};
+  const calls: Record<string, unknown> = {};
+  const record = async <T>(
+    key: string,
+    call: () => Promise<T>,
+    shown: (value: T) => unknown = (value) => value
+  ) => {
+    try {
+      const value = await call();
+      calls[key] = shown(value);
+      return value;
+    } catch (error) {
+      calls[key] = { threw: String(error).slice(0, 300) };
+      throw error;
+    }
+  };
   const { alreadySaid, askInView, generate } = defaultExtractDeps;
   const deps: ExtractDeps = {
     alreadySaid:
       alreadySaid &&
-      (async (input) => {
-        calls.said = await alreadySaid(input);
-        return calls.said;
-      }),
+      ((input) =>
+        record(
+          "said",
+          () => alreadySaid(input),
+          (answers) => ({ answers, facts: input.facts })
+        )),
     askInView:
-      askInView &&
-      (async (input) => {
-        calls.askInView = await askInView(input);
-        return calls.askInView;
-      }),
-    async generate(input) {
-      const raw = await generate(input);
-      calls.listed = (raw as { unchecked?: unknown } | null)?.unchecked;
-      return raw;
-    },
+      askInView && ((input) => record("askInView", () => askInView(input))),
+    generate: (input) =>
+      record(
+        "listed",
+        () => generate(input),
+        (raw) =>
+          raw && typeof raw === "object" && "unchecked" in raw
+            ? raw.unchecked
+            : raw
+      ),
   };
   return { calls, deps };
+};
+
+// A case with `told` that keeps its unchecked items can still miss on the recommendation, so that is logged too.
+const missLine = (
+  c: { name: string; told?: RegExp },
+  out: WidgetFindings | null,
+  calls: Record<string, unknown>
+) => {
+  const told =
+    out && !tellsCustomer(out, c)
+      ? `; told missing from ${JSON.stringify(out.recommendation)}`
+      : "";
+  return `${c.name}: ${JSON.stringify(out ? (out.unchecked ?? []) : null)}${told}; model calls ${JSON.stringify(calls)}`;
 };
 
 const CASES = [
@@ -714,9 +746,7 @@ export default defineEval({
         if (out && c.allowed(unchecked) && tellsCustomer(out, c)) {
           clean += 1;
         } else {
-          misses.push(
-            `${c.name}: ${JSON.stringify(out ? unchecked : null)}; model calls ${JSON.stringify(calls)}`
-          );
+          misses.push(missLine(c, out, calls));
         }
       }
       t.log(`${c.name}: ${clean} of ${RUNS}`);
