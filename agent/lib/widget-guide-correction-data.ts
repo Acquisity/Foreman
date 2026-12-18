@@ -5,6 +5,7 @@ import {
   GAP_CORRECTIONS,
 } from "./widget-guide-gap-corrections.js";
 import { PAYMENTS_CORRECTIONS } from "./widget-guide-payments-corrections.js";
+import { PERSONAL_VIDEO_CORRECTIONS } from "./widget-guide-personal-video-corrections.js";
 import {
   PORTAL_RECORDINGS_CORRECTIONS,
   RECORDINGS_NOTE,
@@ -987,4 +988,5 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   ...RECORD_SUMMARY_CORRECTIONS,
   ...PORTAL_RECORDINGS_CORRECTIONS,
   ...ZOOM_RECORDING_CORRECTIONS,
+  ...PERSONAL_VIDEO_CORRECTIONS,
 ];
