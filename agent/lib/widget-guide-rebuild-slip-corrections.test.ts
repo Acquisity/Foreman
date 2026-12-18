@@ -7,6 +7,7 @@ import {
 } from "./widget-guide-corrections.fixture.js";
 import {
   correctionPath,
+  failedChecks,
   refuseSummaryLines,
   summaryOutcome,
 } from "./widget-guide-corrections.js";
@@ -390,5 +391,79 @@ test("ENG-24404 who lines must say whose each agent setting is and who switches 
     ],
   ]) {
     assert.equal(short(CALENDAR, partial).length, 1, partial.join());
+  }
+});
+
+// Wrong lines are main's at 697b26a9 and Foreman#706's. Right lines follow
+// the Help Centre's warm-up table at Acquisity 22b8ff8b2454 (ENG-25040).
+const WARM_UP_RIGHT = [
+  "- Daily limit: the smaller of the workspace limit (50 unless changed, max 75) or the warm-up limit.",
+  "- Warm-up: 20 new people a day in its first week, 35 in its second and 50 in its third. After 3 weeks only the workspace limit applies.",
+  '- "Watch" halves the limit.',
+];
+
+test("a bare list of the warm-up limits is refused, with or without other facts (ENG-25040)", () => {
+  for (const line of [
+    '- Daily limit: the smaller of the workspace limit (50, max 75) or warm-up (20/35/50 weekly). "Watch" halves it.',
+    '- Limit: smaller of workspace (50, max 75) or warm-up (20/35/50); "Watch" halves.',
+    "- Warm-up: 20, 35, 50 a day, then after 3 weeks the workspace limit.",
+    "- Warm-up: 20 → 35 → 50.",
+    "- Warm-up: 20-35-50 a day.",
+  ]) {
+    assert.equal(
+      wrongClaims(HEALTHY, section(HEALTHY, ...WARM_UP_RIGHT, line)).length,
+      1,
+      line
+    );
+  }
+  assert.equal(
+    refuseSummaryLines({
+      cannot: [
+        `- A number's daily limit cannot exceed the smaller of the workspace limit (50, max 75) or the warm-up limit (20/35/50); "Watch" halves it. {${HEALTHY}}`,
+      ],
+      who: [],
+    }).refused.length,
+    1
+  );
+});
+
+test("the warm-up limits pass with their weeks however they're worded (ENG-25040)", () => {
+  for (const warmUp of [
+    WARM_UP_RIGHT[1],
+    "- Warm-up: 20, 35 and 50 a day in the first, second and third weeks; after 3 weeks, the workspace limit only.",
+    "- Warm-up: first week 20 a day, second week 35, third week 50; after three weeks only the workspace limit.",
+    "- Warm-up: 20 a day in week 1, 35 in week 2, 50 in week 3; after 3 weeks the workspace limit applies.",
+  ]) {
+    const text = section(HEALTHY, WARM_UP_RIGHT[0], warmUp, WARM_UP_RIGHT[2]);
+    assert.deepEqual(failedChecks(HEALTHY, text), [], warmUp);
+  }
+});
+
+test("the warm-up section is asked again for each fact it drops (ENG-25040)", () => {
+  const dropped: [string[], string][] = [
+    [[WARM_UP_RIGHT[0], WARM_UP_RIGHT[2]], "first"],
+    [
+      [
+        WARM_UP_RIGHT[0],
+        "- Warm-up: 20 a day in its first week, 35 in its second and 50 in its third.",
+        WARM_UP_RIGHT[2],
+      ],
+      "after",
+    ],
+    [
+      [
+        "- Daily limit: the smaller of the workspace limit or the warm-up limit.",
+        ...WARM_UP_RIGHT.slice(1),
+      ],
+      "75",
+    ],
+    [WARM_UP_RIGHT.slice(0, 2), "Watch"],
+  ];
+  for (const [lines, fact] of dropped) {
+    const missing = missingFacts(HEALTHY, section(HEALTHY, ...lines));
+    assert.ok(
+      missing.some((pattern) => pattern.includes(fact)),
+      missing.join(" | ")
+    );
   }
 });
