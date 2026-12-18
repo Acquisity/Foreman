@@ -14,9 +14,11 @@ import {
 } from "./widget-instructions.js";
 import { JUDGE_TIMEOUT_MS } from "./widget-judge.js";
 import { DESCRIPTION_CHARS } from "./widget-next-action.js";
-import { PRODUCT_GUIDE } from "./widget-product-guide.js";
 import { widgetAuth, widgetContext } from "./widget-scope.js";
-import { SUPPORT_GUIDE } from "./widget-support-guide.js";
+import {
+  PRODUCT_GUIDE_UNMARKED,
+  SUPPORT_GUIDE,
+} from "./widget-support-guide.js";
 
 const FEATURE_OFF_NAMES =
   /These features are not turned on for this workspace: \["AI Website Creator"\]/u;
@@ -109,7 +111,7 @@ test("the investigator leads the first user message with the cached guide, the s
     [first, A],
     [second, B],
   ] as const) {
-    assert.ok(!String(prompt[0].content).includes(PRODUCT_GUIDE));
+    assert.ok(!String(prompt[0].content).includes(PRODUCT_GUIDE_UNMARKED));
     assert.ok(String(prompt[0].content).includes(userId));
   }
   const [guide] = first[1].content as {
@@ -125,7 +127,7 @@ test("the investigator leads the first user message with the cached guide, the s
 
 test("the step-filler's prompt carries no guide", () => {
   const { prompt } = withoutGuide({ prompt: investigator(A, "Why?") });
-  assert.ok(!JSON.stringify(prompt).includes(PRODUCT_GUIDE));
+  assert.ok(!JSON.stringify(prompt).includes(PRODUCT_GUIDE_UNMARKED));
   assert.deepEqual(prompt[1], user("Why?"));
 });
 
@@ -137,7 +139,7 @@ test("every composer reply shares one cached guide-first prefix and keeps the gu
     }),
     composerRequest({ findings: { facts: [1] }, question: "Is my inbox ok?" }),
   ];
-  assert.ok(!first.system.includes(PRODUCT_GUIDE));
+  assert.ok(!first.system.includes(PRODUCT_GUIDE_UNMARKED));
   assert.equal(first.system, second.system);
   const [guide, rest] = first.messages[0].content;
   assert.deepEqual(guide, second.messages[0].content[0]);

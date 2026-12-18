@@ -130,7 +130,7 @@ test("the guide's sidebar lists no page the app never shows", () => {
     sidebar.lines,
     [
       '- Under the "CRM" heading: "My Day" (only where turned on) [feature: my_day], "Deals", "People", "Companies", "Meetings", "Tasks", "Notes"',
-      '- Under the "Cold Email" heading: "Campaigns", "Leads" (only where turned on) [feature: big_daddy_agent], "AI Inbox", "Email accounts", "Deliverability"',
+      '- Under the "Cold Email" heading: "Campaigns", "Leads" (only where turned on), "AI Inbox", "Email accounts", "Deliverability"',
       '- Under the "Build" heading: "Workflows" (only where turned on) [feature: workflow_builder], "Sites", "Growth Plan Creator", "Market Researcher", "Offer Creator"',
     ].join("\n")
   );
@@ -225,7 +225,7 @@ test("a catalog page written in another layout is still listed", () => {
   const leads = (catalog: string) =>
     parseGuideSidebar(catalog, FEATURES).lines.split("\n")[1];
   const expected =
-    '- Under the "Cold Email" heading: "Campaigns", "Leads" (only where turned on) [feature: big_daddy_agent], "AI Inbox", "Email accounts", "Deliverability"';
+    '- Under the "Cold Email" heading: "Campaigns", "Leads" (only where turned on), "AI Inbox", "Email accounts", "Deliverability"';
   assert.equal(
     leads(
       CATALOG.replace(

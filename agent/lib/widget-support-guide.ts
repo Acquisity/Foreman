@@ -28,5 +28,8 @@ Confirmed by Acquisity's support team. They count as product facts, like the gui
 - When a sending account was connected directly on a Legacy plan, never tell the customer someone at their company set it up: it may have been set up and managed for them. Its addresses and inboxes live in that sending-provider account, where they are managed and billed. Closing Acquisity does not stop them; they are stopped or cancelled in that provider account.
 - Personal emails in the CRM: the guide's "How do I keep personal emails out of my CRM?" covers the email and calendar settings. Where the guide says "Add new people from email" works with Gmail, it applies to Outlook inboxes too: only the "Copy emails into this workspace" switch is Gmail-only. Whether a teammate can read the emails on a record they can open also depends on the workspace's Communication sharing setting (Messaging > Sharing, owners and admins only), not only on their CRM role. A workspace still on the older "Everyone new" setting can add a new person from an email even when nobody in the workspace emailed them directly. There is no way to delete a single conversation, only the whole person.`;
 
+/** The product guide without its navigation's feature marks, as every reader gets it (ENG-25041). */
+export const PRODUCT_GUIDE_UNMARKED = withFeaturesOff(PRODUCT_GUIDE, new Set());
+
 /** What the investigator, the reply composer and the judge read as product knowledge. */
-export const SUPPORT_GUIDE = `${SUPPORT_FACTS}\n\n${withFeaturesOff(PRODUCT_GUIDE, new Set())}`;
+export const SUPPORT_GUIDE = `${SUPPORT_FACTS}\n\n${PRODUCT_GUIDE_UNMARKED}`;

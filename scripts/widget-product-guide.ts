@@ -37,6 +37,13 @@ import {
   batchWords,
 } from "../agent/lib/widget-guide-allowance.js";
 import {
+  type GuideArticle,
+  guideNotes,
+  ownSlugs,
+  partsNote,
+  stripGuideMdx,
+} from "../agent/lib/widget-guide-articles.js";
+import {
   assertGuideCallStopped,
   cachedGuideText,
   checkedGuideCall,
@@ -67,12 +74,8 @@ import {
 import {
   foldParts,
   GATED_NOTE,
-  gatedParts,
-  markGatedParts,
   OPT_IN_NOTE,
-  pageIsOptIn,
   partOf,
-  spellOutOptInGates,
   versionFeatures,
   withFeaturesOff,
 } from "../agent/lib/widget-guide-gates.js";
@@ -106,7 +109,6 @@ import {
   assertGuideSections,
   assertOwnAnswers,
   bulletedFacts,
-  frontmatterField,
   lostGround,
   plainDashes,
   retryKeeps,
@@ -136,7 +138,6 @@ const SETTINGS_MENU_ITEMS =
   "apps/web/components/organization/settings-menu-items.tsx";
 const CRM_SETTINGS_ROUTES = "apps/web/lib/crm-v2/settings-routes.ts";
 const MDX = /\.mdx$/u;
-const FRONTMATTER = /^---\n([\s\S]*?)\n---\n?/u;
 const INDEX_PAGE = /(^|\/)index$/u;
 const WHITESPACE = /\s+/u;
 const SHORTENED = /^\.\.\.\//u;
@@ -284,19 +285,6 @@ ${ENTRY_POINTS.map((entry) => `- ${entry.text.replace("SETTINGS_MENU", SETTINGS_
 const SIDEBAR = withFeaturesOff(NAVIGATION, new Set());
 console.log(NAVIGATION);
 
-interface Article {
-  /** The page's path in the Acquisity repository. */
-  file: string;
-  /** The whole page is behind an opt-in feature (front matter `features:`). */
-  optIn: boolean;
-  /** Its gated parts' slugs, each distilled as its own section after the page's (ENG-25041). */
-  parts: string[];
-  section: string;
-  slug: string;
-  text: string;
-  title: string;
-}
-
 /** The help-center sidebar order, from each folder's meta.json. */
 const order = (path: string): string[] => {
   const directory = guideSourcePath(root, path);
@@ -334,64 +322,14 @@ const VERSION_FEATURES = versionFeatures(
   pagePaths.map((path) => readFileSync(path, "utf8"))
 );
 
-/**
- * MDX to plain markdown: components become text, navigation-only lists go. A
- * gate the app can report as off is marked as a part of the page, and any
- * other section behind an opt-in feature gate is spelled out
- * (widget-guide-gates).
- */
-function stripMdx(
-  source: string,
-  slug: string
-): {
-  body: string;
-  optIn: boolean;
-  parts: string[];
-  title: string;
-} {
-  const front = source.match(FRONTMATTER);
-  const field = (name: string) => frontmatterField(front?.[1] ?? "", name);
-  const stripped = spellOutOptInGates(
-    markGatedParts(
-      source
-        .slice(front?.[0].length ?? 0)
-        .replace(/<Accordion\s+title="([^"]*)"[^>]*>/gu, "\n#### $1\n"),
-      slug,
-      VERSION_FEATURES
-    ),
-    GUIDE_SIDEBAR.optInFeatures
-  )
-    .replace(/^(import|export) .*$/gmu, "")
-    .replace(/<QuestionList[\s\S]*?<\/QuestionList>/gu, "")
-    .replace(/<InlineSearchBar[^>]*\/>/gu, "")
-    .replace(/<GlossaryList\s*\/>/gu, "")
-    .replace(
-      /<Card\s+title="([^"]*)"\s+href="([^"]*)"(?:\s+description="([^"]*)")?\s*\/>/gu,
-      (_, title, href, summary) =>
-        `- ${title} (${href})${summary ? `: ${summary}` : ""}`
-    )
-    .replace(/<Tab\s+value="([^"]*)"[^>]*>/gu, "\n$1:\n")
-    .replace(/<Callout(?:\s+[^>]*)?>/gu, "\nNote: ")
-    .replace(/<\/?[A-Z][A-Za-z.]*[^>]*>/gu, "")
-    .replace(/!\[[^\]]*\]\([^)]*\)/gu, "")
-    .replace(/\n{3,}/gu, "\n\n")
-    .trim();
-  const { parts, text: body } = gatedParts(stripped);
-  const description = field("description");
-  return {
-    body: description ? `${description}\n\n${body}` : body,
-    optIn: pageIsOptIn(front?.[1] ?? "", GUIDE_SIDEBAR.optInFeatures),
-    parts,
-    title: field("title"),
-  };
-}
-
-const articles: Article[] = pagePaths.map((path) => {
+const articles: GuideArticle[] = pagePaths.map((path) => {
   const slug =
     relative(root, path).replace(MDX, "").replace(INDEX_PAGE, "") || "index";
-  const { body, optIn, parts, title } = stripMdx(
+  const { body, optIn, parts, title } = stripGuideMdx(
     scrub(readFileSync(path, "utf8")),
-    slug
+    slug,
+    GUIDE_SIDEBAR.optInFeatures,
+    VERSION_FEATURES
   );
   return {
     file: join(DOCS, relative(root, path)),
@@ -405,8 +343,6 @@ const articles: Article[] = pagePaths.map((path) => {
 });
 
 const available = articles;
-/** An article's own slug, then its gated parts'. */
-const ownSlugs = (a: Article) => [a.slug, ...a.parts];
 const articleBySlug = new Map(available.map((a) => [a.slug, a]));
 
 const DISTILL_PROMPT = `You turn Acquisity help-center articles into sections of a compact product guide. A support chatbot will answer customers from this guide alone, so it must keep every fact a customer could need and drop everything else.
@@ -512,23 +448,12 @@ const reviewNote = (slug: string) =>
   );
 
 /**
- * How an article with gated parts is written: the parts' facts in their own
- * sections after the article's, so the chat can leave a part out for a
- * customer without its feature (ENG-25041). It goes into the article's key,
- * so only articles with parts are distilled again for it.
- */
-const partsNote = (a: Article) =>
-  a.parts.length
-    ? `\n\nGATED PARTS of ${a.slug} (not part of the article): each "[GATED PART <slug>]" block, up to its "[END GATED PART <slug>]" line, shows only on workspaces that have one feature. After this article's own section, write one section for each of these slugs, in this order: ${a.parts.join(", ")}. Head each exactly "### ${a.title} {slug: <that slug>}", give it its own "Get here:" line, and put in it every fact from its blocks. Those facts go only in their part's section, never in the article's own section, even when a previous section below has them there; the article's own section must read as complete without them. A fact the article also states outside the blocks stays in its own section too. Never write the block markers.`
-    : "";
-
-/**
  * Each article's section is stored under a key of its own inputs, so a rerun
  * distills only the articles that changed and leaves every other section as
  * it was, word for word, unless a label its "Get here:" line cites moved or
  * went (ENG-22818).
  */
-const articleCall = (a: Article) => ({
+const articleCall = (a: GuideArticle) => ({
   article: a,
   corrections: correctionKeyInputs(a.slug),
   model: MODEL,
@@ -575,7 +500,7 @@ const mainSections = MAIN_GUIDE.replaceAll(`\n- ${OPT_IN_NOTE}`, "").replaceAll(
   ""
 );
 /** An article's section with its parts', as distilled so far. */
-const withParts = (a: Article) =>
+const withParts = (a: GuideArticle) =>
   ownSlugs(a)
     .map((slug) => distilled.get(slug) ?? "")
     .join("\n\n");
@@ -589,21 +514,26 @@ const sourceText = new Map(available.map((a) => [a.slug, a.text]));
 const MAIN_SHA = MAIN_GUIDE.match(/content\/docs at ([0-9a-f]{12})\)/u)?.[1];
 
 /** Main's page text at the commit its guide was distilled from, if it had the page. */
-const mainPageText = (a: Article): string | undefined => {
+const mainPageText = (a: GuideArticle): string | undefined => {
   try {
     return MAIN_SHA
-      ? stripMdx(scrub(git("show", `${MAIN_SHA}:${a.file}`)), a.slug).body
+      ? stripGuideMdx(
+          scrub(git("show", `${MAIN_SHA}:${a.file}`)),
+          a.slug,
+          GUIDE_SIDEBAR.optInFeatures,
+          VERSION_FEATURES
+        ).body
       : undefined;
   } catch {
     // The page is new since main's commit, or that commit isn't fetched.
   }
 };
 
-const mainReference = (a: Article, was: number): MainReference =>
+const mainReference = (a: GuideArticle, was: number): MainReference =>
   referenceFor(a.text, mainPageText(a), mainWithParts.get(a.slug) ?? "", was);
 
 /** Main's section for each article it has, as the first distill's reference. */
-const firstReferences = (batch: Article[]) =>
+const firstReferences = (batch: GuideArticle[]) =>
   new Map(
     batch.flatMap((a) => {
       const was = answerWords(mainWithParts.get(a.slug) ?? "").get(a.slug);
@@ -615,7 +545,7 @@ const firstReferences = (batch: Article[]) =>
 
 const DISTILL_MAX_TOKENS = 32_000;
 /** A retry passes its one article's reference; a first distill uses main's for each. */
-const distillPrompts = (batch: Article[], retry?: MainReference) => {
+const distillPrompts = (batch: GuideArticle[], retry?: MainReference) => {
   const references = retry
     ? new Map([[batch[0].slug, retry]])
     : firstReferences(batch);
@@ -634,7 +564,7 @@ const distillPrompts = (batch: Article[], retry?: MainReference) => {
 };
 
 /** Whether this distill call's output is stored, so making it costs nothing. */
-const distillStored = (batch: Article[], main?: MainReference) => {
+const distillStored = (batch: GuideArticle[], main?: MainReference) => {
   const { prompt, system } = distillPrompts(batch, main);
   return (
     cachedGuideText(
@@ -645,7 +575,11 @@ const distillStored = (batch: Article[], main?: MainReference) => {
   );
 };
 
-const distillBatch = (batch: Article[], label: string, main?: MainReference) =>
+const distillBatch = (
+  batch: GuideArticle[],
+  label: string,
+  main?: MainReference
+) =>
   checkedGuideCall(
     label,
     BATCH_TRIES,
@@ -833,23 +767,7 @@ const GET_HERE = /^Get here: (.*)$/u;
 const MAIN_GET_HERE = /^Get here: (.*)$/mu;
 const HELP_CENTER_PATH =
   /\bnot stated\b|\bFAQ\b|\bhelp center\b|"Getting Started"|\bsee (?:the )?\S+ section\b/iu;
-/** The note each opt-in page and each gated part carries under its heading. */
-const notes = new Map([
-  ...available
-    .filter((a) => a.optIn)
-    .map((a) => [a.slug, OPT_IN_NOTE] as const),
-  ...available.flatMap((a) =>
-    a.parts.map(
-      (part) =>
-        [
-          part,
-          GUIDE_SIDEBAR.optInFeatures.has(partOf(part)?.feature ?? "")
-            ? OPT_IN_NOTE
-            : GATED_NOTE,
-        ] as const
-    )
-  ),
-]);
+const notes = guideNotes(available, GUIDE_SIDEBAR.optInFeatures);
 const usablePath = (slug: string, path: string): boolean => {
   const labels = labelsIn(path).map((l) => l.label);
   const source = `${sourceText.get(partOf(slug)?.page ?? slug) ?? ""}\n${SIDEBAR}`;

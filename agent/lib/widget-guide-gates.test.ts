@@ -303,3 +303,28 @@ test("a page's corrections are checked with its parts folded in", () => {
     `${page}\n\n${part.split("\n").slice(1).join("\n")}`
   );
 });
+
+test("dropping the last of adjacent marked entries leaves no dangling comma", () => {
+  // The Build line and the Agents group at Acquisity b1b9662f4dcd (ENG-25041 review).
+  const build = `- Under the "Build" heading: "Workflows" (only where turned on)${featureMark(["workflows"])}, "Sites" (only where turned on)${featureMark(["ai_website_creator"])}\n`;
+  assert.equal(
+    withFeaturesOff(build, new Set(["ai_website_creator"])),
+    '- Under the "Build" heading: "Workflows" (only where turned on)\n'
+  );
+  const agents = `Settings: "Agents": "Skills"${featureMark(["acquisity_agent"])}, "AI SDR Agent"${featureMark(["ai_sdr"])}, "Sales Call Analyzer"${featureMark(["sales_call_analyzer"])}; "Developers": "API Keys". Owners see all.`;
+  assert.equal(
+    withFeaturesOff(agents, new Set(["sales_call_analyzer"])),
+    'Settings: "Agents": "Skills", "AI SDR Agent"; "Developers": "API Keys". Owners see all.'
+  );
+  assert.equal(
+    withFeaturesOff(agents, new Set(["ai_sdr", "sales_call_analyzer"])),
+    'Settings: "Agents": "Skills"; "Developers": "API Keys". Owners see all.'
+  );
+  assert.equal(
+    withFeaturesOff(
+      `"U", "D"${featureMark(["a", "b"])}, "E"${featureMark(["c"])}`,
+      new Set(["b"])
+    ),
+    '"U", "E"'
+  );
+});

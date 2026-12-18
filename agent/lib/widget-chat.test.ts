@@ -10,6 +10,7 @@ import {
   defaultChatDeps,
   guideCitations,
   guideFor,
+  numberSlugs,
 } from "./widget-chat.js";
 import { GUIDE_CITATION } from "./widget-guide-cache.js";
 import { PRODUCT_GUIDE } from "./widget-product-guide.js";
@@ -657,60 +658,32 @@ test("the guide drops the gated parts and menu entries for features the customer
   assert.ok(pageHidden.includes("{slug: workspace-settings/billing}"));
 });
 
-test("the investigator's guide carries no feature marks", async () => {
-  const { SUPPORT_GUIDE } = await import("./widget-support-guide.js");
-  assert.ok(!SUPPORT_GUIDE.includes("[feature:"));
-  const { chatPrompt } = await import("./widget-chat.js");
-  assert.ok(!chatPrompt(undefined, undefined).includes("[feature:"));
-});
-
-test("a citation of a gated part links its page once, and none where the feature is off", async () => {
-  const { PRODUCT_GUIDE_ARTICLES } = await import("./widget-product-guide.js");
-  const [page] = Object.keys(PRODUCT_GUIDE_ARTICLES);
-  const part = `${page}@crm_payments`;
-  PRODUCT_GUIDE_ARTICLES[part] = PRODUCT_GUIDE_ARTICLES[page];
-  try {
-    const reply = (text: string, off: string[]) =>
-      answerFromGuide(
-        "q",
-        { conversationId: "c", runId: "r" },
-        {
-          canInvestigate: false,
-          helpCenter: {
-            featuresOff: off.map((feature) => ({
-              feature,
-              pages: [],
-              title: feature,
-            })),
-            viewer: "v",
-          },
-          role: "owner",
-          workspace: "w",
-        },
-        undefined,
-        {
-          generate: () =>
-            Promise.resolve({
-              cachedTokens: 0,
-              inputTokens: 0,
-              model: "m",
-              text,
-              ttftMs: 1,
-            }),
-        }
-      );
-    const withFeature = await reply(
-      `Open it. {${page}} Pay. {slug: ${part}, ${page}}`,
-      []
-    );
-    assert.deepEqual(
-      withFeature.citations.map((citation) => citation.url),
-      [`https://app.acquisity.ai/docs/${page}`]
-    );
-    assert.ok(!withFeature.message.includes("@"));
-    const without = await reply(`Pay. {${part}}`, ["crm_payments"]);
-    assert.deepEqual(without.citations, []);
-  } finally {
-    delete PRODUCT_GUIDE_ARTICLES[part];
-  }
+test("a citation of a gated part links its page once, and none where the feature is off", () => {
+  const known = {
+    "crm/deals": "Deals and Pipelines",
+    "crm/deals@crm_payments": "Deals and Pipelines",
+  };
+  const lacking = (features: string[]) => ({
+    hidden: new Set<string>(),
+    off: new Set(features),
+  });
+  const on = numberSlugs(
+    "Open it. {crm/deals} Pay. {slug: crm/deals@crm_payments, crm/deals}",
+    lacking([]),
+    known
+  );
+  assert.equal(on.numbered, "Open it. [1] Pay. [1]");
+  assert.deepEqual(on.articles, [
+    {
+      title: "Deals and Pipelines",
+      url: "https://app.acquisity.ai/docs/crm/deals",
+    },
+  ]);
+  const off = numberSlugs(
+    "Pay. {crm/deals@crm_payments}",
+    lacking(["crm_payments"]),
+    known
+  );
+  assert.equal(off.numbered, "Pay. ");
+  assert.deepEqual(off.articles, []);
 });

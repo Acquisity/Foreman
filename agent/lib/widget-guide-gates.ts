@@ -55,6 +55,9 @@ export const pageIsOptIn = (
 // becomes its own guide section, `<page>@<feature>`, so the chat drops it for
 // a customer whose workspace lacks the feature, as it drops a whole page.
 
+/** What follows a page's slug in a gated part's: "@" and the feature key. */
+export const PART_SUFFIX = "@[a-z0-9_]+";
+/** A gated part's slug; its suffix is PART_SUFFIX, written out for lint's types. */
 const PART_SLUG = /^([^@\s]+)@([a-z0-9_]+)$/u;
 /** A whole part, or a marker left without its pair once the MDX was stripped. */
 const PART_OR_STRAY =
@@ -128,7 +131,10 @@ export function gatedParts(text: string): { parts: string[]; text: string } {
   return { parts, text: kept };
 }
 
-const PART_HEAD = /^### .+ \{slug: [^}\n]+@[a-z0-9_]+\}\n/gmu;
+const PART_HEAD = new RegExp(
+  `^### .+ \\{slug: [^}\\n]+${PART_SUFFIX}\\}\\n`,
+  "gmu"
+);
 
 /** Guide text with each gated part's heading taken out, so its facts count as its page's. */
 export const foldParts = (text: string) => text.replace(PART_HEAD, "");
@@ -142,38 +148,40 @@ export const foldParts = (text: string) => text.replace(PART_HEAD, "");
 export const featureMark = (features: readonly string[]) =>
   features.length ? ` [feature: ${features.join(", ")}]` : "";
 
-/** A quoted entry, its bracketed qualifier, its marker, and the list commas around it. */
-const MARKED_ENTRY =
-  /(, )?"[^"\n]+"(?: \((?:[^()\n]|\([^()\n]*\))*\))? \[feature: ([a-z0-9_, ]+)\](, )?/gu;
-const MARK = / \[feature: [a-z0-9_, ]+\]/gu;
+/** A quoted entry, with its bracketed qualifier and its marker when it has them. */
+const ENTRY =
+  /"[^"\n]+"(?: \((?:[^()\n]|\([^()\n]*\))*\))?(?: \[feature: [a-z0-9_, ]+\])?/gu;
+/** A comma-separated list of entries. */
+const ENTRY_LIST = new RegExp(`${ENTRY.source}(?:, ${ENTRY.source})*`, "gu");
+const MARK = / \[feature: ([a-z0-9_, ]+)\]/u;
 const EMPTY_SIDEBAR_LINE =
   /^- (?:Under the "[^"\n]+" heading|At the top): *\n/gmu;
 const EMPTY_GROUP_FIRST = /"[^"\n]+": ; /gu;
 const EMPTY_GROUP_LAST = /; "[^"\n]+": (?=\. )/gu;
 
+const needsOff = (entry: string, off: ReadonlySet<string>) =>
+  MARK.exec(entry)?.[1]
+    .split(", ")
+    .some((feature) => off.has(feature)) ?? false;
+
 /**
  * Navigation without the entries whose features are in `off`, and with every
- * other entry's marker taken out. A sidebar heading or Settings group left
- * with no entry goes too.
+ * other entry's marker taken out. Each list is split into its entries and
+ * joined again, and a sidebar heading or Settings group left with no entry
+ * goes too.
  */
 export const withFeaturesOff = (
   text: string,
   off: ReadonlySet<string>
 ): string =>
   text
-    .replace(
-      MARKED_ENTRY,
-      (
-        entry,
-        before: string | undefined,
-        features: string,
-        after: string | undefined
-      ) => {
-        if (features.split(", ").some((feature) => off.has(feature))) {
-          return before && after ? ", " : "";
-        }
-        return entry.replace(MARK, "");
-      }
+    .replace(ENTRY_LIST, (list) =>
+      list.includes(" [feature: ")
+        ? (list.match(ENTRY) ?? [])
+            .filter((entry) => !needsOff(entry, off))
+            .map((entry) => entry.replace(MARK, ""))
+            .join(", ")
+        : list
     )
     .replace(EMPTY_SIDEBAR_LINE, "")
     .replace(EMPTY_GROUP_FIRST, "")

@@ -12,7 +12,7 @@ import { fastCallOptions, modelFor, resolveModel } from "./models.js";
 import { logOpsEvent } from "./ops-log.js";
 import { offeredGlass, PERSON_HERE_RULE } from "./widget-escalation.js";
 import { GUIDE_CITATION, splitGuideSections } from "./widget-guide-cache.js";
-import { partOf, withFeaturesOff } from "./widget-guide-gates.js";
+import { PART_SUFFIX, partOf, withFeaturesOff } from "./widget-guide-gates.js";
 import { WIDGET_VOICE } from "./widget-instructions.js";
 import {
   hedged,
@@ -26,6 +26,7 @@ import {
   PRODUCT_GUIDE_ARTICLES,
 } from "./widget-product-guide.js";
 import { toAsk, type WidgetAsk } from "./widget-router.js";
+import { PRODUCT_GUIDE_UNMARKED } from "./widget-support-guide.js";
 import type { GoogleSuspended } from "./widget-suspended-inboxes.js";
 
 /**
@@ -57,8 +58,11 @@ const MAX_TURN_CHARS = 2000;
 const MAX_ANSWER_CHARS = 4000;
 // {slug}, {slug: slug} or a comma-separated list of them, as the prompt and the guide write them.
 const TRAILING_SLASH = /\/+$/u;
-const SLUG_MARKER =
-  /\{\s*(?:slug:\s*)?([a-z0-9][a-z0-9/_-]*(?:@[a-z0-9_]+)?(?:\s*,\s*(?:slug:\s*)?[a-z0-9][a-z0-9/_-]*(?:@[a-z0-9_]+)?)*)\s*\}/gu;
+const SLUG = `[a-z0-9][a-z0-9/_-]*(?:${PART_SUFFIX})?`;
+const SLUG_MARKER = new RegExp(
+  String.raw`\{\s*(?:slug:\s*)?(${SLUG}(?:\s*,\s*(?:slug:\s*)?${SLUG})*)\s*\}`,
+  "gu"
+);
 const SLUG_SEPARATOR = /\s*,\s*(?:slug:\s*)?/u;
 
 const CHAT_NO_PROMISE =
@@ -149,7 +153,9 @@ const citesOnly = (line: string, view: GuideView) => {
  */
 export function guideFor(view: GuideView = NO_VIEW, guide = PRODUCT_GUIDE) {
   if (view.hidden.size === 0 && view.off.size === 0) {
-    return withFeaturesOff(guide, view.off);
+    return guide === PRODUCT_GUIDE
+      ? PRODUCT_GUIDE_UNMARKED
+      : withFeaturesOff(guide, view.off);
   }
   const at = guide.indexOf(ARTICLES);
   const summary = withFeaturesOff(guide.slice(0, at), view.off)
@@ -310,7 +316,11 @@ export function guideCitations(text: string): KbAnswer {
  * The reply with [n] markers and the cited articles. A gated part is cited as
  * its page, the article the customer can open.
  */
-function numberSlugs(text: string, view: GuideView) {
+export function numberSlugs(
+  text: string,
+  view: GuideView,
+  known: Readonly<Record<string, string>> = PRODUCT_GUIDE_ARTICLES
+) {
   const slugs: string[] = [];
   const numbered = text.replace(SLUG_MARKER, (_, list: string) =>
     [
@@ -319,9 +329,7 @@ function numberSlugs(text: string, view: GuideView) {
           .split(SLUG_SEPARATOR)
           .map((slug) => slug.replace(TRAILING_SLASH, ""))
           .filter(
-            (slug) =>
-              Object.hasOwn(PRODUCT_GUIDE_ARTICLES, slug) &&
-              !hiddenSlug(view, slug)
+            (slug) => Object.hasOwn(known, slug) && !hiddenSlug(view, slug)
           )
           .map((slug) => {
             const page = partOf(slug)?.page ?? slug;
@@ -334,7 +342,7 @@ function numberSlugs(text: string, view: GuideView) {
     ].join("")
   );
   const articles = slugs.map((slug) => ({
-    title: PRODUCT_GUIDE_ARTICLES[slug] ?? slug,
+    title: known[slug] ?? slug,
     url: new URL(`/docs/${slug}`, HELP_CENTER_BASE_URL).toString(),
   }));
   return { articles, numbered };

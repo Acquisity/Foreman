@@ -42,16 +42,12 @@ const FEATURE_NAME = /FEATURES\.(\w+)/gu;
 const CONTEXT_OPT_IN =
   /crmV2Access\(ctx\)\.(?:myDay|conversations)|ctx\.canViewLeads\b/u;
 /**
- * The same pages' features, for the entry's marker (ENG-25041): `canViewLeads`
- * is `leadsEnabled`, the BIG_DADDY_AGENT flag.
+ * My Day and Conversations need MY_DAY, for the entry's marker (ENG-25041).
+ * Leads is left unmarked: `leadsEnabled` also holds without BIG_DADDY_AGENT
+ * on the house and self_serve playbooks (organization-feature-access.ts), so
+ * dropping it for that flag would hide a page some workspaces have.
  */
-const CONTEXT_FEATURES: ReadonlyMap<string, string> = new Map([
-  ["myDay", "MY_DAY"],
-  ["conversations", "MY_DAY"],
-  ["canViewLeads", "BIG_DADDY_AGENT"],
-]);
-const CONTEXT_GATE =
-  /crmV2Access\(ctx\)\.(myDay|conversations)|ctx\.(canViewLeads)\b/gu;
+const CONTEXT_GATE = /crmV2Access\(ctx\)\.(?:myDay|conversations)\b/u;
 const OPT_IN_NOTE = " (only where turned on)";
 const UNDER_GROUP = /"([^"]+)" \(under (the )?"([^"]+)"( group)?\)/gu;
 
@@ -120,10 +116,7 @@ function requiredFeatureNames(entry: string): string[] {
   return [
     ...new Set([
       ...[...visible.matchAll(REQUIRED_FEATURE)].map((m) => m[1]),
-      ...[...visible.matchAll(CONTEXT_GATE)].flatMap((m) => {
-        const name = CONTEXT_FEATURES.get(m[1] ?? m[2]);
-        return name ? [name] : [];
-      }),
+      ...(CONTEXT_GATE.test(visible) ? ["MY_DAY"] : []),
     ]),
   ];
 }
