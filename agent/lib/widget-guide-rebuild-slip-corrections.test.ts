@@ -539,6 +539,7 @@ test("the retired number checks read meaning, not stray words (ENG-25051 review)
     `- A retired number is replaced for someone else in the same area code. {${HEALTHY}}`,
     `- Retired numbers are replaced; anyone can check health words. {${HEALTHY}}`,
     `- A retired number is purchased again automatically. {${HEALTHY}}`,
+    `- A retired number is replaced; someone was using another line. {${HEALTHY}}`,
   ]) {
     assert.equal(
       refuseSummaryLines({ cannot: [line], who: [] }).refused.length,
@@ -560,6 +561,10 @@ test("the retired number checks read meaning, not stray words (ENG-25051 review)
     ],
     [
       "- A retired number nobody was using is not replaced. New numbers are bought outside the United States. If phone funds are too low, nothing is bought.",
+      "United States",
+    ],
+    [
+      "- A retired number nobody was using is not replaced. New numbers are bought outside the US only. If phone funds are too low, nothing is bought.",
       "United States",
     ],
     [

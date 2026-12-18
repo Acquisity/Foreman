@@ -344,8 +344,8 @@ const WATCH_HALVES =
 
 /** A retired number nobody was using (ENG-25051). */
 const UNUSED = String.raw`\b(?:nobody|no one|unused|not (?:being )?used|(?:was|is)n['’]?t (?:being )?used|not in use)\b`;
-/** Someone was using the number. */
-const USED = String.raw`\b(?:someone|anyone|a rep|it)\s+(?:was|is|has been)\s+(?:us(?:ing|ed)|in use)\b|\b(?:was|is) (?:in use|being used)\b`;
+/** Someone was using this number. */
+const USED = String.raw`\b(?:someone|anyone|a rep)\s+(?:was|is|has been)\s+using (?:it|the number|that number)\b|\b(?:it|the number|that number) (?:was|is) (?:in use|being used)\b`;
 const REPLACED = String.raw`\b(?:replac(?:ed|es|ement)|bought|buys?|purchas(?:ed|es)|gets? a new (?:one|number))\b`;
 /** Not replaced or bought, with the negation on the verb itself. */
 const NOT_REPLACED = String.raw`(?:\b(?:not|never)\s+(?:be\s+|get\s+)?|\b(?:is|are|was|does|do|wo|will)n['’]t\s+(?:be\s+|get\s+)?)(?:replac\w*|bought)\b|\bno replacement\b|\bnothing is bought\b`;
@@ -368,7 +368,7 @@ const UNUSED_NOT_REPLACED = new RegExp(
 );
 /** Replacements are bought only in the US. */
 const US_ONLY =
-  /\bonly\b[^\n]*\b(?:US|United States)\b|\b(?:US|United States)\b[^\n]*\bonly\b/u;
+  /^(?![^\n]*\boutside\b)[^\n]*(?:\bonly\b[^\n]*\b(?:US|United States)\b|\b(?:US|United States)\b[^\n]*\bonly\b)/mu;
 const LOW_FUNDS = String.raw`\bfunds?\b[^\n]*(?<!\bnot (?:too )?)\b(?:too low|low|insufficient|run out)\b|(?<!\bnot )\b(?:not enough|insufficient)\b[^\n]*\bfunds?\b`;
 /** Nothing is bought when phone funds are too low, or only with enough funds. */
 const FUNDS_TOO_LOW = new RegExp(
