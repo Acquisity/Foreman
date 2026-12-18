@@ -540,6 +540,7 @@ test("the retired number checks read meaning, not stray words (ENG-25051 review)
     `- Retired numbers are replaced; anyone can check health words. {${HEALTHY}}`,
     `- A retired number is purchased again automatically. {${HEALTHY}}`,
     `- A retired number is replaced; someone was using another line. {${HEALTHY}}`,
+    `- A retired number is replaced; nobody was using another line. {${HEALTHY}}`,
   ]) {
     assert.equal(
       refuseSummaryLines({ cannot: [line], who: [] }).refused.length,

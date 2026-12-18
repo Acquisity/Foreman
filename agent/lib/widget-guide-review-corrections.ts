@@ -350,21 +350,18 @@ const REPLACED = String.raw`\b(?:replac(?:ed|es|ement)|bought|buys?|purchas(?:ed
 /** Not replaced or bought, with the negation on the verb itself. */
 const NOT_REPLACED = String.raw`(?:\b(?:not|never)\s+(?:be\s+|get\s+)?|\b(?:is|are|was|does|do|wo|will)n['’]t\s+(?:be\s+|get\s+)?)(?:replac\w*|bought)\b|\bno replacement\b|\bnothing is bought\b`;
 /**
- * A line saying a retired number is replaced or a new one bought, with no
- * word of whether anyone was using it: one nobody was using is not replaced
- * (ENG-25051).
- */
-const RETIRED_ALWAYS_REPLACED = new RegExp(
-  String.raw`^(?=[^\n]*\bretire[ds]?\b)(?![^\n]*(?:${UNUSED}|${USED}))[^\n]*${REPLACED}`,
-  "imu"
-);
-/**
  * A retired number nobody was using is not replaced, or is replaced only if
  * someone was using it (ENG-25051).
  */
-const UNUSED_NOT_REPLACED = new RegExp(
-  String.raw`${UNUSED}[^\n.;,]*?(?:${NOT_REPLACED})|(?:${NOT_REPLACED})[^\n.;]*\b(?:if|when)\b[^\n.;]*${UNUSED}|\b(?:replac\w*|bought)\b[^\n.;]*\bonly (?:if|when)\b[^\n.;]*(?:${USED})|\bonly (?:if|when)\b[^\n.;]*(?:${USED})[^\n.;]*\b(?:replac\w*|bought)\b`,
-  "iu"
+const NOT_REPLACED_UNLESS_USED = String.raw`${UNUSED}[^\n.;,]*?(?:${NOT_REPLACED})|(?:${NOT_REPLACED})[^\n.;]*\b(?:if|when)\b[^\n.;]*${UNUSED}|\b(?:replac\w*|bought)\b[^\n.;]*\bonly (?:if|when)\b[^\n.;]*(?:${USED})|\bonly (?:if|when)\b[^\n.;]*(?:${USED})[^\n.;]*\b(?:replac\w*|bought)\b`;
+const UNUSED_NOT_REPLACED = new RegExp(NOT_REPLACED_UNLESS_USED, "iu");
+/**
+ * A line saying a retired number is replaced or a new one bought, without
+ * saying one nobody was using is not (ENG-25051).
+ */
+const RETIRED_ALWAYS_REPLACED = new RegExp(
+  String.raw`^(?=[^\n]*\bretire[ds]?\b)(?![^\n]*(?:${NOT_REPLACED_UNLESS_USED}))[^\n]*${REPLACED}`,
+  "imu"
 );
 /** Replacements are bought only in the US. */
 const US_ONLY =
