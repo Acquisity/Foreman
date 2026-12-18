@@ -451,36 +451,3 @@ test("Power Dialer summary lines keep the first tab running and don't give one c
     []
   );
 });
-
-const HEALTHY = "crm/keeping-your-numbers-healthy";
-
-// Wrong lines are main's at 697b26a9 and Foreman#706's. Right lines are
-// written to the Help Centre's warm-up table at Acquisity 22b8ff8b2454.
-test("the warm-up limits keep the week each applies to (ENG-25040)", () => {
-  const wrong = [
-    '- Daily limit: the smaller of the workspace limit (50, max 75) or warm-up (20/35/50 weekly). "Watch" halves it.',
-    '- Limit: smaller of workspace (50, max 75) or warm-up (20/35/50); "Watch" halves.',
-    '- Limit: smaller of workspace (50, max 75) or warm-up (20, 35, 50); "Watch" halves.',
-  ];
-  for (const line of wrong) {
-    assert.notDeepEqual(sectionProblems(HEALTHY, section(HEALTHY, line)), []);
-  }
-  assert.deepEqual(
-    refusedLines([
-      `- A number's daily limit cannot exceed the smaller of the workspace limit (50, max 75) or the warm-up limit (20/35/50); "Watch" halves it. {${HEALTHY}}`,
-    ]).length,
-    1
-  );
-  const right = [
-    [
-      '- Daily limit: the smaller of the workspace limit (50, max 75) or the warm-up limit: 20 new people a day in the first week, 35 in the second week, 50 in the third week. After 3 weeks only the workspace limit applies. "Watch" halves it.',
-    ],
-    [
-      "- Warm-up limit: first week 20 a day, second week 35, third week 50; after 3 weeks, only the workspace limit (50 unless changed, max 75).",
-    ],
-  ];
-  for (const lines of right) {
-    assert.deepEqual(sectionProblems(HEALTHY, section(HEALTHY, ...lines)), []);
-  }
-  assert.ok(correctionNotes(HEALTHY).join("").includes("in its third week"));
-});

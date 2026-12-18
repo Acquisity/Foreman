@@ -307,15 +307,40 @@ const PAUSES_AFTER_60_DAYS =
 const MCP_COVERS_COLD_EMAIL_AGENT =
   /\bMCP\b[^\n]*\bCold Email Agent\b|\bCold Email Agent\b[^\n]*\bMCP\b/u;
 
-/** The warm-up limits as a bare list, with no week between them (ENG-25040). */
-const WARM_UP_LIST = /\b20\s*[/,]\s*35\s*(?:[/,]|,? and)\s*50\b/u;
+/**
+ * The warm-up limits as a bare list with no week after them, such as
+ * "20/35/50 weekly" (ENG-25040). A list the weeks follow ("20, 35 and 50 a
+ * day in the first, second and third weeks") is right.
+ */
+const SEP = String.raw`\s*(?:[/,\-–→]|,? and)\s*`;
+const WARM_UP_LIST = new RegExp(
+  String.raw`\b20${SEP}35${SEP}50\b(?![^\d\n]{0,40}\b(?:first|1st|weeks? (?:1|one))\b)`,
+  "iu"
+);
 
-/** A warm-up limit beside the week it applies to, either way round (ENG-25040). */
-const inWeek = (limit: number, week: string) =>
-  new RegExp(
-    String.raw`\b${limit}\b[^\d\n]{0,40}?\b${week} week\b|\b${week} week\b[^\d\n]{0,25}?\b${limit}\b`,
+/** The three limits, then their weeks in the same order. */
+const LIMITS_THEN_WEEKS = String.raw`\b20${SEP}35${SEP}50\b[^\d\n]{0,40}\bfirst${SEP}second${SEP}third\b`;
+
+/**
+ * A warm-up limit beside its week, as "first week", "its first" or "week 1",
+ * either way round, or the three limits followed by their three weeks.
+ */
+const inWeek = (limit: number, ordinal: string, n: number, word: string) => {
+  const week = `(?:${ordinal}(?: week)?|week (?:${n}|${word}))`;
+  return new RegExp(
+    String.raw`\b${limit}\b[^\d\n]{0,40}?\b${week}\b|\b${week}\b[^\d\n]{0,25}?\b${limit}\b|${LIMITS_THEN_WEEKS}`,
     "iu"
   );
+};
+
+/** After the warm-up only the workspace limit applies (ENG-25040). */
+const AFTER_WARM_UP =
+  /\bafter (?:3|three) weeks\b[^\n]*\bworkspace\b|\bworkspace\b[^\n]*\bafter (?:3|three) weeks\b/iu;
+/** The workspace limit: 50 unless changed, at most 75. */
+const WORKSPACE_LIMIT = /\bworkspace\b[^\n]*\b50\b[^\n]*\b75\b/iu;
+/** A "Watch" number gets half its limit. */
+const WATCH_HALVES =
+  /"Watch"[^\n]*\bhal(?:f|ves?)\b|\bhal(?:f|ves?)\b[^\n]*"Watch"/iu;
 
 /**
  * Corrections for the Help Centre facts Foreman#518's reviews found dropped or
@@ -570,16 +595,18 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 20,
-    note: 'The article is for reps too. Only "Phone & dialling", where the "Numbers" tab and its health words are, is for owners and admins, so a rep asks an owner or admin to check a number\'s health word. Never say the article or the health words are for owners and admins only without naming "Phone & dialling" (ENG-24353). Give each warm-up limit with its week: a new number calls at most 20 new people a day in its first week, 35 in its second week and 50 in its third week, and after 3 weeks only the workspace limit applies. Never write the three numbers as a bare list such as "20/35/50" (ENG-25040).',
+    note: 'The article is for reps too. Only "Phone & dialling", where the "Numbers" tab and its health words are, is for owners and admins, so a rep asks an owner or admin to check a number\'s health word. Never say the article or the health words are for owners and admins only without naming "Phone & dialling" (ENG-24353). Give each warm-up limit with its week: a new number calls at most 20 new people a day in its first week, 35 in its second week and 50 in its third week, and after 3 weeks only the workspace limit applies. Keep the workspace limit (50 unless changed, at most 75) and that "Watch" halves the limit. Never write the three numbers as a bare list such as "20/35/50" (ENG-25040).',
     reject: [
       WARM_UP_LIST,
       /^(?![^\n]*Phone & dialling)(?:[^\n]*\b(?:article|page|Keeping Your Numbers Healthy|health words?)\b[^.;\n]*\b(?:(?:is|are) for owners?(?:\/| and | or )admins? only|only for owners? (?:and|or) admins?)\b|\s*(?:-\s+)?Owners?(?:\/| and | or )admins? only\.)/imu,
     ],
     require: [
-      inWeek(20, "first"),
-      inWeek(35, "second"),
-      inWeek(50, "third"),
-      /\bafter (?:3|three) weeks\b/iu,
+      inWeek(20, "first", 1, "one"),
+      inWeek(35, "second", 2, "two"),
+      inWeek(50, "third", 3, "three"),
+      AFTER_WARM_UP,
+      WORKSPACE_LIMIT,
+      WATCH_HALVES,
     ],
     slugs: ["crm/keeping-your-numbers-healthy"],
   },
