@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { missingFacts, section } from "./widget-guide-corrections.fixture.js";
-import { failedChecks, refuseSummaryLines } from "./widget-guide-corrections.js";
+import {
+  failedChecks,
+  refuseSummaryLines,
+} from "./widget-guide-corrections.js";
 
 // The short lines are Foreman#737's guide (from Acquisity c113f3c99e26), listed
 // in ENG-25117; the full ones are Foreman main's at a2cb44cf. Both follow the
@@ -15,7 +18,7 @@ const refused = (lines: string[]) =>
 
 const SHORT = section(
   FIELDS,
-  '- Owners, Admins; computer only.',
+  "- Owners, Admins; computer only.",
   '- "People", "Companies", "Deals", "Appointments": "Fields", "Statuses"; "Statuses" only People, Companies.',
   '- "Add field": "Name", "Type", "Group", "Description"; "Add group".',
   "- Text, Rich text, Number, Currency, Date, Date & time, Select, Multi-select, Boolean, Member, URL, Status (can't add).",
@@ -47,7 +50,7 @@ test("Records & fields facts pass in the Help Centre's own wording", () => {
   const page = section(
     FIELDS,
     "The Statuses tab holds the status options for People and Companies. Deals use pipeline stages instead, and Appointments have a fixed set (scheduled, took place, no show, cancelled).",
-    "To change a field, open it and click \"Save field\" when you're done.",
+    'To change a field, open it and click "Save field" when you\'re done.',
     "Changing the currency in field settings changes the label only. For example, $123.45 becomes €123.45 without converting the saved amount.",
     "Date & time: CSV imports and workflow or public API writes must include a timezone offset, such as 2026-09-21T09:00:00+05:30, or use Z for UTC.",
     "Member fields do not support default values or sorting.",

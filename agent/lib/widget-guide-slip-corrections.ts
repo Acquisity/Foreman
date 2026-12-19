@@ -8,6 +8,10 @@ import {
 } from "./widget-guide-label-checks.js";
 import { AGENT_PERMISSIONS_UNSCOPED } from "./widget-guide-part-gate-checks.js";
 import {
+  ONE_BULK_SEND_NOTE,
+  ONE_BULK_SEND_UNSCOPED,
+} from "./widget-guide-records-fields-checks.js";
+import {
   BRIEF_TAB_CONDITION,
   DO_NOT_CONTACT_TO_SUPPORT,
   ONLY_PAUSED_BLOCKS_STAGE,
@@ -650,8 +654,9 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["dashboard/faq/where-are-my-campaigns"],
   },
   {
-    note: 'When the list runs to more than one page, "Select all" picks everyone who matches, and only "Start a sequence", "Send email" and "Send text" work on that wider selection, up to 5,000 people. The page says nothing about phones here: state the rule as the page does, never as what "is not the issue" (ENG-25114).',
+    note: `When the list runs to more than one page, "Select all" picks everyone who matches, and only "Start a sequence", "Send email" and "Send text" work on that wider selection, up to 5,000 people. The page says nothing about phones here: state the rule as the page does, never as what "is not the issue" (ENG-25114). ${ONE_BULK_SEND_NOTE}`,
     reject: [NOT_THE_ISSUE],
+    rejectSummary: [ONE_BULK_SEND_UNSCOPED],
     slugs: ["crm/people"],
   },
 ];
