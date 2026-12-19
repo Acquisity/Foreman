@@ -60,63 +60,40 @@ test("a gated part's summary line repeating the Numbers tab steps is refused", (
   assert.deepEqual(refused([...wrong, ...right]), wrong);
 });
 
-test("the Changed triggers are never called filters", () => {
+test("the Changed triggers are never filters and are started by API updates", () => {
   const wrong = section(
     FIELDS,
     '- The "Contact Status Changed", "Company Status Changed", "Contact Custom Field Changed" and "Company Custom Field Changed" filters aren\'t started by imports or bulk edits.'
   );
+  const merged = section(
+    FIELDS,
+    '- "Contact Status Changed" and "Contact Custom Field Changed" triggers aren\'t started by imports, bulk edits or API updates.'
+  );
+  const right = section(
+    FIELDS,
+    // The Help Centre's start rules from Acquisity 3a127620b88c (ENG-25146).
+    '- The "Contact Status Changed" and "Company Status Changed" triggers aren\'t started by creating a record, imports, bulk edits or API batch requests; a single-record API update, a CRM workflow step or a lead form starts them.',
+    '- The "Contact Custom Field Changed", "Company Custom Field Changed" and "Deal Custom Field Changed" triggers start the same way.',
+    '- Status fields don\'t start "Custom Field Changed": use "Status Changed".'
+  );
   const filterFields = section(
     FIELDS,
-    '- "Contact Status Changed"/"Company Status Changed" filter: "Old Status", "New Status", "New Status name". "Contact Custom Field Changed"/"Company Custom Field Changed" filter: "Field", "Old value", "New value". A single-record API update, a CRM workflow step or a lead form starts them.'
+    '- "Contact Status Changed"/"Company Status Changed" filter: "Old Status", "New Status", "New Status name". "Contact Custom Field Changed"/"Company Custom Field Changed" filter: "Field", "Old value", "New value". A single-record API update starts Status Changed.'
+  );
+  const acrossSentences = section(
+    FIELDS,
+    '- The "Status Changed" and "Custom Field Changed" triggers start workflows on a change. API updates, imports and bulk edits don\'t start them.'
   );
   assert.equal(wrongClaims(FIELDS, wrong).length, 1);
+  assert.equal(wrongClaims(FIELDS, merged).length, 1);
   assert.deepEqual(triggerChecks(FIELDS, filterFields), []);
-});
-
-// Since Acquisity#12838 (Acquisity 90de16b3bc0c) CRM workflow steps, lead
-// forms and single-record API updates start both pairs, so they share one set
-// of start rules. The wrong lines are main's guide at 286048a6 and Foreman#746's
-// lines 2211-2212; the right ones are Foreman#746's (ENG-25144).
-test("the Changed triggers are never said to skip workflow steps, lead forms or API updates", () => {
-  const wrong = [
-    '- The "Contact Status Changed" and "Company Status Changed" triggers are not started by saving a new record\'s form, imports, bulk edits, API batch requests or CRM workflow steps; a single-record API update does start them.',
-    '- The "Contact Custom Field Changed" and "Company Custom Field Changed" triggers are not started by API updates, imports, bulk edits, CRM workflow steps or lead forms.',
-    '- "Contact Status Changed" and "Contact Custom Field Changed" triggers aren\'t started by imports, bulk edits or API updates.',
-    '- "Contact Custom Field Changed", "Company Custom Field Changed" triggers; filter "Field", "Old value", "New value". Not started by API updates, imports, bulk edits, CRM workflow steps, lead forms.',
-    "- Lead forms don't start the Custom Field Changed triggers.",
-    '- "Contact Status Changed" can\'t be started by a CRM workflow step.',
-  ];
-  for (const line of wrong) {
-    assert.equal(wrongClaims(FIELDS, section(FIELDS, line)).length, 1, line);
-  }
-  const startRules =
-    '- "Contact Status Changed", "Company Status Changed" triggers; filter "Old Status", "New Status", "New Status name". Not started by creating records, imports, bulk edits, API batch requests. Single-record API updates, CRM workflow steps, lead forms start them.';
-  const right = [
-    '- "Contact Custom Field Changed", "Company Custom Field Changed", "Deal Custom Field Changed" triggers; filter "Field", "Old value", "New value". Same start rules as the status triggers.',
-    '- The "Deal Custom Field Changed" trigger has the same start rules as the status triggers, so it is not started by creating records, imports, bulk edits or API batch requests.',
-    '- "Status Changed" and "Custom Field Changed" start from a change in the record, a single-record API update, a CRM workflow step or a lead form, but not from creating a record, imports, bulk edits or API batch requests.',
-    "- A workflow's own steps never start that same workflow's Status Changed trigger, but can start your other workflows.",
-    // Review lines on this PR: true, and refused by its first reject (ENG-25144).
-    "- Workflow steps never start that same workflow's Status Changed trigger, but can start your other workflows.",
-    "- A workflow does not start itself: its own steps, including HTTP Request API updates, never start that same workflow's Custom Field Changed trigger.",
-    "- Status Changed triggers start on a change; it's not limited to manual edits, so API updates, workflow steps and lead forms count.",
-    "- Status Changed and Custom Field Changed start from a change. They do not start from imports, bulk edits or API batch requests, but workflow steps and lead forms start them.",
-  ];
-  for (const line of right) {
-    assert.deepEqual(
-      triggerChecks(FIELDS, section(FIELDS, startRules, line)),
-      [],
-      line
-    );
-  }
-  const noStarts = section(
-    FIELDS,
-    '- "Status Changed" and "Custom Field Changed" aren\'t started by imports, bulk edits or API batch requests; a single-record API update starts them.'
-  );
+  assert.deepEqual(wrongClaims(FIELDS, acrossSentences), []);
   assert.equal(
-    triggerChecks(FIELDS, noStarts).filter((c) => c.kind === "missing").length,
+    triggerChecks(FIELDS, acrossSentences).filter((c) => c.kind === "missing")
+      .length,
     1
   );
+  assert.deepEqual(triggerChecks(FIELDS, right), []);
 });
 
 test('Client members are never said to see "Not called" only for a workspace reason', () => {
@@ -164,8 +141,7 @@ test('the People "Select all" rule is never put as what "is not the issue"', () 
 });
 
 test("the Help Centre's own wording passes each new check", () => {
-  // Acquisity 737fe3d3263f, apps/web/content/docs, bold marks removed; the
-  // Records & fields page at 90de16b3bc0c (ENG-25144).
+  // Acquisity 737fe3d3263f, apps/web/content/docs, bold marks removed.
   const pages: [string, string][] = [
     [
       CAMPAIGNS,
@@ -173,7 +149,7 @@ test("the Help Centre's own wording passes each new check", () => {
     ],
     [
       FIELDS,
-      "To start a workflow when a Status changes, pick Contact Status Changed or Company Status Changed as the trigger's only event, in the workflow's only event trigger. In its filter, Old Status and New Status pick from your Status options. A Status changed in the record's header Status, its fields list or a table cell, by a single-record update through the public API, or by a CRM workflow step or lead form starts these triggers. Creating a record, imports, bulk edits and API batch requests don't. A Status changed by a workflow's own Update or Upsert step never starts that same workflow, but can start your other workflows.\n\nTo start a workflow when a custom field changes, pick Contact Custom Field Changed, Company Custom Field Changed or Deal Custom Field Changed. In its filter, choose the field with Field. Status fields don't start this trigger: use Status Changed. A field changed in the record's fields list or a table cell, by a single-record update through the public API, or by a CRM workflow step or lead form starts it. Creating a record, imports, bulk edits and API batch requests don't. A workflow's own steps, and its HTTP Request step's public API updates while it runs, never start that same workflow; they can still start your other workflows.",
+      "To start a workflow when a Status changes, pick Contact Status Changed or Company Status Changed as the trigger's only event, in the workflow's only event trigger. In its filter, Old Status and New Status pick from your Status options. For now, only a Status changed on its own, in the record's header Status, its fields list or a table cell, or by a single-record update through the public API, starts these triggers. Saving a new record's form, imports, bulk edits, API batch requests and CRM workflow steps don't.\n\nTo start a workflow when a custom field changes, pick Contact Custom Field Changed or Company Custom Field Changed. In its filter, choose the field with Field. Status fields don't start this trigger: use Status Changed. For now, only a field changed in the record's fields list or a table cell starts it. API updates, imports, bulk edits, CRM workflow steps and lead forms don't.",
     ],
     [
       INBOX,

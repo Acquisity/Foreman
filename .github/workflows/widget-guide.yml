@@ -114,6 +114,7 @@ jobs:
           changed=$(grep -m1 '^regenerated=' "$RUNNER_TEMP/guide.log" | cut -d= -f2- | sed 's/,/, /g')
           lost=$(grep -m1 '^lost=' "$RUNNER_TEMP/guide.log" | cut -d= -f2-)
           recheck=$(cat "$RUNNER_TEMP/recheck.txt")
+          dropped=$(grep '^dropped: ' "$RUNNER_TEMP/guide.log" | sed 's/^dropped: //' || true)
           calls=$(grep -o 'successful_calls=[0-9]*' "$RUNNER_TEMP/guide.log" | tail -1 | cut -d= -f2)
           attempts=$(grep -o 'attempts=[0-9]*' "$RUNNER_TEMP/guide.log" | tail -1 | cut -d= -f2)
           unpriced=$(grep -o 'unpriced_calls=[0-9]*' "$RUNNER_TEMP/guide.log" | tail -1 | cut -d= -f2)
@@ -126,6 +127,10 @@ jobs:
           Sections that still say much less than main's after a retry, or drop a label main's section quotes, a role it names (role: …) or a part the page gained since main's guide (part: …), and sections or role summaries missing a fact a correction requires (kept from the last try; the next run asks again): ${lost:-none}. Check each against its Help Centre page for dropped facts.
 
           Corrections whose page changed since main's guide (re-check each correction's note and checks against its page, since a correction keeps the facts the page had when it was written): $recheck.
+
+          Summary lines that repeat a sentence their Help Centre page dropped since main's guide, so may keep a rule the page reversed or removed (check each against its page):
+
+          ${dropped:-none}
 
           Model calls: $calls successful responses over $attempts attempts, all through the CLI Proxy, which reports no cost ($unpriced unpriced calls).
 

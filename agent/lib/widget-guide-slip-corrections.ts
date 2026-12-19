@@ -293,6 +293,14 @@ const NUMBERS_STEPS_IN_PART =
 /** A run's own words, not the article's: "Select all is not the issue" (ENG-25114). */
 const NOT_THE_ISSUE = /\b(?:is|are)(?:n['’]t| not) the (?:issue|problem)\b/iu;
 
+/**
+ * The Brain said to be off for an account, from a sentence the Help Centre
+ * dropped at Acquisity 3a127620b88c: every Cold Email Agent workspace has it
+ * (ENG-25146).
+ */
+const BRAIN_NOT_TURNED_ON =
+  /\b(?:isn['’]?t|is not|not)(?: yet)? turned on for (?:your|the|this) (?:account|workspace)\b/iu;
+
 export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   {
     path: '"Chat" in the "Home" / "Chat" toggle at the top of the left sidebar',
@@ -321,6 +329,7 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
       ),
       /^(?![^\n]*\bknowledge[- ]base\b)[^\n]*\bmemor(?:y|ies)\b[^\n]*\bknowledge,? not rules\b/iu,
       /^(?![^\n]*\b(?:past(?:e|ed|ing)|connected)\b)[^\n]*\bown AI\b[^\n]*\bnever\b[^\n]*\bstraight into use\b/iu,
+      BRAIN_NOT_TURNED_ON,
       new RegExp(
         String.raw`^(?!${BRAIN_CONDITION})(?!${PUBLIC_API})[^\n]*(?:${BRAIN_AGENT_LAYOUT}|${BRAIN_GATED_LIMIT})`,
         "u"

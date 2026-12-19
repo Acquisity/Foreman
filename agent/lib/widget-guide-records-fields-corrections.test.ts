@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { missingFacts, section } from "./widget-guide-corrections.fixture.js";
+import {
+  missingFacts,
+  section,
+  wrongClaims,
+} from "./widget-guide-corrections.fixture.js";
 import {
   failedChecks,
   refuseSummaryLines,
@@ -16,8 +20,7 @@ import {
 
 // The short lines are Foreman#737's guide (from Acquisity c113f3c99e26), listed
 // in ENG-25117; the full ones are Foreman main's at a2cb44cf. Both follow the
-// Help Centre at c113f3c99e26, with their trigger lines as Foreman#746 gives
-// the page at 90de16b3bc0c (ENG-25144).
+// Help Centre at c113f3c99e26.
 
 const FIELDS = "workspace-settings/records-and-fields";
 const PEOPLE = "crm/people";
@@ -33,8 +36,8 @@ const SHORT = section(
   "- Text, Rich text, Number, Currency, Date, Date & time, Select, Multi-select, Boolean, Member, URL, Status (can't add).",
   '- "Do not contact" (blocks emails, texts, calls), "Customer", "Disqualified", "Won", "Lost", "Churned".',
   '- "Delete" status: records move to a status you pick; trigger filters block it.',
-  '- "Contact Status Changed", "Company Status Changed" triggers: filter "Old Status", "New Status", "New Status name". Not started by creating records, imports, bulk edits, API batch requests. Single-record API updates, CRM workflow steps, lead forms start them.',
-  '- "Contact Custom Field Changed", "Company Custom Field Changed", "Deal Custom Field Changed" triggers: filter "Field", "Old value", "New value". Same start rules.',
+  '- "Contact Status Changed", "Company Status Changed" triggers: filter "Old Status", "New Status", "New Status name". Not started by new record forms, imports, bulk edits, API batch requests, CRM workflow steps; single-record API updates do.',
+  '- "Contact Custom Field Changed", "Company Custom Field Changed" triggers: filter "Field", "Old value", "New value". Not started by API updates, imports, bulk edits, CRM workflow steps, lead forms.',
   '- "Outcomes" > "Add outcome": meeting results; calls too only when workspace has calling.'
 );
 
@@ -45,8 +48,8 @@ const FULL = section(
   '- "Add field": "Name", "Type", "Group", "Description"; "Save field" edits; "Add group".',
   "- Types: Text, Rich text, Number, Currency (USD, EUR, GBP, CAD, AUD; changing relabels only), Date, Date & time (imports/API need timezone offset), Select, Multi-select, Boolean, Member (no defaults/sorting), URL (http/https only), Status (built in; can't add, delete, archive).",
   '- Meanings: "Do not contact" (blocks Acquisity emails, texts, calls, "Send Email", "Schedule Email"), "Customer", "Disqualified", "Won", "Lost", "Churned".',
-  '- "Contact Status Changed" and "Company Status Changed" triggers: filter "Old Status", "New Status", "New Status name". Not started by creating records, imports, bulk edits, API batch requests. Single-record API updates, CRM workflow steps, lead forms start them.',
-  '- "Contact Custom Field Changed", "Company Custom Field Changed" and "Deal Custom Field Changed" triggers: filter "Field", "Old value", "New value". Same start rules.'
+  '- "Contact Status Changed" and "Company Status Changed" triggers: filter "Old Status", "New Status", "New Status name". Not started by new record forms, imports, bulk edits, API batch requests, CRM workflow steps; single-record API updates do.',
+  '- "Contact Custom Field Changed" and "Company Custom Field Changed" triggers: filter "Field", "Old value", "New value". Not started by API updates, imports, bulk edits, CRM workflow steps, lead forms.'
 );
 
 test("Records & fields keeps every field limit and caution the Help Centre states", () => {
@@ -67,7 +70,7 @@ test("Records & fields facts pass in the Help Centre's own wording", () => {
     "URL fields: only http:// and https:// addresses are accepted; anything else is rejected with an error when saving.",
     "The Status field: you cannot delete it, archive it, or create another field named Status.",
     "Do not contact: the block applies to sending from Acquisity, including the Send Email and Schedule Email steps in workflows.",
-    "A Status changed in the record's header Status, its fields list or a table cell, by a single-record update through the public API, or by a CRM workflow step or lead form starts these triggers."
+    "For now, only a Status changed on its own, or by a single-record update through the public API, starts these triggers."
   );
   assert.deepEqual(failedChecks(FIELDS, page), []);
 });
@@ -140,6 +143,57 @@ test("one bulk send per person at a time keeps its personal access token scope",
     `- An AI agent or script sending a bulk email or text with a personal access token: only one bulk send per person runs at a time. {${PEOPLE}}`,
     `- Bulk sends through the API run one per person at a time. {${PEOPLE}}`,
     `- "Select all" for everyone matching works only with "Start a sequence", "Send email" and "Send text", up to 5,000 people. {${PEOPLE}}`,
+  ];
+  assert.deepEqual(refused([...wrong, ...right]), wrong);
+});
+
+test("the Changed triggers are never said to skip workflow steps, lead forms or API updates", () => {
+  // Foreman#746 at 9b19be8a, from Acquisity 3a127620b88c (ENG-25146).
+  const wrong = [
+    `- The "Contact Status Changed" and "Company Status Changed" triggers are not started by saving a new record's form, imports, bulk edits, API batch requests or CRM workflow steps; a single-record API update does start them. {${FIELDS}}`,
+    `- The "Contact Custom Field Changed" and "Company Custom Field Changed" triggers are not started by API updates, imports, bulk edits, CRM workflow steps or lead forms. {${FIELDS}}`,
+  ];
+  const right = [
+    `- The "Contact Status Changed", "Company Status Changed", "Contact Custom Field Changed", "Company Custom Field Changed" and "Deal Custom Field Changed" triggers aren't started by creating a record, imports, bulk edits or API batch requests; a single-record API update, a CRM workflow step or a lead form starts them. {${FIELDS}}`,
+    `- A workflow's own steps never start that same workflow's Status Changed or Custom Field Changed trigger. {${FIELDS}}`,
+  ];
+  assert.deepEqual(refused([...wrong, ...right]), wrong);
+});
+
+test("Foreman#746's Records & fields section and the Help Centre's trigger text pass", () => {
+  const article = section(
+    FIELDS,
+    "- Owners and Admins only; computer only.",
+    '- "People", "Companies", "Deals", "Appointments" each have "Fields" and "Statuses" tabs. "Statuses" is for People and Companies only. Deals use pipeline stages; Appointments have a fixed list.',
+    '- "Add field": "Name", "Type", "Group", "Description", "Icon". "Add group" makes a group. "Save field" saves edits.',
+    "- Types: Text, Rich text, Number, Currency (USD, EUR, GBP, CAD, AUD; changing it relabels only), Date, Date & time (imports and API need a timezone offset), Select, Multi-select, Boolean, Member (no default value or sorting), URL (http/https only), Status (People and Companies; can't add, delete or archive).",
+    '- Status meanings: "Do not contact" blocks emails, texts, calls, "Send Email" and "Schedule Email" steps; "Customer", "Disqualified", "Won", "Lost", "Churned".',
+    '- "Contact Status Changed", "Company Status Changed" triggers; filter "Old Status", "New Status", "New Status name". Not started by creating records, imports, bulk edits, API batch requests. Single-record API updates, CRM workflow steps, lead forms start them.',
+    '- "Contact Custom Field Changed", "Company Custom Field Changed", "Deal Custom Field Changed" triggers; filter "Field", "Old value", "New value". Same start rules as the status triggers.'
+  );
+  // Acquisity 3a127620b88c, records-and-fields.mdx, bold marks removed.
+  const page = section(
+    FIELDS,
+    "A Status changed in the record's header Status, its fields list or a table cell, by a single-record update through the public API, or by a CRM workflow step or lead form starts these triggers. Creating a record, imports, bulk edits and API batch requests don't. A Status changed by a workflow's own Update or Upsert step never starts that same workflow, but can start your other workflows.",
+    "To start a workflow when a custom field changes, pick Contact Custom Field Changed, Company Custom Field Changed or Deal Custom Field Changed.",
+    "A field changed in the record's fields list or a table cell, by a single-record update through the public API, or by a CRM workflow step or lead form starts it. Creating a record, imports, bulk edits and API batch requests don't. A workflow's own steps, and its HTTP Request step's public API updates while it runs, never start that same workflow; they can still start your other workflows."
+  );
+  assert.deepEqual(failedChecks(FIELDS, article), []);
+  assert.deepEqual(wrongClaims(FIELDS, page), []);
+});
+
+test("the Changed triggers check reads only the clause's own claim", () => {
+  const wrong = [
+    `- CRM workflow steps and lead forms don't start the "Custom Field Changed" trigger. {${FIELDS}}`,
+    `- "Status Changed": API updates don't start it. {${FIELDS}}`,
+  ];
+  const right = [
+    `- The "Contact Status Changed" triggers aren't started by creating a record, imports, bulk edits or API batch requests, but a single-record API update, a CRM workflow step or a lead form starts them. {${FIELDS}}`,
+    `- The "Status Changed" trigger isn't started when a lead form creates a record. {${FIELDS}}`,
+    `- "Custom Field Changed" is never started by the same workflow's HTTP Request step API updates while it runs. {${FIELDS}}`,
+    `- Lead forms and CRM workflow steps start "Custom Field Changed", but imports don't. {${FIELDS}}`,
+    `- The same workflow's CRM workflow steps don't start its own "Custom Field Changed" trigger. {${FIELDS}}`,
+    `- A workflow's own CRM workflow steps never start that workflow's "Status Changed" trigger. {${FIELDS}}`,
   ];
   assert.deepEqual(refused([...wrong, ...right]), wrong);
 });

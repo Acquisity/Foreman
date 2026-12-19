@@ -204,7 +204,7 @@ export const wordShare = (of: Set<string>, within: Set<string>) =>
 const PART_SHARE = 0.9;
 /** Words of four letters or more: shorter ones sit in every section and would hide the difference. */
 const LINE_WORD = /[a-z0-9']{4,}/gu;
-const wordsOf = (text: string) =>
+export const wordsOf = (text: string) =>
   new Set(uncited(text).toLowerCase().match(LINE_WORD));
 
 /**
