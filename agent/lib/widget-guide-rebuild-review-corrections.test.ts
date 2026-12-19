@@ -46,6 +46,7 @@ test("a gated part's summary line repeating the Numbers tab steps is refused", (
   const right = [
     `- Owners and admins both give reps numbers on the "Numbers" tab: "Assign member", "Reassign member" when the number already has a member, or "Hand over" when that member has left. {${OWN_NUMBER}}`,
     `- With no number and no verified phone, the Power Dialer cannot start. {${OWN_NUMBER}@power_dialer}`,
+    `- A rep with no number can't start the Power Dialer until an owner or admin uses "Assign member" on the Numbers tab. {${OWN_NUMBER}@power_dialer}`,
   ];
   assert.deepEqual(refused([...wrong, ...right]), wrong);
 });
@@ -65,8 +66,19 @@ test("the Changed triggers are neither filters nor given one list of exclusions"
     '- The "Contact Custom Field Changed" and "Company Custom Field Changed" triggers aren\'t started by API updates, imports, bulk edits, CRM workflow steps or lead forms.',
     '- Status fields don\'t start "Custom Field Changed": use "Status Changed".'
   );
+  const filterFields = section(
+    FIELDS,
+    '- "Contact Status Changed"/"Company Status Changed" filter: "Old Status", "New Status", "New Status name". "Contact Custom Field Changed"/"Company Custom Field Changed" filter: "Field", "Old value", "New value". A single-record API update starts Status Changed.'
+  );
+  const acrossSentences = section(
+    FIELDS,
+    '- The "Status Changed" and "Custom Field Changed" triggers start workflows on a change. API updates, imports and bulk edits don\'t start them.'
+  );
   assert.equal(wrongClaims(FIELDS, wrong).length, 2);
   assert.equal(wrongClaims(FIELDS, merged).length, 1);
+  assert.deepEqual(failedChecks(FIELDS, filterFields), []);
+  assert.deepEqual(wrongClaims(FIELDS, acrossSentences), []);
+  assert.equal(missingFacts(FIELDS, acrossSentences).length, 1);
   assert.deepEqual(failedChecks(FIELDS, right), []);
 });
 
@@ -88,9 +100,12 @@ test('Client members are never said to see "Not called" only for a workspace rea
     failedChecks(INBOX, pageSections(rightSection).get(INBOX) ?? ""),
     []
   );
-  const wrongLine = `- Client members see "Not called", without the reason, only when a call wasn't placed for a reason about the workspace, such as credits or phone billing. Only on workspaces where it has been turned on. {${INBOX}@ai_sdr_voice_calls}`;
-  const rightLine = `- When a call wasn't placed for a reason about the workspace, Client members see "Not called" without the reason. {${INBOX}@ai_sdr_voice_calls}`;
-  assert.deepEqual(refused([wrongLine, rightLine]), [wrongLine]);
+  const wrongLine = `- Client members only see "Not called" when a call wasn't placed for a reason about the workspace. {${INBOX}@ai_sdr_voice_calls}`;
+  const rightLines = [
+    `- When a call wasn't placed for a reason about the workspace, Client members see "Not called" without the reason. {${INBOX}@ai_sdr_voice_calls}`,
+    `- Client members see "Not called" without the reason only when the reason is about the workspace. {${INBOX}@ai_sdr_voice_calls}`,
+  ];
+  assert.deepEqual(refused([wrongLine, ...rightLines]), [wrongLine]);
 });
 
 test('the People "Select all" rule is never put as what "is not the issue"', () => {
@@ -108,7 +123,7 @@ test("the Help Centre's own wording passes each new check", () => {
     ],
     [
       FIELDS,
-      "To start a workflow when a Status changes, pick Contact Status Changed or Company Status Changed as the trigger's only event, in the workflow's only event trigger. For now, only a Status changed on its own, in the record's header Status, its fields list or a table cell, or by a single-record update through the public API, starts these triggers. Saving a new record's form, imports, bulk edits, API batch requests and CRM workflow steps don't.\n\nTo start a workflow when a custom field changes, pick Contact Custom Field Changed or Company Custom Field Changed. Status fields don't start this trigger: use Status Changed. For now, only a field changed in the record's fields list or a table cell starts it. API updates, imports, bulk edits, CRM workflow steps and lead forms don't.",
+      "To start a workflow when a Status changes, pick Contact Status Changed or Company Status Changed as the trigger's only event, in the workflow's only event trigger. In its filter, Old Status and New Status pick from your Status options. For now, only a Status changed on its own, in the record's header Status, its fields list or a table cell, or by a single-record update through the public API, starts these triggers. Saving a new record's form, imports, bulk edits, API batch requests and CRM workflow steps don't.\n\nTo start a workflow when a custom field changes, pick Contact Custom Field Changed or Company Custom Field Changed. In its filter, choose the field with Field. Status fields don't start this trigger: use Status Changed. For now, only a field changed in the record's fields list or a table cell starts it. API updates, imports, bulk edits, CRM workflow steps and lead forms don't.",
     ],
     [
       INBOX,
