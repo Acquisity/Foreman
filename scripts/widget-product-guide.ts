@@ -63,13 +63,12 @@ import {
   storedSection,
 } from "../agent/lib/widget-guide-cache.js";
 import {
-  batchRefusals,
   correctionKeyInputs,
   correctionNotes,
   correctionPath,
   describeCheck,
   failedChecks,
-  refusedSections,
+  refuseBatch,
   reusableSummary,
 } from "../agent/lib/widget-guide-corrections.js";
 import {
@@ -516,9 +515,9 @@ const mainSections = MAIN_GUIDE.replaceAll(`\n- ${OPT_IN_NOTE}`, "").replaceAll(
   ""
 );
 /** An article's section with its parts', as distilled so far. */
-const withParts = (a: GuideArticle, sections = distilled) =>
+const withParts = (a: GuideArticle) =>
   ownSlugs(a)
-    .map((slug) => sections.get(slug) ?? "")
+    .map((slug) => distilled.get(slug) ?? "")
     .join("\n\n");
 const mainBySlug = splitGuideSections(mainSections);
 /** Main's section for each article with its parts', the reference a distill keeps to. */
@@ -609,14 +608,7 @@ const distillBatch = (
       const repaired = bulletedFacts(relink(text));
       assertGuideSections(repaired, batch.flatMap(ownSlugs));
       assertOwnAnswers(repaired);
-      const batchSlugs = batch.map((a) => a.slug);
-      const split = splitGuideSections(repaired);
-      const sections = new Map(batch.map((a) => [a.slug, withParts(a, split)]));
-      const refuse = batchRefusals(batchSlugs, sections, last);
-      if (refuse.length) {
-        console.log(refusedSections(batchSlugs, sections));
-        throw new Error(`corrections refused: ${refuse.join("; ")}`);
-      }
+      refuseBatch(batch, repaired, last);
       return repaired;
     }
   );

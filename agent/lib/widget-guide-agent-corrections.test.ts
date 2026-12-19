@@ -25,9 +25,15 @@ const DROPPED_MEMBER = /dropped role: Member/u;
  */
 const NEVER_ACTS_WHILE =
   "- It never acts while the Cold Email Agent asks before every change, isn't making changes yet or is switched off.";
+/**
+ * These fixtures hold "Keep going if I'm busy", which is the page's
+ * cold_email_engine part's alone (ENG-25104), so a Permissions section is
+ * written as that part: its checks read the page and its parts as one.
+ */
+const KEEP_GOING_PART = `${PERMISSIONS}@cold_email_engine`;
 const section = (slug: string, ...lines: string[]) =>
   [
-    `### Title {slug: ${slug}}`,
+    `### Title {slug: ${slug === PERMISSIONS ? KEEP_GOING_PART : slug}}`,
     ...lines,
     ...(slug === PERMISSIONS ? [NEVER_ACTS_WHILE] : []),
   ].join("\n");
@@ -212,26 +218,27 @@ test("Autopilot never asking is refused, and never asking before a scoped step i
 
 test("Keep going summary lines must name their exceptions when they say it goes ahead", () => {
   const cite = (line: string) => `${line} {${PERMISSIONS}}`;
+  const inPart = (line: string) => `${line} {${KEEP_GOING_PART}}`;
   const bad = [
-    cite(
-      '- With "Keep going if I\'m busy", the agent proceeds after a day, but never after 7 days.'
-    ),
     cite(
       '- The "Autopilot" preset never asks, so it never pauses for approval.'
     ),
+    inPart(
+      '- With "Keep going if I\'m busy", the agent proceeds after a day, but never after 7 days.'
+    ),
   ];
   const good = [
-    cite('- Owners and Admins can change "Keep going if I\'m busy".'),
-    cite(
+    inPart('- Owners and Admins can change "Keep going if I\'m busy".'),
+    inPart(
       "- Members can't change \"Keep going if I'm busy\"; only Owners and Admins act on it."
     ),
-    cite(
+    inPart(
       '- "Keep going if I\'m busy" never acts on an ask older than 7 days, or when you\'re set to "Ask every time".'
     ),
-    cite(
+    inPart(
       "- With \"Keep going if I'm busy\", the Acquisity Agent goes ahead after a day only on a background job's ask to pause a campaign, switch off one email or lower daily sending limits."
     ),
-    cite(
+    inPart(
       '- With "Keep going if I\'m busy", the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait.'
     ),
   ];
@@ -239,7 +246,10 @@ test("Keep going summary lines must name their exceptions when they say it goes 
     kept: { cannot: good, who: [] },
     refused: bad,
   });
-  const outcome = summaryOutcome(summary([], [...bad, ...good]), [PERMISSIONS]);
+  const outcome = summaryOutcome(summary([], [...bad, ...good]), [
+    PERMISSIONS,
+    KEEP_GOING_PART,
+  ]);
   assert.deepEqual(
     outcome.log,
     bad.map((line) => `  summary line refused by a correction: ${line}`)
@@ -247,7 +257,7 @@ test("Keep going summary lines must name their exceptions when they say it goes 
   assert.equal(outcome.missing.length, 9);
   assert.ok(outcome.missing.some((m) => ALWAYS_ASKS.test(m)));
   const empty = summaryOutcome(summary([], []), [PERMISSIONS]);
-  assert.equal(empty.missing.length, 13);
+  assert.equal(empty.missing.length, 9);
   assert.deepEqual([...empty.short], [PERMISSIONS]);
   const kept = summaryOutcome(
     summary(
@@ -270,9 +280,16 @@ test("Keep going summary lines must name their exceptions when they say it goes 
         ALL_AGENTS_MAIN,
       ]
     ),
-    [PERMISSIONS]
+    [PERMISSIONS, KEEP_GOING_PART]
   );
   assert.deepEqual(kept.missing, []);
+  // The same Keep going line cited to the page itself is refused (ENG-25104).
+  const onPage = cite(
+    '- Owners and Admins can change "Keep going if I\'m busy".'
+  );
+  assert.deepEqual(refuseSummaryLines({ cannot: [onPage], who: [] }).refused, [
+    onPage,
+  ]);
 });
 
 test("a summary missing a required fact is asked again, and the last try is kept", async () => {

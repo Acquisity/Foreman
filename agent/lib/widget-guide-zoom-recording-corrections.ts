@@ -4,7 +4,7 @@ import type { GuideCorrection } from "./widget-guide-correction-data.js";
 const SETTING = String.raw`(?-i:\bRecord Zoom meetings\b)`;
 
 /** Said of workspaces without the setting: the page's `not` gate. */
-const WITHOUT_IT = String.raw`(?:\bworkspaces? (?:without|that (?:don['’]t|do not) have)\b|\b(?:isn['’]t|is not|hasn['’]t been|has not been|not) (?:turned|switched) on\b|\belsewhere\b|\botherwise\b)`;
+export const WITHOUT_IT = String.raw`(?:\bworkspaces? (?:without|that (?:don['’]t|do not) have)\b|\b(?:isn['’]t|is not|hasn['’]t been|has not been|not) (?:turned|switched) on\b|\belsewhere\b|\botherwise\b)`;
 
 /**
  * Said of which workspaces have the setting. Every form names workspaces or
