@@ -178,6 +178,9 @@ test("the card's newest update, or a page said not to be newest first, doesn't s
     "- Updates are not listed newest first.",
     "- The page is not newest first.",
     "- Not sorted from newest to oldest.",
+    "- Updates aren't listed newest first.",
+    "- Updates aren’t sorted from newest to oldest.",
+    "- The page is never newest first.",
     "- The card only shows the newest update, and only if it went out after you joined.",
     "- The newest big one is at the top, with its picture or video.",
   ]) {
