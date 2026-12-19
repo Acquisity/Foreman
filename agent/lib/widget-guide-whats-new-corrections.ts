@@ -30,6 +30,14 @@ const CARD_PLACE = new RegExp(
 );
 
 /**
+ * The page's order: "every product update, newest first" and "each week is
+ * one entry, newest first". Foreman#746 cut "Newest first; weekly issue" to
+ * "Weekly issue" (ENG-25152). The card's "newest update" isn't the order.
+ */
+export const NEWEST_FIRST =
+  /\b(?:newest|latest|most recent) first\b|\bnewest to oldest\b/iu;
+
+/**
  * The What's New page gained "Important updates that open by themselves"
  * (Acquisity 5d8f3ef580f2), and Foreman#745's rewrite left it out and tied
  * the weekly issue to a partner turning the page off (ENG-25142).
