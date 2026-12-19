@@ -3,9 +3,9 @@ import type { GuideCorrection } from "./widget-guide-correction-data.js";
 import { BRAIN_OFFERS_NEW_TEXT } from "./widget-guide-gap-corrections.js";
 import {
   BRAIN_FACTS_NOTE,
-  BRAIN_FACTS_UNGATED,
-} from "./widget-guide-label-checks.js";
-import { LESSON_UNSCOPED } from "./widget-guide-part-gate-checks.js";
+  BRAIN_FACTS_UNSCOPED,
+  LESSON_UNSCOPED,
+} from "./widget-guide-part-gate-checks.js";
 import { SUGGESTED_RULES_ROLLING_OUT } from "./widget-guide-ticket-checks.js";
 
 /** 6,000 characters as a limit, not the recommended maximum (ENG-22976). */
@@ -27,7 +27,7 @@ export const KNOWLEDGE_BASE_CORRECTIONS: GuideCorrection[] = [
     reject: [
       KB_SIX_THOUSAND_LIMIT,
       SUGGESTED_RULES_ROLLING_OUT,
-      BRAIN_FACTS_UNGATED,
+      BRAIN_FACTS_UNSCOPED,
     ],
     rejectSummary: [LESSON_UNSCOPED],
     require: [

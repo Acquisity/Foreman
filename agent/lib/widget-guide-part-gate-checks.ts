@@ -23,6 +23,41 @@ export const LESSON_UNSCOPED = new RegExp(
   "imu"
 );
 
+/**
+ * A line that says a version feature's workspace condition (ENG-25111): its
+ * gate stays in the page, so the summary has to carry it. Naming the feature
+ * alone ("available with Phone Calling") doesn't say which workspaces.
+ */
+const SCOPED_TO = (feature: string) =>
+  String.raw`(?:\b(?:only|workspaces?)\b[^.;\n]*\b(?:with|where|that have|has) (?:the |your )?${feature}\b(?! (?:has not|hasn['’]t|is not|isn['’]t)\b)|\b${feature} (?:is |has been )?(?:turned|switched) on\b)`;
+
+const PHONE_CALLING_SCOPED = SCOPED_TO("(?:phone )?calling");
+
+/** A billing "Phone costs" line with no Phone Calling condition. */
+export const PHONE_COSTS_UNSCOPED = new RegExp(
+  String.raw`^(?![^\n]*${PHONE_CALLING_SCOPED})[^\n]*\bPhone costs\b`,
+  "imu"
+);
+
+/** The billing role summary's "Phone costs" line, with its condition. */
+export const PHONE_COSTS_SCOPED = new RegExp(
+  String.raw`^(?=[^\n]*${PHONE_CALLING_SCOPED})[^\n]*\bPhone costs\b`,
+  "imu"
+);
+
+export const PHONE_COSTS_NOTE =
+  '"Phone costs" shows only on workspaces where Phone Calling has been turned on: say that on every summary line about it.';
+
+/** Who you sell to and what you sell in Brain, with no Cold Email Agent condition. */
+const BRAIN_FACTS = String.raw`(?:\b(?:who you sell to|what you sell)\b[^\n]*\bBrain\b|\bBrain\b[^\n]*\b(?:who you sell to|what you sell)\b)`;
+export const BRAIN_FACTS_UNSCOPED = new RegExp(
+  String.raw`^(?![^\n]*${SCOPED_TO("Cold Email Agent")})[^\n]*${BRAIN_FACTS}`,
+  "imu"
+);
+
+export const BRAIN_FACTS_NOTE =
+  'Who you sell to and what you sell being shared in "Acquisity Brain" is only on workspaces with the Cold Email Agent: say that on the same line.';
+
 /** The condition, as the guide writes a phone_calling gate's note. */
 const PHONE_CALLING_GATE = String.raw`only (?:on|in|for) workspaces? (?:where|with|that have) Phone Calling\b`;
 

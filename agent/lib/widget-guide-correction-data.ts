@@ -2,13 +2,12 @@ import type { GuideLimits } from "./widget-guide-cache.js";
 import { CLAUSE, IN_CLAUSE, NOT } from "./widget-guide-clause.js";
 import { GAP_CORRECTIONS } from "./widget-guide-gap-corrections.js";
 import { KNOWLEDGE_BASE_CORRECTIONS } from "./widget-guide-knowledge-base-corrections.js";
-import {
-  PHONE_COSTS_NOTE,
-  PHONE_COSTS_UNGATED,
-} from "./widget-guide-label-checks.js";
 import { LEAD_TEST_SIZE_CORRECTIONS } from "./widget-guide-lead-test-size-corrections.js";
 import {
   KEEP_GOING,
+  PHONE_COSTS_NOTE,
+  PHONE_COSTS_SCOPED,
+  PHONE_COSTS_UNSCOPED,
   WRITE_IT_FOR_ME_UNSCOPED,
 } from "./widget-guide-part-gate-checks.js";
 import { PAYMENTS_CORRECTIONS } from "./widget-guide-payments-corrections.js";
@@ -630,7 +629,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
       SUMMARY_HEADING_IN_SECTION,
       /(?<!pre-warmed )\bdomains? (?:cost |are )?\$18/iu,
     ],
-    rejectSummary: [PHONE_COSTS_UNGATED],
+    rejectSummary: [PHONE_COSTS_UNSCOPED],
     require: [
       ...CREDITS_CHECKS.require,
       PHONE_BILLING_FIRST,
@@ -640,6 +639,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
       cannot: [
         /\bOpen\b[^.;\n]*(?:\b(?:nothing|no money|not)\b[^.;\n]*\b(?:collected|charged)\b|\b(?:collected|charged)\b[^.;\n]*\b(?:nothing|no money)\b|\bunpaid\b)/iu,
       ],
+      who: [PHONE_COSTS_SCOPED],
     },
     slugs: ["workspace-settings/billing"],
   },

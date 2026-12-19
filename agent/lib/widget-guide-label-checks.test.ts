@@ -28,10 +28,15 @@ test("summary lines that drop a version feature's condition, or quote a label th
     `- An email to a person marked Do not contact after scheduling doesn't go out and shows under "Scheduled". {${CONVERSATIONS}}`,
     `- Only the buyer's name and email are never added to the after-payment web address. {${PAYMENTS}}`,
     `- High-volume calling cannot be bought where "Not available to buy yet" shows. {${HIGH_VOLUME}}`,
+    `- "Phone costs" is available with Phone Calling in "Billing". {${BILLING}}`,
+    `- Cold Email Agent shares who you sell to and what you sell in "Acquisity Brain". {${KNOWLEDGE_BASE}}`,
+    `- In "Acquisity Brain", every agent shares who you sell to and what you sell. {${KNOWLEDGE_BASE}}`,
   ];
   const right = [
     `- Only on workspaces where Phone Calling has been turned on: in "Billing", "Phone costs" is for Owners and Admins. {${BILLING}}`,
     `- Owners and Admins see "Phone costs" only on workspaces with phone calling. {${BILLING}}`,
+    `- Owners and Admins can see "Phone costs", only where calling is turned on. {${BILLING}}`,
+    `- In "Acquisity Brain", every agent shares who you sell to and what you sell, only on workspaces with the Cold Email Agent. {${KNOWLEDGE_BASE}}`,
     `- Only on workspaces with the Cold Email Agent: who you sell to and what you sell are shared in "Acquisity Brain". {${KNOWLEDGE_BASE}}`,
     `- Only owners and admins can see and change the campaign's "Cold Email Agent" section; other members see a note saying so. {${OPTIONS}@cold_email_engine}`,
     `- An email to a person marked Do not contact after it was scheduled doesn't go out and shows under "Failed". {${CONVERSATIONS}}`,
@@ -128,4 +133,22 @@ test("a gated part gets its page's fixed Get here path", () => {
   assert.match(path ?? "", NUMBERS_PATH);
   assert.equal(correctionPath(`${OWN_NUMBER}@texting`), path);
   assert.equal(correctionPath(`${OWN_NUMBER}@power_dialer`), path);
+});
+
+test("a billing role summary without its scoped Phone costs line is asked for again", () => {
+  const lacks = (who: string) =>
+    summaryOutcome(
+      ["## Who can do what", who, "## What Acquisity cannot do"].join("\n"),
+      [BILLING]
+    ).missing.some((gap) => gap.includes("Phone costs"));
+  assert.equal(
+    lacks(`- Only the Owner can change the plan. {${BILLING}}`),
+    true
+  );
+  assert.equal(
+    lacks(
+      `- Owners and Admins see "Phone costs" only on workspaces where Phone Calling has been turned on. {${BILLING}}`
+    ),
+    false
+  );
 });

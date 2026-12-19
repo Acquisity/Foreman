@@ -3,20 +3,6 @@
  * (ENG-25111).
  */
 
-/** "Phone costs" on a billing summary line without its Phone Calling condition. */
-export const PHONE_COSTS_UNGATED =
-  /^(?![^\n]*\bphone calling\b)[^\n]*\bPhone costs\b/imu;
-
-export const PHONE_COSTS_NOTE =
-  '"Phone costs" shows only on workspaces where Phone Calling has been turned on: say that on every summary line about it.';
-
-/** Who you sell to and what you sell in Brain, without the Cold Email Agent it needs. */
-export const BRAIN_FACTS_UNGATED =
-  /^(?![^\n]*\bCold Email Agent\b)[^\n]*\b(?:who you sell to|what you sell)\b[^\n]*\bBrain\b/imu;
-
-export const BRAIN_FACTS_NOTE =
-  'Who you sell to and what you sell being shared in "Acquisity Brain" is only on workspaces with the Cold Email Agent: say that on the same line.';
-
 /**
  * The Help Centre's heading quoted as a label: the campaign's section is
  * titled with the agent that runs it.
