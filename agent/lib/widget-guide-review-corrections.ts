@@ -272,6 +272,12 @@ const EVERYONE_ALLOWED = new RegExp(
 
 const UNASSIGNED_NOTE =
   '"Unassigned" shows only to people who can see every conversation: owners, admins and anyone else whose role sees every conversation. Never say it is for admins. "Everyone" is every conversation in the workspace you are allowed to see, for every role that has it: never say "Everyone" is only for people who see every conversation (ENG-22419).';
+/**
+ * "Unassigned" shown only in some workspaces: the Help Centre now puts it in
+ * a conversations_responsible_mine part, whose lines state that condition
+ * (ENG-25111).
+ */
+const SOME_WORKSPACES = /\bsome workspaces\b/iu;
 const UNASSIGNED_FOR_ADMINS =
   /^(?![^\n]*\b(?:owners?|anyone|everyone)\b)[^\n]*\bUnassigned\b[^.;\n]*\bfor admins\b/imu;
 
@@ -524,9 +530,15 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     note: `${UNASSIGNED_NOTE} "Unassigned" is shown only in some workspaces: say so. ${DO_NOT_CONTACT_NOTE}`,
+    partConditions: {
+      conversations_responsible_mine: {
+        checks: [SOME_WORKSPACES],
+        says: "Only in some workspaces",
+      },
+    },
     reject: [UNASSIGNED_FOR_ADMINS, DO_NOT_CONTACT_UNDER_SCHEDULED],
     rejectSummary: [EVERYONE_SEE_ALL_ONLY],
-    require: [EVERYONE_ALLOWED, /\bsome workspaces\b/iu],
+    require: [EVERYONE_ALLOWED, SOME_WORKSPACES],
     slugs: ["crm/conversations"],
   },
   {

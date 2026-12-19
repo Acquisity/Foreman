@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { section, wrongClaims } from "./widget-guide-corrections.fixture.js";
+import {
+  missingFacts,
+  section,
+  wrongClaims,
+} from "./widget-guide-corrections.fixture.js";
 import {
   correctionPath,
   refuseSummaryLines,
+  sectionProblems,
   summaryOutcome,
 } from "./widget-guide-corrections.js";
 
@@ -151,4 +156,36 @@ test("a billing role summary without its scoped Phone costs line is asked for ag
     ),
     false
   );
+});
+
+// Foreman run 50436793643 stopped when crm/conversations was redone: its
+// "Unassigned" line now sits in the conversations_responsible_mine part.
+test("the Conversations page passes when Unassigned is in its gated part", () => {
+  const page = [
+    `### Conversations {slug: ${CONVERSATIONS}}`,
+    '- "Everyone": every conversation in the workspace you are allowed to see.',
+    `### Conversations {slug: ${CONVERSATIONS}@conversations_responsible_mine}`,
+    '- "Unassigned" is also in the switch: people nobody is responsible for yet.',
+  ].join("\n");
+  assert.deepEqual(sectionProblems(CONVERSATIONS, page), []);
+  assert.deepEqual(
+    sectionProblems(CONVERSATIONS, page.split("\n").slice(0, 2).join("\n")),
+    [`${CONVERSATIONS} lacks /\\bsome workspaces\\b/iu`]
+  );
+});
+
+test("the Campaign brief's On phone calls card passes from its gated part", () => {
+  const brief = "cold-email-agent/campaigns/managing-campaigns/campaign-brief";
+  const part = [
+    `### Campaign brief {slug: ${brief}@ai_sdr_voice_calls}`,
+    '- A fourth card, "On phone calls", holds what to ask or stress on an AI phone call.',
+  ].join("\n");
+  const onPage = section(
+    brief,
+    '- A fourth card, "On phone calls", holds what to ask or stress on an AI phone call.'
+  );
+  const lacksCondition = (text: string) =>
+    missingFacts(brief, text).some((fact) => fact.includes("On phone calls"));
+  assert.equal(lacksCondition(`${section(brief)}\n${part}`), false);
+  assert.equal(lacksCondition(onPage), true);
 });
