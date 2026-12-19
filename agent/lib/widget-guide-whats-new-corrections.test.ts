@@ -6,7 +6,6 @@ import {
   wrongClaims,
 } from "./widget-guide-corrections.fixture.js";
 import { refuseSummaryLines } from "./widget-guide-corrections.js";
-import { NEWEST_FIRST } from "./widget-guide-whats-new-corrections.js";
 
 const SLUG = "whats-new";
 const claims = (...lines: string[]) =>
@@ -156,7 +155,9 @@ const FOREMAN_746_17AD = [
 
 test("Foreman#746's section at 17ad124b1dab lacks only newest first (ENG-25152)", () => {
   assert.equal(claims(...FOREMAN_746_17AD), 0);
-  assert.deepEqual(missing(...FOREMAN_746_17AD), [String(NEWEST_FIRST)]);
+  const lacks = missing(...FOREMAN_746_17AD);
+  assert.equal(lacks.length, 1);
+  assert.ok(lacks[0]?.includes("newest to oldest"));
 });
 
 test("newest first passes in the guide's and the page's words", () => {
@@ -172,8 +173,11 @@ test("newest first passes in the guide's and the page's words", () => {
   }
 });
 
-test("the card's newest update doesn't stand for the page's order", () => {
+test("the card's newest update, or a page said not to be newest first, doesn't state the order", () => {
   for (const line of [
+    "- Updates are not listed newest first.",
+    "- The page is not newest first.",
+    "- Not sorted from newest to oldest.",
     "- The card only shows the newest update, and only if it went out after you joined.",
     "- The newest big one is at the top, with its picture or video.",
   ]) {
