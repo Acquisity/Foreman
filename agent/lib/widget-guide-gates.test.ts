@@ -314,6 +314,25 @@ test("a page is opt-in only when its front matter names an opt-in feature", () =
   assert.equal(pageIsOptIn("title: Overview", OPT_IN), false);
 });
 
+test("a page's features written as a block list put it behind them too", () => {
+  // Shaped like crm/phone-numbers.mdx at Acquisity 737fe3d3263f (ENG-25113).
+  assert.equal(
+    pageIsOptIn(
+      "title: Phone Numbers\nfeatures:\n  - phone_calling\nkeywords:\n  - phone number",
+      OPT_IN
+    ),
+    true
+  );
+  assert.equal(
+    pageIsOptIn("title: Numbers\nfeatures:\n  - cold_email_agent", OPT_IN),
+    false
+  );
+  assert.equal(
+    pageIsOptIn("title: Numbers\nkeywords:\n  - phone_calling", OPT_IN),
+    false
+  );
+});
+
 test("a gate the app can report as off becomes a part of its page", () => {
   // Shaped like crm/deals.mdx and crm/sequences.mdx at Acquisity 22b8ff8b2454 (ENG-25041).
   const deals = [
