@@ -152,10 +152,83 @@ function factLines(text: string): Map<string, string> {
   return new Map([...facts].map(([key, lines]) => [key, lines.join("\n")]));
 }
 
+/** A heading a page gained since main's guide, with the words only it has. */
+export interface AddedPart {
+  heading: string;
+  words: string[];
+}
+
+const PAGE_HEADING = /^#{2,4} +(.+?)\s*$/u;
+const LONG_WORDS = /[a-z]{4,}/gu;
+const PLURAL = /s$/u;
+/** A text's words of four letters or more, lowercased, without a plural "s". */
+const wordStems = (text: string) =>
+  new Set(
+    (text.toLowerCase().match(LONG_WORDS) ?? []).map((word) =>
+      word.length > 4 ? word.replace(PLURAL, "") : word
+    )
+  );
+
+/** A page's headings (## to ####), each with its text up to the next heading. */
+function headedBlocks(text: string) {
+  const blocks: { heading: string; lines: string[] }[] = [];
+  for (const line of text.split("\n")) {
+    const heading = PAGE_HEADING.exec(line)?.[1];
+    if (heading) {
+      blocks.push({ heading, lines: [line] });
+    } else {
+      blocks.at(-1)?.lines.push(line);
+    }
+  }
+  return blocks.map(({ heading, lines }) => ({
+    heading,
+    text: lines.join("\n"),
+  }));
+}
+
+/**
+ * The parts `text` has under headings `before`, main's copy of the page,
+ * lacks, each with the words found nowhere else on the page. A rewrite was
+ * checked only against main's section, so a part the page gained could be
+ * left out unnoticed, as Foreman#745 left out What's New's "Important updates
+ * that open by themselves" (ENG-25142). A page main's commit didn't have
+ * gains no parts: there is no section to compare with.
+ */
+export function addedParts(
+  text: string,
+  before: string | undefined
+): AddedPart[] {
+  if (before === undefined) {
+    return [];
+  }
+  const had = new Set(headedBlocks(before).map((block) => block.heading));
+  return headedBlocks(text).flatMap(({ heading, text: block }) => {
+    if (had.has(heading)) {
+      return [];
+    }
+    const elsewhere = wordStems(text.replace(block, ""));
+    const words = [...wordStems(block)].filter((w) => !elsewhere.has(w));
+    return words.length ? [{ heading, words }] : [];
+  });
+}
+
+/** Words of its own a section must hold to count as carrying a part. */
+const PART_WORDS = 2;
+
+/** Whether `facts` hold PART_WORDS of the part's own words, or all it has. */
+const carries = (facts: string, part: AddedPart) => {
+  const held = wordStems(facts);
+  return (
+    part.words.filter((word) => held.has(word)).length >=
+    Math.min(PART_WORDS, part.words.length)
+  );
+};
+
 export interface AnswerLoss {
   /**
-   * Labels main's section quotes, and roles it names ("role: Client"), that the
-   * article still has and this one lacks.
+   * Labels main's section quotes, roles it names ("role: Client"), that the
+   * article still has and this one lacks, and parts the page gained since
+   * main's guide that this one leaves out ("part: <heading>").
    */
   dropped: string[];
   now: number;
@@ -169,12 +242,15 @@ export interface AnswerLoss {
  * roles it dropped. A model that keeps to a long article's word allowance can
  * drop half its facts (ENG-21319), or keep its length and drop who can use a
  * feature, as the Acquisity Agent section lost its Clients line (ENG-22458). A label or role counts as dropped only while the article in
- * `sources` still names it. Articles main doesn't have are left out.
+ * `sources` still names it. A part in `added` (addedParts) counts as dropped
+ * while the section holds too few of its own words. Articles main doesn't
+ * have are left out.
  */
 export function answerLosses(
   text: string,
   previous: string,
-  sources: ReadonlyMap<string, string>
+  sources: ReadonlyMap<string, string>,
+  added: ReadonlyMap<string, readonly AddedPart[]> = new Map()
 ): AnswerLoss[] {
   const before = factLines(previous);
   return [...factLines(text)].flatMap(([slug, facts]) => {
@@ -189,6 +265,9 @@ export function answerLosses(
         (label) => source.includes(label) && !kept.has(label)
       ),
       ...droppedRoles(main, source, facts).map((role) => `role: ${role}`),
+      ...(added.get(slug) ?? [])
+        .filter((part) => !carries(facts, part))
+        .map((part) => `part: ${part.heading}`),
     ];
     return [
       {

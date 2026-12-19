@@ -1,8 +1,12 @@
 import { BOLD_LABEL } from "./widget-guide-allowance.js";
+import { addedParts } from "./widget-guide-validation.js";
 
 /** Main's section for an article, without its heading so the article is headed once. */
 export interface MainReference {
-  /** Bold labels the page gained since main's guide was distilled. */
+  /**
+   * Bold labels and headings the page gained since main's guide was
+   * distilled.
+   */
   added: string[];
   section: string;
   words: number;
@@ -11,8 +15,8 @@ export interface MainReference {
 /**
  * Main's section as a reference for distilling an article again. The words
  * asked for grow with the page since main's commit (`before`), and the labels
- * it gained are named, so a part the page added (Dialling speed, ENG-21319) is
- * covered.
+ * and headings it gained are named, so a part the page added (Dialling speed,
+ * ENG-21319; What's New's pop-up updates, ENG-25142) is covered.
  */
 export const referenceFor = (
   text: string,
@@ -23,7 +27,12 @@ export const referenceFor = (
   const labels = [...new Set(text.match(BOLD_LABEL))];
   return {
     added: before
-      ? labels.filter((l) => !before.includes(l)).map((l) => l.slice(2, -2))
+      ? [
+          ...labels
+            .filter((l) => !before.includes(l))
+            .map((l) => l.slice(2, -2)),
+          ...addedParts(text, before).map((part) => part.heading),
+        ]
       : [],
     section: mainSection.split("\n").slice(1).join("\n"),
     words: Math.round(
