@@ -94,10 +94,15 @@ test('Client members are never said to see "Not called" only for a workspace rea
   const hiddenReason = part(
     '- On every call that wasn\'t placed they see "Not called"; when the reason is about your workspace (credits, phone billing) the reason is hidden.'
   );
-  assert.deepEqual(
-    failedChecks(INBOX, pageSections(hiddenReason).get(INBOX) ?? ""),
-    []
+  const reasonFirst = part(
+    '- When the reason is about your workspace, the reason is hidden and Client members see "Not called".'
   );
+  for (const text of [hiddenReason, reasonFirst]) {
+    assert.deepEqual(
+      failedChecks(INBOX, pageSections(text).get(INBOX) ?? ""),
+      []
+    );
+  }
   const rightSection = part(
     '- Client members see outcome and summary, not recording or transcript. When a call wasn\'t placed for a reason about the workspace, such as credits or phone billing, they see "Not called" without the reason.'
   );

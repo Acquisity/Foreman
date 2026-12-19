@@ -278,7 +278,7 @@ const NOT_CALLED_ONLY_FOR_WORKSPACE_REASON =
  * same line as "without the reason" or "the reason is hidden" (ENG-25114).
  */
 const NOT_CALLED_WITHOUT_REASON =
-  /\bNot called\b[^\n]*(?:\bwithout (?:the|its|a|any) reason\b|\breason (?:is |stays )?(?:hidden|not shown)\b)/iu;
+  /^(?=[^\n]*\bNot called\b)(?=[^\n]*(?:\bwithout (?:the|its|a|any) reason\b|\breason (?:is |stays )?(?:hidden|not shown)\b))/imu;
 
 /**
  * The page's Numbers tab steps, all of them, repeated in a summary line for
