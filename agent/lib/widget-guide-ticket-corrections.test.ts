@@ -198,7 +198,10 @@ test("a Sequences summary line about the next window keeps the reminder exceptio
   assert.deepEqual(refusedLines([...wrong, ...right]), wrong);
 });
 
-test("the Calling and texting summary keeps the do-not-contact, Contact hours, A2P and STOP limits", () => {
+// Contact hours, A2P and STOP sit in the power_dialer and texting parts, so
+// asking the page's own lines for them put part facts in front of every
+// workspace (Foreman#725's line 1417, ENG-25104).
+test("the Calling and texting page's own summary keeps the do-not-contact limit, and no part's", () => {
   const summary = (...cannot: string[]) =>
     summaryOutcome(
       [
@@ -213,14 +216,11 @@ test("the Calling and texting summary keeps the do-not-contact, Contact hours, A
     summary(
       "- Without A2P registration, texts from your numbers may be blocked."
     ).length,
-    3
+    1
   );
   assert.deepEqual(
     summary(
-      "- Without A2P registration, texts from your numbers may be blocked.",
-      "- After a STOP reply, texts to the person are blocked until they reply START.",
-      "- Calls and texts are blocked when the person's status is \"Do not contact\" or the number is on the workspace's do-not-contact list.",
-      "- When Contact hours is on, the Power Dialer only calls inside them, in the person's own time zone."
+      "- Calls and texts are blocked when the person's status is \"Do not contact\" or the number is on the workspace's do-not-contact list."
     ),
     []
   );
@@ -265,50 +265,12 @@ test("the reminder exception must keep its meeting condition", () => {
   assert.deepEqual(refusedLines([...wrong, ...right]), wrong);
 });
 
-test("the Power Dialer summary line must say it calls only inside contact hours", () => {
-  const dnc =
-    '- Calls and texts are blocked when the person\'s status is "Do not contact" or the number is on the do-not-contact list.';
-  const lines = (...cannot: string[]) =>
-    summaryOutcome(
-      [
-        "## Who can do what",
-        CALLING_WHO,
-        "## What Acquisity cannot do",
-        ...[
-          dnc,
-          "- Without A2P registration, texts from your numbers may be blocked.",
-          "- After a STOP reply, texts to the person are blocked until they reply START.",
-          ...cannot,
-        ].map((line) => `${line} {${CALLING}}`),
-      ].join("\n"),
-      [CALLING]
-    ).missing;
-  assert.equal(
-    lines(
-      "- Power Dialer with Contact hours on: a person whose time zone can't be found is held back until a time zone is added."
-    ).length,
-    1
-  );
-  assert.deepEqual(
-    lines(
-      "- When Contact hours is on, the Power Dialer only calls inside them, in the person's own time zone."
-    ),
-    []
-  );
-});
-
-test("the Calling and texting summary keeps the A2P and STOP until START limits", () => {
-  const { missing } = summaryOutcome(
-    [
-      "## Who can do what",
-      CALLING_WHO,
-      "## What Acquisity cannot do",
-      `- Calls and texts are blocked by "Do not contact" or the do-not-contact list. {${CALLING}}`,
-      `- When Contact hours is on, the Power Dialer only calls inside them. {${CALLING}}`,
-    ].join("\n"),
-    [CALLING]
-  );
-  assert.equal(missing.length, 2);
+test("the Power Dialer's Contact hours line is refused on the page and kept in its part", () => {
+  const line =
+    "- When Contact hours is on, the Power Dialer only calls inside them, in the person's own time zone.";
+  const onPage = `${line} {${CALLING}}`;
+  const inPart = `${line} {${CALLING}@power_dialer}`;
+  assert.deepEqual(refusedLines([onPage, inPart]), [onPage]);
 });
 
 test("the calling sections keep the can't-call-now skip, every Confirmation setting and the Team picker", () => {

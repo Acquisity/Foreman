@@ -1,4 +1,5 @@
 import type { GuideCorrection } from "./widget-guide-correction-data.js";
+import { ZOOM_RECORDING_OFF_UNSCOPED } from "./widget-guide-part-gate-checks.js";
 import { CANT_CALL_NOW_SKIPPED } from "./widget-guide-ticket-checks.js";
 
 /**
@@ -468,7 +469,8 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: ["crm/faq/how-do-i-keep-personal-emails-out-of-my-crm"],
   },
   {
-    note: "When you disconnect a connected account, you choose whether to keep the emails it already copied into your CRM or remove them. Say that next to the disconnect line. Personal settings follow you across all workspaces except your job title, which you can set differently in each workspace: say that exception in the line that says settings follow you (ENG-22419).",
+    note: 'When you disconnect a connected account, you choose whether to keep the emails it already copied into your CRM or remove them. Say that next to the disconnect line. Personal settings follow you across all workspaces except your job title, which you can set differently in each workspace: say that exception in the line that says settings follow you (ENG-22419). With the "Zoom" meeting link type, Acquisity creates meetings with automatic recording off only on workspaces without Zoom Cloud Recordings: say "without Zoom Cloud Recordings" on that line (ENG-25104).',
+    rejectSummary: [ZOOM_RECORDING_OFF_UNSCOPED],
     require: [JOB_TITLE_EXCEPTION],
     slugs: ["account-settings"],
   },
