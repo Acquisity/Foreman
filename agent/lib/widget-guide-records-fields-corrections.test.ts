@@ -119,6 +119,11 @@ test("contractions and split lines still state the facts", () => {
 test("a Currency line without its five currencies doesn't count", () => {
   assert.ok(lacks("- Currency relabels only.").includes(CURRENCY_CHOICES));
   assert.ok(
+    lacks(
+      "- Currency relabels only.\n- Other supported codes: USD, EUR, GBP, CAD, AUD."
+    ).includes(CURRENCY_CHOICES)
+  );
+  assert.ok(
     !lacks(
       "- Currency (USD, EUR, GBP, CAD, AUD; changing relabels only)."
     ).includes(CURRENCY_CHOICES)

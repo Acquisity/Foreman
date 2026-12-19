@@ -10,7 +10,7 @@ export const CURRENCY_LABEL_ONLY = new RegExp(
   "iu"
 );
 export const CURRENCY_CHOICES =
-  /^(?=[^\n]*\bUSD\b)(?=[^\n]*\bEUR\b)(?=[^\n]*\bGBP\b)(?=[^\n]*\bCAD\b)(?=[^\n]*\bAUD\b)/mu;
+  /^(?=[^\n]*\bcurrenc)(?=[^\n]*\bUSD\b)(?=[^\n]*\bEUR\b)(?=[^\n]*\bGBP\b)(?=[^\n]*\bCAD\b)(?=[^\n]*\bAUD\b)/imu;
 export const DATE_TIME_OFFSET =
   /\bDate (?:&|and) time\b[^)\n]{0,100}?\boffset\b/iu;
 export const MEMBER_NO_DEFAULT_OR_SORT = new RegExp(
