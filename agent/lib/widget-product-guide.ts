@@ -1006,7 +1006,7 @@ Each article below opens with "Get here:", the path to the page it describes.
 - "View calls and texts" (latest 25 calls and texts from the last 30 days) is seen by owners and admins only. {crm/keeping-your-numbers-healthy}
 - Only owners and admins see and change numbers on the "Numbers for each rep" list; reps get their number from an admin (only on workspaces where High-volume Calling is turned on). {crm/keeping-your-numbers-healthy@high_volume_calling}
 - Clients do not see the "Call log" tab; clients ask an owner or admin about the call they need. {crm/call-recordings-and-call-log}
-- Owners and admins can always listen to every call recording and read every transcript. {crm/call-recordings-and-call-log}
+- Owners and Admins see every call recording and transcript; others need a role that allows it only when Roles & Permissions is on. {crm/call-recordings-and-call-log}
 - While communication sharing is on, anyone who can see the linked person or deal can play its recordings, whatever their role says, but never Clients. {crm/call-recordings-and-call-log}
 - Only owners and admins can choose what gets recorded ("Record outgoing calls by default" on the "Team calls" tab). {crm/call-recordings-and-call-log}
 - Only owners and admins can turn on "Call transcripts" on the "Team calls" tab. {crm/call-recordings-and-call-log}
@@ -1014,7 +1014,6 @@ Each article below opens with "Get here:", the path to the page it describes.
 - With Roles & Permissions on, people who are not owners or admins need a role that lets them play that owner's recordings; the "SDR" and "SDR Manager" templates leave recordings out on purpose. {crm/call-recordings-and-call-log@workspace_rbac}
 - While communication sharing is on, anyone who can see the linked person or deal can also play its recordings, whatever their role says. Clients never get this. {crm/call-recordings-and-call-log@workspace_rbac}
 - Only owners and admins see "High-volume calling" and can add it, but every rep's new calls use it. {crm/high-volume-calling}
-- Only Acquisity can switch "High-volume calling" on or off at no cost ("On, at no cost"). {crm/high-volume-calling}
 - Owners and admins set outcome names (same for the whole workspace) in "Settings" > "Records & fields"; reps never need to change these. {crm/calling-a-list}
 - Owners and admins set which outcomes a calling list shows, their order and what happens after each, per team in "Settings" > "Calling"; reps never need to change these. {crm/calling-a-list}
 - Owners and admins also set team ringing and confirmation texts per team in "Settings" > "Calling". {crm/calling-a-list}
@@ -1054,16 +1053,16 @@ Each article below opens with "Get here:", the path to the page it describes.
 - Client accounts can't see CRM payments at all. {crm/payments}
 - On "Commissions", each person sees only their own payments. {crm/payments}
 - With custom roles, the permission for recording outside payments is "Record manual payment". {crm/payments@workspace_rbac}
-- Clients can't use "Sequences" or the "Scheduled" messages list. {crm/access-and-roles}
-- Clients can't send texts from "Conversations" (only on workspaces where My Day has been turned on). {crm/access-and-roles}
-- Clients can't see or record payments (only on workspaces where CRM Payments has been turned on). {crm/access-and-roles}
-- Owner and Admin can see and change every record and every CRM setting. {crm/access-and-roles}
-- Members, by default (without Roles & Permissions), see and change every record in the workspace, including teammates' records. {crm/access-and-roles}
+- Owner and Admin can see and change every record and every CRM setting, and always keep full access whatever their roles say. {crm/access-and-roles}
+- Members, by default (without Roles & Permissions), see and change every record in the workspace, including teammates' records; with Roles & Permissions on, a member's role sets which records they reach. {crm/access-and-roles}
 - Clients can't change a deal unless they own it or it has no owner, and can't change who owns a deal. {crm/access-and-roles}
 - Clients can't change a task unless they created it or it is assigned to them, and can't reassign a task they didn't create. {crm/access-and-roles}
 - Clients can't change or remove notes or files someone else added, though they can see them. {crm/access-and-roles}
 - Clients can't merge records. {crm/access-and-roles}
-- Call recordings and transcripts always go together: a person sees both for a call or neither. Owners and Admins see them all. {crm/access-and-roles}
+- Clients can't use "Sequences" or the "Scheduled" messages list. {crm/access-and-roles}
+- Clients can't see or record payments (only on workspaces where CRM Payments has been turned on). {crm/access-and-roles}
+- Clients can't send texts from "Conversations" (only on workspaces where My Day has been turned on). {crm/access-and-roles}
+- Call recordings and transcripts always go together: a person sees both for a call or neither. Owners and Admins see them all; others need a role that allows it only with Roles & Permissions on. While communication sharing is on, anyone who can see the linked person or deal can play its recordings, whatever their role says, but never Clients. {crm/access-and-roles}
 - Communication sharing never applies to Clients, and it does not let anyone see more records or more of the "Conversations" list than their role allows. {crm/access-and-roles}
 - Only Owners and Admins can turn communication sharing on or off ("Settings" > "Messaging" > "Sharing" tab). {crm/access-and-roles}
 - "Records & fields" (custom fields, statuses, outcomes) can be changed by Owners and Admins. {crm/access-and-roles}
@@ -1429,8 +1428,11 @@ Each article below opens with "Get here:", the path to the page it describes.
 - With no number and no verified phone, the Power Dialer cannot start. {crm/calling-from-your-own-number@power_dialer}
 - Reps with a number that is not ready to text yet can call but cannot send texts. {crm/calling-from-your-own-number@texting}
 - "Phone line" numbers can be bought for US numbers only. {crm/phone-numbers}
-- A user holds "One main number each", so a rep can't be given a second main number. {crm/phone-numbers}
+- The iMessage line is only in the full phone bundle. {crm/phone-numbers}
+- With "iMessage line" you can't pick a single number, only an "Area code" or "Any area code". {crm/phone-numbers}
+- A person holds "One main number each", so a rep can't be given a second main number. {crm/phone-numbers}
 - Automatic numbers buy a new number in the United States only; elsewhere a spare number (unused for 30 days) is reused if there is one, and if not you're told so you can give a number by hand. {crm/phone-numbers}
+- Removing a chosen role later doesn't take back the number a rep already got automatically. {crm/phone-numbers}
 - "Try again" on a waiting rep does not charge anything until a number is bought. {crm/phone-numbers}
 - A number's daily limit on new people is the smaller of the workspace limit and the warm-up limit. {crm/keeping-your-numbers-healthy}
 - The workspace limit is 50 new people a day unless you change it, and it can be at most 75. {crm/keeping-your-numbers-healthy}
@@ -1440,13 +1442,17 @@ Each article below opens with "Get here:", the path to the page it describes.
 - A retired number is replaced only if someone was using it, in the United States, with enough phone funds; a retired number nobody was using is not replaced. {crm/keeping-your-numbers-healthy}
 - Refused calls rest a number only when resting is on; if it is off, the number can still make new calls. {crm/keeping-your-numbers-healthy}
 - A number with fewer than 30 calls in the last 3 days keeps its health word. {crm/keeping-your-numbers-healthy}
+- Calls answered by voicemail or fax are left out of the health check. {crm/keeping-your-numbers-healthy}
 - "Assign Numbers" never buys more numbers than you confirm (only on workspaces where High-volume Calling is turned on). {crm/keeping-your-numbers-healthy@high_volume_calling}
-- The "Call log" search box finds a person, company or phone number, not words said on a call; use "Search transcript" inside a call for spoken words. {crm/call-recordings-and-call-log}
 - A call is recorded only if recording is on; a call that was not recorded has no transcript, and a very short call may be too short to write out. {crm/call-recordings-and-call-log}
+- The "Call log" search box finds a person, company or phone number, not words said on a call; use "Search transcript" inside a call for spoken words. {crm/call-recordings-and-call-log}
 - Transcript line positions are estimates, so a click starts the recording from about that point. {crm/call-recordings-and-call-log}
 - FaceTime calls on an iMessage line have no per-call recording switch; recording is set for the whole iMessage account. {crm/call-recordings-and-call-log}
 - "Call transcripts" are off by default and each transcript has a cost. {crm/call-recordings-and-call-log}
-- "High-volume calling" can't be added while something is missing: the CRM is off, billed through a partner, a shared billing account, numbers not on your own phone account, or signed calls not approved. {crm/high-volume-calling}
+- The download icon for a recording or voicemail shows only once the file is saved. {crm/call-recordings-and-call-log}
+- "High-volume calling" can't be added while something is missing: "The CRM is off", "Billed through a partner", "Shared billing account", "Numbers not on your own phone account", or "Signed calls not approved". {crm/high-volume-calling}
+- Only Acquisity can switch "High-volume calling" on or off at no cost ("On, at no cost"). {crm/high-volume-calling}
+- When "High-volume calling" ends, new calls go back to each rep's main number, and extra numbers then only take incoming calls and texts. {crm/high-volume-calling}
 - The "Power dialler" button shows only where the Power Dialer is turned on for the workspace and phone calling is set up. {crm/calling-a-list}
 - Nothing is called until you click "Start calling" on the start screen. {crm/calling-a-list}
 - Nothing changes on a deal from "Suggested from this call" until you click "Apply". {crm/calling-a-list}
@@ -1561,6 +1567,7 @@ Each article below opens with "Get here:", the path to the page it describes.
 - A buyer whose payment is declined or doesn't finish stays on the confirmation page and is never sent on. {crm/payments}
 - "Attach payment details" never adds the buyer's name and email to the after-payment web address. {crm/payments}
 - There is no menu item for "Commissions" yet; you add \`/crm/commissions\` to the end of your workspace's address. {crm/payments}
+- Turning communication sharing off doesn't delete any saved mail or recordings. {crm/access-and-roles}
 - With Roles & Permissions on, a rep who adds someone they may not link to a deal can't save the deal; links already on the deal stay as they are. {crm/access-and-roles@workspace_rbac}
 - With Roles & Permissions on, saved views with filters the role can't use show "This view isn't available to you". {crm/access-and-roles@workspace_rbac}
 - Reach ("Own records", "Their team", "Workspace") exists only with Roles & Permissions on. {crm/access-and-roles@workspace_rbac}
@@ -3323,6 +3330,7 @@ Get here: Reps see their number by clicking the phone button to open the phone p
 
 ### Phone Numbers {slug: crm/phone-numbers}
 Get here: Click the workspace name, then "Settings", then "Phone & dialling" under "CRM", then "Numbers" (lists every number).
+- Only on workspaces where it has been turned on.
 - Every call and text goes out from a phone number. Only owners and admins add numbers. Reps don't see "Phone & dialling" and must ask an owner or admin for a number or a health check.
 - Owners and admins click "Request number" and choose "Phone line" or "iMessage line" (the iMessage line is only in the full phone bundle). They then confirm the price, which comes out of phone funds.
 - "Phone line": for calls and texts, ready in a minute. Search "Area code or city" (a state is optional). US numbers only. Pick one and choose who gets it, or leave it unassigned. The workspace needs one unassigned number. Until it has one, "Assign to" is locked and the number you buy goes to nobody. Check the price and buy.
@@ -3366,6 +3374,7 @@ Get here: "Settings" > "Phone & dialling" > "Numbers"
 
 ### Keeping Your Numbers Healthy {slug: crm/keeping-your-numbers-healthy}
 Get here: "Settings" > "Phone & dialling" > "Numbers"
+- Only on workspaces where it has been turned on.
 
 - Each calling number gets a health word, shown next to the number on the "Numbers" tab. It tells you if people still pick up. Click the info icon beside a word for a plain explanation. Acquisity can rest numbers that go wrong.
 - This article is for reps too. Only "Phone & dialling" is for owners and admins, so a rep does not see it. A rep asks an owner or admin to check a number's health word, for example if the pickup rate drops. To get a number first, see Phone Numbers.
@@ -3471,6 +3480,7 @@ Get here: Click your workspace name in the top-left corner > "Settings" > "Roles
 
 ### High-volume Calling {slug: crm/high-volume-calling}
 Get here: "Settings" > "Phone & dialling" > "Team calls" tab > "High-volume calling" section at the bottom.
+- Only on workspaces where it has been turned on.
 - It spreads a busy rep's new calls across several ready numbers so no single number gets worn out or flagged by carriers. Only owners and admins see it and can add it, but every rep's new calls use it.
 - Reps never pick a number. Acquisity picks one of the rep's ready numbers for each new call. A callback on any of those numbers still rings the rep.
 - When resting is on and carriers start blocking a number, it rests and the other numbers carry on. The tab shows the date it is back.
