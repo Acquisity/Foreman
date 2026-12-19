@@ -251,8 +251,8 @@ const CALL_OUTCOMES_UNCONDITIONAL =
 
 /**
  * The Status Changed and Custom Field Changed triggers called filters that
- * start or run, as "… Custom Field Changed" filters aren't started by imports"
- * did (ENG-25114). Each trigger's own filter ("Old Status", "Field") is real.
+ * start or run, as main's "… filters aren't started by imports" line did
+ * (ENG-25114). Each trigger's own filter ("Old Status", "Field") is real.
  */
 const CHANGED_TRIGGERS_AS_FILTERS =
   /\b(?:Status|Custom Field) Changed"?\s+filters?\b[^.;\n]*\b(?:start(?:s|ed)?|runs?|fire[sd]?)\b/iu;
