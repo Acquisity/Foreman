@@ -71,6 +71,7 @@ test("the role summary's off-only partner line is refused", () => {
 
 test("the page's own words pass every check", () => {
   const page = [
+    "What's New is where we post every product update, newest first.",
     "- Now and then an important update opens by itself, on top of the page, the next time you load Acquisity. Some are only for workspace owners and admins.",
     "- You see each one only once. It never opens over a call you're on. It waits until the call ends.",
     "- When we ship something worth knowing about, a small card shows above **Help Center** in the left menu.",
@@ -102,9 +103,9 @@ const FOREMAN_746 = [
   "- Weekly issue never shows in partner workspaces.",
 ];
 
-test('Foreman#746\'s section lacks where the card sits and "Show older weeks"', () => {
+test('Foreman#746\'s section lacks where the card sits, "Show older weeks" and newest first', () => {
   assert.equal(claims(...FOREMAN_746), 0);
-  assert.equal(missing(...FOREMAN_746).length, 2);
+  assert.equal(missing(...FOREMAN_746).length, 3);
 });
 
 test("the card's place passes in the guide's and the page's words", () => {
@@ -117,7 +118,7 @@ test("the card's place passes in the guide's and the page's words", () => {
   ]) {
     const lines = FOREMAN_746.map((l) =>
       l.startsWith("- Menu card") ? line : l
-    ).concat('- "Show older weeks" loads more.');
+    ).concat('- "Show older weeks" loads more.', "- Newest first.");
     assert.deepEqual(missing(...lines), [], line);
   }
 });
@@ -129,7 +130,65 @@ test("a card said not to be in the left menu, or a click path past one, doesn't 
     "- No update card in the left menu for partner workspaces.",
     "- In the left menu, click the card for What's New.",
   ]) {
-    const lines = FOREMAN_746.concat('- "Show older weeks" loads more.', line);
+    const lines = FOREMAN_746.concat(
+      '- "Show older weeks" loads more.',
+      "- Newest first.",
+      line
+    );
     assert.equal(missing(...lines).length, 1, line);
+  }
+});
+
+// Foreman#746's whats-new section at Acquisity 17ad124b1dab: it keeps every
+// fact above but cuts "Newest first; weekly issue" to "Weekly issue"
+// (ENG-25152).
+const FOREMAN_746_17AD = [
+  `Get here: In the left sidebar, click "What's New".`,
+  `- Weekly issue: "This week's big one", "Also new", "Improvements", "Fixes".`,
+  '- Left-menu card above "Help Center": click to read or X to hide; gone for good.',
+  "- Important updates open by themselves over the page at next load; some for owners and admins only. Each opens once (X, button or link ends it), never over a call (waits until it ends), and stays readable on the page.",
+  '- Page: "Big launches", "Search updates", "Show older weeks".',
+  '- Stop emails: "Settings" > "Notifications" > "Product update emails".',
+  "- A partner chooses whether What's New is on; when off, no card or page.",
+  "- The weekly issue never shows in partner workspaces.",
+];
+
+test("Foreman#746's section at 17ad124b1dab lacks only newest first (ENG-25152)", () => {
+  assert.equal(claims(...FOREMAN_746_17AD), 0);
+  const lacks = missing(...FOREMAN_746_17AD);
+  assert.equal(lacks.length, 1);
+  assert.ok(lacks[0]?.includes("newest to oldest"));
+});
+
+test("newest first passes in the guide's and the page's words", () => {
+  for (const line of [
+    `- Newest first; weekly issue: "This week's big one", "Also new", "Improvements", "Fixes".`,
+    "- Updates are listed newest first.",
+    "- Weekly issues, newest first.",
+    "- Each week is one entry, newest first, with the big launches between them by date.",
+    "- Listed from newest to oldest.",
+    "- Most recent first.",
+    "- Not on partner workspaces; updates are listed newest first.",
+    "- No sign-up needed. Newest first.",
+  ]) {
+    assert.deepEqual(missing(...FOREMAN_746_17AD, line), [], line);
+  }
+});
+
+test("the card's newest update, or a page said not to be newest first, doesn't state the order", () => {
+  for (const line of [
+    "- Updates are not listed newest first.",
+    "- The page is not newest first.",
+    "- Not sorted from newest to oldest.",
+    "- Updates aren't listed newest first.",
+    "- Updates aren’t sorted from newest to oldest.",
+    "- The page is never newest first.",
+    "- Updates doesn’t list newest first.",
+    "- The page is not ordered from newest to oldest.",
+    "- Updates aren't ordered newest first.",
+    "- The card only shows the newest update, and only if it went out after you joined.",
+    "- The newest big one is at the top, with its picture or video.",
+  ]) {
+    assert.equal(missing(...FOREMAN_746_17AD, line).length, 1, line);
   }
 });
