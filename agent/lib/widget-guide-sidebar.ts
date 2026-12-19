@@ -140,14 +140,35 @@ const FEATURELESS_GROUP = /\((?:(?!FEATURES)[^()])*\)/gu;
 const ONE_FEATURE_HELPER =
   /\bfunction (\w+)\((?:(?!\bfunction\b|\n\}\s*\n)[\s\S])*?\{\s*return (?:feature|isFeatureAllowed)\(\s*[\w.]+,\s*FEATURES\.(\w+)\s*\);\s*\}/gu;
 
-/** Each one-feature helper in `source`, by name, with the feature it checks. */
+/**
+ * Acquisity feature lists whose any-of check opens a docs-only gate, with that
+ * gate's name: `withDerivedDocsGates` in feature-gates.ts opens
+ * `integrations_page` with any of `INTEGRATIONS_SETTINGS_FEATURES`, and
+ * `featuresOffFor` reports it off (ENG-25108). A name lowercases to its key.
+ */
+const ANY_FEATURE_GATES: ReadonlyMap<string, string> = new Map([
+  ["INTEGRATIONS_SETTINGS_FEATURES", "INTEGRATIONS_PAGE"],
+]);
+/** A function whose whole body is one any-of check over a feature list. */
+const ANY_FEATURE_HELPER =
+  /\bfunction (\w+)\((?:(?!\bfunction\b|\n\}\s*\n)[\s\S])*?\{\s*return isAnyFeatureAllowed\(\s*[\w.]+,\s*(\w+),?\s*\);\s*\}/gu;
+
+/**
+ * Each helper in `source` that needs one feature, by name, with that feature:
+ * a one-feature check, or an any-of check that opens a docs-only gate.
+ */
 const oneFeatureHelpers = (source: string): ReadonlyMap<string, string> =>
-  new Map(
-    [...source.matchAll(ONE_FEATURE_HELPER)].map(([, name, feature]) => [
-      name,
-      feature,
-    ])
-  );
+  new Map([
+    ...[...source.matchAll(ONE_FEATURE_HELPER)].map(
+      ([, name, feature]): [string, string] => [name, feature]
+    ),
+    ...[...source.matchAll(ANY_FEATURE_HELPER)].flatMap(
+      ([, name, list]): [string, string][] => {
+        const gate = ANY_FEATURE_GATES.get(list);
+        return gate ? [[name, gate]] : [];
+      }
+    ),
+  ]);
 const CALL = /\b(\w+)\(/gu;
 
 /**

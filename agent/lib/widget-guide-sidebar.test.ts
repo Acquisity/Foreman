@@ -433,10 +433,12 @@ test("the settings menu follows the app's grouping, with alternate slots and its
   });
 });
 
+const INTEGRATIONS_ENTRY = /"Integrations"(?: \[feature: [a-z_, ]+\])?/u;
+
 test("a one-feature helper marks its feature, and an any-of helper only the docs gate it opens (ENG-25108)", () => {
   const integrations = (menu: string) =>
     parseSettingsMenu(SETTINGS_NAV, menu, CRM_ROUTES, FEATURES).match(
-      /"Integrations"(?: \[feature: [a-z_, ]+\])?/u
+      INTEGRATIONS_ENTRY
     )?.[0];
   assert.equal(
     integrations(SETTINGS_MENU.replace(MENU_HELPERS, ONE_FEATURE_INTEGRATIONS)),
