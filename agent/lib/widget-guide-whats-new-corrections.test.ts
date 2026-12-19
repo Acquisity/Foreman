@@ -112,10 +112,24 @@ test("the card's place passes in the guide's and the page's words", () => {
     "- Left-menu card: click to read, or X to hide for good.",
     '- Card above "Help Center" in the left menu: click to read; X hides it.',
     "- An update shows as a card in the left sidebar; X hides it.",
+    "- A small card shows above **Help Center** in the left menu.",
+    "- Card above **Help Center**: click to read; X hides it.",
   ]) {
     const lines = FOREMAN_746.map((l) =>
       l.startsWith("- Menu card") ? line : l
     ).concat('- "Show older weeks" loads more.');
     assert.deepEqual(missing(...lines), [], line);
+  }
+});
+
+test("a card said not to be in the left menu, or a click path past one, doesn't place it", () => {
+  for (const line of [
+    "- The update card is not in the left menu.",
+    "- There is no card in the left sidebar.",
+    "- No update card in the left menu for partner workspaces.",
+    "- In the left menu, click the card for What's New.",
+  ]) {
+    const lines = FOREMAN_746.concat('- "Show older weeks" loads more.', line);
+    assert.equal(missing(...lines).length, 1, line);
   }
 });

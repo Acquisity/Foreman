@@ -14,12 +14,20 @@ const NO_ISSUE_ONLY_WHEN_OFF = new RegExp(
   "imu"
 );
 
+/** A card stated to be there: not "no card" or "no update card". */
+const NOT_NO = String.raw`(?<!\bno (?:update )?)`;
+const PLACE = String.raw`(?:(?:in|on) the left[- ](?:menu|sidebar)|above \W{0,2}Help Cent(?:er|re))\b`;
+
 /**
- * Where the update card sits, on its line: Foreman#745 cut "Left-menu card"
- * to "Menu card", so the chat could no longer say where it is (ENG-25142).
+ * Where the update card sits, said of the card itself: Foreman#745 cut
+ * "Left-menu card" to "Menu card", so the chat could no longer say where it
+ * is (ENG-25142). "The card is not in the left menu" or a click path that
+ * passes a card doesn't count.
  */
-const CARD_PLACE =
-  /\bleft[- ](?:menu|sidebar)\b[^\n]*\bcard\b|\bcard\b[^\n]*(?:\bleft[- ](?:menu|sidebar)\b|\babove "?Help Cent(?:er|re)\b)/iu;
+const CARD_PLACE = new RegExp(
+  String.raw`${NOT_NO}\bleft[- ](?:menu|sidebar) card\b|${NOT_NO}\bcard (?:(?:shows|sits|appears) |is )?${PLACE}`,
+  "iu"
+);
 
 /**
  * The What's New page gained "Important updates that open by themselves"
