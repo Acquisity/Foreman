@@ -192,6 +192,8 @@ test("the Changed triggers check reads only the clause's own claim", () => {
     `- The "Status Changed" trigger isn't started when a lead form creates a record. {${FIELDS}}`,
     `- "Custom Field Changed" is never started by the same workflow's HTTP Request step API updates while it runs. {${FIELDS}}`,
     `- Lead forms and CRM workflow steps start "Custom Field Changed", but imports don't. {${FIELDS}}`,
+    `- The same workflow's CRM workflow steps don't start its own "Custom Field Changed" trigger. {${FIELDS}}`,
+    `- A workflow's own CRM workflow steps never start that workflow's "Status Changed" trigger. {${FIELDS}}`,
   ];
   assert.deepEqual(refused([...wrong, ...right]), wrong);
 });

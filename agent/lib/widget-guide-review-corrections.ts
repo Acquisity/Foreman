@@ -272,7 +272,7 @@ const STATUS_CHANGED_SINGLE_API_UPDATE = /\bsingle[- ]record\b/iu;
  */
 const TURN = String.raw`\b(?:but|though|while|whereas|starts|(?:do|does) start)\b`;
 const UNTIL_TURN = String.raw`(?:(?!${TURN})[^.;\n])*?`;
-const SKIPPED_START = String.raw`(?<!\bown )(?<!\bsame workflow['’]s )\b(?:(?:CRM )?workflow steps?|lead forms?(?!\s+creat)|(?<!\b(?:batch|step|step['’]s) )API updates?)\b`;
+const SKIPPED_START = String.raw`(?<!\b(?:own|same workflow['’]s)(?: CRM)? )\b(?:(?:CRM )?workflow steps?|lead forms?(?!\s+creat)|(?<!\b(?:batch|step|step['’]s) )API updates?)\b`;
 const CHANGED_TRIGGERS_SKIP_STEPS = new RegExp(
   CLAUSE +
     IN_CLAUSE(String.raw`\b(?:Status|Custom Field) Changed\b`) +
