@@ -9,7 +9,9 @@ export const GATED_NOTE = "Only on workspaces that have this feature.";
 
 const GATE_TAG =
   /<FeatureGate\s+(feature|tool)="([^"]+)"(\s+not)?\s*>|<\/FeatureGate>/gu;
-const PAGE_FEATURES = /^features:\s*\[([^\]]*)\]/mu;
+/** `features: [a, b]`, or `features:` with an indented `- a` line per key (ENG-25113). */
+const PAGE_FEATURES =
+  /^features:[ \t]*(?:\[([^\]]*)\]|((?:\n[ \t]+-[^\n]*)+))/mu;
 const FEATURE_KEY = /[a-z0-9_]+/gu;
 const HEADING = /^ {0,3}#{1,6}[ \t].*$/mu;
 const HEADINGS = new RegExp(HEADING.source, "gmu");
@@ -123,14 +125,16 @@ const spelledOut = (inner: string, note: string) => {
   return `\n${opening}${text}\n(End of the part that is ${note.charAt(0).toLowerCase()}${note.slice(1, -1)}.)\n`;
 };
 
-/** Whether a page's front matter (`features: [...]`) puts it behind an opt-in feature. */
+/** Whether a page's front matter (`features:`) puts it behind an opt-in feature. */
 export const pageIsOptIn = (
   frontMatter: string,
   optIn: ReadonlySet<string>
-): boolean =>
-  (frontMatter.match(PAGE_FEATURES)?.[1].match(FEATURE_KEY) ?? []).some((key) =>
-    optIn.has(key)
+): boolean => {
+  const features = frontMatter.match(PAGE_FEATURES);
+  return ((features?.[1] ?? features?.[2])?.match(FEATURE_KEY) ?? []).some(
+    (key) => optIn.has(key)
   );
+};
 
 // Gated parts (ENG-25041): a `<FeatureGate>` block the app can report as off
 // becomes its own guide section, `<page>@<feature>`, so the chat drops it for
