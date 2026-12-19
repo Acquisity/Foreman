@@ -128,7 +128,6 @@ const GATED_RIGHT = [
   "Saving an answer in the notification's answer box doesn't email the lead.",
   "The grey example text inside an empty Brain field isn't saved and no agent uses it.",
   "A draft campaign made through the public API needs only who you sell to and what you sell, not your job title.",
-  "If you don't see Acquisity Brain in \"Settings\", it isn't turned on for your account yet.",
 ].map(line);
 
 test("Brain limits about a layout-only part without the layout's condition are dropped", () => {
@@ -164,4 +163,25 @@ test("a Brain gated part's summary lines get the Brain page's corrections", () =
   assert.deepEqual(correctionNotes(part), correctionNotes(BRAIN));
   assert.deepEqual(correctionKeyInputs(part), correctionKeyInputs(BRAIN));
   assert.notDeepEqual(correctionKeyInputs(part), []);
+});
+
+test("the Brain is never said to be off for an account", () => {
+  // Foreman#746 at 9b19be8a; the Help Centre dropped this at Acquisity 3a127620b88c (ENG-25146).
+  const wrong = [
+    line(
+      `If you don't see Acquisity Brain in "Settings", it isn't turned on for your account yet.`
+    ),
+  ];
+  const right = [
+    line(
+      "Every workspace with the Cold Email Agent has Acquisity Brain; there is nothing to turn on. Client users don't see it."
+    ),
+    line(
+      'Where turned on, nothing in "Waiting for you" is used until you accept it.'
+    ),
+  ];
+  assert.deepEqual(
+    refuseSummaryLines({ cannot: [...wrong, ...right], who: [] }).refused,
+    wrong
+  );
 });

@@ -60,7 +60,7 @@ test("a gated part's summary line repeating the Numbers tab steps is refused", (
   assert.deepEqual(refused([...wrong, ...right]), wrong);
 });
 
-test("the Changed triggers are neither filters nor given one list of exclusions", () => {
+test("the Changed triggers are never filters and are started by API updates", () => {
   const wrong = section(
     FIELDS,
     '- The "Contact Status Changed", "Company Status Changed", "Contact Custom Field Changed" and "Company Custom Field Changed" filters aren\'t started by imports or bulk edits.'
@@ -71,8 +71,9 @@ test("the Changed triggers are neither filters nor given one list of exclusions"
   );
   const right = section(
     FIELDS,
-    '- The "Contact Status Changed" and "Company Status Changed" triggers aren\'t started by saving a new record\'s form, imports, bulk edits, API batch requests or CRM workflow steps; a single-record API update starts them.',
-    '- The "Contact Custom Field Changed" and "Company Custom Field Changed" triggers aren\'t started by API updates, imports, bulk edits, CRM workflow steps or lead forms.',
+    // The Help Centre's start rules from Acquisity 3a127620b88c (ENG-25146).
+    '- The "Contact Status Changed" and "Company Status Changed" triggers aren\'t started by creating a record, imports, bulk edits or API batch requests; a single-record API update, a CRM workflow step or a lead form starts them.',
+    '- The "Contact Custom Field Changed", "Company Custom Field Changed" and "Deal Custom Field Changed" triggers start the same way.',
     '- Status fields don\'t start "Custom Field Changed": use "Status Changed".'
   );
   const filterFields = section(
@@ -83,7 +84,7 @@ test("the Changed triggers are neither filters nor given one list of exclusions"
     FIELDS,
     '- The "Status Changed" and "Custom Field Changed" triggers start workflows on a change. API updates, imports and bulk edits don\'t start them.'
   );
-  assert.equal(wrongClaims(FIELDS, wrong).length, 2);
+  assert.equal(wrongClaims(FIELDS, wrong).length, 1);
   assert.equal(wrongClaims(FIELDS, merged).length, 1);
   assert.deepEqual(triggerChecks(FIELDS, filterFields), []);
   assert.deepEqual(wrongClaims(FIELDS, acrossSentences), []);
