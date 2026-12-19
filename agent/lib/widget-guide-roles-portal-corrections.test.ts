@@ -1,8 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { joinGuideLimits } from "./widget-guide-cache.js";
-import { missingFacts, section } from "./widget-guide-corrections.fixture.js";
-import { failedChecks, summaryOutcome } from "./widget-guide-corrections.js";
+import {
+  missingFacts,
+  section,
+  wrongClaims,
+} from "./widget-guide-corrections.fixture.js";
+import {
+  failedChecks,
+  refuseSummaryLines,
+  summaryOutcome,
+} from "./widget-guide-corrections.js";
 import { CLIENT_TASKS as TASK_CHECKS } from "./widget-guide-roles-portal-checks.js";
 
 const ROLES = "crm/access-and-roles";
@@ -220,4 +228,70 @@ test("the full access line is wanted in the role summary", () => {
     ),
     []
   );
+});
+
+// Foreman#725's Client Portal summary line, and the section and task
+// wordings of the same slip: the Help Centre (client-portal line 8 and
+// crm/access-and-roles "What Clients Can't Do", Acquisity 4c3fe5996c04) says
+// Clients browse the CRM and can only change those deals and tasks (ENG-25096).
+test("Clients said to see only their deals or tasks are refused", () => {
+  const wrong = [
+    "- In the CRM, Clients can see only own or unowned deals, and tasks they created or that are assigned to them.",
+    "- Clients see only deals they own or that have no owner.",
+    "- Clients can view only tasks they created or that are assigned to them.",
+    "- In the CRM, Clients only see tasks they created or were assigned.",
+    "- Clients can only see their own deals.",
+  ];
+  for (const line of wrong) {
+    assert.equal(wrongClaims(PORTAL, section(PORTAL, line)).length, 1, line);
+    assert.deepEqual(
+      refuseSummaryLines({ cannot: [`${line} {${PORTAL}}`], who: [] }).refused,
+      [`${line} {${PORTAL}}`],
+      line
+    );
+  }
+  const right = [
+    // The Help Centre's own sentence.
+    "- In the CRM they work on records as their role allows, with a few limits: they can change only deals they own or that have no owner, and only tasks they created or that are assigned to them.",
+    // Main's summary line and #725's section line.
+    "- In the CRM, Clients can change only own or unowned deals, and only tasks they created or that are assigned to them.",
+    '- Clients can\'t change workspace settings, "Members", "Billing", credits, campaigns; CRM: only own or unowned deals, tasks they created or assigned. Blocked pages redirect.',
+    "- Clients see only their own AI Account Manager chats.",
+    "- Clients can browse every deal and task, but change only deals they own or that have no owner.",
+    // True "see only" lines that mention a deal or task without limiting them.
+    "- Clients see only their own AI Account Manager chats, but can browse every task.",
+    "- Clients can view only their own AI Account Manager chats and can change tasks they created or that are assigned to them.",
+    '- Clients only see "Cash Collected" if they can see every deal.',
+    "- In the AI Account Manager, Clients see only campaign counts and their meetings, not deal or pipeline figures.",
+    '- Clients see only "Client Portal", "Dashboard", CRM deals and tasks (unless the CRM is off) and personal settings.',
+  ];
+  for (const line of right) {
+    assert.deepEqual(wrongClaims(PORTAL, section(PORTAL, line)), [], line);
+    assert.deepEqual(
+      refuseSummaryLines({ cannot: [`${line} {${PORTAL}}`], who: [] }).refused,
+      [],
+      line
+    );
+  }
+});
+
+// Main's Client Portal section, the last good one, and one written from the
+// Help Centre's stats and AI Account Manager paragraphs (ENG-25096).
+test("whole Client Portal sections that tell the truth are kept", () => {
+  const main = [
+    "- Owners/admins preview at the workspace address followed by /client-portal.",
+    `- Clients can't change workspace settings, "Members", "Billing", credits, campaigns; CRM: only own or unowned deals, tasks they created or assigned. Blocked pages redirect.`,
+    '- 30-day stats vs last month; "Cash Collected" only if all deals visible.',
+    '- AI Account Manager: placeholder "Ask me about your campaigns, meetings, or strategy..."; cards "Campaign Progress", "Meetings & Next Steps", "Strategic Consultation". Unshared campaigns: "Ask me about your meetings or strategy...", no "Campaign Progress".',
+    '- Opens "Dashboard", "CRM" unless off, partner-enabled campaigns (not setup, new campaign, email accounts), personal settings (Profile, Appearance, Security, Availability, Email & Calendar, Conferencing).',
+    '- Invite (Owners/Admins): "Settings" > "Members" > "Invite members", Access "Client".',
+  ];
+  const helpCentre = [
+    ...main.slice(0, 1),
+    "- In the CRM, Clients can change only deals they own or that have no owner, and only tasks they created or that are assigned to them.",
+    '- "Cash Collected" only shows for people who can see every deal in the workspace; otherwise Clients see the other seven cards.',
+    "- The AI Account Manager answers Clients only from campaign counts and the meetings they can see; pipeline, deal, contact and project figures aren't shared.",
+  ];
+  assert.deepEqual(failedChecks(PORTAL, section(PORTAL, ...main)), []);
+  assert.deepEqual(wrongClaims(PORTAL, section(PORTAL, ...helpCentre)), []);
 });
