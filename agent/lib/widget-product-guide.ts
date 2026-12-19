@@ -935,9 +935,9 @@ Each article below opens with "Get here:", the path to the page it describes.
 - "Sequences" is not shown to client accounts. {crm}
 - Bulk "Send email" from People: only workspace owners and admins see it. {crm/people}
 - Bulk "Send text" from People: only owners and admins see it, in workspaces that text. {crm/people}
-- AI agent or script bulk email or text: Owners and Admins can have one send it, using a personal access token with the "Bulk emails and texts" permission. {crm/people}
+- Owners and Admins can have an AI agent or a script send a bulk email or text, using a personal access token with the "Bulk emails and texts" permission. {crm/people}
 - Sharing new people between your team ("Settings" > "Lead assignment"): Owners and Admins. {crm/people}
-- "Lead assignment" page: Members can open it to see who takes new leads but cannot change it. {crm/people}
+- "Lead assignment" page: Members can open it to see who takes new leads, but cannot change it. {crm/people}
 - The "Summary" card on a record is shown to team members only, not client users. {crm/record-summary}
 - A person who cannot read everything the summary is built from sees no card and gets no message. {crm/record-summary}
 - If you can open "Settings" > "Pipelines" (under "CRM"), it also edits stages. {crm/deals}
@@ -1247,7 +1247,7 @@ Each article below opens with "Get here:", the path to the page it describes.
 - Fathom, Fireflies and Granola are connected by each person for their own account ("Just you"); you don't need to be an Owner or Admin. {workspace-settings/integrations@meeting_recorders}
 - Zoom Cloud Recordings, only on workspaces where it has been turned on: the Owner or Admin turns on "Record Zoom meetings" in "Settings" > "Meetings" > "Recording" tab. {workspace-settings/zoom-recordings}
 - Zoom Cloud Recordings, only on workspaces where it has been turned on: each host connects Zoom and reconnects it themselves; an admin can't do it for them. {workspace-settings/zoom-recordings}
-- "Settings" > "Records & fields": Owners and Admins; computer only. {workspace-settings/records-and-fields}
+- "Settings" > "Records & fields": Owners and Admins. {workspace-settings/records-and-fields}
 - "Messaging" is available to everyone except Clients; the "Sharing" and "Sync blocklist" tabs are for Owners and Admins. {workspace-settings/messaging}
 - The creator and Admins can edit team templates. {workspace-settings/messaging}
 - Templates an agent adds are "Team" templates with no creator, editable only by Owners and Admins. {workspace-settings/messaging}
@@ -1294,16 +1294,16 @@ Each article below opens with "Get here:", the path to the page it describes.
 - Home totals can still differ slightly from per-campaign totals even after you select "All time" and compare with "Cold Email" > "Campaigns". {dashboard/faq/why-dont-dashboard-and-per-campaign-totals-match}
 - Mid-send campaigns keep adding, so totals can shift while you compare. {dashboard/faq/why-dont-dashboard-and-per-campaign-totals-match}
 - Bulk actions on People: people you can't edit are skipped. {crm/people}
-- "Select all" across more than one page: only "Start a sequence", "Send email" and "Send text" work on that wider selection, up to 5,000 people. {crm/people}
-- Bulk email: skips people marked do not contact, unsubscribed, with a past bounce, or with no email address. {crm/people}
+- When the list runs to more than one page, "Select all" picks everyone who matches, and only "Start a sequence", "Send email" and "Send text" work on that wider selection, up to 5,000 people. {crm/people}
+- Bulk email skips people marked do not contact, unsubscribed, with a past bounce, or with no email address. {crm/people}
 - Messages to an email on the Do Not Contact list are blocked. {crm/people}
-- Bulk texts: only go out between 8am and 9pm in each person's own time; one sent late at night waits until morning. {crm/people}
+- Bulk texts only go out between 8am and 9pm in each person's own time; one sent late at night waits until morning. {crm/people}
 - Bulk texts: anyone who replied STOP or is marked do not contact gets nothing. {crm/people}
-- Bulk email and text: only one bulk send per person runs at a time. {crm/people}
-- "Assign new leads automatically": will not turn on if nobody is ticked. {crm/people}
-- Deleting a person: cannot be undone. {crm/people}
-- Deleted people: some stay hidden longer than 30 days before being erased, for example people with calls, meetings, payments or links to custom records, or with a conversation that a deal or another person still uses. {crm/people}
-- Erasing a deleted person: entries for a change to a task still show what changed, such as the task's title (an exception for now). {crm/people}
+- When an AI agent or a script sends a bulk email or text with a personal access token, only one bulk send per person runs at a time. {crm/people}
+- "Assign new leads automatically" will not turn on if nobody is ticked. {crm/people}
+- Deleting a person cannot be undone. {crm/people}
+- Deleted people are erased after 30 days, but some stay hidden for longer, for example people with calls, meetings, payments or links to custom records, or with a conversation that a deal or another person still uses. {crm/people}
+- When a deleted person is erased, entries for a change to a task still show what changed, such as the task's title (an exception for now). {crm/people}
 - A summary reads only the last 50 items of activity on the record plus the record fields you are allowed to see. {crm/record-summary}
 - Emails, calls and texts count toward a summary only when your workspace shares communications with the team, and never for companies. {crm/record-summary}
 - Until a record has enough activity, the card says "Not enough activity yet" and nothing runs in the background. {crm/record-summary}
@@ -2195,12 +2195,17 @@ Each article below opens with "Get here:", the path to the page it describes.
 - Zoom Cloud Recordings, only on workspaces where it has been turned on: the recording file stays in Zoom (linked, not copied). {workspace-settings/zoom-recordings}
 - Zoom Cloud Recordings, only on workspaces where it has been turned on: EU-based Zoom accounts can't connect yet; use your personal meeting link (not recorded). {workspace-settings/zoom-recordings}
 - Where turned on, if Zoom didn't give permission to see who joined, show-rate stays empty. {workspace-settings/zoom-recordings@zoom_meeting_attendance}
-- "Statuses": only for People and Companies. {workspace-settings/records-and-fields}
-- Status field type: can't be added. {workspace-settings/records-and-fields}
-- Deleting a status: blocked by trigger filters. {workspace-settings/records-and-fields}
-- "Contact Status Changed" and "Company Status Changed" triggers: not started by new record forms, imports, bulk edits, API batch requests or CRM workflow steps; single-record API updates do start them. {workspace-settings/records-and-fields}
-- "Contact Custom Field Changed" and "Company Custom Field Changed" triggers: not started by API updates, imports, bulk edits, CRM workflow steps or lead forms. {workspace-settings/records-and-fields}
-- Outcomes: calls are covered too only when the workspace has calling. {workspace-settings/records-and-fields}
+- "Settings" > "Records & fields" is computer only. {workspace-settings/records-and-fields}
+- "Statuses" tab: only for People and Companies. Deals use pipeline stages and Appointments have a fixed status list. {workspace-settings/records-and-fields}
+- A Currency field takes USD, EUR, GBP, CAD or AUD, and changing its currency changes only the label. {workspace-settings/records-and-fields}
+- "Date & time" values in imports and the API need a timezone offset. {workspace-settings/records-and-fields}
+- A Member field has no default value or sorting. {workspace-settings/records-and-fields}
+- A URL field takes only http and https addresses. {workspace-settings/records-and-fields}
+- The Status field can't be added, deleted or archived. {workspace-settings/records-and-fields}
+- Deleting a status is blocked by trigger filters. {workspace-settings/records-and-fields}
+- The "Contact Status Changed" and "Company Status Changed" triggers are not started by saving a new record's form, imports, bulk edits, API batch requests or CRM workflow steps; a single-record API update does start them. {workspace-settings/records-and-fields}
+- The "Contact Custom Field Changed" and "Company Custom Field Changed" triggers are not started by API updates, imports, bulk edits, CRM workflow steps or lead forms. {workspace-settings/records-and-fields}
+- Outcomes cover calls too only when the workspace has calling. {workspace-settings/records-and-fields}
 - "Messaging" settings are available on a computer only; text templates need phone calling. {workspace-settings/messaging}
 - An agent (API or MCP) can't add an email template once the workspace has 1,000 email templates. {workspace-settings/messaging}
 - An agent (API or MCP) can't add a text template once the workspace has 1,000 text templates. {workspace-settings/messaging}
@@ -2395,9 +2400,9 @@ Get here: In the left menu, under "CRM", click "People".
 - If the email is on your Do Not Contact list, the panel warns you before you save. Messages to that email will be blocked.
 
 **Open a record**
-- Click a row (not the name) to open the drawer on the right. Its arrows go to the previous or next person. Click the name to open the full page.
-- Action buttons: "Note", "Task", "Email", "LinkedIn" (when a profile is saved), "Appointment", "Link deal" and "Sequence". Buttons that don't fit fold into "More".
-- Record details: "Emails", "Phones", "Address", "Website", "Description", "Local time", "Title", "Owner", "Tags", "Do not contact" and the date "Created". Click "Show all values" to see "Name" and the social profiles (LinkedIn, Twitter, Facebook, Instagram).
+- Click anywhere on a row (not the name) to open the drawer on the right. Its arrows at the top go to the previous or next person. Click the name to open the full page.
+- Action buttons: "Note", "Task", "Email", "LinkedIn" (when they have a profile saved), "Appointment", "Link deal" and "Sequence". Buttons that do not fit fold into "More".
+- Record details: "Emails", "Phones", "Address", "Website", "Description", "Local time", "Title", "Owner", "Tags", "Do not contact" and the date "Created". Click "Show all values" to see "Name" and the social profiles ("LinkedIn", "Twitter", "Facebook", "Instagram").
 - Tabs: "Activity", "Emails", "Meetings", "Notes", "Tasks", "Files", "Comments".
 - Linked deals and companies show as cards. Click a card to open that record.
 - If your workspace uses a Status field, the status shows beside the name. Click it to change it.
@@ -2405,57 +2410,63 @@ Get here: In the left menu, under "CRM", click "People".
 - Only on workspaces where CRM Payments has been turned on: records also have a "Payments" tab. See Payments.
 
 **Edit and link**
-- Open the person, click the value (such as title or a phone number) and type. Changes save as you make them. There is no Save button.
+- Open the person, click the value you want to change (such as title or a phone number) and type the new value. Changes save as you make them. There is no Save button.
 - Only on workspaces where Phone Calling has been turned on: calling lists call a person's main number.
 - If you delete a person's main number, the next number in "Phones" that can be called becomes the main one. If none of the other numbers can be called, the first of them becomes the main one. If a person has no numbers, the first one you add becomes the main one.
 - Link a company by picking it in "Company" when you add the person, or with "Link person" on the company's record.
-- Link a deal with "Link deal" on the person's record. You can pick an existing deal or create one in the same dialog.
+- Link a deal with "Link deal" on the person's record. You can pick an existing deal or create one from the same dialog.
 
 **Notes, tasks and emails**
 - "Note": write in the box at the bottom of the record, then "Save note".
 - A note written during a call shows near the top of the record as "Latest call note", with who wrote it and when. "View all notes" shows the rest.
 - Forgot a call note: open the call on the person's timeline, click "Call note", then "Add note" (or "Edit" to change it), then "Save". It is the same note shown in "Calls & Texts".
-- "Task" creates a to-do, "Email" writes an email, "Appointment" books a meeting, "Sequence" puts them on a follow-up sequence. See Tasks and Notes.
+- "Task" creates a to-do for this person, "Email" writes an email, "Appointment" books a meeting with them, "Sequence" puts them on a follow-up sequence. See Tasks and Notes.
 
 **Bulk actions**
-1. Tick the boxes next to people. A bar appears at the bottom of the page.
+1. Tick the boxes next to the people you want. A bar appears at the bottom of the page.
 2. Pick an action:
-   - "Start a sequence" (see Sequences)
-   - "Send email": one email to all, from your own mailbox. Only workspace owners and admins see it.
-   - "Send text": one text to all, from your own number. Only owners and admins see it, in workspaces that text.
+   - "Start a sequence" puts them on a follow-up sequence (see Sequences).
+   - "Send email" sends them all one email from your own mailbox. Only workspace owners and admins see it.
+   - "Send text" sends them all one text from your own number. Only owners and admins see it, in workspaces that text.
    - "Change owner" hands them to a teammate.
    - "Change status" gives them all the same status.
    - "Update tags" adds or removes tags.
-   - "Export" downloads a CSV.
+   - "Export" downloads them as a CSV.
    - "Delete" removes them.
 - People you can't edit are skipped. The message after a change has an "Undo" button.
-- When the list has more than one page, ticking the top box can show a banner with "Select all" to pick everyone who matches, not just this page. Only "Start a sequence", "Send email" and "Send text" work on that wider selection, up to 5,000 people.
+- When the list runs to more than one page, ticking the box at the top of the list can show a banner with "Select all", to pick everyone who matches, not just this page. Only "Start a sequence", "Send email" and "Send text" work on that wider selection, up to 5,000 people.
 
 **Send one email to many people**
 1. Tick people, or use "Select all", then press "Send email".
-2. Pick the mailbox, then a template or write the email. "Insert field" adds a detail such as each person's first name.
-3. Check the counts: how many get it and how many are skipped, and why (marked do not contact, unsubscribed, a past bounce, or no email address).
+2. Pick the mailbox it comes from, and a template or write the email. "Insert field" adds a detail such as each person's first name.
+3. Check the counts. The dialog shows how many will get it and how many are skipped, and why: marked do not contact, unsubscribed, a past bounce, or no email address.
 4. Press "Send to" to send now, or pick "Send at a set time".
-- Emails go out from your mailbox a few seconds apart and show on the person's record. Your mailbox sends up to its daily limit (set in Sequence settings); anyone past that gets theirs on the next sending day. Every email ends with your signature and an unsubscribe link.
-- "Send text" works the same way. Texts go out a couple of seconds apart and end with "Reply STOP to opt out". Your contact hours still apply. Anyone who replied STOP or is marked do not contact gets nothing. Bulk texts only go out between 8am and 9pm in each person's own time, so one sent late at night waits until morning.
-- Owners and Admins can also have an AI agent or a script send a bulk email or text, using a personal access token with the "Bulk emails and texts" permission. The same skips and limits apply, and only one bulk send per person runs at a time.
+- Each email goes out from your mailbox a few seconds apart and shows on the person's record. Your mailbox sends up to its daily limit (set in Sequence settings); anyone past that gets theirs on the next sending day. Every email ends with your signature and an unsubscribe link.
+- "Send text" works the same way. Texts go out a couple of seconds apart and end with "Reply STOP to opt out". Your contact hours still apply, and anyone who replied STOP or is marked do not contact gets nothing. Bulk texts only go out between 8am and 9pm in each person's own time, so one sent late at night waits until morning.
+- Owners and Admins can also have an AI agent or a script send a bulk email or text, using a personal access token with the "Bulk emails and texts" permission. The same skips and limits apply. For these agent or script sends, only one bulk send per person runs at a time.
 
 **Share new people between your team (Owners and Admins)**
-- Go to "Settings" and click "Lead assignment" under "CRM". Tick each person who should take new leads, click "Save changes", then turn on "Assign new leads automatically". If nobody is ticked, the switch will not turn on.
-- New people with no owner are handed out in turn. Each assignment shows on the timeline as "Assigned automatically". People who already have an owner keep them. Members can open the page to see who takes new leads but cannot change it.
+- Go to "Settings" and click "Lead assignment" under the "CRM" group. Tick each person who should take new leads, click "Save changes", then turn on "Assign new leads automatically". If nobody is ticked, the switch will not turn on.
+- New people with no owner are handed out in turn. Each assignment shows on the person's timeline as "Assigned automatically". People who already have an owner keep them. Members can open the page to see who takes new leads, but cannot change it.
 
 **Merge and delete**
-- Merge: open one person, click "Record options" (three dots), pick "Merge records" (see Merging Records).
-- Delete: open the person, click "Record options" at the top right > "Delete person" > confirm. This cannot be undone. They are removed from every company and deal they were linked to, and anything waiting to go to them (scheduled texts and emails, sequences, AI follow-ups) is stopped.
-- Deleted people are hidden now and erased for good after 30 days, together with the email and text conversations filed under them. Some stay hidden longer, for example people with calls, meetings, payments or links to custom records, or with a conversation that a deal or another person still uses.
+- Merge: if the same person is in your CRM twice, open one of them, click "Record options" (three dots) and pick "Merge records" (see Merging Records).
+- Delete: open the person, click "Record options" (three dots) at the top right, click "Delete person", then confirm.
+- Deleting cannot be undone. The person is removed from every company and deal they were linked to, and anything still waiting to go to them (scheduled texts and emails, sequences and AI follow-ups) is stopped.
+- Deleted people are hidden now and erased for good after 30 days, together with the email and text conversations filed under them. Some stay hidden for longer, for example people with calls, meetings, payments or links to custom records, or with a conversation that a deal or another person still uses.
 - If a person asked not to be texted, that choice stays on their phone numbers after they are erased.
-- When erased, their activity entries stay, so reports counting those entries keep the same counts, but their name, email address, phone number and the text of their emails, texts, notes and tasks are removed from those entries. Reports that count the emails, texts or replies themselves, such as "Floor Command" and your campaign results, can show lower numbers for past dates.
+- When a person is erased, their activity entries stay, so reports that count those entries keep the same counts, but their name, email address, phone number and the text of their emails, texts, notes and tasks are removed from those entries. Reports that count the emails, texts or replies themselves, such as "Floor Command" and your campaign results, can show lower numbers for past dates.
 - Exception for now: entries for a change to a task still show what changed, such as the task's title.
-- On linked companies and deals, the "Linked" entries no longer show their name. "Settings" > "Activity log" shows "Deleted 1 person" without the name. If a linked company or deal was later merged into another record, the "Linked" entry moves there and can still show their name.
+- On the companies and deals they were linked to, the "Linked" entries no longer show their name, and "Settings" > "Activity log" shows "Deleted 1 person" without the name. If a company or deal they were linked to was later merged into another record, the "Linked" entry moves to that record and can still show their name.
 
 **Troubleshooting**
-- Can't find a person: clear the search box, use "Clear filters", click "All people" in the views row (a saved view may hide them), search by email, check the workspace switcher in the left menu, and check whether an import left their row out (see Importing Data).
-- Person in the CRM twice: merge them (open one, "Record options" > "Merge records"). To avoid more, search before adding and include the email so imports can match them.
+- I cannot find a person I know exists:
+  1. Clear the search box, and clear any filters with "Clear filters".
+  2. Click "All people" in the views row, in case a saved view is hiding them.
+  3. Try searching by their email address.
+  4. Check you are in the right workspace with the workspace switcher in the left menu.
+  5. If they came from an import, check whether their row was left out (see Importing Data).
+- The same person is in the CRM twice: merge them (open one, click "Record options", then "Merge records"). To avoid more duplicates, search before you add someone, and include their email so imports can match them.
 
 ### Managing People {slug: crm/people@power_dialer}
 Get here: In the left menu, under "CRM", click "People".
@@ -9009,15 +9020,13 @@ Get here: "Settings" > "Integrations" under "Workspace"
 
 ### Records & fields {slug: workspace-settings/records-and-fields}
 Get here: "Settings" > "Records & fields"
-- Owners, Admins; computer only.
-- "People", "Companies", "Deals", "Appointments": "Fields", "Statuses"; "Statuses" only People, Companies.
-- "Add field": "Name", "Type", "Group", "Description"; "Add group".
-- Text, Rich text, Number, Currency, Date, Date & time, Select, Multi-select, Boolean, Member, URL, Status (can't add).
-- "Do not contact" (blocks emails, texts, calls), "Customer", "Disqualified", "Won", "Lost", "Churned".
-- "Delete" status: records move to a status you pick; trigger filters block it.
-- "Contact Status Changed", "Company Status Changed" triggers: filter "Old Status", "New Status", "New Status name". Not started by new record forms, imports, bulk edits, API batch requests, CRM workflow steps; single-record API updates do.
-- "Contact Custom Field Changed", "Company Custom Field Changed" triggers: filter "Field", "Old value", "New value". Not started by API updates, imports, bulk edits, CRM workflow steps, lead forms.
-- "Outcomes" > "Add outcome": meeting results; calls too only when workspace has calling.
+- Owners, Admins; computer only. "People", "Companies", "Deals", "Appointments" have "Fields" and "Statuses" tabs; "Statuses" is for People, Companies only (Deals use pipeline stages, Appointments a fixed list).
+- "Add field": "Name", "Type", "Group", "Description"; "Add group". "Save field" saves edits.
+- Text, Rich text, Number, Currency (USD/EUR/GBP/CAD/AUD; changing it relabels only), Date, Date & time (imports/API need timezone offset), Select, Multi-select, Boolean, Member (no default value, sorting), URL (http/https only), Status (can't add/delete/archive).
+- "Do not contact" blocks emails, texts, calls, "Send Email", "Schedule Email"; others: "Customer", "Disqualified", "Won", "Lost", "Churned". "Delete" status: records move to a status you pick; trigger filters block it.
+- "Contact Status Changed", "Company Status Changed" triggers; filter "Old Status", "New Status", "New Status name". Not started by new record forms, imports, bulk edits, API batch requests, CRM workflow steps; single-record API updates do.
+- "Contact Custom Field Changed", "Company Custom Field Changed" triggers; filter "Field", "Old value", "New value". Not started by API updates, imports, bulk edits, CRM workflow steps, lead forms.
+- "Outcomes" > "Add outcome": meeting results; calls too when workspace has calling.
 
 ### Messaging {slug: workspace-settings/messaging}
 Get here: Click your workspace name in the top-left corner > "Settings" > "Messaging" under "CRM".
