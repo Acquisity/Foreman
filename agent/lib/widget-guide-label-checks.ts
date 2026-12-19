@@ -1,6 +1,6 @@
 /**
  * Lines Foreman#725's guide got wrong against the Help Centre and the app
- * (ENG-25111). Each is used by its page's correction.
+ * (ENG-25111).
  */
 
 /** "Phone costs" on a billing summary line without its Phone Calling condition. */
