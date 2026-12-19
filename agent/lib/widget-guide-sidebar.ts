@@ -155,17 +155,24 @@ const ANY_FEATURE_HELPER =
 
 /**
  * Each helper in `source` that needs one feature, by name, with that feature:
- * a one-feature check, or an any-of check that opens a docs-only gate.
+ * a one-feature check, or an any-of check that opens a docs-only gate. An
+ * any-of list with no docs gate stops the parse, so a renamed or new list in
+ * Acquisity can't quietly leave its menu entry unmarked (ENG-25108).
  */
-const oneFeatureHelpers = (source: string): ReadonlyMap<string, string> =>
+const featureGateHelpers = (source: string): ReadonlyMap<string, string> =>
   new Map([
     ...[...source.matchAll(ONE_FEATURE_HELPER)].map(
       ([, name, feature]): [string, string] => [name, feature]
     ),
-    ...[...source.matchAll(ANY_FEATURE_HELPER)].flatMap(
-      ([, name, list]): [string, string][] => {
+    ...[...source.matchAll(ANY_FEATURE_HELPER)].map(
+      ([, name, list]): [string, string] => {
         const gate = ANY_FEATURE_GATES.get(list);
-        return gate ? [[name, gate]] : [];
+        if (!gate) {
+          throw new Error(
+            `settings menu helper ${name} checks any of ${list}, which opens no known docs gate`
+          );
+        }
+        return [name, gate];
       }
     ),
   ]);
@@ -468,7 +475,7 @@ const LEGACY_KEY = /^ {2}'?([a-z0-9-]+)'?:/gmu;
  */
 function segmentFeatures(menu: string, keyOf: (name: string) => string) {
   const seen = new Map<string, string[][]>();
-  const helpers = oneFeatureHelpers(menu);
+  const helpers = featureGateHelpers(menu);
   const items = [...menu.matchAll(MENU_ITEM)];
   items.forEach((item, at) => {
     const end = items[at + 1]?.index ?? menu.length;

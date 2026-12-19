@@ -435,7 +435,7 @@ test("the settings menu follows the app's grouping, with alternate slots and its
 
 const INTEGRATIONS_ENTRY = /"Integrations"(?: \[feature: [a-z_, ]+\])?/u;
 
-test("a one-feature helper marks its feature, and an any-of helper only the docs gate it opens (ENG-25108)", () => {
+test("a one-feature helper marks its feature, an any-of helper the docs gate it opens, and an unknown list stops the parse (ENG-25108)", () => {
   const integrations = (menu: string) =>
     parseSettingsMenu(SETTINGS_NAV, menu, CRM_ROUTES, FEATURES).match(
       INTEGRATIONS_ENTRY
@@ -444,14 +444,18 @@ test("a one-feature helper marks its feature, and an any-of helper only the docs
     integrations(SETTINGS_MENU.replace(MENU_HELPERS, ONE_FEATURE_INTEGRATIONS)),
     '"Integrations" [feature: calendly_integration]'
   );
-  assert.equal(
-    integrations(
-      SETTINGS_MENU.replace(
-        "INTEGRATIONS_SETTINGS_FEATURES",
-        "CALLING_SETTINGS_FEATURES"
-      )
-    ),
-    '"Integrations"'
+  assert.throws(
+    () =>
+      integrations(
+        SETTINGS_MENU.replace(
+          "INTEGRATIONS_SETTINGS_FEATURES",
+          "CALLING_SETTINGS_FEATURES"
+        )
+      ),
+    {
+      message:
+        "settings menu helper canSeeIntegrationsSettings checks any of CALLING_SETTINGS_FEATURES, which opens no known docs gate",
+    }
   );
 });
 
