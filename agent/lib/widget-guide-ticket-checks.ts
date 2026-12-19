@@ -15,8 +15,8 @@ export const DIALER_ONLY_IN_CONTACT_HOURS =
 
 /**
  * The Calling and texting limits its "What Acquisity cannot do" lines keep.
- * The Power Dialer's Contact hours, A2P and STOP limits are its gated parts'
- * now, so the page's own lines don't need them (ENG-25104).
+ * The Power Dialer's Contact hours, A2P and STOP limits are its gated
+ * parts', so the page's own lines are never asked for them (ENG-25104).
  */
 export const CALLING_SUMMARY_LIMITS = [DNC_BLOCKS_BOTH];
 
