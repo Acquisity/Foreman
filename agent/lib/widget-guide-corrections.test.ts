@@ -9,6 +9,7 @@ import {
   correctionKeyInputs,
   correctionNotes,
   correctionPath,
+  correctionsToRecheck,
   refusedSections,
   refuseSummaryLines,
   sectionProblems,
@@ -908,4 +909,26 @@ test("a summary line that cites the guide instead of the Help Centre is refused 
   assert.deepEqual(kept.who, [
     "- The setup guide is for Owners {slug: onboarding}.",
   ]);
+});
+
+// Acquisity#12838 changed the Records & fields page a day after its
+// correction was written, and nothing listed the correction (ENG-25144).
+test("a correction is listed for re-checking only when its page's file changed", () => {
+  const docs = "apps/web/content/docs";
+  const articles = [
+    {
+      file: `${docs}/workspace-settings/records-and-fields.mdx`,
+      slug: "workspace-settings/records-and-fields",
+    },
+    { file: `${docs}/crm/merging-records.mdx`, slug: "crm/merging-records" },
+    { file: `${docs}/no-correction-here.mdx`, slug: "no-correction-here" },
+  ];
+  const changed = new Set([
+    `${docs}/workspace-settings/records-and-fields.mdx`,
+    `${docs}/no-correction-here.mdx`,
+  ]);
+  assert.deepEqual(correctionsToRecheck(articles, changed), [
+    "workspace-settings/records-and-fields",
+  ]);
+  assert.deepEqual(correctionsToRecheck(articles, new Set()), []);
 });

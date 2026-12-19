@@ -131,6 +131,21 @@ export const correctionWords = (slug: string): number =>
 export const correctionPath = (slug: string): string | undefined =>
   pageCorrection(slug)?.path;
 
+/**
+ * Pages with a correction whose file changed since main's guide was distilled.
+ * A correction states the page's facts as they read when it was written, and
+ * nothing ties it to that version, so the guide PR lists these for its
+ * reviewer to check each note against the page (ENG-25144, where a correction
+ * kept workflow-trigger rules the page had dropped).
+ */
+export const correctionsToRecheck = (
+  articles: readonly { file: string; slug: string }[],
+  changedFiles: ReadonlySet<string>
+): string[] =>
+  articles
+    .filter((a) => changedFiles.has(a.file) && bySlug.has(a.slug))
+    .map((a) => a.slug);
+
 /** One check an article's section failed. */
 export interface SectionCheck {
   /** "claim": it matches a reject; "missing": it lacks a require. */
