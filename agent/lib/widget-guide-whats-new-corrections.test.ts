@@ -168,6 +168,8 @@ test("newest first passes in the guide's and the page's words", () => {
     "- Each week is one entry, newest first, with the big launches between them by date.",
     "- Listed from newest to oldest.",
     "- Most recent first.",
+    "- Not on partner workspaces; updates are listed newest first.",
+    "- No sign-up needed. Newest first.",
   ]) {
     assert.deepEqual(missing(...FOREMAN_746_17AD, line), [], line);
   }
@@ -181,6 +183,9 @@ test("the card's newest update, or a page said not to be newest first, doesn't s
     "- Updates aren't listed newest first.",
     "- Updates aren’t sorted from newest to oldest.",
     "- The page is never newest first.",
+    "- Updates doesn’t list newest first.",
+    "- The page is not ordered from newest to oldest.",
+    "- Updates aren't ordered newest first.",
     "- The card only shows the newest update, and only if it went out after you joined.",
     "- The newest big one is at the top, with its picture or video.",
   ]) {

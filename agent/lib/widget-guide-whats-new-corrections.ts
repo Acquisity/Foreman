@@ -32,11 +32,11 @@ const CARD_PLACE = new RegExp(
 /**
  * The page's order: "every product update, newest first" and "each week is
  * one entry, newest first". Foreman#746 cut "Newest first; weekly issue" to
- * "Weekly issue" (ENG-25152). The card's "newest update" isn't the order, and
- * "not" or "isn't newest first" doesn't state it.
+ * "Weekly issue" (ENG-25152). The card's "newest update" isn't the order, and a
+ * clause that denies it ("aren't ordered newest first") doesn't state it.
  */
 const NEWEST_FIRST =
-  /(?<!(?:\bnot|n['’]t|\bnever) (?:listed |shown |sorted )?(?:from )?)\b(?:(?:newest|latest|most recent) first|newest to oldest)\b/iu;
+  /(?<!(?:\b(?:not|never|no)\b|n['’]t\b)[^.;,\n]*)\b(?:(?:newest|latest|most recent) first|newest to oldest)\b/iu;
 
 /**
  * The What's New page gained "Important updates that open by themselves"
