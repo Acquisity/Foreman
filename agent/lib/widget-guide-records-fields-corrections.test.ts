@@ -13,6 +13,7 @@ import {
   APPOINTMENTS_FIXED,
   CURRENCY_CHOICES,
   CURRENCY_LABEL_ONLY,
+  CUSTOM_TEXT_CUT_IN_RUN,
   DEALS_PIPELINE_STAGES,
   MEMBER_NO_DEFAULT_OR_SORT,
   STATUS_NOT_REMOVED,
@@ -24,6 +25,14 @@ import {
 
 const FIELDS = "workspace-settings/records-and-fields";
 const PEOPLE = "crm/people";
+const CUT_LINE =
+  "- In a Custom Field Changed run, a text value longer than 2,000 characters is cut to 2,000, so an Old value or New value rule on it only checks whether it is empty.";
+
+/** Pages and sections from before the Help Centre named the run's 2,000-character cut. */
+const beforeCut = (text: string) =>
+  failedChecks(FIELDS, text).filter(
+    (check) => check.pattern !== CUSTOM_TEXT_CUT_IN_RUN
+  );
 
 const refused = (lines: string[]) =>
   refuseSummaryLines({ cannot: lines, who: [] }).refused;
@@ -49,11 +58,12 @@ const FULL = section(
   "- Types: Text, Rich text, Number, Currency (USD, EUR, GBP, CAD, AUD; changing relabels only), Date, Date & time (imports/API need timezone offset), Select, Multi-select, Boolean, Member (no defaults/sorting), URL (http/https only), Status (built in; can't add, delete, archive).",
   '- Meanings: "Do not contact" (blocks Acquisity emails, texts, calls, "Send Email", "Schedule Email"), "Customer", "Disqualified", "Won", "Lost", "Churned".',
   '- "Contact Status Changed" and "Company Status Changed" triggers: filter "Old Status", "New Status", "New Status name". Not started by new record forms, imports, bulk edits, API batch requests, CRM workflow steps; single-record API updates do.',
-  '- "Contact Custom Field Changed" and "Company Custom Field Changed" triggers: filter "Field", "Old value", "New value". Not started by API updates, imports, bulk edits, CRM workflow steps, lead forms.'
+  '- "Contact Custom Field Changed" and "Company Custom Field Changed" triggers: filter "Field", "Old value", "New value". Not started by API updates, imports, bulk edits, CRM workflow steps, lead forms.',
+  CUT_LINE
 );
 
 test("Records & fields keeps every field limit and caution the Help Centre states", () => {
-  assert.equal(missingFacts(FIELDS, SHORT).length, 10);
+  assert.equal(missingFacts(FIELDS, SHORT).length, 11);
   assert.deepEqual(failedChecks(FIELDS, FULL), []);
 });
 
@@ -72,7 +82,7 @@ test("Records & fields facts pass in the Help Centre's own wording", () => {
     "Do not contact: the block applies to sending from Acquisity, including the Send Email and Schedule Email steps in workflows.",
     "For now, only a Status changed on its own, or by a single-record update through the public API, starts these triggers."
   );
-  assert.deepEqual(failedChecks(FIELDS, page), []);
+  assert.deepEqual(beforeCut(page), []);
 });
 
 const lacks = (line: string) =>
@@ -178,7 +188,7 @@ test("Foreman#746's Records & fields section and the Help Centre's trigger text 
     "To start a workflow when a custom field changes, pick Contact Custom Field Changed, Company Custom Field Changed or Deal Custom Field Changed.",
     "A field changed in the record's fields list or a table cell, by a single-record update through the public API, or by a CRM workflow step or lead form starts it. Creating a record, imports, bulk edits and API batch requests don't. A workflow's own steps, and its HTTP Request step's public API updates while it runs, never start that same workflow; they can still start your other workflows."
   );
-  assert.deepEqual(failedChecks(FIELDS, article), []);
+  assert.deepEqual(beforeCut(article), []);
   assert.deepEqual(wrongClaims(FIELDS, page), []);
 });
 
@@ -199,35 +209,51 @@ test("the Changed triggers check reads only the clause's own claim", () => {
 });
 
 test("the 2,000-character cut is said only of the value a run carries", () => {
-  // Foreman#758 from Acquisity 9e6b5b97613e (ENG-25182).
+  // Foreman#758 from Acquisity 9e6b5b97613e (ENG-25182), then review probes.
   const wrong = [
     `- Custom field text over 2,000 characters is cut, so Old value and New value rules only check empty. {${FIELDS}}`,
     `- Custom text fields are limited to 2,000 characters. {${FIELDS}}`,
+    `- Each run carries the old and new value, and custom field text over 2,000 characters is cut. {${FIELDS}}`,
+    `- Custom text fields are limited to 2,000 characters, even in workflow runs. {${FIELDS}}`,
+    `- Custom text fields hold up to 2,000 characters in workflows. {${FIELDS}}`,
   ];
   const right = [
-    `- A Custom Field Changed run cuts text over 2,000 characters to 2,000, so Old value and New value rules on it only check empty. {${FIELDS}}`,
-    `- Custom field text over 2,000 characters is cut in the workflow run, so Old value and New value rules only check empty. {${FIELDS}}`,
+    `- A Custom Field Changed run cuts a text value over 2,000 characters to 2,000, so Old value and New value rules on it only check empty. {${FIELDS}}`,
+    `${CUT_LINE} {${FIELDS}}`,
+    `- Custom text fields are not limited to 2,000 characters. {${FIELDS}}`,
+    `- There is no 2,000-character limit on the field. {${FIELDS}}`,
+    `- Custom text fields aren't capped at 2,000 characters; only a run's value is. {${FIELDS}}`,
   ];
   assert.deepEqual(refused([...wrong, ...right]), wrong);
+});
 
-  const sectionLine =
-    "- Old Status isn't kept in the run. Retry or replay works only while the same Status Changed trigger remains. Custom field text over 2,000 characters is cut, so Old/New value rules only check empty.";
-  assert.equal(wrongClaims(FIELDS, section(FIELDS, sectionLine)).length, 1);
-  assert.deepEqual(
-    wrongClaims(
-      FIELDS,
-      section(
-        FIELDS,
-        "- Old Status isn't kept in the run. Each run carries the old and new value; text over 2,000 characters is cut to 2,000 in the run, so Old/New value rules only check empty."
-      )
-    ),
-    []
-  );
+test("a cut clause after the run's lead-in still can't name the field", () => {
+  for (const line of [
+    "- Each run carries the old and new value. Custom text fields are limited to 2,000 characters.",
+    "- Each run carries the old and new value. Custom field text over 2,000 characters is cut, so Old/New value rules only check empty.",
+    "- Old Status isn't kept in the run. Retry or replay works only while the same Status Changed trigger remains. Custom field text over 2,000 characters is cut, so Old/New value rules only check empty.",
+  ]) {
+    assert.ok(wrongClaims(FIELDS, section(FIELDS, line)).length > 0, line);
+  }
+});
 
-  // Acquisity 9e6b5b97613e, records-and-fields.mdx.
-  const page = section(
-    FIELDS,
-    "A workflow's own steps, and its HTTP Request step's public API updates while it runs, never start that same workflow; they can still start your other workflows. Each run carries the old and new value. A text value longer than 2,000 characters is cut to 2,000, and then an Old value or New value rule on it only checks whether it is empty."
+test("the section keeps the cut scoped to the run, as the Help Centre words it", () => {
+  assert.ok(
+    missingFacts(FIELDS, section(FIELDS, "- Owners and Admins only.")).includes(
+      String(CUSTOM_TEXT_CUT_IN_RUN)
+    )
   );
-  assert.deepEqual(wrongClaims(FIELDS, page), []);
+  for (const line of [
+    CUT_LINE,
+    "- Old Status isn't kept in the run. Each run carries the old and new value; text over 2,000 characters is cut to 2,000 in the run, so Old/New value rules only check empty.",
+    // Acquisity 9e6b5b97613e, records-and-fields.mdx.
+    "A workflow's own steps, and its HTTP Request step's public API updates while it runs, never start that same workflow; they can still start your other workflows. Each run carries the old and new value. A text value longer than 2,000 characters is cut to 2,000, and then an Old value or New value rule on it only checks whether it is empty.",
+  ]) {
+    const text = section(FIELDS, line);
+    assert.deepEqual(wrongClaims(FIELDS, text), [], line);
+    assert.ok(
+      !missingFacts(FIELDS, text).includes(String(CUSTOM_TEXT_CUT_IN_RUN)),
+      line
+    );
+  }
 });

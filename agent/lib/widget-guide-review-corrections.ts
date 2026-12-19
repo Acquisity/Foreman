@@ -6,6 +6,7 @@ import {
 } from "./widget-guide-label-checks.js";
 import { ZOOM_RECORDING_OFF_UNSCOPED } from "./widget-guide-part-gate-checks.js";
 import {
+  CUSTOM_TEXT_CUT_IN_RUN,
   CUSTOM_TEXT_CUT_NOTE,
   CUSTOM_TEXT_CUT_UNSCOPED,
   RECORDS_FIELDS_FACTS,
@@ -806,9 +807,13 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
       CALL_OUTCOMES_UNCONDITIONAL,
       CHANGED_TRIGGERS_AS_FILTERS,
       CHANGED_TRIGGERS_SKIP_STEPS,
-      CUSTOM_TEXT_CUT_UNSCOPED,
+      ...CUSTOM_TEXT_CUT_UNSCOPED,
     ],
-    require: [STATUS_CHANGED_SINGLE_API_UPDATE, ...RECORDS_FIELDS_FACTS],
+    require: [
+      STATUS_CHANGED_SINGLE_API_UPDATE,
+      CUSTOM_TEXT_CUT_IN_RUN,
+      ...RECORDS_FIELDS_FACTS,
+    ],
     slugs: ["workspace-settings/records-and-fields"],
   },
   {

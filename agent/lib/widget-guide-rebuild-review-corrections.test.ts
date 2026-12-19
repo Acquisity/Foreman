@@ -10,7 +10,10 @@ import {
   pageSections,
   refuseSummaryLines,
 } from "./widget-guide-corrections.js";
-import { RECORDS_FIELDS_FACTS } from "./widget-guide-records-fields-checks.js";
+import {
+  CUSTOM_TEXT_CUT_IN_RUN,
+  RECORDS_FIELDS_FACTS,
+} from "./widget-guide-records-fields-checks.js";
 
 // Wrong lines are Foreman main's guide at dc23365a (Foreman#725, from Acquisity
 // 737fe3d3263f), listed in ENG-25114. Right lines follow the Help Centre at
@@ -22,10 +25,15 @@ const FIELDS = "workspace-settings/records-and-fields";
 const INBOX = "ai-sdr/inbox";
 const PEOPLE = "crm/people";
 
-/** The page's checks other than its field-type facts, which these lines don't cover (ENG-25117). */
+/**
+ * The page's checks other than its field-type facts and the run's 2,000-character
+ * cut, which these lines don't cover (ENG-25117, ENG-25182).
+ */
 const triggerChecks = (slug: string, text: string) =>
   failedChecks(slug, text).filter(
-    (check) => !RECORDS_FIELDS_FACTS.includes(check.pattern)
+    (check) =>
+      check.pattern !== CUSTOM_TEXT_CUT_IN_RUN &&
+      !RECORDS_FIELDS_FACTS.includes(check.pattern)
   );
 
 const refused = (lines: string[]) =>
