@@ -97,3 +97,15 @@ export const ONLY_PAUSED_BLOCKS_STAGE = new RegExp(
   String.raw`${PAUSED_ONLY}[^.;,\n]*${STAGE_BLOCK}|${STAGE_BLOCK}[^.;,\n]*${PAUSED_ONLY}`,
   "iu"
 );
+
+/**
+ * Only one bulk send per person at a time, said of every bulk send: the
+ * Help Centre says it of an AI agent or script sending with a personal access
+ * token, and only the public API enforces it (ENG-25117). Summary lines only,
+ * since a section may give the scope on the line before.
+ */
+export const ONE_BULK_SEND_UNSCOPED =
+  /^(?![^\n]*\b(?:(?:personal access )?tokens?|API|MCP|(?:AI )?agents?|scripts?)\b)[^\n]*(?:\bone bulk send\b|\bbulk sends?\b[^.;\n]*\bone (?:\w+ )?at a time\b)/imu;
+
+export const ONE_BULK_SEND_NOTE =
+  "Only one bulk send per person runs at a time when an AI agent or a script sends it with a personal access token: say it with that scope, never of every bulk send (ENG-25117).";

@@ -8,12 +8,10 @@ import {
 } from "./widget-guide-label-checks.js";
 import { AGENT_PERMISSIONS_UNSCOPED } from "./widget-guide-part-gate-checks.js";
 import {
-  ONE_BULK_SEND_NOTE,
-  ONE_BULK_SEND_UNSCOPED,
-} from "./widget-guide-records-fields-checks.js";
-import {
   BRIEF_TAB_CONDITION,
   DO_NOT_CONTACT_TO_SUPPORT,
+  ONE_BULK_SEND_NOTE,
+  ONE_BULK_SEND_UNSCOPED,
   ONLY_PAUSED_BLOCKS_STAGE,
   SUMMARY_HEADING_IN_SECTION,
   SUMMARY_HEADING_NOTE,

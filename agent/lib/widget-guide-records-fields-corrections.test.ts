@@ -5,6 +5,14 @@ import {
   failedChecks,
   refuseSummaryLines,
 } from "./widget-guide-corrections.js";
+import {
+  APPOINTMENTS_FIXED,
+  CURRENCY_CHOICES,
+  CURRENCY_LABEL_ONLY,
+  DEALS_PIPELINE_STAGES,
+  MEMBER_NO_DEFAULT_OR_SORT,
+  STATUS_NOT_REMOVED,
+} from "./widget-guide-records-fields-checks.js";
 
 // The short lines are Foreman#737's guide (from Acquisity c113f3c99e26), listed
 // in ENG-25117; the full ones are Foreman main's at a2cb44cf. Both follow the
@@ -41,7 +49,7 @@ const FULL = section(
 );
 
 test("Records & fields keeps every field limit and caution the Help Centre states", () => {
-  assert.equal(missingFacts(FIELDS, SHORT).length, 8);
+  assert.equal(missingFacts(FIELDS, SHORT).length, 10);
   assert.deepEqual(failedChecks(FIELDS, FULL), []);
 });
 
@@ -51,6 +59,7 @@ test("Records & fields facts pass in the Help Centre's own wording", () => {
     FIELDS,
     "The Statuses tab holds the status options for People and Companies. Deals use pipeline stages instead, and Appointments have a fixed set (scheduled, took place, no show, cancelled).",
     'To change a field, open it and click "Save field" when you\'re done.',
+    "Choose Currency and select USD, EUR, GBP, CAD, or AUD for the field.",
     "Changing the currency in field settings changes the label only. For example, $123.45 becomes €123.45 without converting the saved amount.",
     "Date & time: CSV imports and workflow or public API writes must include a timezone offset, such as 2026-09-21T09:00:00+05:30, or use Z for UTC.",
     "Member fields do not support default values or sorting.",
@@ -62,13 +71,57 @@ test("Records & fields facts pass in the Help Centre's own wording", () => {
   assert.deepEqual(failedChecks(FIELDS, page), []);
 });
 
+const lacks = (line: string) =>
+  failedChecks(FIELDS, section(FIELDS, line))
+    .filter((check) => check.kind === "missing")
+    .map((check) => check.pattern);
+
 test("a Status line that lets it be deleted or archived doesn't count", () => {
-  const wrong = section(
-    FIELDS,
-    "- Status (built in): relabel it, then delete or archive it like any field."
-  );
+  for (const line of [
+    "- Status (built in): relabel it, then delete or archive it like any field.",
+    "- Status can't be deleted, but can be archived.",
+  ]) {
+    assert.ok(lacks(line).includes(STATUS_NOT_REMOVED), line);
+  }
   assert.ok(
-    missingFacts(FIELDS, wrong).some((pattern) => pattern.includes("archiv"))
+    !lacks("- Status: you can't delete or archive it.").includes(
+      STATUS_NOT_REMOVED
+    )
+  );
+});
+
+test("contractions and split lines still state the facts", () => {
+  const passes = [
+    [CURRENCY_LABEL_ONLY, "- Changing the currency doesn't convert amounts."],
+    [
+      CURRENCY_LABEL_ONLY,
+      "- Currency: changing it won't convert the saved amount.",
+    ],
+    [
+      MEMBER_NO_DEFAULT_OR_SORT,
+      "- Member fields don't support default values or sorting.",
+    ],
+    [MEMBER_NO_DEFAULT_OR_SORT, "- Member: can't have a default or be sorted."],
+    [
+      DEALS_PIPELINE_STAGES,
+      "- Deals use pipeline stages.\n- Appointments have a fixed status list.",
+    ],
+    [
+      APPOINTMENTS_FIXED,
+      "- Deals use pipeline stages.\n- Appointments have a fixed status list.",
+    ],
+  ] as const;
+  for (const [pattern, line] of passes) {
+    assert.ok(!lacks(line).includes(pattern), line);
+  }
+});
+
+test("a Currency line without its five currencies doesn't count", () => {
+  assert.ok(lacks("- Currency relabels only.").includes(CURRENCY_CHOICES));
+  assert.ok(
+    !lacks(
+      "- Currency (USD, EUR, GBP, CAD, AUD; changing relabels only)."
+    ).includes(CURRENCY_CHOICES)
   );
 });
 
