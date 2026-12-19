@@ -106,6 +106,7 @@ import {
   summaryBatches,
 } from "../agent/lib/widget-guide-summary.js";
 import {
+  addedParts,
   answerLosses,
   answerWords,
   assertGuideSections,
@@ -545,8 +546,20 @@ const mainPageText = (a: GuideArticle): string | undefined => {
   }
 };
 
+const mainPages = new Map(available.map((a) => [a.slug, mainPageText(a)]));
+/** The parts each page gained since main's guide, which its section must carry. */
+const addedSince = new Map(
+  available.map((a) => [a.slug, addedParts(a.text, mainPages.get(a.slug))])
+);
+
 const mainReference = (a: GuideArticle, was: number): MainReference =>
-  referenceFor(a.text, mainPageText(a), mainWithParts.get(a.slug) ?? "", was);
+  referenceFor(
+    a.text,
+    mainPages.get(a.slug),
+    mainWithParts.get(a.slug) ?? "",
+    was,
+    addedSince.get(a.slug) ?? []
+  );
 
 /** Main's section for each article it has, as the first distill's reference. */
 const firstReferences = (batch: GuideArticle[]) =>
@@ -651,7 +664,8 @@ await inPool(batches, async (batch, index) => {
  * A long article a batch answered in a line or two is distilled once more on
  * its own (ENG-20575), and so is any section, stored ones included, that lost
  * ground against main's: it dropped a UI label main's section quotes and the
- * page still names, or most of main's words. That retry is asked for at least
+ * page still names, a part the page gained since main's guide (ENG-25142), or
+ * most of main's words. That retry is asked for at least
  * main's length, with main's section as a reference (ENG-21319), and at most
  * RETRY_LIMIT of them run, worst first, so a run that rewrites every section
  * stays inside the workflow's time limit. A retry's section replaces the
@@ -671,7 +685,8 @@ const losses = (text: string) =>
   answerLosses(
     plainDashes(foldParts(text)),
     foldParts(mainSections),
-    sourceText
+    sourceText,
+    addedSince
   );
 const lost = losses(distilledText())
   .filter(lostGround)

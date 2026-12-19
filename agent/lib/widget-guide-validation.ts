@@ -152,10 +152,107 @@ function factLines(text: string): Map<string, string> {
   return new Map([...facts].map(([key, lines]) => [key, lines.join("\n")]));
 }
 
+/** A part a page gained since main's guide, with the words only it has. */
+export interface AddedPart {
+  /** The new heading, or `new lines under "<heading>"` for steps added under an old one. */
+  heading: string;
+  words: string[];
+}
+
+const PAGE_HEADING = /^#{2,4} +(.+?)\s*$/u;
+const LONG_WORDS = /[a-z]{4,}/gu;
+/** A plural or verb "s", but not the end of "this", "status" or "access". */
+const FINAL_S = /(?<![siu])s$/u;
+/** Words too common to tell one part of a page from another. */
+const COMMON = new Set(
+  "about after again also before each every from have here into itself just more only other over same some still than that their them then there they this time until what when which will with your yourself acquisity".split(
+    " "
+  )
+);
+/** A text's words of four letters or more but COMMON, lowercased, without a final "s". */
+const wordStems = (text: string) =>
+  new Set(
+    (text.toLowerCase().match(LONG_WORDS) ?? [])
+      .filter((word) => !COMMON.has(word))
+      .map((word) => word.replace(FINAL_S, ""))
+  );
+
+const TOP = "(top of page)";
+/**
+ * A part with fewer own words is a reworded line ("Direct asks for extra
+ * fields, such as…"), not a new fact. Measured on main's last 37 guide runs,
+ * 1 to 3 own words flagged only reworded lines (ENG-25142).
+ */
+const PART_MIN_WORDS = 4;
+/** Own words a section must hold to count as carrying a part. */
+const PART_WORDS = 2;
+
+/** A page's blocks by heading (## to ####), the text above the first under TOP, without their heading lines. */
+function headedBlocks(text: string): Map<string, string[]> {
+  const blocks = new Map<string, string[]>([[TOP, []]]);
+  let heading = TOP;
+  for (const line of text.split("\n")) {
+    const next = PAGE_HEADING.exec(line)?.[1];
+    if (next) {
+      heading = next;
+      blocks.set(heading, blocks.get(heading) ?? []);
+    } else if (line.trim()) {
+      blocks.get(heading)?.push(line.trim());
+    }
+  }
+  return blocks;
+}
+
+/**
+ * The parts `text` gained since `before`, main's copy of the page: a heading
+ * main's lacks, with the lines under it, or the lines added under a heading
+ * main's has. Each carries its own words: those of its lines found nowhere
+ * else on the page, nor, for lines under a heading main's has, anywhere on
+ * main's, so a reworded line and the heading itself count for nothing. A
+ * new heading's lines may reuse main's words: a part that combines them
+ * ("Changing Fields Through the API") is still new. A rewrite was checked only against main's
+ * section, so a part the page gained could be left out unnoticed, as
+ * Foreman#745 left out What's New's "Important updates that open by
+ * themselves" (ENG-25142). A page main's commit didn't have gains no parts:
+ * there is no section to compare with.
+ */
+export function addedParts(
+  text: string,
+  before: string | undefined
+): AddedPart[] {
+  if (before === undefined) {
+    return [];
+  }
+  const had = headedBlocks(before);
+  const now = headedBlocks(text);
+  return [...now].flatMap(([heading, lines]) => {
+    const old = had.get(heading);
+    const added = old ? lines.filter((line) => !old.includes(line)) : lines;
+    const others = [...now.values()].flat().filter((l) => !added.includes(l));
+    const elsewhere = wordStems(
+      [...others, ...(old ? [before] : [])].join("\n")
+    );
+    const words = [...wordStems(added.join("\n"))].filter(
+      (w) => !elsewhere.has(w)
+    );
+    if (words.length < PART_MIN_WORDS) {
+      return [];
+    }
+    return [{ heading: old ? `new lines under "${heading}"` : heading, words }];
+  });
+}
+
+/** Whether `facts` hold PART_WORDS of the part's own words. */
+const carries = (facts: string, part: AddedPart) => {
+  const held = wordStems(facts);
+  return part.words.filter((word) => held.has(word)).length >= PART_WORDS;
+};
+
 export interface AnswerLoss {
   /**
-   * Labels main's section quotes, and roles it names ("role: Client"), that the
-   * article still has and this one lacks.
+   * Labels main's section quotes, roles it names ("role: Client"), that the
+   * article still has and this one lacks, and parts the page gained since
+   * main's guide that this one leaves out ("part: …", addedParts).
    */
   dropped: string[];
   now: number;
@@ -169,12 +266,15 @@ export interface AnswerLoss {
  * roles it dropped. A model that keeps to a long article's word allowance can
  * drop half its facts (ENG-21319), or keep its length and drop who can use a
  * feature, as the Acquisity Agent section lost its Clients line (ENG-22458). A label or role counts as dropped only while the article in
- * `sources` still names it. Articles main doesn't have are left out.
+ * `sources` still names it. A part in `added` (addedParts) counts as dropped
+ * while the section holds too few of its own words. Articles main doesn't
+ * have are left out.
  */
 export function answerLosses(
   text: string,
   previous: string,
-  sources: ReadonlyMap<string, string>
+  sources: ReadonlyMap<string, string>,
+  added: ReadonlyMap<string, readonly AddedPart[]> = new Map()
 ): AnswerLoss[] {
   const before = factLines(previous);
   return [...factLines(text)].flatMap(([slug, facts]) => {
@@ -189,6 +289,9 @@ export function answerLosses(
         (label) => source.includes(label) && !kept.has(label)
       ),
       ...droppedRoles(main, source, facts).map((role) => `role: ${role}`),
+      ...(added.get(slug) ?? [])
+        .filter((part) => !carries(facts, part))
+        .map((part) => `part: ${part.heading}`),
     ];
     return [
       {

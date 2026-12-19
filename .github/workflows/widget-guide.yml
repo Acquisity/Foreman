@@ -120,7 +120,7 @@ jobs:
 
           Regenerated sections: $changed
 
-          Sections that still say much less than main's after a retry, or drop a label main's section quotes or a role it names (role: …), and sections or role summaries missing a fact a correction requires (kept from the last try; the next run asks again): ${lost:-none}. Check each against its Help Centre page for dropped facts.
+          Sections that still say much less than main's after a retry, or drop a label main's section quotes, a role it names (role: …) or a part the page gained since main's guide (part: …), and sections or role summaries missing a fact a correction requires (kept from the last try; the next run asks again): ${lost:-none}. Check each against its Help Centre page for dropped facts.
 
           Corrections whose page changed since main's guide (re-check each correction's note and checks against its page, since a correction keeps the facts the page had when it was written): ${recheck:-none}.
 
