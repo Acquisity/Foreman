@@ -265,12 +265,18 @@ const STATUS_CHANGED_SINGLE_API_UPDATE = /\bsingle[- ]record\b/iu;
 /**
  * A Changed trigger said not to start from a CRM workflow step, a lead form
  * or an API update, as the Help Centre said before Acquisity 3a127620b88c
- * (ENG-25146). A workflow's own steps not starting that same workflow is true.
+ * (ENG-25146). Read within one clause, and only until a word that turns to
+ * what does start it ("but a lead form starts them"). A workflow's own steps
+ * or HTTP Request step not starting that same workflow is true, and so is a
+ * lead form creating a record not starting it.
  */
+const TURN = String.raw`\b(?:but|though|while|whereas|starts|(?:do|does) start)\b`;
+const UNTIL_TURN = String.raw`(?:(?!${TURN})[^.;\n])*?`;
+const SKIPPED_START = String.raw`(?<!\bown )(?<!\bsame workflow['’]s )\b(?:(?:CRM )?workflow steps?|lead forms?(?!\s+creat)|(?<!\b(?:batch|step|step['’]s) )API updates?)\b`;
 const CHANGED_TRIGGERS_SKIP_STEPS = new RegExp(
   CLAUSE +
     IN_CLAUSE(String.raw`\b(?:Status|Custom Field) Changed\b`) +
-    String.raw`[^.;\n]*?${NOT}[^.;\n]*?(?<!\bown )\b(?:(?:CRM )?workflow steps?|lead forms?|(?<!\bbatch )API updates?)\b`,
+    String.raw`[^.;\n]*?(?:${NOT}${UNTIL_TURN}${SKIPPED_START}|${SKIPPED_START}${UNTIL_TURN}${NOT})`,
   "imu"
 );
 
@@ -793,7 +799,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 50,
-    note: `Outcomes are one shared list of results the team logs after a meeting, and after a call too only when the workspace has calling. Never say outcomes cover calls without "when the workspace has calling" (ENG-24594). "Contact Status Changed", "Company Status Changed", "Contact Custom Field Changed" and "Company Custom Field Changed" are workflow triggers, each with its own filter ("Old Status", "New Status", "New Status name"; "Field", "Old value", "New value"): never call the triggers themselves filters. "Deal Custom Field Changed" is a trigger too. Both Status Changed and Custom Field Changed are started by a change in the record's header, fields list or a table cell, a single-record API update, a CRM workflow step or a lead form, and not by creating a record, imports, bulk edits or API batch requests; a workflow's own steps never start that same workflow. Never say workflow steps, lead forms or API updates don't start them (ENG-25146). ${RECORDS_FIELDS_NOTE}`,
+    note: `Outcomes are one shared list of results the team logs after a meeting, and after a call too only when the workspace has calling. Never say outcomes cover calls without "when the workspace has calling" (ENG-24594). "Contact Status Changed", "Company Status Changed", "Contact Custom Field Changed" and "Company Custom Field Changed" are workflow triggers, each with its own filter ("Old Status", "New Status", "New Status name"; "Field", "Old value", "New value"): never call the triggers themselves filters. "Deal Custom Field Changed" is a trigger too. Give each trigger's own start in its own sentence: a Status changed in the record's header Status, its fields list or a table cell starts Status Changed; a custom field changed in the fields list or a table cell starts Custom Field Changed, and Status fields never start it. Both are also started by a single-record API update, a CRM workflow step or a lead form, and neither by creating a record, imports, bulk edits or API batch requests; a workflow's own steps never start that same workflow. Never say workflow steps, lead forms or API updates don't start them (ENG-25146). ${RECORDS_FIELDS_NOTE}`,
     reject: [
       CALL_OUTCOMES_UNCONDITIONAL,
       CHANGED_TRIGGERS_AS_FILTERS,

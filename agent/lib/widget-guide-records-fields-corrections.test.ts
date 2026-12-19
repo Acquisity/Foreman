@@ -181,3 +181,17 @@ test("Foreman#746's Records & fields section and the Help Centre's trigger text 
   assert.deepEqual(failedChecks(FIELDS, article), []);
   assert.deepEqual(wrongClaims(FIELDS, page), []);
 });
+
+test("the Changed triggers check reads only the clause's own claim", () => {
+  const wrong = [
+    `- CRM workflow steps and lead forms don't start the "Custom Field Changed" trigger. {${FIELDS}}`,
+    `- "Status Changed": API updates don't start it. {${FIELDS}}`,
+  ];
+  const right = [
+    `- The "Contact Status Changed" triggers aren't started by creating a record, imports, bulk edits or API batch requests, but a single-record API update, a CRM workflow step or a lead form starts them. {${FIELDS}}`,
+    `- The "Status Changed" trigger isn't started when a lead form creates a record. {${FIELDS}}`,
+    `- "Custom Field Changed" is never started by the same workflow's HTTP Request step API updates while it runs. {${FIELDS}}`,
+    `- Lead forms and CRM workflow steps start "Custom Field Changed", but imports don't. {${FIELDS}}`,
+  ];
+  assert.deepEqual(refused([...wrong, ...right]), wrong);
+});

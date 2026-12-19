@@ -71,7 +71,7 @@ import {
   reusableSection,
   reusableSummary,
 } from "../agent/lib/widget-guide-corrections.js";
-import { droppedRules } from "../agent/lib/widget-guide-dropped-rules.js";
+import { droppedReport } from "../agent/lib/widget-guide-dropped-rules.js";
 import {
   foldParts,
   GATED_NOTE,
@@ -932,27 +932,7 @@ for (const [slug, kept] of outcome.kept) {
   summarised.set(slug, kept);
 }
 const limits = finishedSummary(slugs, summarised, finished);
-// A rewritten summary line still saying what its page dropped since main's
-// guide is reported for review (ENG-25146).
-const droppedReport = stale.flatMap((slug) => {
-  const article = articleBySlug.get(slug);
-  const summary = summarised.get(slug);
-  if (!(article && summary && MAIN_SHA)) {
-    return [];
-  }
-  let before: string;
-  try {
-    before = git("show", `${MAIN_SHA}:${article.file}`);
-  } catch {
-    // The page is new since main's commit.
-    return [];
-  }
-  return droppedRules(
-    [...summary.who, ...summary.cannot],
-    before,
-    git("show", `${sha}:${article.file}`)
-  ).map(({ line, sentence }) => `${line} (page dropped: "${sentence}")`);
-});
+const droppedLines = droppedReport(summarised, available, mainPages);
 for (const article of available) {
   if (!(retryFailed.has(article.slug) || unsettled.has(article.slug))) {
     cache.set(
@@ -1035,7 +1015,7 @@ const tokens = Math.round(plain.length / 4);
 const getHere = (body.match(/^Get here:/gmu) ?? []).length;
 console.log(`regenerated=${regenerated.join(",") || "none"}`);
 console.log(`lost=${lostReport.join("; ")}`);
-console.log(`dropped=${droppedReport.join("; ")}`);
+console.log(droppedLines.join("\n"));
 console.log(
   `successful_calls=${stats.successfulCalls} attempts=${stats.attempts} get_here=${getHere} rejected=${dropped} headed=${slugs.filter((slug) => headed.has(slug)).length} articles=${articles.length} distilled=${available.length} batches=${batches.length} source_chars=${available.reduce((s, a) => s + a.text.length, 0)} guide_chars=${plain.length} ~tokens=${tokens} unpriced_calls=${unpriced} s=${Math.round((Date.now() - startedAt) / 1000)}`
 );

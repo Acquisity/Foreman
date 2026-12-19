@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { droppedRules } from "./widget-guide-dropped-rules.js";
+import { droppedReport, droppedRules } from "./widget-guide-dropped-rules.js";
 
 const FIELDS = "workspace-settings/records-and-fields";
 const BRAIN = "workspace-settings/acquisity-brain";
@@ -62,4 +62,25 @@ test("a line using words the page no longer has is reported, and a reworded one 
 test("an unchanged page reports nothing", () => {
   const line = `- If you don't see Acquisity Brain in "Settings", it isn't turned on for your account yet. {${BRAIN}}`;
   assert.deepEqual(droppedRules([line], BRAIN_BEFORE, BRAIN_BEFORE), []);
+});
+
+test("the report covers every changed page's summary, its gated parts included", () => {
+  const stale = `- If you don't see Acquisity Brain in "Settings", it isn't turned on for your account yet. {${BRAIN}}`;
+  const report = droppedReport(
+    new Map([
+      [BRAIN, { cannot: [stale], who: [] }],
+      [`${BRAIN}@acquisity_agent`, { cannot: [], who: [stale] }],
+      [FIELDS, { cannot: [stale], who: [] }],
+    ]),
+    [
+      { slug: BRAIN, text: BRAIN_AFTER },
+      { slug: FIELDS, text: FIELDS_AFTER },
+    ],
+    new Map([
+      [BRAIN, BRAIN_BEFORE],
+      [FIELDS, FIELDS_AFTER],
+    ])
+  );
+  const entry = `dropped: ${stale} (page dropped: "If you don't see it in Settings, it isn't turned on for your account yet.")`;
+  assert.deepEqual(report, [entry, entry]);
 });

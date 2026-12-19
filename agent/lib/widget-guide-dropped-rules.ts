@@ -1,4 +1,5 @@
-import { uncited } from "./widget-guide-cache.js";
+import { type GuideLimits, wordShare, wordsOf } from "./widget-guide-cache.js";
+import { partOf } from "./widget-guide-gates.js";
 
 /**
  * Summary lines that still state a sentence their Help Centre page dropped.
@@ -8,40 +9,21 @@ import { uncited } from "./widget-guide-cache.js";
  * Acquisity 3a127620b88c said they do (ENG-25146).
  */
 
-const STOP_WORDS = new Set(
-  "the and for are but not you your can its it's with from that this they them their then than when what which who will was were has have had into only also each just any all our out who's don't doesn't isn't aren't won't can't".split(
-    " "
-  )
-);
-const MIN_WORDS = 5;
+const MIN_WORDS = 4;
 const MATCHED = 0.8;
-const WORD = /[a-z0-9][a-z0-9'-]*/gu;
-const TAG = /<[^>\n]+>/gu;
-const LINK_TARGET = /\]\([^)\n]*\)/gu;
 const SENTENCE_END = /(?<=[.!?])\s+|\n+/u;
+/** A reversed rule flips its negation, so the words compared leave it out. */
+const NEGATION = /^(?:never|cannot|\w+n't)$/u;
 
-const words = (text: string): Set<string> =>
-  new Set(
-    (text.toLowerCase().replaceAll("’", "'").match(WORD) ?? []).filter(
-      (word) => word.length > 2 && !STOP_WORDS.has(word)
-    )
-  );
+const ruleWords = (text: string) =>
+  new Set([...wordsOf(text)].filter((word) => !NEGATION.test(word)));
 
-/** A page's sentences, without MDX tags, bold marks or link targets. */
 const sentences = (page: string): string[] =>
   page
-    .replace(TAG, " ")
-    .replace(LINK_TARGET, "]")
     .replaceAll("**", "")
     .split(SENTENCE_END)
     .map((sentence) => sentence.trim())
-    .filter((sentence) => words(sentence).size >= MIN_WORDS);
-
-/** The share of the sentence's words the line has. */
-const coverage = (line: Set<string>, sentence: string): number => {
-  const said = words(sentence);
-  return [...said].filter((word) => line.has(word)).length / said.size;
-};
+    .filter((sentence) => ruleWords(sentence).size >= MIN_WORDS);
 
 export interface DroppedRule {
   line: string;
@@ -50,7 +32,9 @@ export interface DroppedRule {
 
 /**
  * Each line that holds most of a sentence the page had before and no longer
- * has, and holds more of it than of any sentence the page has now.
+ * has, and more of it than of any sentence the page has now. It must also
+ * hold all of that sentence, or a word the page no longer uses anywhere, so
+ * a line that only follows a reworded sentence isn't reported.
  */
 export function droppedRules(
   lines: readonly string[],
@@ -59,20 +43,20 @@ export function droppedRules(
 ): DroppedRule[] {
   const now = sentences(after);
   const kept = new Set(now);
-  const onPage = words(after);
+  const onPage = ruleWords(after);
   const dropped = sentences(before).filter((sentence) => !kept.has(sentence));
   return lines.flatMap((line) => {
-    const said = words(uncited(line));
+    const said = ruleWords(line);
     const best = (from: string[]) =>
       from.reduce(
         (top, sentence) => {
-          const share = coverage(said, sentence);
+          const share = wordShare(ruleWords(sentence), said);
           return share > top.share ? { sentence, share } : top;
         },
         { sentence: "", share: 0 }
       );
     const old = best(dropped);
-    const gone = [...words(old.sentence)].some(
+    const gone = [...ruleWords(old.sentence)].some(
       (word) => said.has(word) && !onPage.has(word)
     );
     return old.share >= MATCHED &&
@@ -82,3 +66,24 @@ export function droppedRules(
       : [];
   });
 }
+
+/**
+ * The report for every summarised article or gated part whose page changed
+ * since main's guide, stored or rewritten this run, so a rerun keeps it.
+ */
+export const droppedReport = (
+  summaries: ReadonlyMap<string, GuideLimits>,
+  pages: readonly { slug: string; text: string }[],
+  onMain: ReadonlyMap<string, string | undefined>
+): string[] =>
+  [...summaries].flatMap(([slug, { cannot, who }]) => {
+    const page = partOf(slug)?.page ?? slug;
+    const after = pages.find((p) => p.slug === page)?.text;
+    const before = onMain.get(page);
+    return after && before && before !== after
+      ? droppedRules([...who, ...cannot], before, after).map(
+          ({ line, sentence }) =>
+            `dropped: ${line} (page dropped: "${sentence}")`
+        )
+      : [];
+  });
