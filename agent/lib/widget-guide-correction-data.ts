@@ -65,6 +65,11 @@ export interface GuideCorrection {
    * either may not match them (ENG-25104).
    */
   onlyInPart?: Record<string, RegExp[]>;
+  /**
+   * For a gated part on each feature: the condition its feature makes true,
+   * and the checks that read the part's lines as stating it (ENG-25107).
+   */
+  partConditions?: Record<string, { checks: RegExp[]; says: string }>;
   /** The "Get here:" path these articles always get. */
   path?: string;
   /** Neither the article's section nor a summary line citing it may match these. */
@@ -904,6 +909,12 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   {
     keepWords: 30,
     note: `A Client can change a deal they own or one with no owner, and can't change who owns a deal. Whenever you say which deals a Client can't change, say "no owner" in the same sentence. Members see and change every record only without Roles & Permissions, which is the default; with it on, a member's role sets which records they reach. Say "by default" or "without Roles & Permissions" on any line that says Members change every record. Clients see files others uploaded; they only can't change or remove files someone else uploaded. Never say Clients can't see others' files. "Reach" exists only when Roles & Permissions is on: say so on the Reach line. Owners and Admins always keep full access, whatever their roles say: say so in the section and in a "Who can do what" line. A Client can change only tasks they created or that are assigned to them, and can't reassign a task they didn't create: keep both in the Clients line (ENG-24677). ${RECORDINGS_NOTE}`,
+    partConditions: {
+      workspace_rbac: {
+        checks: [RECORDINGS_ROLE_UNCONDITIONED, ...RECORDINGS_ACCESS],
+        says: "With Roles & Permissions on",
+      },
+    },
     reject: [
       CLIENT_DEALS_WITHOUT_UNOWNED,
       MEMBERS_EVERY_RECORD_UNSCOPED,

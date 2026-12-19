@@ -7,6 +7,7 @@ import {
   wrongClaims,
 } from "./widget-guide-corrections.fixture.js";
 import {
+  correctionKeyInputs,
   failedChecks,
   refuseSummaryLines,
   summaryOutcome,
@@ -294,4 +295,86 @@ test("whole Client Portal sections that tell the truth are kept", () => {
   ];
   assert.deepEqual(failedChecks(PORTAL, section(PORTAL, ...main)), []);
   assert.deepEqual(wrongClaims(PORTAL, section(PORTAL, ...helpCentre)), []);
+});
+
+// Run 50421989864's Access and Roles part (ENG-25107): the part shows only
+// with Roles & Permissions, and the model is told not to repeat that, so its
+// recordings line needs no "with Roles & Permissions on".
+const RBAC_PART = "crm/access-and-roles@workspace_rbac";
+const RBAC_RECORDINGS =
+  '- Call recordings and transcripts follow the same reach: others need a role that allows viewing recordings for that call\'s owner. The "SDR" and "SDR Manager" templates leave recordings out on purpose.';
+const withPart = (slug: string, ...lines: string[]) =>
+  [
+    section(ROLES, ...ROLES_641, CLIENT_TASKS, FULL_ACCESS, RECORDINGS),
+    section(slug, 'Get here: "Settings" > "Roles & Permissions"', ...lines),
+  ].join("\n\n");
+
+test("the Roles & Permissions part may say others need a role for recordings", () => {
+  assert.deepEqual(
+    failedChecks(ROLES, withPart(RBAC_PART, RBAC_RECORDINGS)),
+    []
+  );
+});
+
+test("the unconditioned recordings line is still refused outside that part", () => {
+  assert.notDeepEqual(
+    wrongClaims(ROLES, withPart(`${ROLES}@crm_payments`, RBAC_RECORDINGS)),
+    []
+  );
+  assert.notDeepEqual(
+    wrongClaims(
+      ROLES,
+      section(
+        ROLES,
+        ...ROLES_641,
+        CLIENT_TASKS,
+        FULL_ACCESS,
+        RECORDINGS,
+        RBAC_RECORDINGS
+      )
+    ),
+    []
+  );
+});
+
+test("the Roles & Permissions part still gets the page's other refusals", () => {
+  assert.notDeepEqual(
+    wrongClaims(
+      ROLES,
+      withPart(RBAC_PART, "- Clients can't see files someone else uploaded.")
+    ),
+    []
+  );
+});
+
+test("the recordings fact written only in the Roles & Permissions part is kept", () => {
+  const onlyInPart = [
+    section(
+      ROLES,
+      ...ROLES_641,
+      CLIENT_TASKS,
+      FULL_ACCESS,
+      "- While communication sharing is on, anyone who can see the linked person or deal can play its recordings."
+    ),
+    section(
+      RBAC_PART,
+      'Get here: "Settings" > "Roles & Permissions"',
+      RBAC_RECORDINGS
+    ),
+  ].join("\n\n");
+  assert.deepEqual(missingFacts(ROLES, onlyInPart), []);
+});
+
+test("a part on another feature after the Roles & Permissions part keeps its checks", () => {
+  const text = [
+    withPart(RBAC_PART, RBAC_RECORDINGS),
+    section(`${ROLES}@crm_payments`, RBAC_RECORDINGS),
+  ].join("\n\n");
+  assert.notDeepEqual(wrongClaims(ROLES, text), []);
+});
+
+test("the part conditions are in the article's cache key", () => {
+  assert.ok(
+    correctionKeyInputs(ROLES).join().includes("With Roles & Permissions on")
+  );
 });

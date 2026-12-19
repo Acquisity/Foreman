@@ -319,10 +319,11 @@ const order = (path: string): string[] => {
 
 const pagePaths = order(root);
 /**
- * Feature names a customer wouldn't find in the app under their
- * FEATURE_DESCRIPTIONS label, named as the Help Centre names them (ENG-25087).
+ * Names, as the Help Centre gives them, for features whose FEATURE_DESCRIPTIONS
+ * label a customer wouldn't know (ENG-25087) or that only docs gate (ENG-25107).
  */
 const CUSTOMER_FEATURE_NAMES: Record<string, string> = {
+  integrations_page: "Calendly, Meeting Recorders or the Acquisity Agent",
   zoom_cloud_recording_sync: "Zoom Cloud Recordings",
 };
 /** Version features' gates stay in their page, each note naming its feature. */
