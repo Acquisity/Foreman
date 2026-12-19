@@ -62,13 +62,12 @@ import {
   storedSection,
 } from "../agent/lib/widget-guide-cache.js";
 import {
-  batchRefusals,
   correctionKeyInputs,
   correctionNotes,
   correctionPath,
   describeCheck,
   failedChecks,
-  refusedSections,
+  refuseBatch,
   reusableSection,
   reusableSummary,
 } from "../agent/lib/widget-guide-corrections.js";
@@ -608,13 +607,7 @@ const distillBatch = (
       const repaired = bulletedFacts(relink(text));
       assertGuideSections(repaired, batch.flatMap(ownSlugs));
       assertOwnAnswers(repaired);
-      const batchSlugs = batch.map((a) => a.slug);
-      const sections = splitGuideSections(foldParts(repaired));
-      const refuse = batchRefusals(batchSlugs, sections, last);
-      if (refuse.length) {
-        console.log(refusedSections(batchSlugs, sections));
-        throw new Error(`corrections refused: ${refuse.join("; ")}`);
-      }
+      refuseBatch(batch, repaired, last);
       return repaired;
     }
   );
@@ -760,7 +753,7 @@ const lostReport = stillBehind.map(
 );
 // Kept on a last try short of a required fact: reported, and asked again next run.
 const shortOfFacts = available.flatMap((a) =>
-  failedChecks(a.slug, foldParts(withParts(a)))
+  failedChecks(a.slug, withParts(a))
 );
 lostReport.push(...shortOfFacts.map(describeCheck));
 const unsettled = new Set(shortOfFacts.map((check) => check.slug));

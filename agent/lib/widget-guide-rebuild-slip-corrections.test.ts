@@ -122,12 +122,14 @@ const CASES: { right: string[]; slug: string; wrong: string[] }[] = [
     ],
   },
   {
+    // The Contact hours line this case first used is the power_dialer part's
+    // alone now (ENG-25104); the summary-heading slip is the same on any line.
     right: [
-      "  - Contact hours: when Contact hours is on for your workspace, the Power Dialer only calls inside them, in the person's own time zone.",
+      '  - Do not contact: calls and texts are blocked when the person\'s status is "Do not contact".',
     ],
     slug: CALLING,
     wrong: [
-      "  - What Acquisity cannot do: when Contact hours is on for your workspace, the Power Dialer only calls inside them, in the person's own time zone.",
+      '  - What Acquisity cannot do: calls and texts are blocked when the person\'s status is "Do not contact".',
     ],
   },
   {
@@ -367,7 +369,6 @@ test("ENG-24404 who lines must say whose each agent setting is and who switches 
     '- The "Cold Email Agent" setting is shared with your team; only Owners and Admins see its tab.',
     '- The "Cold Email Agent" setting is shared with your team; Owners and Admins see its tab and change it.',
     '- The "Cold Email Agent" setting is shared with your team. Only Owners and Admins see its tab and Members change it.',
-    '- The "Cold Email Agent" setting is shared with your team. Only Owners and Admins see its tab and change "Keep going if I\'m busy".',
   ]) {
     assert.equal(
       short(PERMISSIONS, [partial, own, clients]).length,

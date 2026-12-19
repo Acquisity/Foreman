@@ -4,11 +4,15 @@ import {
   type PreviousSummary,
   reusedArticleSection,
   splitGuideLimits,
+  splitGuideSections,
   uncited,
   wordShare,
 } from "./widget-guide-cache.js";
-import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
-import { partOf } from "./widget-guide-gates.js";
+import {
+  GUIDE_CORRECTIONS,
+  type GuideCorrection,
+} from "./widget-guide-correction-data.js";
+import { foldParts, partOf } from "./widget-guide-gates.js";
 import { droppedRoles, withoutRoles } from "./widget-guide-validation.js";
 
 const bySlug = new Map(
@@ -34,9 +38,12 @@ const GUIDE_WIDE_REJECT = [
   /\bAcquisition\b/u,
 ];
 
-/** A note's bracketed references, such as " (ENG-24353, Foreman#442)". */
+/**
+ * A note's references: bracketed, such as " (ENG-24353, Foreman#442)", or
+ * closing a longer bracket, such as "(… its lessons, ENG-25104)".
+ */
 const NOTE_REFERENCES = new RegExp(
-  String.raw` ?\(${REFERENCE}(?:, ${REFERENCE})*\)`,
+  String.raw` ?\(${REFERENCE}(?:, ${REFERENCE})*\)|(?:, ${REFERENCE})+(?=\))`,
   "gu"
 );
 
@@ -61,10 +68,12 @@ export const correctionKeyInputs = (slug: string): string[] => {
     !(
       c?.keepWords ||
       c?.note ||
+      c?.onlyInPart ||
       c?.reject ||
       c?.rejectSummary ||
       c?.require ||
-      c?.requireSummary
+      c?.requireSummary ||
+      c?.requireSummaryInPart
     )
   ) {
     return [];
@@ -73,6 +82,12 @@ export const correctionKeyInputs = (slug: string): string[] => {
     JSON.stringify({
       ...(c.keepWords && { keepWords: c.keepWords }),
       note: c.note ?? "",
+      ...(c.onlyInPart && {
+        onlyInPart: Object.entries(c.onlyInPart).map(([part, patterns]) => [
+          part,
+          patterns.map(String),
+        ]),
+      }),
       reject: (c.reject ?? []).map(String),
       require: (c.require ?? []).map(String),
       ...(c.rejectSummary && {
@@ -81,6 +96,17 @@ export const correctionKeyInputs = (slug: string): string[] => {
       ...(c.requireSummary && {
         requireSummary: Object.entries(c.requireSummary).map(
           ([part, patterns]) => [part, patterns.map(String)]
+        ),
+      }),
+      ...(c.requireSummaryInPart && {
+        requireSummaryInPart: Object.entries(c.requireSummaryInPart).map(
+          ([feature, parts]) => [
+            feature,
+            Object.entries(parts).map(([part, patterns]) => [
+              part,
+              patterns.map(String),
+            ]),
+          ]
         ),
       }),
     }),
@@ -103,15 +129,60 @@ export interface SectionCheck {
   slug: string;
 }
 
-/** The checks an article's distilled section fails; empty when it passes. */
+/** The onlyInPart patterns `text` matches, written under the page or part `slug`. */
+const misplaced = (
+  c: GuideCorrection | undefined,
+  slug: string,
+  text: string
+): RegExp[] =>
+  Object.entries(c?.onlyInPart ?? {})
+    .filter(([part]) => partOf(slug)?.feature !== part)
+    .flatMap(([, patterns]) =>
+      patterns.filter((pattern) => pattern.test(text))
+    );
+
+/**
+ * Each page's section with its gated parts' sections after it, by the page's
+ * slug, as failedChecks takes them.
+ */
+export function pageSections(text: string): Map<string, string> {
+  const pages = new Map<string, string[]>();
+  for (const [slug, section] of splitGuideSections(text)) {
+    const part = partOf(slug);
+    const page = part?.page ?? slug;
+    const sections = pages.get(page) ?? [];
+    pages.set(page, part ? [...sections, section] : [section, ...sections]);
+  }
+  return new Map(
+    [...pages].map(([page, sections]) => [page, sections.join("\n\n")])
+  );
+}
+
+/**
+ * The checks an article's distilled section fails; empty when it passes.
+ * `section` is the page's with its parts' sections, headings and all: the
+ * rejects and requires read them as one page, and an onlyInPart fact is
+ * looked for in every section but its own part's.
+ */
 export function failedChecks(slug: string, section: string): SectionCheck[] {
   const c = bySlug.get(slug);
+  const page = foldParts(section);
+  const own = splitGuideSections(section);
+  const sections = own.size ? own : new Map([[slug, section]]);
+  const claims = new Set([
+    ...[...GUIDE_WIDE_REJECT, ...(c?.reject ?? [])].filter((pattern) =>
+      pattern.test(page)
+    ),
+    ...[...sections].flatMap(([s, text]) => misplaced(c, s, text)),
+  ]);
   return [
-    ...[...GUIDE_WIDE_REJECT, ...(c?.reject ?? [])]
-      .filter((pattern) => pattern.test(section))
-      .map((pattern) => ({ kind: "claim" as const, pattern, slug })),
+    ...[...claims].map((pattern) => ({
+      kind: "claim" as const,
+      pattern,
+      slug,
+    })),
     ...(c?.require ?? [])
-      .filter((pattern) => !pattern.test(section))
+      .filter((pattern) => !pattern.test(page))
       .map((pattern) => ({ kind: "missing" as const, pattern, slug })),
   ];
 }
@@ -160,6 +231,24 @@ export const refusedSections = (
     .join("\n");
 
 /**
+ * A distilled batch's check: throws, logging each refused page with its
+ * parts, when batchRefusals refuses any of `articles`.
+ */
+export function refuseBatch(
+  articles: readonly { slug: string }[],
+  text: string,
+  last: boolean
+): void {
+  const slugs = articles.map((a) => a.slug);
+  const sections = pageSections(text);
+  const refuse = batchRefusals(slugs, sections, last);
+  if (refuse.length) {
+    console.log(refusedSections(slugs, sections));
+    throw new Error(`corrections refused: ${refuse.join("; ")}`);
+  }
+}
+
+/**
  * A summary line that cites the guide itself, which a customer can't open,
  * rather than restating its article (Foreman#518, ENG-22655), such as "the
  * only places the guide names for these totals" (ENG-24397).
@@ -179,9 +268,12 @@ const lineRefused = (line: string) =>
   GUIDE_WIDE_REJECT.some((pattern) => pattern.test(line)) ||
   ASKS_A_QUESTION.test(line) ||
   [...line.matchAll(GUIDE_CITATION)].some((m) => {
-    const c = pageCorrection(m[1].trim());
-    return [...(c?.reject ?? []), ...(c?.rejectSummary ?? [])].some((pattern) =>
-      pattern.test(line)
+    const cited = m[1].trim();
+    const c = pageCorrection(cited);
+    return (
+      [...(c?.reject ?? []), ...(c?.rejectSummary ?? [])].some((pattern) =>
+        pattern.test(line)
+      ) || misplaced(c, cited, line).length > 0
     );
   });
 
@@ -332,7 +424,11 @@ export function summaryOutcome(
     if (lostRoles.length) {
       outcome.short.add(slug);
     }
-    const wanted = bySlug.get(slug)?.requireSummary ?? {};
+    const gated = partOf(slug);
+    const wanted =
+      (gated
+        ? pageCorrection(slug)?.requireSummaryInPart?.[gated.feature]
+        : bySlug.get(slug)?.requireSummary) ?? {};
     for (const part of ["who", "cannot"] as const) {
       const lines = kept[part].join("\n");
       for (const pattern of wanted[part] ?? []) {

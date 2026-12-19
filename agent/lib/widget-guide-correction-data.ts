@@ -1,10 +1,12 @@
 import type { GuideLimits } from "./widget-guide-cache.js";
 import { CLAUSE, IN_CLAUSE, NOT } from "./widget-guide-clause.js";
-import {
-  BRAIN_OFFERS_NEW_TEXT,
-  GAP_CORRECTIONS,
-} from "./widget-guide-gap-corrections.js";
+import { GAP_CORRECTIONS } from "./widget-guide-gap-corrections.js";
+import { KNOWLEDGE_BASE_CORRECTIONS } from "./widget-guide-knowledge-base-corrections.js";
 import { LEAD_TEST_SIZE_CORRECTIONS } from "./widget-guide-lead-test-size-corrections.js";
+import {
+  KEEP_GOING,
+  WRITE_IT_FOR_ME_UNSCOPED,
+} from "./widget-guide-part-gate-checks.js";
 import { PAYMENTS_CORRECTIONS } from "./widget-guide-payments-corrections.js";
 import { PERSONAL_VIDEO_CORRECTIONS } from "./widget-guide-personal-video-corrections.js";
 import {
@@ -24,7 +26,6 @@ import {
   MULTI_START_GATED,
   PHONE_BILLING_FIRST,
   REMINDER_EXCEPTION,
-  SUGGESTED_RULES_ROLLING_OUT,
   SUMMARY_HEADING_IN_SECTION,
   SUMMARY_HEADING_NOTE,
   WINDOW_WITHOUT_MEETING_CONDITION,
@@ -58,6 +59,12 @@ export interface GuideCorrection {
   keepWords?: number;
   /** What a past run got wrong, in the article's own terms. */
   note?: string;
+  /**
+   * Facts the Help Centre gives only inside one feature's gate, by feature
+   * key: the page's own section, its other parts and a summary line citing
+   * either may not match them (ENG-25104).
+   */
+  onlyInPart?: Record<string, RegExp[]>;
   /** The "Get here:" path these articles always get. */
   path?: string;
   /** Neither the article's section nor a summary line citing it may match these. */
@@ -74,6 +81,11 @@ export interface GuideCorrection {
    * each of these: "who" is the role summary the widget repeats to non-owners.
    */
   requireSummary?: Partial<Record<keyof GuideLimits, RegExp[]>>;
+  /** requireSummary for each gated part's lines, by feature key (ENG-25104). */
+  requireSummaryInPart?: Record<
+    string,
+    Partial<Record<keyof GuideLimits, RegExp[]>>
+  >;
   slugs: string[];
 }
 
@@ -288,6 +300,13 @@ const CLEAR_OUT_AND_LOCKED = new RegExp(
     IN_CLAUSE(String.raw`\b(?:wait|except)`),
   "imu"
 );
+/** The Keep going limits the cold_email_engine part's lines keep (ENG-25104). */
+const KEEP_GOING_LIMITS = [
+  BACKGROUND_ASKS,
+  BACKGROUND_ONLY,
+  CLEAR_OUT_AND_LOCKED,
+  /Ask every time/u,
+];
 /** Keep going never acting while the Cold Email Agent asks first, isn't changing yet or is off (ENG-24397). */
 const NEVER_ACTS_WHILE_COLD_EMAIL_AGENT_WAITS =
   /\bbefore every change\b[^\n]*\bmaking changes yet\b[^\n]*\b(?:switched|turned) off\b/iu;
@@ -399,17 +418,6 @@ const OWNERS_ONLY_EDIT = String.raw`(?:\bonly (?:an? |the )?(?:workspace )?(?:ow
  */
 const KB_EDIT_OWNERS_ONLY = new RegExp(
   CLAUSE + String.raw`(?![^.;\n]*\broles?\b)` + IN_CLAUSE(OWNERS_ONLY_EDIT),
-  "imu"
-);
-
-/** 6,000 characters as a limit, not the recommended maximum (ENG-22976). */
-const KB_SIX_THOUSAND_LIMIT = new RegExp(
-  CLAUSE +
-    String.raw`(?![^.;\n]*\b(?:recommend\w*|suggest\w*|target|aim|ideal|best|keep|good|no (?:hard |strict |set )?(?:limit|cap|maximum)|not a (?:hard |strict )?(?:limit|cap)|isn[’']?t a (?:hard |strict )?(?:limit|cap))\b)` +
-    IN_CLAUSE(String.raw`\b(?:6,?000|6k)\b`) +
-    IN_CLAUSE(
-      String.raw`\b(?:max\w*|limit\w*|cap\w*|at most|up to|exceed\w*|no more than)\b`
-    ),
   "imu"
 );
 
@@ -816,7 +824,8 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   },
   {
     keepWords: 96,
-    note: `No preset skips everything: on every setting, "Ask me first", "Co-pilot" and "Autopilot" alike, the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a question a lead asked the AI SDR, and a new webhook waits for "Create webhook". Never write that Autopilot never asks. Keep that list, in the section and as a "What Acquisity cannot do" line. "Keep going if I'm busy" (Owners and Admins change it): the Acquisity Agent goes ahead after a day only when a background job asked to pause a campaign, switch off one email in a campaign, or lower a campaign's daily sending limits, all three in one sentence, and every other ask still waits, such as raising limits set by hand; never say pausing is the only one, and never say only hand-set limits are lowered: any lowering goes ahead; the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait; it never acts on an ask older than 7 days, when you're set to "Ask every time", while the Cold Email Agent asks before every change, isn't making changes yet or is switched off, or when the campaign's agent settings say "Never" for that change: list every one of these on the line saying when it never acts (ENG-24397). Say these exceptions on any line about "Keep going if I'm busy" going ahead. Also keep what each Acquisity Agent preset does ("Ask me first" asks before any change; "Co-pilot" asks before spending credits or deleting for good; "Autopilot" does everything else straight away), the page's tabs, one for each agent the workspace has ("All agents"; "Acquisity Agent", whose setting is yours alone, as its "Only you" row on "All agents" says, though everyone who opens the page sees the tab; "Cold Email Agent", only Owners and Admins see it; "AI SDR"), and that Client users don't see "Agent permissions". "Agent is on" is the Cold Email Agent's switch; the Acquisity Agent has none. In "Who can do what", say the Acquisity Agent preset is each person's own, and the Cold Email Agent setting is one setting shared with your team that only Owners and Admins change; never say the Acquisity Agent's setting is shared (ENG-24404). List every case "All agents" leaves the Cold Email Agent alone (it isn't set up yet, is off or paused, isn't in your plan, or you're a Member) on one "Who can do what" line and on one "What Acquisity cannot do" line (ENG-24548). ${SUMMARY_HEADING_NOTE}`,
+    note: `No preset skips everything: on every setting, "Ask me first", "Co-pilot" and "Autopilot" alike, the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a question a lead asked the AI SDR, and a new webhook waits for "Create webhook". Never write that Autopilot never asks. Keep that list, in the section and as a "What Acquisity cannot do" line. "Keep going if I'm busy" (Owners and Admins change it): the Acquisity Agent goes ahead after a day only when a background job asked to pause a campaign, switch off one email in a campaign, or lower a campaign's daily sending limits, all three in one sentence, and every other ask still waits, such as raising limits set by hand; never say pausing is the only one, and never say only hand-set limits are lowered: any lowering goes ahead; the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait; it never acts on an ask older than 7 days, when you're set to "Ask every time", while the Cold Email Agent asks before every change, isn't making changes yet or is switched off, or when the campaign's agent settings say "Never" for that change: list every one of these on the line saying when it never acts (ENG-24397). Say these exceptions on any line about "Keep going if I'm busy" going ahead. Also keep what each Acquisity Agent preset does ("Ask me first" asks before any change; "Co-pilot" asks before spending credits or deleting for good; "Autopilot" does everything else straight away), the page's tabs, one for each agent the workspace has ("All agents"; "Acquisity Agent", whose setting is yours alone, as its "Only you" row on "All agents" says, though everyone who opens the page sees the tab; "Cold Email Agent", only Owners and Admins see it; "AI SDR"), and that Client users don't see "Agent permissions". "Agent is on" is the Cold Email Agent's switch; the Acquisity Agent has none. In "Who can do what", say the Acquisity Agent preset is each person's own, and the Cold Email Agent setting is one setting shared with your team that only Owners and Admins change; never say the Acquisity Agent's setting is shared (ENG-24404). List every case "All agents" leaves the Cold Email Agent alone (it isn't set up yet, is off or paused, isn't in your plan, or you're a Member) on one "Who can do what" line and on one "What Acquisity cannot do" line (ENG-24548). Every "Keep going if I'm busy" fact, who changes it included, goes only in the cold_email_engine part, never in the page's own section or lines (ENG-25104). ${SUMMARY_HEADING_NOTE}`,
+    onlyInPart: { cold_email_engine: [KEEP_GOING] },
     reject: [
       SUMMARY_HEADING_IN_SECTION,
       AUTOPILOT_NEVER_ASKS,
@@ -837,15 +846,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
       /Keep going[^\n]*\b(?:Owners?|Admins?)\b|\b(?:Owners?|Admins?)\b[^\n]*Keep going/iu,
     ],
     requireSummary: {
-      cannot: [
-        ALWAYS_ASKS,
-        /"Create webhook"/u,
-        BACKGROUND_ASKS,
-        BACKGROUND_ONLY,
-        CLEAR_OUT_AND_LOCKED,
-        /Ask every time/u,
-        ALL_AGENTS_EVERY_CASE,
-      ],
+      cannot: [ALWAYS_ASKS, /"Create webhook"/u, ALL_AGENTS_EVERY_CASE],
       who: [
         ALL_AGENTS_EVERY_CASE,
         ACQUISITY_AGENT_OWN,
@@ -855,6 +856,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
         /\b(?:hidden from|not (?:for|shown to)) Clients?\b|\bClients?\b[^.;\n]*\b(?:don['’]?t|do not|can['’]?t|cannot|never)\s+(?:see|open|access|view)\b/iu,
       ],
     },
+    requireSummaryInPart: { cold_email_engine: { cannot: KEEP_GOING_LIMITS } },
     slugs: ["ai-consultant/acquisity-agent/permissions"],
   },
   {
@@ -867,9 +869,13 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     ],
   },
   {
-    note: 'Pressing "Start sequence" is how people you put on a sequence by hand start. A sequence can also start on its own from an event picked under "What starts this sequence", such as "When someone books a meeting", "When someone misses their meeting" or "When a payment link is sent". Never write a summary line saying nothing sends until someone presses "Start sequence". Quote the switch as "Opt-out line on the first text". "More starts and checks" (more than one start, and "And only if" checks) is on every workspace, for anyone who can set what starts a team sequence: never tie it to a workspace setting. Wherever you say a step outside the sending windows waits for the next window, say in the same line that a reminder timed before a meeting keeps its exact time when waiting would make it arrive at or after the meeting.',
+    note: 'Pressing "Start sequence" is how people you put on a sequence by hand start. A sequence can also start on its own from an event picked under "What starts this sequence", such as "When someone books a meeting", "When someone misses their meeting" or "When a payment link is sent". Never write a summary line saying nothing sends until someone presses "Start sequence". Quote the switch as "Opt-out line on the first text". "More starts and checks" (more than one start, and "And only if" checks) is on every workspace, for anyone who can set what starts a team sequence: never tie it to a workspace setting. Wherever you say a step outside the sending windows waits for the next window, say in the same line that a reminder timed before a meeting keeps its exact time when waiting would make it arrive at or after the meeting. "Write it for me" and its 20 drafts an hour are only in the email-only window, on workspaces without Phone Calling: say "without Phone Calling" on every line about it (ENG-25104).',
     reject: [MULTI_START_GATED],
-    rejectSummary: [SEQUENCE_WAITS_FOR_START, WINDOW_WITHOUT_MEETING_CONDITION],
+    rejectSummary: [
+      SEQUENCE_WAITS_FOR_START,
+      WINDOW_WITHOUT_MEETING_CONDITION,
+      WRITE_IT_FOR_ME_UNSCOPED,
+    ],
     require: [/"Opt-out line on the first text"/u, REMINDER_EXCEPTION],
     slugs: ["crm/sequences"],
   },
@@ -922,17 +928,8 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
       "ai-sdr/faq/inbox-replies/where-do-i-find-the-ai-sdr-knowledge-base-in-the-app",
     ],
   },
-  {
-    keepWords: 90,
-    note: 'Around 6,000 characters is the recommended maximum, not a limit: say "recommended maximum" with it. The page no longer says "Suggested rules" are rolling out: never write that they roll out gradually or that a workspace may not be included yet (ENG-25087). Replies sent from a Gmail or Outlook mailbox you connected yourself aren\'t read for suggestions, and "Teach and reply" answers aren\'t either, because "Teach and reply" already saves the answer to the knowledge base. A dismissed suggestion isn\'t suggested again; no new ones are added while 50 are waiting; at most 25 replies a day are read. Save unsaved "Rules" changes before adding a suggestion. The facts are plain-text, and a clear hand-off instruction is followed. Keep "Teach it something new" (owners and admins, only with Acquisity Brain): it saves one sentence to the Brain as a rule or fact, and the AI SDR follows it from its next reply; "Used in" is "All campaigns" by default, or "Choose campaigns". Resources are separate: "Show advanced settings" > "Resources". What you save in "Business notes" copies into Brain within a minute; if you changed that part in Brain yourself, Brain keeps your version and offers the new text for you to accept: say both (ENG-22419).',
-    reject: [KB_SIX_THOUSAND_LIMIT, SUGGESTED_RULES_ROLLING_OUT],
-    require: [
-      BRAIN_OFFERS_NEW_TEXT,
-      /Teach it something new/u,
-      /\bGmail\b[^\n]*\bOutlook\b|\bOutlook\b[^\n]*\bGmail\b/iu,
-    ],
-    slugs: ["ai-sdr/knowledge-base"],
-  },
+  ...KNOWLEDGE_BASE_CORRECTIONS,
+
   {
     note: "The callout means only that support and the AI Consultant don't see each other's chats. Never write that chats aren't shared. Never write about sharing chats with the team or \"Chat sharing\": this page doesn't, and the setting shows only on workspaces with the Acquisity Agent (ENG-24525).",
     reject: [CHATS_NOT_SHARED, CHAT_SHARING_SETTING],
