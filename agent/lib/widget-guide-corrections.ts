@@ -46,7 +46,8 @@ export const correctionKeyInputs = (slug: string): string[] => {
       c?.reject ||
       c?.rejectSummary ||
       c?.require ||
-      c?.requireSummary
+      c?.requireSummary ||
+      c?.requireSummaryInPart
     )
   ) {
     return [];
@@ -69,6 +70,17 @@ export const correctionKeyInputs = (slug: string): string[] => {
       ...(c.requireSummary && {
         requireSummary: Object.entries(c.requireSummary).map(
           ([part, patterns]) => [part, patterns.map(String)]
+        ),
+      }),
+      ...(c.requireSummaryInPart && {
+        requireSummaryInPart: Object.entries(c.requireSummaryInPart).map(
+          ([feature, parts]) => [
+            feature,
+            Object.entries(parts).map(([part, patterns]) => [
+              part,
+              patterns.map(String),
+            ]),
+          ]
         ),
       }),
     }),
@@ -110,8 +122,10 @@ const misplaced = (
 export function pageSections(text: string): Map<string, string> {
   const pages = new Map<string, string[]>();
   for (const [slug, section] of splitGuideSections(text)) {
-    const page = partOf(slug)?.page ?? slug;
-    pages.set(page, [...(pages.get(page) ?? []), section]);
+    const part = partOf(slug);
+    const page = part?.page ?? slug;
+    const sections = pages.get(page) ?? [];
+    pages.set(page, part ? [...sections, section] : [section, ...sections]);
   }
   return new Map(
     [...pages].map(([page, sections]) => [page, sections.join("\n\n")])
@@ -129,12 +143,16 @@ export function failedChecks(slug: string, section: string): SectionCheck[] {
   const page = foldParts(section);
   const own = splitGuideSections(section);
   const sections = own.size ? own : new Map([[slug, section]]);
-  const claims = [
+  const claims = new Set([
     ...(c?.reject ?? []).filter((pattern) => pattern.test(page)),
     ...[...sections].flatMap(([s, text]) => misplaced(c, s, text)),
-  ];
+  ]);
   return [
-    ...claims.map((pattern) => ({ kind: "claim" as const, pattern, slug })),
+    ...[...claims].map((pattern) => ({
+      kind: "claim" as const,
+      pattern,
+      slug,
+    })),
     ...(c?.require ?? [])
       .filter((pattern) => !pattern.test(page))
       .map((pattern) => ({ kind: "missing" as const, pattern, slug })),
@@ -183,6 +201,24 @@ export const refusedSections = (
         `  refused section ${slug}:\n${sections.get(slug) ?? "(missing)"}`
     )
     .join("\n");
+
+/**
+ * A distilled batch's check: throws, logging each refused page with its
+ * parts, when batchRefusals refuses any of `articles`.
+ */
+export function refuseBatch(
+  articles: readonly { slug: string }[],
+  text: string,
+  last: boolean
+): void {
+  const slugs = articles.map((a) => a.slug);
+  const sections = pageSections(text);
+  const refuse = batchRefusals(slugs, sections, last);
+  if (refuse.length) {
+    console.log(refusedSections(slugs, sections));
+    throw new Error(`corrections refused: ${refuse.join("; ")}`);
+  }
+}
 
 /**
  * A summary line that cites the guide itself, which a customer can't open,
@@ -344,7 +380,11 @@ export function summaryOutcome(
     if (lostRoles.length) {
       outcome.short.add(slug);
     }
-    const wanted = bySlug.get(slug)?.requireSummary ?? {};
+    const gated = partOf(slug);
+    const wanted =
+      (gated
+        ? pageCorrection(slug)?.requireSummaryInPart?.[gated.feature]
+        : bySlug.get(slug)?.requireSummary) ?? {};
     for (const part of ["who", "cannot"] as const) {
       const lines = kept[part].join("\n");
       for (const pattern of wanted[part] ?? []) {

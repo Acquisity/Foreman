@@ -13,10 +13,14 @@ const DNC_BLOCKS_BOTH =
 export const DIALER_ONLY_IN_CONTACT_HOURS =
   /^(?=[^\n]*\bContact hours\b)[^\n]*\bPower Dialer\b[^\n]*\bonly (?:calls|dials)\b[^\n]*\b(?:inside|within|during)\b/imu;
 
+export const A2P_BLOCKS_TEXTS = /\bA2P\b/u;
+
+export const STOP_UNTIL_START = /\bSTOP\b[^\n]*\buntil\b[^\n]*\bSTART\b/u;
+
 /**
  * The Calling and texting limits its "What Acquisity cannot do" lines keep.
  * The Power Dialer's Contact hours, A2P and STOP limits are its gated
- * parts', so the page's own lines are never asked for them (ENG-25104).
+ * parts' lines, required there (ENG-25104).
  */
 export const CALLING_SUMMARY_LIMITS = [DNC_BLOCKS_BOTH];
 

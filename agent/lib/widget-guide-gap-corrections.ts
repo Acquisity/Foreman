@@ -1,8 +1,10 @@
 import type { GuideCorrection } from "./widget-guide-correction-data.js";
 import { PHONE_NUMBERS_GATED } from "./widget-guide-part-gate-checks.js";
 import {
+  A2P_BLOCKS_TEXTS,
   CALLING_SUMMARY_LIMITS,
   DIALER_ONLY_IN_CONTACT_HOURS,
+  STOP_UNTIL_START,
   SUMMARY_HEADING_IN_SECTION,
   SUMMARY_HEADING_NOTE,
 } from "./widget-guide-ticket-checks.js";
@@ -73,6 +75,10 @@ export const GAP_CORRECTIONS: GuideCorrection[] = [
     requireSummary: {
       cannot: CALLING_SUMMARY_LIMITS,
       who: [CALLING_LISTS_PERSONAL],
+    },
+    requireSummaryInPart: {
+      power_dialer: { cannot: [DIALER_ONLY_IN_CONTACT_HOURS] },
+      texting: { cannot: [A2P_BLOCKS_TEXTS, STOP_UNTIL_START] },
     },
     slugs: ["crm/calling-and-texting"],
   },

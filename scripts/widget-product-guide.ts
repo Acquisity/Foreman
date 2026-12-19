@@ -63,14 +63,12 @@ import {
   storedSection,
 } from "../agent/lib/widget-guide-cache.js";
 import {
-  batchRefusals,
   correctionKeyInputs,
   correctionNotes,
   correctionPath,
   describeCheck,
   failedChecks,
-  pageSections,
-  refusedSections,
+  refuseBatch,
   reusableSummary,
 } from "../agent/lib/widget-guide-corrections.js";
 import {
@@ -609,13 +607,7 @@ const distillBatch = (
       const repaired = bulletedFacts(relink(text));
       assertGuideSections(repaired, batch.flatMap(ownSlugs));
       assertOwnAnswers(repaired);
-      const batchSlugs = batch.map((a) => a.slug);
-      const sections = pageSections(repaired);
-      const refuse = batchRefusals(batchSlugs, sections, last);
-      if (refuse.length) {
-        console.log(refusedSections(batchSlugs, sections));
-        throw new Error(`corrections refused: ${refuse.join("; ")}`);
-      }
+      refuseBatch(batch, repaired, last);
       return repaired;
     }
   );

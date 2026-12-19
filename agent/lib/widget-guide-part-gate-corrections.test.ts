@@ -1,13 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { section, wrongClaims } from "./widget-guide-corrections.fixture.js";
-import { refuseSummaryLines } from "./widget-guide-corrections.js";
+import {
+  pageSections,
+  refuseBatch,
+  refuseSummaryLines,
+  summaryOutcome,
+} from "./widget-guide-corrections.js";
 
 // Wrong lines are Foreman#725's at a2cd6795 (ENG-25104). Right lines follow the
 // Help Centre at Acquisity 2bd2a3f0521f.
 const CALLING = "crm/calling-and-texting";
 const PERMISSIONS = "ai-consultant/acquisity-agent/permissions";
 const SETTINGS = "cold-email-agent/settings";
+
+const REFUSED = /corrections refused/u;
 
 const refused = (...lines: string[]) =>
   refuseSummaryLines({ cannot: lines, who: [] }).refused;
@@ -23,16 +30,19 @@ test("the Phone numbers facts aren't put behind Phone Calling, and its link is",
     ...numbers
   );
   assert.notDeepEqual(wrongClaims(CALLING, gated), []);
-  assert.notDeepEqual(
-    wrongClaims(
-      CALLING,
-      section(
-        CALLING,
-        '- Only on workspaces where Phone Calling has been turned on: workspace owners and admins add numbers on "Phone & dialling".'
-      )
-    ),
-    []
-  );
+  // The same slip in each other layout the guide writes a gate in.
+  for (const layout of [
+    '- Only on workspaces where Phone Calling has been turned on: workspace owners and admins add numbers on "Phone & dialling".',
+    "**Phone numbers**\n- Only on workspaces where Phone Calling has been turned on.",
+    "- **Phone numbers** — only on workspaces where Phone Calling has been turned on",
+    "- Phone numbers are only on workspaces where Phone Calling has been turned on.",
+  ]) {
+    assert.notDeepEqual(
+      wrongClaims(CALLING, section(CALLING, layout, ...numbers)),
+      [],
+      layout
+    );
+  }
   const right = section(
     CALLING,
     "- **Phone numbers**",
@@ -105,13 +115,70 @@ test("summary lines that drop their gate's condition are refused", () => {
     "- If every campaign chosen for a lesson is deleted, it applies nowhere. {ai-sdr/knowledge-base}",
     "- The cold email agent and Acquisity Agent read only all-campaign lessons. {ai-sdr/knowledge-base}",
     `- When Contact hours is on, the Power Dialer only calls inside them, in the person's own time zone. {${CALLING}}`,
+    // The opposite condition, or "Acquisity Agent on" with no gate.
+    "- Only on workspaces where the Acquisity Agent has not been turned on: lessons apply only to the AI SDR. {ai-sdr/knowledge-base}",
+    '- "Agent permissions" sets the Acquisity Agent on Autopilot from its "All agents" tab. {cold-email-agent/settings}',
   ];
   const right = [
     '- On workspaces without Phone Calling, "Write it for me" is limited to 20 drafts an hour. {crm/sequences}',
     '- On workspaces without Zoom Cloud Recordings, with the "Zoom" meeting link type Acquisity creates each meeting with automatic recording off. {account-settings}',
     '- "Teach it something new" is for owners and admins, only on workspaces where Acquisity Agent is turned on, and the box shows only when the workspace uses Acquisity Brain. {ai-sdr/knowledge-base}',
     "- Only on workspaces where the Acquisity Agent has been turned on: the cold email agent and Acquisity Agent read only all-campaign lessons. {ai-sdr/knowledge-base}",
+    "- On workspaces that don't have Zoom Cloud Recordings, Acquisity creates each meeting with automatic recording off. {account-settings}",
     `- When Contact hours is on, the Power Dialer only calls inside them, in the person's own time zone. {${CALLING}@power_dialer}`,
   ];
   assert.deepEqual(refused(...wrong, ...right), wrong);
+});
+
+// The part facts the page's own lines aren't asked for are asked of their
+// parts' lines.
+test("each gated part's summary keeps its own limits", () => {
+  const summary = (lines: string[]) =>
+    summaryOutcome(
+      ["## Who can do what", "## What Acquisity cannot do", ...lines].join(
+        "\n"
+      ),
+      [CALLING, `${CALLING}@texting`, `${CALLING}@power_dialer`]
+    );
+  // The page's own requirements are tested in the ticket corrections.
+  const inPart = (line: string) => line.includes(`${CALLING}@`);
+  const page =
+    '- Calls and texts are blocked when the person\'s status is "Do not contact" or the number is on the do-not-contact list. {crm/calling-and-texting}';
+  const empty = summary([page]);
+  assert.deepEqual([...empty.short].filter(inPart), [
+    `${CALLING}@texting`,
+    `${CALLING}@power_dialer`,
+  ]);
+  assert.equal(empty.missing.filter(inPart).length, 3);
+  const full = summary([
+    page,
+    `- Until A2P registration is complete, texts from your numbers may be blocked. {${CALLING}@texting}`,
+    `- Texts to a person who replied STOP are blocked until they reply START. {${CALLING}@texting}`,
+    `- When Contact hours is on, the Power Dialer only calls inside them, in the person's own time zone. {${CALLING}@power_dialer}`,
+  ]);
+  assert.deepEqual(full.missing.filter(inPart), []);
+});
+
+// The generator's own batch check, on a page with its parts out of order.
+test("a distilled batch is grouped by page, and an onlyInPart fact is refused only outside its part", () => {
+  const rule =
+    "- When Contact hours is on, the Power Dialer only calls inside them, in the person's own time zone.";
+  const other = section(
+    PERMISSIONS,
+    "- Agent permissions set how much your agents do."
+  );
+  const text = (pageLine: string) =>
+    [
+      section(`${CALLING}@power_dialer`, rule),
+      other,
+      section(CALLING, pageLine),
+      section(`${CALLING}@texting`, "- Texts need A2P registration."),
+    ].join("\n\n");
+  const right = text("- Calls and texts are saved on each person's record.");
+  const pages = pageSections(right);
+  assert.deepEqual([...pages.keys()], [CALLING, PERMISSIONS]);
+  assert.ok(pages.get(CALLING)?.startsWith(`### Title {slug: ${CALLING}}`));
+  const batch = [{ slug: CALLING }];
+  assert.doesNotThrow(() => refuseBatch(batch, right, true));
+  assert.throws(() => refuseBatch(batch, text(rule), true), REFUSED);
 });

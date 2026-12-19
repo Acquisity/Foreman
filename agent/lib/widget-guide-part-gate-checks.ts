@@ -1,9 +1,11 @@
+import { WITHOUT_IT } from "./widget-guide-zoom-recording-corrections.js";
+
 // Facts the guide stated outside the feature gate the Help Centre puts them
 // in, or the gate put on facts it doesn't cover (ENG-25104). Each pattern is
 // one of Foreman#725's wrong lines, checked against the right line too.
 
-/** A line that says which workspaces have the Acquisity Agent. */
-const WITH_ACQUISITY_AGENT = String.raw`(?:\b(?:with|where|that have|has) (?:the |your )?Acquisity Agent\b|\bAcquisity Agent (?:is |has been )?(?:turned |switched )?on\b)`;
+/** A line that says which workspaces have the Acquisity Agent, not which lack it. */
+const WITH_ACQUISITY_AGENT = String.raw`(?:\b(?:with|where|that have|has) (?:the |your )?Acquisity Agent\b(?! (?:has not|hasn['’]t|is not|isn['’]t|was not|wasn['’]t)\b)|\bAcquisity Agent (?:is |has been )?(?:turned|switched) on\b)`;
 
 /**
  * "Agent permissions" or its "All agents" tab on the Cold Email Agent's
@@ -30,8 +32,13 @@ const PHONE_CALLING_GATE = String.raw`only (?:on|in|for) workspaces? (?:where|wi
  * Numbers page is gated.
  */
 export const PHONE_NUMBERS_GATED = new RegExp(
-  String.raw`\bPhone numbers\b[*"]*\s*\(\s*${PHONE_CALLING_GATE}|${PHONE_CALLING_GATE}[^.;\n]{0,60}\badds? (?:phone )?numbers\b`,
-  "iu"
+  [
+    String.raw`\bPhone numbers\b[*"]*\s*[(—–:]\s*${PHONE_CALLING_GATE}`,
+    String.raw`\bPhone numbers (?:are|is) ${PHONE_CALLING_GATE}`,
+    String.raw`^[\s#-]*[*"]*Phone numbers[*"]*[ \t]*\n[ \t]*(?:-[ \t]*)?(?:Note:[ \t]*)?${PHONE_CALLING_GATE}`,
+    String.raw`${PHONE_CALLING_GATE}[^.;\n]{0,60}\badds? (?:phone )?numbers\b`,
+  ].join("|"),
+  "imu"
 );
 
 /** Said of workspaces without Phone Calling, where sequences hold emails only. */
@@ -43,12 +50,12 @@ export const WRITE_IT_FOR_ME_UNSCOPED = new RegExp(
   "imu"
 );
 
-/** Said of workspaces without Zoom Cloud Recordings. */
-const WITHOUT_ZOOM_CLOUD_RECORDINGS = String.raw`(?:\bwithout (?:Zoom Cloud Recordings|that setting|cloud recording)\b|\bZoom Cloud Recordings (?:has not|hasn['’]t|is not|isn['’]t)(?: been)? (?:turned |switched )?on\b)`;
-
-/** Zoom meetings created with recording off, said of every workspace. */
+/**
+ * Zoom meetings created with recording off, said of every workspace: it is
+ * only so where Zoom Cloud Recordings isn't on, as on the AI SDR setup page.
+ */
 export const ZOOM_RECORDING_OFF_UNSCOPED = new RegExp(
-  String.raw`^(?![^\n]*${WITHOUT_ZOOM_CLOUD_RECORDINGS})[^\n]*\bautomatic recording\b[^\n]*\boff\b`,
+  String.raw`^(?![^\n]*(?:${WITHOUT_IT}|\bwithout Zoom Cloud Recordings\b))[^\n]*\bautomatic recording\b[^\n]*\boff\b`,
   "imu"
 );
 
