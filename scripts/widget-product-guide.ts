@@ -556,7 +556,8 @@ const mainReference = (a: GuideArticle, was: number): MainReference =>
     a.text,
     mainPages.get(a.slug),
     mainWithParts.get(a.slug) ?? "",
-    was
+    was,
+    addedSince.get(a.slug) ?? []
   );
 
 /** Main's section for each article it has, as the first distill's reference. */

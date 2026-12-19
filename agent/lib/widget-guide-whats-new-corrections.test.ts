@@ -75,3 +75,10 @@ test("the page's own words pass every check", () => {
   assert.equal(claims(...page), 0);
   assert.deepEqual(missing(...page), []);
 });
+
+test("the weekly issue's \"once a week\" doesn't stand for a pop-up opening only once", () => {
+  const weekly = RIGHT.map((line) =>
+    line.replace("each only once", "each again")
+  ).concat("- One issue once a week.");
+  assert.equal(missing(...weekly).length, 1);
+});

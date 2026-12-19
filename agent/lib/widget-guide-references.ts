@@ -1,5 +1,5 @@
 import { BOLD_LABEL } from "./widget-guide-allowance.js";
-import { addedParts } from "./widget-guide-validation.js";
+import type { AddedPart } from "./widget-guide-validation.js";
 
 /** Main's section for an article, without its heading so the article is headed once. */
 export interface MainReference {
@@ -22,7 +22,8 @@ export const referenceFor = (
   text: string,
   before: string | undefined,
   mainSection: string,
-  was: number
+  was: number,
+  parts: readonly AddedPart[]
 ): MainReference => {
   const labels = [...new Set(text.match(BOLD_LABEL))];
   return {
@@ -31,7 +32,7 @@ export const referenceFor = (
           ...labels
             .filter((l) => !before.includes(l))
             .map((l) => l.slice(2, -2)),
-          ...addedParts(text, before).map((part) => part.heading),
+          ...parts.map((part) => part.heading),
         ]
       : [],
     section: mainSection.split("\n").slice(1).join("\n"),
