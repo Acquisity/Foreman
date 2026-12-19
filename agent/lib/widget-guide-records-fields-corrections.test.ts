@@ -197,3 +197,37 @@ test("the Changed triggers check reads only the clause's own claim", () => {
   ];
   assert.deepEqual(refused([...wrong, ...right]), wrong);
 });
+
+test("the 2,000-character cut is said only of the value a run carries", () => {
+  // Foreman#758 from Acquisity 9e6b5b97613e (ENG-25182).
+  const wrong = [
+    `- Custom field text over 2,000 characters is cut, so Old value and New value rules only check empty. {${FIELDS}}`,
+    `- Custom text fields are limited to 2,000 characters. {${FIELDS}}`,
+  ];
+  const right = [
+    `- A Custom Field Changed run cuts text over 2,000 characters to 2,000, so Old value and New value rules on it only check empty. {${FIELDS}}`,
+    `- Custom field text over 2,000 characters is cut in the workflow run, so Old value and New value rules only check empty. {${FIELDS}}`,
+  ];
+  assert.deepEqual(refused([...wrong, ...right]), wrong);
+
+  const sectionLine =
+    "- Old Status isn't kept in the run. Retry or replay works only while the same Status Changed trigger remains. Custom field text over 2,000 characters is cut, so Old/New value rules only check empty.";
+  assert.equal(wrongClaims(FIELDS, section(FIELDS, sectionLine)).length, 1);
+  assert.deepEqual(
+    wrongClaims(
+      FIELDS,
+      section(
+        FIELDS,
+        "- Old Status isn't kept in the run. Each run carries the old and new value; text over 2,000 characters is cut to 2,000 in the run, so Old/New value rules only check empty."
+      )
+    ),
+    []
+  );
+
+  // Acquisity 9e6b5b97613e, records-and-fields.mdx.
+  const page = section(
+    FIELDS,
+    "A workflow's own steps, and its HTTP Request step's public API updates while it runs, never start that same workflow; they can still start your other workflows. Each run carries the old and new value. A text value longer than 2,000 characters is cut to 2,000, and then an Old value or New value rule on it only checks whether it is empty."
+  );
+  assert.deepEqual(wrongClaims(FIELDS, page), []);
+});
