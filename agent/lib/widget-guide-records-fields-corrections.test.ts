@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { missingFacts, section } from "./widget-guide-corrections.fixture.js";
+import {
+  missingFacts,
+  section,
+  wrongClaims,
+} from "./widget-guide-corrections.fixture.js";
 import {
   failedChecks,
   refuseSummaryLines,
@@ -141,4 +145,39 @@ test("one bulk send per person at a time keeps its personal access token scope",
     `- "Select all" for everyone matching works only with "Start a sequence", "Send email" and "Send text", up to 5,000 people. {${PEOPLE}}`,
   ];
   assert.deepEqual(refused([...wrong, ...right]), wrong);
+});
+
+test("the Changed triggers are never said to skip workflow steps, lead forms or API updates", () => {
+  // Foreman#746 at 9b19be8a, from Acquisity 3a127620b88c (ENG-25146).
+  const wrong = [
+    `- The "Contact Status Changed" and "Company Status Changed" triggers are not started by saving a new record's form, imports, bulk edits, API batch requests or CRM workflow steps; a single-record API update does start them. {${FIELDS}}`,
+    `- The "Contact Custom Field Changed" and "Company Custom Field Changed" triggers are not started by API updates, imports, bulk edits, CRM workflow steps or lead forms. {${FIELDS}}`,
+  ];
+  const right = [
+    `- The "Contact Status Changed", "Company Status Changed", "Contact Custom Field Changed", "Company Custom Field Changed" and "Deal Custom Field Changed" triggers aren't started by creating a record, imports, bulk edits or API batch requests; a single-record API update, a CRM workflow step or a lead form starts them. {${FIELDS}}`,
+    `- A workflow's own steps never start that same workflow's Status Changed or Custom Field Changed trigger. {${FIELDS}}`,
+  ];
+  assert.deepEqual(refused([...wrong, ...right]), wrong);
+});
+
+test("Foreman#746's Records & fields section and the Help Centre's trigger text pass", () => {
+  const article = section(
+    FIELDS,
+    "- Owners and Admins only; computer only.",
+    '- "People", "Companies", "Deals", "Appointments" each have "Fields" and "Statuses" tabs. "Statuses" is for People and Companies only. Deals use pipeline stages; Appointments have a fixed list.',
+    '- "Add field": "Name", "Type", "Group", "Description", "Icon". "Add group" makes a group. "Save field" saves edits.',
+    "- Types: Text, Rich text, Number, Currency (USD, EUR, GBP, CAD, AUD; changing it relabels only), Date, Date & time (imports and API need a timezone offset), Select, Multi-select, Boolean, Member (no default value or sorting), URL (http/https only), Status (People and Companies; can't add, delete or archive).",
+    '- Status meanings: "Do not contact" blocks emails, texts, calls, "Send Email" and "Schedule Email" steps; "Customer", "Disqualified", "Won", "Lost", "Churned".',
+    '- "Contact Status Changed", "Company Status Changed" triggers; filter "Old Status", "New Status", "New Status name". Not started by creating records, imports, bulk edits, API batch requests. Single-record API updates, CRM workflow steps, lead forms start them.',
+    '- "Contact Custom Field Changed", "Company Custom Field Changed", "Deal Custom Field Changed" triggers; filter "Field", "Old value", "New value". Same start rules as the status triggers.'
+  );
+  // Acquisity 3a127620b88c, records-and-fields.mdx, bold marks removed.
+  const page = section(
+    FIELDS,
+    "A Status changed in the record's header Status, its fields list or a table cell, by a single-record update through the public API, or by a CRM workflow step or lead form starts these triggers. Creating a record, imports, bulk edits and API batch requests don't. A Status changed by a workflow's own Update or Upsert step never starts that same workflow, but can start your other workflows.",
+    "To start a workflow when a custom field changes, pick Contact Custom Field Changed, Company Custom Field Changed or Deal Custom Field Changed.",
+    "A field changed in the record's fields list or a table cell, by a single-record update through the public API, or by a CRM workflow step or lead form starts it. Creating a record, imports, bulk edits and API batch requests don't. A workflow's own steps, and its HTTP Request step's public API updates while it runs, never start that same workflow; they can still start your other workflows."
+  );
+  assert.deepEqual(failedChecks(FIELDS, article), []);
+  assert.deepEqual(wrongClaims(FIELDS, page), []);
 });
