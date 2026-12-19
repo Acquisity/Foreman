@@ -12,7 +12,8 @@ const PAYMENTS = "crm/payments";
 const DIRECT_NOTE =
   /direct offer campaigns come with standard answers too and only lack the "Only you can answer these" card/u;
 const DIRECT_BARE = /direct campaigns have no card/iu;
-const NAME_EMAIL_NOTE = /only the buyer's name and email are never added/u;
+const NAME_EMAIL_NOTE =
+  /The buyer's name and email are never added: say that sentence without "only"/u;
 
 const cite = (slug: string, ...lines: string[]) =>
   lines.map((line) => `- ${line} {${slug}}`);

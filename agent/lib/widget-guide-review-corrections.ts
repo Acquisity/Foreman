@@ -1,4 +1,8 @@
 import type { GuideCorrection } from "./widget-guide-correction-data.js";
+import {
+  DO_NOT_CONTACT_NOTE,
+  DO_NOT_CONTACT_UNDER_SCHEDULED,
+} from "./widget-guide-label-checks.js";
 import { ZOOM_RECORDING_OFF_UNSCOPED } from "./widget-guide-part-gate-checks.js";
 import { CANT_CALL_NOW_SKIPPED } from "./widget-guide-ticket-checks.js";
 
@@ -519,8 +523,8 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: ["onboarding"],
   },
   {
-    note: `${UNASSIGNED_NOTE} "Unassigned" is shown only in some workspaces: say so.`,
-    reject: [UNASSIGNED_FOR_ADMINS],
+    note: `${UNASSIGNED_NOTE} "Unassigned" is shown only in some workspaces: say so. ${DO_NOT_CONTACT_NOTE}`,
+    reject: [UNASSIGNED_FOR_ADMINS, DO_NOT_CONTACT_UNDER_SCHEDULED],
     rejectSummary: [EVERYONE_SEE_ALL_ONLY],
     require: [EVERYONE_ALLOWED, /\bsome workspaces\b/iu],
     slugs: ["crm/conversations"],

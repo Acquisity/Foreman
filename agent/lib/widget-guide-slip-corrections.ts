@@ -1,5 +1,11 @@
 import { CLAUSE, IN_CLAUSE } from "./widget-guide-clause.js";
 import type { GuideCorrection } from "./widget-guide-correction-data.js";
+import {
+  AGENT_MODE_HEADING_AS_LABEL,
+  AGENT_MODE_NOTE,
+  MEMBERS_SEE_NOTE,
+  NOT_FOR_SALE_LABEL,
+} from "./widget-guide-label-checks.js";
 import { AGENT_PERMISSIONS_UNSCOPED } from "./widget-guide-part-gate-checks.js";
 import {
   BRIEF_TAB_CONDITION,
@@ -449,9 +455,16 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 40,
-    note: 'Changing "Who takes the calls" only moves future bookings: a meeting already booked stays on the old salesperson\'s calendar, and you reassign it yourself in your calendar tool. Never say booked meetings can\'t be moved at all. With "Add a clickable unsubscribe link" on, each email the campaign sends ends with an "Unsubscribe" link: say so first, then that the "Sequence" preview shows it too and test emails leave it out. Never say it shows in the preview only. Keep both exceptions: an email that already has your own unsubscribe link gets no second one, and a campaign switched on before the line existed shows the switch on without it until you turn it off and on again (ENG-24706).',
-    reject: [UNSUBSCRIBE_PREVIEW_ONLY, UNSUBSCRIBE_PREVIEW_WITHOUT_SENT],
+    note: `Changing "Who takes the calls" only moves future bookings: a meeting already booked stays on the old salesperson's calendar, and you reassign it yourself in your calendar tool. Never say booked meetings can't be moved at all. With "Add a clickable unsubscribe link" on, each email the campaign sends ends with an "Unsubscribe" link: say so first, then that the "Sequence" preview shows it too and test emails leave it out. Never say it shows in the preview only. Keep both exceptions: an email that already has your own unsubscribe link gets no second one, and a campaign switched on before the line existed shows the switch on without it until you turn it off and on again (ENG-24706). ${AGENT_MODE_NOTE}`,
+    reject: [
+      UNSUBSCRIBE_PREVIEW_ONLY,
+      UNSUBSCRIBE_PREVIEW_WITHOUT_SENT,
+      AGENT_MODE_HEADING_AS_LABEL,
+    ],
     require: [/\bcalendar tool\b/iu, UNSUBSCRIBE_ON_SENT_EMAILS],
+    requireSummaryInPart: {
+      cold_email_engine: { who: [MEMBERS_SEE_NOTE] },
+    },
     slugs: ["cold-email-agent/campaigns/managing-campaigns/options"],
   },
   {
@@ -482,15 +495,14 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 40,
-    note: 'Only owners and admins see High-volume calling and can add it, but every rep\'s new calls use it: say "see" and "add", never that only owners and admins can use it. "Before you can add it" lists whatever is missing from the "What You Need First" table, and the table has six rows: name each one ("Not available to buy yet", "The CRM is off", "Billed through a partner", "Shared billing account", "Numbers not on your own phone account", "Signed calls not approved").',
-    reject: [new RegExp(ONLY_THEY_USE, "iu")],
+    note: 'Only owners and admins see High-volume calling and can add it, but every rep\'s new calls use it: say "see" and "add", never that only owners and admins can use it. "Before you can add it" lists whatever is missing from the "What You Need First" table, and the table has five rows: name each one ("The CRM is off", "Billed through a partner", "Shared billing account", "Numbers not on your own phone account", "Signed calls not approved"). The table has no row for the add-on not being for sale: never quote a label for it.',
+    reject: [new RegExp(ONLY_THEY_USE, "iu"), NOT_FOR_SALE_LABEL],
     require: [
       new RegExp(String.raw`${OWNERS_ADMINS}[^.;\n]*\bsees?\b`, "iu"),
       new RegExp(
         String.raw`${OWNERS_ADMINS}[^.;\n]*\badd\s+${HIGH_VOLUME}`,
         "iu"
       ),
-      /\bnot available to buy\b/iu,
       /\bCRM (?:is )?(?:turned )?off\b/iu,
       /\bpartner\b/iu,
       /\bshared billing\b/iu,

@@ -2,6 +2,10 @@ import type { GuideLimits } from "./widget-guide-cache.js";
 import { CLAUSE, IN_CLAUSE, NOT } from "./widget-guide-clause.js";
 import { GAP_CORRECTIONS } from "./widget-guide-gap-corrections.js";
 import { KNOWLEDGE_BASE_CORRECTIONS } from "./widget-guide-knowledge-base-corrections.js";
+import {
+  PHONE_COSTS_NOTE,
+  PHONE_COSTS_UNGATED,
+} from "./widget-guide-label-checks.js";
 import { LEAD_TEST_SIZE_CORRECTIONS } from "./widget-guide-lead-test-size-corrections.js";
 import {
   KEEP_GOING,
@@ -620,12 +624,13 @@ const ROW_NOTE_MISREAD = [
 
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   {
-    note: `${CREDITS_NOTE} Domains are $18/year only when pre-warmed, so keep "Pre-warmed" on that price. Say in its own "What Acquisity cannot do" line that an invoice marked "Open" is unpaid and nothing was collected for it, and that "Void" or "Uncollectible" invoices weren't charged ("Open does not mean charged"). When calling is first turned on, calls and texts stay off until phone billing is set up, and they start on their own a few minutes after "Finish setup": say both. Keep "(Owners, Admins)" on "Phone costs". Keep that in workspaces billed through a partner the plan row links to the partner's billing ("Manage subscription") and plan changes go through the partner, and what an invoice marked "Refunded" means: the payment went through, then the whole amount was returned to the card (ENG-24353). ${SUMMARY_HEADING_NOTE}`,
+    note: `${CREDITS_NOTE} Domains are $18/year only when pre-warmed, so keep "Pre-warmed" on that price. Say in its own "What Acquisity cannot do" line that an invoice marked "Open" is unpaid and nothing was collected for it, and that "Void" or "Uncollectible" invoices weren't charged ("Open does not mean charged"). When calling is first turned on, calls and texts stay off until phone billing is set up, and they start on their own a few minutes after "Finish setup": say both. Keep "(Owners, Admins)" on "Phone costs". ${PHONE_COSTS_NOTE} Keep that in workspaces billed through a partner the plan row links to the partner's billing ("Manage subscription") and plan changes go through the partner, and what an invoice marked "Refunded" means: the payment went through, then the whole amount was returned to the card (ENG-24353). ${SUMMARY_HEADING_NOTE}`,
     reject: [
       ...CREDITS_CHECKS.reject,
       SUMMARY_HEADING_IN_SECTION,
       /(?<!pre-warmed )\bdomains? (?:cost |are )?\$18/iu,
     ],
+    rejectSummary: [PHONE_COSTS_UNGATED],
     require: [
       ...CREDITS_CHECKS.require,
       PHONE_BILLING_FIRST,

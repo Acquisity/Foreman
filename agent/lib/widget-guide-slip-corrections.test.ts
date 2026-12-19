@@ -134,7 +134,8 @@ test("the leaked review-note line about the second-person message is refused", (
 });
 
 // Main's section and summary line are at Acquisity 99d1a7abf50a; the "can use"
-// line is Foreman#382's at 008684b409b6 (ENG-21400).
+// line is Foreman#382's at 008684b409b6 (ENG-21400). The Help Centre dropped
+// the not-for-sale row by Acquisity 15bb766cdc34 (ENG-25111).
 test("the High-volume Calling section says who sees and adds it, and every blocker", () => {
   const main = section(
     HIGH_VOLUME,
@@ -145,12 +146,12 @@ test("the High-volume Calling section says who sees and adds it, and every block
     HIGH_VOLUME,
     'Get here: "Settings" > "Phone & dialling" > "Team calls" > "High-volume calling" (owners/admins only).',
     "- Only owners and admins see it and can add it; reps' new calls spread across their numbers.",
-    '- "Before you can add it" lists what is missing: "Not available to buy yet", "The CRM is off", "Billed through a partner", "Shared billing account", "Numbers not on your own phone account", "Signed calls not approved".'
+    '- "Before you can add it" lists what is missing: "The CRM is off", "Billed through a partner", "Shared billing account", "Numbers not on your own phone account", "Signed calls not approved".'
   );
   const otherAdd = section(
     HIGH_VOLUME,
     '- Owners and admins give numbers via "Add extra number".',
-    '- "Before you can add it": "Not available to buy yet", "The CRM is off", "Billed through a partner", "Shared billing account", "Numbers not on your own phone account", "Signed calls not approved".'
+    '- "Before you can add it": "The CRM is off", "Billed through a partner", "Shared billing account", "Numbers not on your own phone account", "Signed calls not approved".'
   );
   const buttons = [
     '- Owners and admins use "Add numbers" to buy up to 50 numbers.',
@@ -159,7 +160,7 @@ test("the High-volume Calling section says who sees and adds it, and every block
     '- Only owners and admins can use "High-volume calling" switch to add it.',
     "- Owners and admins use High-volume calling; reps use it too.",
   ];
-  assert.equal(sectionProblems(HIGH_VOLUME, main).length, 7);
+  assert.equal(sectionProblems(HIGH_VOLUME, main).length, 6);
   assert.equal(sectionProblems(HIGH_VOLUME, otherAdd).length, 2);
   assert.deepEqual(sectionProblems(HIGH_VOLUME, full), []);
   assert.deepEqual(

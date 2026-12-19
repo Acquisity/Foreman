@@ -14,6 +14,7 @@ const PAYMENTS = "crm/payments";
 const HIGH_VOLUME = "crm/high-volume-calling";
 const CONVERSATIONS = "crm/conversations";
 const OWN_NUMBER = "crm/calling-from-your-own-number";
+const NUMBERS_PATH = /"Phone & dialling" under "CRM", then the "Numbers" tab/u;
 
 const summary = (cannot: string[]) => refuseSummaryLines({ cannot, who: [] });
 
@@ -124,7 +125,7 @@ test("the Agent mode part's role summary says other members see a note", () => {
 
 test("a gated part gets its page's fixed Get here path", () => {
   const path = correctionPath(OWN_NUMBER);
-  assert.match(path ?? "", /"Phone & dialling" under "CRM", then the "Numbers" tab/u);
+  assert.match(path ?? "", NUMBERS_PATH);
   assert.equal(correctionPath(`${OWN_NUMBER}@texting`), path);
   assert.equal(correctionPath(`${OWN_NUMBER}@power_dialer`), path);
 });
