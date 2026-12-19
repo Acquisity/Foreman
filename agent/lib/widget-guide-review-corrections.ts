@@ -1,4 +1,3 @@
-import { NOT } from "./widget-guide-clause.js";
 import type { GuideCorrection } from "./widget-guide-correction-data.js";
 import {
   DO_NOT_CONTACT_NOTE,
@@ -269,15 +268,16 @@ const STATUS_CHANGED_SINGLE_API_UPDATE = /\bsingle[- ]record\b/iu;
  * A line saying CRM workflow steps, lead forms or API updates don't start the
  * Status Changed or Custom Field Changed triggers: they all do since
  * Acquisity#12838, which changed the page a day after ENG-25114 wrote the old
- * rules into this correction (ENG-25144). API batch requests still don't. The
- * second form, the source first, needs the trigger after "start", so the
- * page's "its HTTP Request step's public API updates … never start that same
- * workflow" isn't refused.
+ * rules into this correction (ENG-25144). API batch requests still don't.
+ * Either a list after "not started by" (up to a "but") names one, or one is
+ * the subject of "don't start" a trigger. A clause about a workflow's own or
+ * same workflow is the page's other rule, that its own steps never start it.
  */
 const CHANGED_TRIGGER = String.raw`\b(?:Status|Custom Field) Changed\b`;
 const NEWER_STARTS = String.raw`\b(?:workflow steps?|lead forms?|API updates?)\b`;
+const NEGATED_START = String.raw`(?:\b(?:not|never)|n['’]t)\s+(?:be\s+)?start(?:s|ed)?\b`;
 const CHANGED_TRIGGERS_OLD_EXCLUSIONS = new RegExp(
-  String.raw`^(?=[^\n]*${CHANGED_TRIGGER})[^\n]*${NOT}[^.;\n]*${NEWER_STARTS}|${NEWER_STARTS}[^.;\n]*${NOT}\s+start[^.;\n]*${CHANGED_TRIGGER}`,
+  String.raw`^(?=[^\n]*${CHANGED_TRIGGER})[^\n]*${NEGATED_START}\s+(?:by|from)\b(?:(?!\bbut\b)[^.;\n])*${NEWER_STARTS}|(?:^|[.;])(?![^.;\n]*\b(?:own|same)\b)[^.;\n]*${NEWER_STARTS}[^.;\n]*${NEGATED_START}[^.;\n]*${CHANGED_TRIGGER}`,
   "imu"
 );
 /** The page's own start rule: CRM workflow steps and lead forms start these triggers (ENG-25144). */

@@ -65,7 +65,6 @@ import {
   correctionKeyInputs,
   correctionNotes,
   correctionPath,
-  correctionsToRecheck,
   describeCheck,
   failedChecks,
   refuseBatch,
@@ -1014,14 +1013,6 @@ const tokens = Math.round(plain.length / 4);
 const getHere = (body.match(/^Get here:/gmu) ?? []).length;
 console.log(`regenerated=${regenerated.join(",") || "none"}`);
 console.log(`lost=${lostReport.join("; ")}`);
-const changedPages = new Set(
-  MAIN_SHA
-    ? git("diff", "--name-only", MAIN_SHA, sha, "--", DOCS).split("\n")
-    : []
-);
-console.log(
-  `recheck=${correctionsToRecheck(available, changedPages).join(",") || "none"}`
-);
 console.log(
   `successful_calls=${stats.successfulCalls} attempts=${stats.attempts} get_here=${getHere} rejected=${dropped} headed=${slugs.filter((slug) => headed.has(slug)).length} articles=${articles.length} distilled=${available.length} batches=${batches.length} source_chars=${available.reduce((s, a) => s + a.text.length, 0)} guide_chars=${plain.length} ~tokens=${tokens} unpriced_calls=${unpriced} s=${Math.round((Date.now() - startedAt) / 1000)}`
 );

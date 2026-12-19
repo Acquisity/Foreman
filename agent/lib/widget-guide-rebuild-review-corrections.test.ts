@@ -84,6 +84,7 @@ test("the Changed triggers are never said to skip workflow steps, lead forms or 
     '- "Contact Status Changed" and "Contact Custom Field Changed" triggers aren\'t started by imports, bulk edits or API updates.',
     '- "Contact Custom Field Changed", "Company Custom Field Changed" triggers; filter "Field", "Old value", "New value". Not started by API updates, imports, bulk edits, CRM workflow steps, lead forms.',
     "- Lead forms don't start the Custom Field Changed triggers.",
+    '- "Contact Status Changed" can\'t be started by a CRM workflow step.',
   ];
   for (const line of wrong) {
     assert.equal(wrongClaims(FIELDS, section(FIELDS, line)).length, 1, line);
@@ -95,6 +96,11 @@ test("the Changed triggers are never said to skip workflow steps, lead forms or 
     '- The "Deal Custom Field Changed" trigger has the same start rules as the status triggers, so it is not started by creating records, imports, bulk edits or API batch requests.',
     '- "Status Changed" and "Custom Field Changed" start from a change in the record, a single-record API update, a CRM workflow step or a lead form, but not from creating a record, imports, bulk edits or API batch requests.',
     "- A workflow's own steps never start that same workflow's Status Changed trigger, but can start your other workflows.",
+    // Review lines on this PR: true, and refused by its first reject (ENG-25144).
+    "- Workflow steps never start that same workflow's Status Changed trigger, but can start your other workflows.",
+    "- A workflow does not start itself: its own steps, including HTTP Request API updates, never start that same workflow's Custom Field Changed trigger.",
+    "- Status Changed triggers start on a change; it's not limited to manual edits, so API updates, workflow steps and lead forms count.",
+    "- Status Changed and Custom Field Changed start from a change. They do not start from imports, bulk edits or API batch requests, but workflow steps and lead forms start them.",
   ];
   for (const line of right) {
     assert.deepEqual(
