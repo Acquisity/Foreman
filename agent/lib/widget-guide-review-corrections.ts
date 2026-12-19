@@ -1,3 +1,4 @@
+import { CLAUSE, IN_CLAUSE } from "./widget-guide-clause.js";
 import type { GuideCorrection } from "./widget-guide-correction-data.js";
 import {
   DO_NOT_CONTACT_NOTE,
@@ -247,6 +248,30 @@ const EVERY_TAB_BUT_SETTINGS = new RegExp(
  */
 const CALL_OUTCOMES_UNCONDITIONAL =
   /^(?=[^\n]*\boutcomes?\b)(?=[^\n]*\bcalls?\b)(?![^\n]*\bcalling\b)/imu;
+
+/**
+ * The Status Changed and Custom Field Changed triggers called filters that
+ * start or run, as main's "… filters aren't started by imports" line did
+ * (ENG-25114). Each trigger's own filter ("Old Status", "Field") is real.
+ */
+const CHANGED_TRIGGERS_AS_FILTERS =
+  /\b(?:Status|Custom Field) Changed"?\s+filters?\b[^.;\n]*\b(?:start(?:s|ed)?|runs?|fire[sd]?)\b/iu;
+/** A single-record API update starts Status Changed, unlike Custom Field Changed (ENG-25114). */
+const STATUS_CHANGED_SINGLE_API_UPDATE = /\bsingle[- ]record\b/iu;
+/**
+ * One clause giving the Status Changed and Custom Field Changed triggers the
+ * same exclusions, which differ: an API update of one record starts Status
+ * Changed, and lead forms don't start Custom Field Changed (ENG-25114).
+ */
+const CHANGED_TRIGGERS_MERGED = new RegExp(
+  CLAUSE +
+    IN_CLAUSE(String.raw`\bStatus Changed\b`) +
+    IN_CLAUSE(String.raw`\bCustom Field Changed\b`) +
+    IN_CLAUSE(
+      String.raw`\b(?:imports?|bulk edits?|API|workflow steps?|lead forms?)\b`
+    ),
+  "imu"
+);
 
 /** Job title named as the one personal setting that differs by workspace (ENG-22419). */
 const JOB_TITLE_EXCEPTION =
@@ -766,8 +791,13 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: ["cold-email-agent/email-accounts/warmup"],
   },
   {
-    note: 'Outcomes are one shared list of results the team logs after a meeting, and after a call too only when the workspace has calling. Never say outcomes cover calls without "when the workspace has calling" (ENG-24594).',
-    reject: [CALL_OUTCOMES_UNCONDITIONAL],
+    note: 'Outcomes are one shared list of results the team logs after a meeting, and after a call too only when the workspace has calling. Never say outcomes cover calls without "when the workspace has calling" (ENG-24594). "Contact Status Changed", "Company Status Changed", "Contact Custom Field Changed" and "Company Custom Field Changed" are workflow triggers, each with its own filter ("Old Status", "New Status", "New Status name"; "Field", "Old value", "New value"): never call the triggers themselves filters. Give each pair what doesn\'t start it in its own sentence: Status Changed isn\'t started by saving a new record\'s form, imports, bulk edits, API batch requests or CRM workflow steps, though a single-record API update starts it; Custom Field Changed isn\'t started by API updates, imports, bulk edits, CRM workflow steps or lead forms (ENG-25114).',
+    reject: [
+      CALL_OUTCOMES_UNCONDITIONAL,
+      CHANGED_TRIGGERS_AS_FILTERS,
+      CHANGED_TRIGGERS_MERGED,
+    ],
+    require: [STATUS_CHANGED_SINGLE_API_UPDATE],
     slugs: ["workspace-settings/records-and-fields"],
   },
   {

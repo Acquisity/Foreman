@@ -255,8 +255,8 @@ const ON_ONE_LINE = (...words: string[]) =>
  */
 /**
  * Client members said to see "Not called" for calls, where they see each
- * call's outcome and summary and get "Not called" only for a call not placed
- * for a workspace reason (ENG-23024).
+ * call's outcome and summary, and "Not called" without the reason for a call
+ * not placed for a workspace reason (ENG-23024).
  */
 const CLIENT_CALLS_NOT_CALLED = new RegExp(
   CLAUSE +
@@ -265,6 +265,28 @@ const CLIENT_CALLS_NOT_CALLED = new RegExp(
     IN_CLAUSE(String.raw`\bNot called\b`),
   "imu"
 );
+
+/**
+ * "Not called" said to show only for a workspace reason: Client members see it
+ * on every call that wasn't placed, and only the reason is hidden when it is
+ * about the workspace (ENG-25114).
+ */
+const NOT_CALLED_ONLY_FOR_WORKSPACE_REASON =
+  /\bNot called"?,?\s+only (?:when|if)\b|\bonly see\b[^.;\n]*\bNot called\b/iu;
+/** The reason, not "Not called", is what Client members don't see (ENG-25114). */
+const NOT_CALLED_WITHOUT_REASON =
+  /\bNot called\b[^.;\n]*\bwithout (?:the|its|a|any) reason\b/iu;
+
+/**
+ * The page's line giving owners and admins the "Assign member" steps repeated
+ * under one of its gated parts, which reads as if only that feature's
+ * workspaces had them (ENG-25114). A part's own line may still name a step.
+ */
+const NUMBERS_STEPS_IN_PART =
+  /^\s*-?\s*Owners? (?:and|or|&|\/)\s*admins?\b[^\n]*\b(?:Assign member|Reassign member|Hand over)\b[^\n]*\{crm\/calling-from-your-own-number@/iu;
+
+/** A run's own words, not the article's: "Select all is not the issue" (ENG-25114). */
+const NOT_THE_ISSUE = /\b(?:is|are)(?:n['’]t| not) the (?:issue|problem)\b/iu;
 
 export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   {
@@ -429,10 +451,10 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["crm/my-day"],
   },
   {
-    note: 'Owners and admins both give reps numbers on the "Numbers" tab: "Assign member", "Reassign member" when the number already has a member, or "Hand over" when that member has left. Never say only admins do.',
+    note: 'Owners and admins both give reps numbers on the "Numbers" tab: "Assign member", "Reassign member" when the number already has a member, or "Hand over" when that member has left. Never say only admins do. Those steps are on every workspace: say them only under the page, never in a summary line for its Power Dialer or texting part (ENG-25114).',
     path: 'Reps see their number by clicking the phone button to open the phone panel. Owners and admins: click your workspace name in the top-left corner, then "Settings", then "Phone & dialling" under "CRM", then the "Numbers" tab.',
     reject: [ADMINS_ONLY_ASSIGN],
-    rejectSummary: [ADMINS_ONLY_ASSIGN],
+    rejectSummary: [ADMINS_ONLY_ASSIGN, NUMBERS_STEPS_IN_PART],
     require: [/Reassign member/u, /Hand over/u],
     slugs: ["crm/calling-from-your-own-number"],
   },
@@ -611,9 +633,25 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["crm/call-suggestions"],
   },
   {
-    note: 'Client members see each AI phone call\'s outcome and summary, but not the recording or transcript. They see "Not called", without the reason, only when a call wasn\'t placed for a reason about the workspace, such as credits or phone billing. Never say Client members see "Not called" for calls without that reason in the same sentence. Two things block changing a thread\'s stage: an "AI SDR paused" status, and the address being on Do not contact. Never say only one of them blocks it. Only the paused one needs a person in the support chat. While the address is on Do not contact, the customer removes it from Do not contact first, themselves: never send a Do not contact stage to support (ENG-25087, ENG-25105).',
-    reject: [CLIENT_CALLS_NOT_CALLED, ONLY_PAUSED_BLOCKS_STAGE],
+    note: 'Client members see each AI phone call\'s outcome and summary, but not the recording or transcript. When a call wasn\'t placed for a reason about the workspace, such as credits or phone billing, they see "Not called" without the reason. Never say they see "Not called" only for those calls: it shows on every call that wasn\'t placed, and only the reason is hidden (ENG-25114). Two things block changing a thread\'s stage: an "AI SDR paused" status, and the address being on Do not contact. Never say only one of them blocks it. Only the paused one needs a person in the support chat. While the address is on Do not contact, the customer removes it from Do not contact first, themselves: never send a Do not contact stage to support (ENG-25087, ENG-25105).',
+    reject: [
+      CLIENT_CALLS_NOT_CALLED,
+      NOT_CALLED_ONLY_FOR_WORKSPACE_REASON,
+      ONLY_PAUSED_BLOCKS_STAGE,
+    ],
     rejectSummary: [DO_NOT_CONTACT_TO_SUPPORT, ONLY_PAUSED_BLOCKS_STAGE],
+    require: [NOT_CALLED_WITHOUT_REASON],
     slugs: ["ai-sdr/inbox"],
+  },
+  {
+    keepWords: 20,
+    note: "Keep the ads-only tip: if the workspace uses an ads-only configuration, ask for a person in the support chat to switch it to the B2B services toolset (ENG-25114).",
+    require: [/\bB2B services toolset\b/iu],
+    slugs: ["dashboard/faq/where-are-my-campaigns"],
+  },
+  {
+    note: 'When the list runs to more than one page, "Select all" picks everyone who matches, and only "Start a sequence", "Send email" and "Send text" work on that wider selection, up to 5,000 people. The page says nothing about phones here: state the rule as the page does, never as what "is not the issue" (ENG-25114).',
+    reject: [NOT_THE_ISSUE],
+    slugs: ["crm/people"],
   },
 ];
