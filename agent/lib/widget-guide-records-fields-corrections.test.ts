@@ -16,7 +16,8 @@ import {
 
 // The short lines are Foreman#737's guide (from Acquisity c113f3c99e26), listed
 // in ENG-25117; the full ones are Foreman main's at a2cb44cf. Both follow the
-// Help Centre at c113f3c99e26.
+// Help Centre at c113f3c99e26, with their trigger lines as Foreman#746 gives
+// the page at 90de16b3bc0c (ENG-25144).
 
 const FIELDS = "workspace-settings/records-and-fields";
 const PEOPLE = "crm/people";
@@ -32,8 +33,8 @@ const SHORT = section(
   "- Text, Rich text, Number, Currency, Date, Date & time, Select, Multi-select, Boolean, Member, URL, Status (can't add).",
   '- "Do not contact" (blocks emails, texts, calls), "Customer", "Disqualified", "Won", "Lost", "Churned".',
   '- "Delete" status: records move to a status you pick; trigger filters block it.',
-  '- "Contact Status Changed", "Company Status Changed" triggers: filter "Old Status", "New Status", "New Status name". Not started by new record forms, imports, bulk edits, API batch requests, CRM workflow steps; single-record API updates do.',
-  '- "Contact Custom Field Changed", "Company Custom Field Changed" triggers: filter "Field", "Old value", "New value". Not started by API updates, imports, bulk edits, CRM workflow steps, lead forms.',
+  '- "Contact Status Changed", "Company Status Changed" triggers: filter "Old Status", "New Status", "New Status name". Not started by creating records, imports, bulk edits, API batch requests. Single-record API updates, CRM workflow steps, lead forms start them.',
+  '- "Contact Custom Field Changed", "Company Custom Field Changed", "Deal Custom Field Changed" triggers: filter "Field", "Old value", "New value". Same start rules.',
   '- "Outcomes" > "Add outcome": meeting results; calls too only when workspace has calling.'
 );
 
@@ -44,8 +45,8 @@ const FULL = section(
   '- "Add field": "Name", "Type", "Group", "Description"; "Save field" edits; "Add group".',
   "- Types: Text, Rich text, Number, Currency (USD, EUR, GBP, CAD, AUD; changing relabels only), Date, Date & time (imports/API need timezone offset), Select, Multi-select, Boolean, Member (no defaults/sorting), URL (http/https only), Status (built in; can't add, delete, archive).",
   '- Meanings: "Do not contact" (blocks Acquisity emails, texts, calls, "Send Email", "Schedule Email"), "Customer", "Disqualified", "Won", "Lost", "Churned".',
-  '- "Contact Status Changed" and "Company Status Changed" triggers: filter "Old Status", "New Status", "New Status name". Not started by new record forms, imports, bulk edits, API batch requests, CRM workflow steps; single-record API updates do.',
-  '- "Contact Custom Field Changed" and "Company Custom Field Changed" triggers: filter "Field", "Old value", "New value". Not started by API updates, imports, bulk edits, CRM workflow steps, lead forms.'
+  '- "Contact Status Changed" and "Company Status Changed" triggers: filter "Old Status", "New Status", "New Status name". Not started by creating records, imports, bulk edits, API batch requests. Single-record API updates, CRM workflow steps, lead forms start them.',
+  '- "Contact Custom Field Changed", "Company Custom Field Changed" and "Deal Custom Field Changed" triggers: filter "Field", "Old value", "New value". Same start rules.'
 );
 
 test("Records & fields keeps every field limit and caution the Help Centre states", () => {
@@ -66,7 +67,7 @@ test("Records & fields facts pass in the Help Centre's own wording", () => {
     "URL fields: only http:// and https:// addresses are accepted; anything else is rejected with an error when saving.",
     "The Status field: you cannot delete it, archive it, or create another field named Status.",
     "Do not contact: the block applies to sending from Acquisity, including the Send Email and Schedule Email steps in workflows.",
-    "For now, only a Status changed on its own, or by a single-record update through the public API, starts these triggers."
+    "A Status changed in the record's header Status, its fields list or a table cell, by a single-record update through the public API, or by a CRM workflow step or lead form starts these triggers."
   );
   assert.deepEqual(failedChecks(FIELDS, page), []);
 });
