@@ -140,14 +140,42 @@ const FEATURELESS_GROUP = /\((?:(?!FEATURES)[^()])*\)/gu;
 const ONE_FEATURE_HELPER =
   /\bfunction (\w+)\((?:(?!\bfunction\b|\n\}\s*\n)[\s\S])*?\{\s*return (?:feature|isFeatureAllowed)\(\s*[\w.]+,\s*FEATURES\.(\w+)\s*\);\s*\}/gu;
 
-/** Each one-feature helper in `source`, by name, with the feature it checks. */
-const oneFeatureHelpers = (source: string): ReadonlyMap<string, string> =>
-  new Map(
-    [...source.matchAll(ONE_FEATURE_HELPER)].map(([, name, feature]) => [
-      name,
-      feature,
-    ])
-  );
+/**
+ * Acquisity feature lists whose any-of check opens a docs-only gate, with that
+ * gate's name: `withDerivedDocsGates` in feature-gates.ts opens
+ * `integrations_page` with any of `INTEGRATIONS_SETTINGS_FEATURES`, and
+ * `featuresOffFor` reports it off (ENG-25108). A name lowercases to its key.
+ */
+const ANY_FEATURE_GATES: ReadonlyMap<string, string> = new Map([
+  ["INTEGRATIONS_SETTINGS_FEATURES", "INTEGRATIONS_PAGE"],
+]);
+/** A function whose whole body is one any-of check over a feature list. */
+const ANY_FEATURE_HELPER =
+  /\bfunction (\w+)\((?:(?!\bfunction\b|\n\}\s*\n)[\s\S])*?\{\s*return isAnyFeatureAllowed\(\s*[\w.]+,\s*(\w+),?\s*\);\s*\}/gu;
+
+/**
+ * Each helper in `source` that needs one feature, by name, with that feature:
+ * a one-feature check, or an any-of check that opens a docs-only gate. An
+ * any-of list with no docs gate stops the parse, so a renamed or new list in
+ * Acquisity can't quietly leave its menu entry unmarked (ENG-25108).
+ */
+const featureGateHelpers = (source: string): ReadonlyMap<string, string> =>
+  new Map([
+    ...[...source.matchAll(ONE_FEATURE_HELPER)].map(
+      ([, name, feature]): [string, string] => [name, feature]
+    ),
+    ...[...source.matchAll(ANY_FEATURE_HELPER)].map(
+      ([, name, list]): [string, string] => {
+        const gate = ANY_FEATURE_GATES.get(list);
+        if (!gate) {
+          throw new Error(
+            `settings menu helper ${name} checks any of ${list}, which opens no known docs gate`
+          );
+        }
+        return [name, gate];
+      }
+    ),
+  ]);
 const CALL = /\b(\w+)\(/gu;
 
 /**
@@ -447,7 +475,7 @@ const LEGACY_KEY = /^ {2}'?([a-z0-9-]+)'?:/gmu;
  */
 function segmentFeatures(menu: string, keyOf: (name: string) => string) {
   const seen = new Map<string, string[][]>();
-  const helpers = oneFeatureHelpers(menu);
+  const helpers = featureGateHelpers(menu);
   const items = [...menu.matchAll(MENU_ITEM)];
   items.forEach((item, at) => {
     const end = items[at + 1]?.index ?? menu.length;
