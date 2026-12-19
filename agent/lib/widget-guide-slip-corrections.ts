@@ -197,6 +197,14 @@ const PRICE_HANDOVER_UNCONDITIONED = new RegExp(
 );
 
 /**
+ * The "On phone calls" card's AI phone calls condition: the Help Centre now
+ * puts the card in an ai_sdr_voice_calls part, whose lines are read as
+ * opening with it (ENG-25111), so a line may also open with the condition.
+ */
+const ON_PHONE_CALLS_CONDITION =
+  /"On phone calls"[^\n]*\b(?:only|if|when)\b[^\n]*\bAI phone calls\b|^[ \t]*(?:(?:[-*]|\d+\.)[ \t]*)?(?:only|if)\b[^\n]*\bAI phone calls\b[^\n]*"On phone calls"/imu;
+
+/**
  * The Campaign brief facts a customer asks the widget about that the guide
  * left out (ENG-21934). A fact counts only when its words share one line, so
  * the "Edit" then "Save and use" step, a fee line naming workspace knowledge
@@ -214,7 +222,7 @@ const CAMPAIGN_BRIEF_FACTS = [
   /"What it knows"[^\n]*(?:"What we offer"|\boffer\b|\bProof\b|\bWho they are\b)/iu,
   /"Rules for this campaign"[^\n]*(?:\bPromises\b|"Never say"|\bQuestions we can['’]?t answer\b)/iu,
   /^(?![^\n]*\bGoogle reviews\b)(?=[^\n]*"When they say yes")(?=[^\n]*\bnext step\b)/imu,
-  /"On phone calls"[^\n]*\b(?:only|if|when)\b[^\n]*\bAI phone calls\b/iu,
+  ON_PHONE_CALLS_CONDITION,
   /"On phone calls"[^\n]*\b(?:ask|stress)\b/iu,
 ];
 
@@ -365,6 +373,12 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   {
     keepWords: 245,
     note: 'Say on the first line that every workspace has the "Campaign brief" tab unless campaign briefs or the AI SDR have been turned off for it. Keep the standard answers part: the podcast brief asks for the show name, link and host; the interview brief asks who runs it, what it\'s for, what people get and whether it\'s free; direct offer campaigns come with standard answers too and only lack the "Only you can answer these" card, so name that card whenever you say direct campaigns lack one. Keep "Only you can answer these", that the fee answer is "Free" by default, and the "Don\'t use this line" and "Use it again" buttons. The brief is this campaign\'s: say "this campaign\'s replies". Its limits: prices, guarantees and "never promise" lines aren\'t used until checked; "On phone calls" is shown only if your workspace has AI phone calls. When a changed line is word for word in other campaigns\' briefs, "Update all" ("Update it" with one campaign) or "Only this campaign". The Google reviews check: in "When they say yes" pick "Make something for them", then "Set up the Google reviews check workflow", then "Publish"; when the report ends on a call, set "Booking on the page" in the "Publish Report" step to "Show open times". A past version also dropped these, so keep each on its own line: the AI SDR still uses your workspace knowledge, and the brief adds what\'s true for this campaign only; if you changed the brief and haven\'t saved it, the check buttons wait, so save first, then check the lines; a checked price or guarantee goes into "What we offer", and a checked "never promise" line into "Never say"; until you check a price, the AI SDR answers price questions from your Knowledge Base, or passes the thread to you if the answer isn\'t there. Keep what each card holds, one line per card: "What it knows" ("What we offer", "Who they are and how to talk to them", "Proof they can mention"), "Rules for this campaign" ("Promises the emails made", "Never say", "Questions we can\'t answer"), "When they say yes" (the next step, then a call or a link, with prices under "Pricing guidance"), and "On phone calls" (only if the workspace has AI phone calls: what to ask or stress on a call; email replies don\'t read it). Never say unsaved edits are lost: the check buttons only wait until the brief is saved. Whenever you say price questions pass to the user, say it is only when the Knowledge Base has no answer.',
+    partConditions: {
+      ai_sdr_voice_calls: {
+        checks: [ON_PHONE_CALLS_CONDITION],
+        says: "Only if your workspace has AI phone calls",
+      },
+    },
     reject: [UNSAVED_EDITS_LOST],
     rejectSummary: [DIRECT_NO_STANDARD_ANSWERS, PRICE_HANDOVER_UNCONDITIONED],
     require: [
