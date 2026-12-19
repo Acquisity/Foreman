@@ -4,6 +4,7 @@ import { AGENT_PERMISSIONS_UNSCOPED } from "./widget-guide-part-gate-checks.js";
 import {
   BRIEF_TAB_CONDITION,
   DO_NOT_CONTACT_TO_SUPPORT,
+  ONLY_PAUSED_BLOCKS_STAGE,
   SUMMARY_HEADING_IN_SECTION,
   SUMMARY_HEADING_NOTE,
 } from "./widget-guide-ticket-checks.js";
@@ -584,9 +585,9 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["crm/call-suggestions"],
   },
   {
-    note: 'Client members see each AI phone call\'s outcome and summary, but not the recording or transcript. They see "Not called", without the reason, only when a call wasn\'t placed for a reason about the workspace, such as credits or phone billing. Never say Client members see "Not called" for calls without that reason in the same sentence. Only an "AI SDR paused" thread needs a person in the support chat to change its stage. While the address is on Do not contact, the customer removes it from Do not contact first, themselves: never send a Do not contact stage to support (ENG-25087).',
-    reject: [CLIENT_CALLS_NOT_CALLED],
-    rejectSummary: [DO_NOT_CONTACT_TO_SUPPORT],
+    note: 'Client members see each AI phone call\'s outcome and summary, but not the recording or transcript. They see "Not called", without the reason, only when a call wasn\'t placed for a reason about the workspace, such as credits or phone billing. Never say Client members see "Not called" for calls without that reason in the same sentence. Two things block changing a thread\'s stage: an "AI SDR paused" status, and the address being on Do not contact. Never say only one of them blocks it. Only the paused one needs a person in the support chat. While the address is on Do not contact, the customer removes it from Do not contact first, themselves: never send a Do not contact stage to support (ENG-25087, ENG-25105).',
+    reject: [CLIENT_CALLS_NOT_CALLED, ONLY_PAUSED_BLOCKS_STAGE],
+    rejectSummary: [DO_NOT_CONTACT_TO_SUPPORT, ONLY_PAUSED_BLOCKS_STAGE],
     slugs: ["ai-sdr/inbox"],
   },
 ];

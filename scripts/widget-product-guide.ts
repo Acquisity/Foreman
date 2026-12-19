@@ -58,7 +58,6 @@ import {
   parseGuideCache,
   previousSummary,
   previousSummaryNote,
-  reusedArticleSection,
   splitGuideSections,
   storedSection,
 } from "../agent/lib/widget-guide-cache.js";
@@ -69,6 +68,7 @@ import {
   describeCheck,
   failedChecks,
   refuseBatch,
+  reusableSection,
   reusableSummary,
 } from "../agent/lib/widget-guide-corrections.js";
 import {
@@ -169,7 +169,7 @@ const CLIENT_PAGES =
  * changing them.
  */
 const AVAILABILITY = [
-  'The AI Website Builder ("Sites" in the sidebar) is not on every workspace: new workspaces may not get it (ENG-14707). Customers who see "Sites" can use it as described below. {slug: ai-website-builder}',
+  'The AI Website Builder ("Sites" in the sidebar) is not on every workspace: new workspaces may not get it. Customers who see "Sites" can use it as described below. {slug: ai-website-builder}',
   "Most features can be turned off for a workspace, and some are on only where Acquisity has turned them on. When a customer does not see a feature in the sidebar or Settings, it is not available on their workspace or for their role.",
   `${CLIENT_PAGES} {slug: client-portal}`,
 ];
@@ -483,7 +483,7 @@ const MAIN_NAVIGATION =
 const distilled = new Map<string, string>();
 const rewritten: string[] = [];
 const pending = available.filter((a) => {
-  const text = reusedArticleSection(
+  const text = reusableSection(
     productGuideCache,
     articleCall(a),
     SIDEBAR,

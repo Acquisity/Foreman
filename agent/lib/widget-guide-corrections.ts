@@ -2,6 +2,7 @@ import {
   GUIDE_CITATION,
   type GuideLimits,
   type PreviousSummary,
+  reusedArticleSection,
   splitGuideLimits,
   splitGuideSections,
   uncited,
@@ -25,10 +26,35 @@ const bySlug = new Map(
  */
 const pageCorrection = (slug: string) => bySlug.get(partOf(slug)?.page ?? slug);
 
-/** The note the model gets with the article, as a list empty when it has none. */
+const REFERENCE = String.raw`(?:(?:ENG|SAN)-\d[\d_]*|(?:Acquisity|Foreman)#\d+)`;
+
+/**
+ * Words no article's section or summary line may hold (ENG-25105): an
+ * internal ticket or PR reference, which the model copied out of a review
+ * note into a customer answer, and the company name misspelt "Acquisition".
+ */
+const GUIDE_WIDE_REJECT = [
+  new RegExp(String.raw`\b${REFERENCE}`, "u"),
+  /\bAcquisition\b/u,
+];
+
+/**
+ * A note's references: bracketed, such as " (ENG-24353, Foreman#442)", or
+ * closing a longer bracket, such as "(… its lessons, ENG-25104)".
+ */
+const NOTE_REFERENCES = new RegExp(
+  String.raw` ?\(${REFERENCE}(?:, ${REFERENCE})*\)|(?:, ${REFERENCE})+(?=\))`,
+  "gu"
+);
+
+/**
+ * The note the model gets with the article, as a list empty when it has
+ * none, without its ticket references: the model copied "(ENG-24353)" into
+ * the billing answer (ENG-25105). The cache keys keep the whole note.
+ */
 export const correctionNotes = (slug: string): string[] => {
   const note = pageCorrection(slug)?.note;
-  return note ? [note] : [];
+  return note ? [note.replace(NOTE_REFERENCES, "")] : [];
 };
 
 /**
@@ -144,7 +170,9 @@ export function failedChecks(slug: string, section: string): SectionCheck[] {
   const own = splitGuideSections(section);
   const sections = own.size ? own : new Map([[slug, section]]);
   const claims = new Set([
-    ...(c?.reject ?? []).filter((pattern) => pattern.test(page)),
+    ...[...GUIDE_WIDE_REJECT, ...(c?.reject ?? [])].filter((pattern) =>
+      pattern.test(page)
+    ),
     ...[...sections].flatMap(([s, text]) => misplaced(c, s, text)),
   ]);
   return [
@@ -237,6 +265,7 @@ const ASKS_A_QUESTION = /\?(?!["'”’)])/u;
 
 const lineRefused = (line: string) =>
   CITES_THE_GUIDE.test(line) ||
+  GUIDE_WIDE_REJECT.some((pattern) => pattern.test(line)) ||
   ASKS_A_QUESTION.test(line) ||
   [...line.matchAll(GUIDE_CITATION)].some((m) => {
     const cited = m[1].trim();
@@ -332,6 +361,21 @@ export function droppedSummaryRoles(
         );
   });
 }
+
+/**
+ * An article's stored section, unless a guide-wide check refuses it: those
+ * checks are in no article's cache key, so a section stored before one
+ * existed is distilled again (ENG-25105).
+ */
+export const reusableSection = (
+  ...args: Parameters<typeof reusedArticleSection>
+): string | undefined => {
+  const stored = reusedArticleSection(...args);
+  return stored !== undefined &&
+    GUIDE_WIDE_REJECT.some((pattern) => pattern.test(stored))
+    ? undefined
+    : stored;
+};
 
 /**
  * Whether a stored summary can be reused: a newer check refuses none of its
