@@ -2264,7 +2264,7 @@ Each article below opens with "Get here:", the path to the page it describes.
 - When a partner turns What's New off, there is no left-menu card and no What's New page. {whats-new}
 - An important update never opens over a call; it waits until the call ends. {whats-new}
 - Each important update that opens by itself opens only once; closing it, or clicking one of its buttons or links, stops it opening again. {whats-new}
-- Once you hide the left-menu card with the X, it is gone for good. {whats-new}
+- Once you hide the left-menu card with the X (or click it to read it), it is gone for good. {whats-new}
 - In the support chat, only "I found a bug" sends a bug report to the team; a bug typed as a normal message in the support chat gets an answer but is not sent as a bug report. {support}
 - Only on workspaces with the Acquisity Agent turned on can you also tell the agent something isn't working and have it offer to send a report; the guide describes no such route on other workspaces. {support}
 - Support is chat only, with no email or phone. {support/faq/how-do-i-reach-support}
@@ -9415,13 +9415,14 @@ Get here: Click the workspace name, then "New workspace".
 
 ### What's New {slug: whats-new}
 Get here: In the left sidebar, click "What's New".
-- Weekly issue: "This week's big one", "Also new", "Improvements", "Fixes".
-- Left-menu card above "Help Center": click to read or X to hide; gone for good.
-- Important updates open by themselves over the page at next load; some for owners and admins only. Each opens once (X, button or link ends it), never over a call (waits until it ends), and stays readable on the page.
+- The page lists updates newest first; each week is one entry, newest first.
+- Weekly issue: "This week's big one" ("How to use it"), "Also new" (up to 8 cards, others as lines; a line without "How to use it" has no how-to), "Improvements", "Fixes".
+- Left-menu card above "Help Center": click to read, or X to hide. Either way it's gone for good.
+- Important updates open by themselves on top of the page the next time Acquisity loads; some are only for workspace owners and admins. Each opens once (X, button or link ends it), never over a call (waits until it ends), and stays readable on the page.
 - Page: "Big launches", "Search updates", "Show older weeks".
 - Stop emails: "Settings" > "Notifications" > "Product update emails".
 - A partner chooses whether What's New is on; when off, no card or page.
-- The weekly issue never shows in partner workspaces.
+- The weekly issue never shows in partner workspaces, whether What's New is on or off.
 
 ### Get Help & Report Issues {slug: support}
 Get here: Click your name at the bottom of the sidebar, then "Feedback", or click the chat bubble in the lower-right corner if it is visible.
