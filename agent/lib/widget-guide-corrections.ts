@@ -3,11 +3,12 @@ import {
   type GuideLimits,
   type PreviousSummary,
   splitGuideLimits,
+  splitGuideSections,
   uncited,
   wordShare,
 } from "./widget-guide-cache.js";
 import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
-import { foldParts, partOf, withoutParts } from "./widget-guide-gates.js";
+import { foldParts, partOf } from "./widget-guide-gates.js";
 import { droppedRoles, withoutRoles } from "./widget-guide-validation.js";
 
 const bySlug = new Map(
@@ -41,7 +42,8 @@ export const correctionKeyInputs = (slug: string): string[] => {
       c?.reject ||
       c?.rejectSummary ||
       c?.require ||
-      c?.requireSummary
+      c?.requireSummary ||
+      c?.partConditions
     )
   ) {
     return [];
@@ -58,6 +60,11 @@ export const correctionKeyInputs = (slug: string): string[] => {
       ...(c.requireSummary && {
         requireSummary: Object.entries(c.requireSummary).map(
           ([part, patterns]) => [part, patterns.map(String)]
+        ),
+      }),
+      ...(c.partConditions && {
+        partConditions: Object.entries(c.partConditions).map(
+          ([feature, { checks, says }]) => [feature, says, checks.map(String)]
         ),
       }),
     }),
@@ -80,17 +87,32 @@ export interface SectionCheck {
   slug: string;
 }
 
+/** A fact line: not a heading or a "Get here:" line, after its bullet if any. */
+const FACT_START = /^(?!#|Get here:)(\s*(?:[-*]|\d+\.)?\s*)(?=\S)/gmu;
+
 /**
- * The features whose parts a refusal skips: a part shows only where its
- * feature is on, so a condition the refusal wants stated is already true
- * there (ENG-25107).
+ * The section, its parts folded in, as `pattern` reads it: a part shows only
+ * where its feature is on, so for a check its correction lists under that
+ * feature each of its lines opens with the condition it leaves unsaid
+ * (ENG-25107).
  */
-const skippedParts = (slug: string, pattern: RegExp) =>
-  new Set(
-    Object.entries(bySlug.get(slug)?.trueInParts ?? {}).flatMap(
-      ([feature, patterns]) => (patterns?.includes(pattern) ? [feature] : [])
-    )
+const checkedText = (slug: string, section: string, pattern: RegExp) => {
+  const conditions = bySlug.get(slug)?.partConditions ?? {};
+  const sections = [...splitGuideSections(section)];
+  if (!sections.some(([key]) => partOf(key))) {
+    return foldParts(section);
+  }
+  return foldParts(
+    sections
+      .map(([key, text]) => {
+        const condition = conditions[partOf(key)?.feature ?? ""];
+        return condition?.checks.includes(pattern)
+          ? text.replace(FACT_START, `$1${condition.says}, `)
+          : text;
+      })
+      .join("\n\n")
   );
+};
 
 /**
  * The checks an article's distilled section fails; empty when it passes. The
@@ -99,17 +121,14 @@ const skippedParts = (slug: string, pattern: RegExp) =>
  */
 export function failedChecks(slug: string, section: string): SectionCheck[] {
   const c = bySlug.get(slug);
-  const folded = foldParts(section);
+  const reads = (pattern: RegExp) =>
+    pattern.test(checkedText(slug, section, pattern));
   return [
     ...(c?.reject ?? [])
-      .filter((pattern) =>
-        pattern.test(
-          foldParts(withoutParts(section, skippedParts(slug, pattern)))
-        )
-      )
+      .filter(reads)
       .map((pattern) => ({ kind: "claim" as const, pattern, slug })),
     ...(c?.require ?? [])
-      .filter((pattern) => !pattern.test(folded))
+      .filter((pattern) => !reads(pattern))
       .map((pattern) => ({ kind: "missing" as const, pattern, slug })),
   ];
 }

@@ -7,6 +7,7 @@ import {
   wrongClaims,
 } from "./widget-guide-corrections.fixture.js";
 import {
+  correctionKeyInputs,
   failedChecks,
   refuseSummaryLines,
   summaryOutcome,
@@ -343,5 +344,37 @@ test("the Roles & Permissions part still gets the page's other refusals", () => 
       withPart(RBAC_PART, "- Clients can't see files someone else uploaded.")
     ),
     []
+  );
+});
+
+test("the recordings fact written only in the Roles & Permissions part is kept", () => {
+  const onlyInPart = [
+    section(
+      ROLES,
+      ...ROLES_641,
+      CLIENT_TASKS,
+      FULL_ACCESS,
+      "- While communication sharing is on, anyone who can see the linked person or deal can play its recordings."
+    ),
+    section(
+      RBAC_PART,
+      'Get here: "Settings" > "Roles & Permissions"',
+      RBAC_RECORDINGS
+    ),
+  ].join("\n\n");
+  assert.deepEqual(missingFacts(ROLES, onlyInPart), []);
+});
+
+test("a part on another feature after the Roles & Permissions part keeps its checks", () => {
+  const text = [
+    withPart(RBAC_PART, RBAC_RECORDINGS),
+    section(`${ROLES}@crm_payments`, RBAC_RECORDINGS),
+  ].join("\n\n");
+  assert.notDeepEqual(wrongClaims(ROLES, text), []);
+});
+
+test("the part conditions are in the article's cache key", () => {
+  assert.ok(
+    correctionKeyInputs(ROLES).join().includes("With Roles & Permissions on")
   );
 });

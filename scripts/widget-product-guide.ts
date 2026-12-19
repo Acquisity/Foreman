@@ -320,12 +320,10 @@ const order = (path: string): string[] => {
 
 const pagePaths = order(root);
 /**
- * Feature names a customer wouldn't find in the app under their
- * FEATURE_DESCRIPTIONS label, named as the Help Centre names them (ENG-25087).
+ * Names, as the Help Centre gives them, for features whose FEATURE_DESCRIPTIONS
+ * label a customer wouldn't know (ENG-25087) or that only docs gate (ENG-25107).
  */
 const CUSTOMER_FEATURE_NAMES: Record<string, string> = {
-  // A docs-only gate: Acquisity's withDerivedDocsGates turns it on with any
-  // feature the page holds, so features.ts never names it (ENG-25107).
   integrations_page: "the Integrations page",
   zoom_cloud_recording_sync: "Zoom Cloud Recordings",
 };
@@ -518,9 +516,9 @@ const mainSections = MAIN_GUIDE.replaceAll(`\n- ${OPT_IN_NOTE}`, "").replaceAll(
   ""
 );
 /** An article's section with its parts', as distilled so far. */
-const withParts = (a: GuideArticle) =>
+const withParts = (a: GuideArticle, sections = distilled) =>
   ownSlugs(a)
-    .map((slug) => distilled.get(slug) ?? "")
+    .map((slug) => sections.get(slug) ?? "")
     .join("\n\n");
 const mainBySlug = splitGuideSections(mainSections);
 /** Main's section for each article with its parts', the reference a distill keeps to. */
@@ -613,14 +611,7 @@ const distillBatch = (
       assertOwnAnswers(repaired);
       const batchSlugs = batch.map((a) => a.slug);
       const split = splitGuideSections(repaired);
-      const sections = new Map(
-        batch.map((a) => [
-          a.slug,
-          ownSlugs(a)
-            .map((slug) => split.get(slug) ?? "")
-            .join("\n\n"),
-        ])
-      );
+      const sections = new Map(batch.map((a) => [a.slug, withParts(a, split)]));
       const refuse = batchRefusals(batchSlugs, sections, last);
       if (refuse.length) {
         console.log(refusedSections(batchSlugs, sections));
