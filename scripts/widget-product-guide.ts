@@ -69,6 +69,7 @@ import {
   correctionPath,
   describeCheck,
   failedChecks,
+  GUIDE_WIDE_REJECT,
   refusedSections,
   reusableSummary,
 } from "../agent/lib/widget-guide-corrections.js";
@@ -170,7 +171,7 @@ const CLIENT_PAGES =
  * changing them.
  */
 const AVAILABILITY = [
-  'The AI Website Builder ("Sites" in the sidebar) is not on every workspace: new workspaces may not get it (ENG-14707). Customers who see "Sites" can use it as described below. {slug: ai-website-builder}',
+  'The AI Website Builder ("Sites" in the sidebar) is not on every workspace: new workspaces may not get it. Customers who see "Sites" can use it as described below. {slug: ai-website-builder}',
   "Most features can be turned off for a workspace, and some are on only where Acquisity has turned them on. When a customer does not see a feature in the sidebar or Settings, it is not available on their workspace or for their role.",
   `${CLIENT_PAGES} {slug: client-portal}`,
 ];
@@ -483,14 +484,21 @@ const MAIN_NAVIGATION =
   mainNavigationMarked && withFeaturesOff(mainNavigationMarked, new Set());
 const distilled = new Map<string, string>();
 const rewritten: string[] = [];
+/**
+ * A stored section with words no section may hold is distilled again: the
+ * guide-wide checks are in no article's cache key (ENG-25105).
+ */
 const pending = available.filter((a) => {
-  const text = reusedArticleSection(
+  const stored = reusedArticleSection(
     productGuideCache,
     articleCall(a),
     SIDEBAR,
     values.full ?? false,
     MAIN_NAVIGATION
   );
+  const text = GUIDE_WIDE_REJECT.some((pattern) => pattern.test(stored ?? ""))
+    ? undefined
+    : stored;
   if (text !== undefined) {
     const section = bulletedFacts(text);
     for (const [slug, part] of splitGuideSections(section)) {

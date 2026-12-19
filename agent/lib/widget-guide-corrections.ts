@@ -21,10 +21,32 @@ const bySlug = new Map(
  */
 const pageCorrection = (slug: string) => bySlug.get(partOf(slug)?.page ?? slug);
 
-/** The note the model gets with the article, as a list empty when it has none. */
+const REFERENCE = String.raw`(?:(?:ENG|SAN)-\d[\d_]*|(?:Acquisity|Foreman)#\d+)`;
+
+/**
+ * Words no article's section or summary line may hold (ENG-25105): an
+ * internal ticket or PR reference, which the model copied out of a review
+ * note into a customer answer, and the company name misspelt "Acquisition".
+ */
+export const GUIDE_WIDE_REJECT = [
+  new RegExp(String.raw`\b${REFERENCE}`, "u"),
+  /\bAcquisition\b/u,
+];
+
+/** A note's bracketed references, such as " (ENG-24353, Foreman#442)". */
+const NOTE_REFERENCES = new RegExp(
+  String.raw` ?\(${REFERENCE}(?:, ${REFERENCE})*\)`,
+  "gu"
+);
+
+/**
+ * The note the model gets with the article, as a list empty when it has
+ * none, without its ticket references: the model copied "(ENG-24353)" into
+ * the billing answer (ENG-25105). The cache keys keep the whole note.
+ */
 export const correctionNotes = (slug: string): string[] => {
   const note = pageCorrection(slug)?.note;
-  return note ? [note] : [];
+  return note ? [note.replace(NOTE_REFERENCES, "")] : [];
 };
 
 /**
@@ -84,7 +106,7 @@ export interface SectionCheck {
 export function failedChecks(slug: string, section: string): SectionCheck[] {
   const c = bySlug.get(slug);
   return [
-    ...(c?.reject ?? [])
+    ...[...GUIDE_WIDE_REJECT, ...(c?.reject ?? [])]
       .filter((pattern) => pattern.test(section))
       .map((pattern) => ({ kind: "claim" as const, pattern, slug })),
     ...(c?.require ?? [])
@@ -153,6 +175,7 @@ const ASKS_A_QUESTION = /\?(?!["'”’)])/u;
 
 const lineRefused = (line: string) =>
   CITES_THE_GUIDE.test(line) ||
+  GUIDE_WIDE_REJECT.some((pattern) => pattern.test(line)) ||
   ASKS_A_QUESTION.test(line) ||
   [...line.matchAll(GUIDE_CITATION)].some((m) => {
     const c = pageCorrection(m[1].trim());

@@ -85,3 +85,10 @@ export const SUGGESTED_RULES_ROLLING_OUT = /\brolling out\b|\bgradually\b/iu;
  */
 export const DO_NOT_CONTACT_TO_SUPPORT =
   /^(?=[^\n]*\bDo[- ]not[- ]contact\b)(?![^\n]*\b(?:remov|tak)\w*\b[^\n]*\b(?:off|from) (?:the )?Do[- ]not[- ]contact\b)[^\n]*\bsupport\b/imu;
+
+/**
+ * A line saying "AI SDR paused" is the only thing that blocks a lead's stage:
+ * ai-sdr/inbox.mdx names Do not contact too (ENG-25105).
+ */
+export const ONLY_PAUSED_BLOCKS_STAGE =
+  /\bonly\b[^.;\n]*\bAI SDR paused\b[^.;\n]*\bblocks?\b/iu;

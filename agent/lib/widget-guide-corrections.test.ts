@@ -236,7 +236,10 @@ test("cache keys change only for corrected articles, and with any check", () => 
     guideCallKey("m", "p", "text")
   );
   const calling = JSON.parse(correctionKeyInputs(CALLING)[0]);
-  assert.equal(calling.note, correctionNotes(CALLING)[0]);
+  // The key keeps the note's ticket references, so dropping them from what
+  // the model reads redoes no article (ENG-25105).
+  assert.ok(calling.note.includes("owners and admins (ENG-21319). Say"));
+  assert.ok(correctionNotes(CALLING)[0].includes("owners and admins. Say"));
   assert.ok(calling.reject.includes("/US[- ]only iMessage/iu"));
   const forgot = JSON.parse(correctionKeyInputs(FORGOT)[0]);
   assert.deepEqual(forgot.require, ["/\\b(?:team|teammate)\\b/iu"]);
