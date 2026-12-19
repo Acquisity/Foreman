@@ -87,8 +87,9 @@ jobs:
           # branch redid but main still holds stays reusable (ENG-22818).
           pnpm exec tsx --eval 'import { existsSync, readFileSync, writeFileSync } from "node:fs"; import { parseGuideCache } from "./agent/lib/widget-guide-cache.ts"; const file = "scripts/widget-product-guide.cache.json"; const bot = `${process.env.RUNNER_TEMP}/bot-cache.json`; const cache = { ...parseGuideCache(readFileSync(file, "utf8")), ...(existsSync(bot) ? parseGuideCache(readFileSync(bot, "utf8")) : {}) }; writeFileSync(file, `${JSON.stringify(cache, null, 2)}\n`); console.log(Object.keys(cache).length === 0 ? "First run: full bootstrap regenerates every section." : "Loaded validated guide cache.");'
       # Before the regeneration rewrites the guide, whose header names main's commit (ENG-25144).
+      # Captured output runs tsx directly: pnpm 11's exec prints its own lines to stdout (ENG-25144).
       - name: List corrections whose page changed
-        run: pnpm exec tsx scripts/widget-guide-recheck.ts --repo acquisity --ref HEAD | tee "$RUNNER_TEMP/recheck.txt"
+        run: node_modules/.bin/tsx scripts/widget-guide-recheck.ts --repo acquisity --ref HEAD | tee "$RUNNER_TEMP/recheck.txt"
       - name: Regenerate the guide
         env:
           CLIPROXY_BASE_URL: ${{ secrets.CLIPROXY_BASE_URL }}
@@ -100,7 +101,8 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           if [[ -f "$RUNNER_TEMP/bot-guide.ts" ]]; then
-            unchanged=$(pnpm exec tsx --eval 'import { readFileSync } from "node:fs"; import { guideArtifactsEqual } from "./agent/lib/widget-guide-cache.ts"; const before = { guide: readFileSync(`${process.env.RUNNER_TEMP}/bot-guide.ts`, "utf8"), cache: readFileSync(`${process.env.RUNNER_TEMP}/bot-cache.json`, "utf8") }; const after = { guide: readFileSync("agent/lib/widget-product-guide.ts", "utf8"), cache: readFileSync("scripts/widget-product-guide.cache.json", "utf8") }; console.log(guideArtifactsEqual(before, after));')
+            # tsx directly, not pnpm exec, so only "true" or "false" is captured (ENG-25144).
+            unchanged=$(node_modules/.bin/tsx --eval 'import { readFileSync } from "node:fs"; import { guideArtifactsEqual } from "./agent/lib/widget-guide-cache.ts"; const before = { guide: readFileSync(`${process.env.RUNNER_TEMP}/bot-guide.ts`, "utf8"), cache: readFileSync(`${process.env.RUNNER_TEMP}/bot-cache.json`, "utf8") }; const after = { guide: readFileSync("agent/lib/widget-product-guide.ts", "utf8"), cache: readFileSync("scripts/widget-product-guide.cache.json", "utf8") }; console.log(guideArtifactsEqual(before, after));')
             if [[ "$unchanged" == true ]]; then
               echo "Pending guide and cache unchanged; no commit or push."
               exit 0
