@@ -131,6 +131,23 @@ export const correctionWords = (slug: string): number =>
 export const correctionPath = (slug: string): string | undefined =>
   pageCorrection(slug)?.path;
 
+const DOCS_PAGE = /^apps\/web\/content\/docs\/(.+)\.mdx$/u;
+const INDEX_PAGE = /(^|\/)index$/u;
+
+/**
+ * The corrected pages among these changed Help Centre files, by slug. A
+ * correction states the page's facts as they read when it was written, and
+ * nothing ties it to that version, so the guide PR lists these for its
+ * reviewer to check each note against the page (ENG-25144, where a correction
+ * kept workflow-trigger rules the page had dropped).
+ */
+export const correctionsToRecheck = (changedFiles: readonly string[]) =>
+  changedFiles.flatMap((file) => {
+    const page = DOCS_PAGE.exec(file)?.[1];
+    const slug = page?.replace(INDEX_PAGE, "") || "index";
+    return page && bySlug.has(slug) ? [slug] : [];
+  });
+
 /** One check an article's section failed. */
 export interface SectionCheck {
   /** "claim": it matches a reject; "missing": it lacks a require. */
