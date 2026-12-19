@@ -86,9 +86,14 @@ export const SUGGESTED_RULES_ROLLING_OUT = /\brolling out\b|\bgradually\b/iu;
 export const DO_NOT_CONTACT_TO_SUPPORT =
   /^(?=[^\n]*\bDo[- ]not[- ]contact\b)(?![^\n]*\b(?:remov|tak)\w*\b[^\n]*\b(?:off|from) (?:the )?Do[- ]not[- ]contact\b)[^\n]*\bsupport\b/imu;
 
+const STAGE_BLOCK = String.raw`\b(?:block|prevent|stop|lock)(?:s|ed|ping)?\b`;
+const PAUSED_ONLY = String.raw`\bonly\b[^.;,\n]*\bAI SDR paused\b`;
+
 /**
  * A line saying "AI SDR paused" is the only thing that blocks a lead's stage:
  * ai-sdr/inbox.mdx names Do not contact too (ENG-25105).
  */
-export const ONLY_PAUSED_BLOCKS_STAGE =
-  /\bonly\b[^.;\n]*\bAI SDR paused\b[^.;\n]*\bblocks?\b/iu;
+export const ONLY_PAUSED_BLOCKS_STAGE = new RegExp(
+  String.raw`${PAUSED_ONLY}[^.;,\n]*${STAGE_BLOCK}|${STAGE_BLOCK}[^.;,\n]*${PAUSED_ONLY}`,
+  "iu"
+);

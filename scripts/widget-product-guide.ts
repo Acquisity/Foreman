@@ -58,7 +58,6 @@ import {
   parseGuideCache,
   previousSummary,
   previousSummaryNote,
-  reusedArticleSection,
   splitGuideSections,
   storedSection,
 } from "../agent/lib/widget-guide-cache.js";
@@ -69,8 +68,8 @@ import {
   correctionPath,
   describeCheck,
   failedChecks,
-  GUIDE_WIDE_REJECT,
   refusedSections,
+  reusableSection,
   reusableSummary,
 } from "../agent/lib/widget-guide-corrections.js";
 import {
@@ -484,21 +483,14 @@ const MAIN_NAVIGATION =
   mainNavigationMarked && withFeaturesOff(mainNavigationMarked, new Set());
 const distilled = new Map<string, string>();
 const rewritten: string[] = [];
-/**
- * A stored section with words no section may hold is distilled again: the
- * guide-wide checks are in no article's cache key (ENG-25105).
- */
 const pending = available.filter((a) => {
-  const stored = reusedArticleSection(
+  const text = reusableSection(
     productGuideCache,
     articleCall(a),
     SIDEBAR,
     values.full ?? false,
     MAIN_NAVIGATION
   );
-  const text = GUIDE_WIDE_REJECT.some((pattern) => pattern.test(stored ?? ""))
-    ? undefined
-    : stored;
   if (text !== undefined) {
     const section = bulletedFacts(text);
     for (const [slug, part] of splitGuideSections(section)) {

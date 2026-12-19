@@ -2,6 +2,7 @@ import {
   GUIDE_CITATION,
   type GuideLimits,
   type PreviousSummary,
+  reusedArticleSection,
   splitGuideLimits,
   uncited,
   wordShare,
@@ -28,7 +29,7 @@ const REFERENCE = String.raw`(?:(?:ENG|SAN)-\d[\d_]*|(?:Acquisity|Foreman)#\d+)`
  * internal ticket or PR reference, which the model copied out of a review
  * note into a customer answer, and the company name misspelt "Acquisition".
  */
-export const GUIDE_WIDE_REJECT = [
+const GUIDE_WIDE_REJECT = [
   new RegExp(String.raw`\b${REFERENCE}`, "u"),
   /\bAcquisition\b/u,
 ];
@@ -268,6 +269,21 @@ export function droppedSummaryRoles(
         );
   });
 }
+
+/**
+ * An article's stored section, unless a guide-wide check refuses it: those
+ * checks are in no article's cache key, so a section stored before one
+ * existed is distilled again (ENG-25105).
+ */
+export const reusableSection = (
+  ...args: Parameters<typeof reusedArticleSection>
+): string | undefined => {
+  const stored = reusedArticleSection(...args);
+  return stored !== undefined &&
+    GUIDE_WIDE_REJECT.some((pattern) => pattern.test(stored))
+    ? undefined
+    : stored;
+};
 
 /**
  * Whether a stored summary can be reused: a newer check refuses none of its

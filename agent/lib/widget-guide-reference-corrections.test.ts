@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { guideArticleKey, storedSection } from "./widget-guide-cache.js";
 import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
 import { section, wrongClaims } from "./widget-guide-corrections.fixture.js";
 import {
   correctionNotes,
   refuseSummaryLines,
+  reusableSection,
 } from "./widget-guide-corrections.js";
 
 const BILLING = "workspace-settings/billing";
@@ -38,6 +40,12 @@ test("a section with a ticket reference or a misspelt company name is refused", 
       INBOX,
       '- Only an "AI SDR paused" thread blocks changing a lead\'s "Stage".',
     ],
+    [
+      INBOX,
+      '- Only an "AI SDR paused" thread prevents changing a lead\'s "Stage".',
+    ],
+    [INBOX, '- Only "AI SDR paused" threads stop stage changes.'],
+    [INBOX, '- The stage is locked only on "AI SDR paused" threads.'],
   ];
   for (const [slug, line] of wrong) {
     assert.equal(wrongClaims(slug, section(slug, line)).length, 1, line);
@@ -53,7 +61,11 @@ test("a section with a ticket reference or a misspelt company name is refused", 
     ],
     [
       INBOX,
-      '- A thread showing "AI SDR paused" blocks stage changes; ask for a person in the support chat.',
+      '- "AI SDR paused" and Do not contact both block stage changes; only the paused one needs a person in the support chat.',
+    ],
+    [
+      INBOX,
+      '- Only an "AI SDR paused" thread needs a person in the support chat, and Do not contact blocks the stage until you remove the address yourself.',
     ],
   ];
   for (const [slug, line] of right) {
@@ -75,4 +87,25 @@ test("summary lines with a ticket reference, the misspelt name or one stage bloc
     refuseSummaryLines({ cannot: [...wrong, ...right], who: [] }),
     { kept: { cannot: right, who: [] }, refused: wrong }
   );
+});
+
+test("a stored section with a ticket reference or a misspelt name is distilled again", () => {
+  const call = (text: string) => ({
+    article: { slug: BILLING, text, title: "Billing" },
+    corrections: [],
+    model: "m",
+    prompt: "p",
+  });
+  const stored = (text: string, distilled: string) => ({
+    [guideArticleKey(call(text))]: storedSection(distilled, ""),
+  });
+  const right = "- Refunded: the whole amount was returned to your card.";
+  const cache = {
+    ...stored("a", right),
+    ...stored("b", "- Refunded: returned to your card (ENG-24353)."),
+    ...stored("c", "- Refunds you gave outside Acquisition."),
+  };
+  assert.equal(reusableSection(cache, call("a"), "", false), right);
+  assert.equal(reusableSection(cache, call("b"), "", false), undefined);
+  assert.equal(reusableSection(cache, call("c"), "", false), undefined);
 });
