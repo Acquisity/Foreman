@@ -3,11 +3,15 @@ import {
   type GuideLimits,
   type PreviousSummary,
   splitGuideLimits,
+  splitGuideSections,
   uncited,
   wordShare,
 } from "./widget-guide-cache.js";
-import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
-import { partOf } from "./widget-guide-gates.js";
+import {
+  GUIDE_CORRECTIONS,
+  type GuideCorrection,
+} from "./widget-guide-correction-data.js";
+import { foldParts, partOf } from "./widget-guide-gates.js";
 import { droppedRoles, withoutRoles } from "./widget-guide-validation.js";
 
 const bySlug = new Map(
@@ -38,6 +42,7 @@ export const correctionKeyInputs = (slug: string): string[] => {
     !(
       c?.keepWords ||
       c?.note ||
+      c?.onlyInPart ||
       c?.reject ||
       c?.rejectSummary ||
       c?.require ||
@@ -50,6 +55,12 @@ export const correctionKeyInputs = (slug: string): string[] => {
     JSON.stringify({
       ...(c.keepWords && { keepWords: c.keepWords }),
       note: c.note ?? "",
+      ...(c.onlyInPart && {
+        onlyInPart: Object.entries(c.onlyInPart).map(([part, patterns]) => [
+          part,
+          patterns.map(String),
+        ]),
+      }),
       reject: (c.reject ?? []).map(String),
       require: (c.require ?? []).map(String),
       ...(c.rejectSummary && {
@@ -80,15 +91,52 @@ export interface SectionCheck {
   slug: string;
 }
 
-/** The checks an article's distilled section fails; empty when it passes. */
+/** The onlyInPart patterns `text` matches, written under the page or part `slug`. */
+const misplaced = (
+  c: GuideCorrection | undefined,
+  slug: string,
+  text: string
+): RegExp[] =>
+  Object.entries(c?.onlyInPart ?? {})
+    .filter(([part]) => partOf(slug)?.feature !== part)
+    .flatMap(([, patterns]) =>
+      patterns.filter((pattern) => pattern.test(text))
+    );
+
+/**
+ * Each page's section with its gated parts' sections after it, by the page's
+ * slug, as failedChecks takes them.
+ */
+export function pageSections(text: string): Map<string, string> {
+  const pages = new Map<string, string[]>();
+  for (const [slug, section] of splitGuideSections(text)) {
+    const page = partOf(slug)?.page ?? slug;
+    pages.set(page, [...(pages.get(page) ?? []), section]);
+  }
+  return new Map(
+    [...pages].map(([page, sections]) => [page, sections.join("\n\n")])
+  );
+}
+
+/**
+ * The checks an article's distilled section fails; empty when it passes.
+ * `section` is the page's with its parts' sections, headings and all: the
+ * rejects and requires read them as one page, and an onlyInPart fact is
+ * looked for in every section but its own part's.
+ */
 export function failedChecks(slug: string, section: string): SectionCheck[] {
   const c = bySlug.get(slug);
+  const page = foldParts(section);
+  const own = splitGuideSections(section);
+  const sections = own.size ? own : new Map([[slug, section]]);
+  const claims = [
+    ...(c?.reject ?? []).filter((pattern) => pattern.test(page)),
+    ...[...sections].flatMap(([s, text]) => misplaced(c, s, text)),
+  ];
   return [
-    ...(c?.reject ?? [])
-      .filter((pattern) => pattern.test(section))
-      .map((pattern) => ({ kind: "claim" as const, pattern, slug })),
+    ...claims.map((pattern) => ({ kind: "claim" as const, pattern, slug })),
     ...(c?.require ?? [])
-      .filter((pattern) => !pattern.test(section))
+      .filter((pattern) => !pattern.test(page))
       .map((pattern) => ({ kind: "missing" as const, pattern, slug })),
   ];
 }
@@ -155,9 +203,12 @@ const lineRefused = (line: string) =>
   CITES_THE_GUIDE.test(line) ||
   ASKS_A_QUESTION.test(line) ||
   [...line.matchAll(GUIDE_CITATION)].some((m) => {
-    const c = pageCorrection(m[1].trim());
-    return [...(c?.reject ?? []), ...(c?.rejectSummary ?? [])].some((pattern) =>
-      pattern.test(line)
+    const cited = m[1].trim();
+    const c = pageCorrection(cited);
+    return (
+      [...(c?.reject ?? []), ...(c?.rejectSummary ?? [])].some((pattern) =>
+        pattern.test(line)
+      ) || misplaced(c, cited, line).length > 0
     );
   });
 

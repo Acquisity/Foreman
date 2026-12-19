@@ -9,20 +9,16 @@ export const PHONE_BILLING_FIRST =
 const DNC_BLOCKS_BOTH =
   /\bdo[- ]not[- ]contact\b[^\n]*\bcalls and texts\b|\bcalls and texts\b[^\n]*\bdo[- ]not[- ]contact\b/iu;
 
-const DIALER_ONLY_IN_CONTACT_HOURS =
+/** The Power Dialer keeping to Contact hours: only in its power_dialer part (ENG-25104). */
+export const DIALER_ONLY_IN_CONTACT_HOURS =
   /^(?=[^\n]*\bContact hours\b)[^\n]*\bPower Dialer\b[^\n]*\bonly (?:calls|dials)\b[^\n]*\b(?:inside|within|during)\b/imu;
 
-const A2P_BLOCKS_TEXTS = /\bA2P\b/u;
-
-const STOP_UNTIL_START = /\bSTOP\b[^\n]*\buntil\b[^\n]*\bSTART\b/u;
-
-/** The Calling and texting limits its "What Acquisity cannot do" lines keep. */
-export const CALLING_SUMMARY_LIMITS = [
-  DNC_BLOCKS_BOTH,
-  DIALER_ONLY_IN_CONTACT_HOURS,
-  A2P_BLOCKS_TEXTS,
-  STOP_UNTIL_START,
-];
+/**
+ * The Calling and texting limits its "What Acquisity cannot do" lines keep.
+ * The Power Dialer's Contact hours, A2P and STOP limits are its gated parts'
+ * now, so the page's own lines don't need them (ENG-25104).
+ */
+export const CALLING_SUMMARY_LIMITS = [DNC_BLOCKS_BOTH];
 
 const MEETING_CONDITION = String.raw`(?:\bat or after\b|\bafter (?:the |its |a )?meeting\b)`;
 

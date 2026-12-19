@@ -69,6 +69,7 @@ import {
   correctionPath,
   describeCheck,
   failedChecks,
+  pageSections,
   refusedSections,
   reusableSummary,
 } from "../agent/lib/widget-guide-corrections.js";
@@ -609,7 +610,7 @@ const distillBatch = (
       assertGuideSections(repaired, batch.flatMap(ownSlugs));
       assertOwnAnswers(repaired);
       const batchSlugs = batch.map((a) => a.slug);
-      const sections = splitGuideSections(foldParts(repaired));
+      const sections = pageSections(repaired);
       const refuse = batchRefusals(batchSlugs, sections, last);
       if (refuse.length) {
         console.log(refusedSections(batchSlugs, sections));
@@ -760,7 +761,7 @@ const lostReport = stillBehind.map(
 );
 // Kept on a last try short of a required fact: reported, and asked again next run.
 const shortOfFacts = available.flatMap((a) =>
-  failedChecks(a.slug, foldParts(withParts(a)))
+  failedChecks(a.slug, withParts(a))
 );
 lostReport.push(...shortOfFacts.map(describeCheck));
 const unsettled = new Set(shortOfFacts.map((check) => check.slug));
