@@ -1,0 +1,125 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  missingFacts,
+  section,
+  wrongClaims,
+} from "./widget-guide-corrections.fixture.js";
+import {
+  failedChecks,
+  pageSections,
+  refuseSummaryLines,
+} from "./widget-guide-corrections.js";
+
+// Wrong lines are Foreman main's guide at dc23365a (Foreman#725, from Acquisity
+// 737fe3d3263f), listed in ENG-25114. Right lines follow the Help Centre at
+// that commit.
+
+const CAMPAIGNS = "dashboard/faq/where-are-my-campaigns";
+const OWN_NUMBER = "crm/calling-from-your-own-number";
+const FIELDS = "workspace-settings/records-and-fields";
+const INBOX = "ai-sdr/inbox";
+const PEOPLE = "crm/people";
+
+const refused = (lines: string[]) =>
+  refuseSummaryLines({ cannot: lines, who: [] }).refused;
+
+test("the campaigns FAQ must keep the ads-only tip", () => {
+  const main = section(
+    CAMPAIGNS,
+    '- Not on Home; list shows all workspace campaigns (tabs "Analytics", "AI Agent", "Leads", "Sequence", "Settings").',
+    "- Missing: workspace or role lacks Cold Email Agent; ask an admin."
+  );
+  const full = section(
+    CAMPAIGNS,
+    "- Missing: workspace or role lacks Cold Email Agent; ask an admin. If the workspace uses an ads-only configuration, ask for a person in the support chat to switch it to the B2B services toolset."
+  );
+  assert.equal(missingFacts(CAMPAIGNS, main).length, 1);
+  assert.deepEqual(failedChecks(CAMPAIGNS, full), []);
+});
+
+test("a gated part's summary line repeating the Numbers tab steps is refused", () => {
+  const wrong = [
+    `- Owners and admins give reps numbers on the "Numbers" tab ("Assign member", "Reassign member", or "Hand over" when the member has left). {${OWN_NUMBER}@power_dialer}`,
+    `- Owners and admins give reps numbers on the "Numbers" tab ("Assign member", "Reassign member", or "Hand over" when the member has left). {${OWN_NUMBER}@texting}`,
+  ];
+  const right = [
+    `- Owners and admins both give reps numbers on the "Numbers" tab: "Assign member", "Reassign member" when the number already has a member, or "Hand over" when that member has left. {${OWN_NUMBER}}`,
+    `- With no number and no verified phone, the Power Dialer cannot start. {${OWN_NUMBER}@power_dialer}`,
+  ];
+  assert.deepEqual(refused([...wrong, ...right]), wrong);
+});
+
+test("the Changed triggers are neither filters nor given one list of exclusions", () => {
+  const wrong = section(
+    FIELDS,
+    '- The "Contact Status Changed", "Company Status Changed", "Contact Custom Field Changed" and "Company Custom Field Changed" filters aren\'t started by imports or bulk edits.'
+  );
+  const merged = section(
+    FIELDS,
+    '- "Contact Status Changed" and "Contact Custom Field Changed" triggers aren\'t started by imports, bulk edits or API updates.'
+  );
+  const right = section(
+    FIELDS,
+    '- The "Contact Status Changed" and "Company Status Changed" triggers aren\'t started by saving a new record\'s form, imports, bulk edits, API batch requests or CRM workflow steps; a single-record API update starts them.',
+    '- The "Contact Custom Field Changed" and "Company Custom Field Changed" triggers aren\'t started by API updates, imports, bulk edits, CRM workflow steps or lead forms.',
+    '- Status fields don\'t start "Custom Field Changed": use "Status Changed".'
+  );
+  assert.equal(wrongClaims(FIELDS, wrong).length, 2);
+  assert.equal(wrongClaims(FIELDS, merged).length, 1);
+  assert.deepEqual(failedChecks(FIELDS, right), []);
+});
+
+test('Client members are never said to see "Not called" only for a workspace reason', () => {
+  const page = section(INBOX, "- Threads show where the AI SDR stands.");
+  const part = (line: string) =>
+    `${page}\n\n${section(`${INBOX}@ai_sdr_voice_calls`, line)}`;
+  const wrongSection = part(
+    '- Client members see outcome and summary, not recording or transcript. They see "Not called" only when the reason is about the workspace (credits, phone billing).'
+  );
+  const rightSection = part(
+    '- Client members see outcome and summary, not recording or transcript. When a call wasn\'t placed for a reason about the workspace, such as credits or phone billing, they see "Not called" without the reason.'
+  );
+  assert.equal(
+    wrongClaims(INBOX, pageSections(wrongSection).get(INBOX) ?? "").length,
+    1
+  );
+  assert.deepEqual(
+    failedChecks(INBOX, pageSections(rightSection).get(INBOX) ?? ""),
+    []
+  );
+  const wrongLine = `- Client members see "Not called", without the reason, only when a call wasn't placed for a reason about the workspace, such as credits or phone billing. Only on workspaces where it has been turned on. {${INBOX}@ai_sdr_voice_calls}`;
+  const rightLine = `- When a call wasn't placed for a reason about the workspace, Client members see "Not called" without the reason. {${INBOX}@ai_sdr_voice_calls}`;
+  assert.deepEqual(refused([wrongLine, rightLine]), [wrongLine]);
+});
+
+test('the People "Select all" rule is never put as what "is not the issue"', () => {
+  const wrong = `- On a phone, bulk "Select all" is not the issue; the limit is that "Select all" for everyone matching works only with "Start a sequence", "Send email" and "Send text", up to 5,000 people. {${PEOPLE}}`;
+  const right = `- "Select all" for everyone matching works only with "Start a sequence", "Send email" and "Send text", up to 5,000 people. {${PEOPLE}}`;
+  assert.deepEqual(refused([wrong, right]), [wrong]);
+});
+
+test("the Help Centre's own wording passes each new check", () => {
+  // Acquisity 737fe3d3263f, apps/web/content/docs, bold marks removed.
+  const pages: [string, string][] = [
+    [
+      CAMPAIGNS,
+      "- Your workspace or role doesn't include the Cold Email Agent. Ask a workspace admin to check your enabled features and member permissions. If the workspace uses an ads-only configuration, ask for a person in the support chat to switch it to the B2B services toolset.",
+    ],
+    [
+      FIELDS,
+      "To start a workflow when a Status changes, pick Contact Status Changed or Company Status Changed as the trigger's only event, in the workflow's only event trigger. For now, only a Status changed on its own, in the record's header Status, its fields list or a table cell, or by a single-record update through the public API, starts these triggers. Saving a new record's form, imports, bulk edits, API batch requests and CRM workflow steps don't.\n\nTo start a workflow when a custom field changes, pick Contact Custom Field Changed or Company Custom Field Changed. Status fields don't start this trigger: use Status Changed. For now, only a field changed in the record's fields list or a table cell starts it. API updates, imports, bulk edits, CRM workflow steps and lead forms don't.",
+    ],
+    [
+      INBOX,
+      "Client members see each call's outcome and summary, but not the recording or transcript. When a call wasn't placed for a reason about your workspace, such as credits or phone billing, they see Not called without the reason.",
+    ],
+    [
+      PEOPLE,
+      "When the list runs to more than one page, ticking the box at the top of the list can show a banner with Select all, to pick everyone who matches, not just this page. Only Start a sequence, Send email and Send text work on that wider selection, up to 5,000 people.",
+    ],
+  ];
+  for (const [slug, text] of pages) {
+    assert.deepEqual(failedChecks(slug, section(slug, text)), [], slug);
+  }
+});
