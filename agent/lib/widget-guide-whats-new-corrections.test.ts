@@ -23,7 +23,9 @@ const FOREMAN_745 = [
   "- Partner may turn it off (no weekly issue).",
 ];
 const RIGHT = [
-  ...FOREMAN_745.slice(0, -1),
+  ...FOREMAN_745.slice(0, -1).map((line) =>
+    line.replace("- Menu card", "- Left-menu card")
+  ),
   "- Important updates open by themselves the next time Acquisity loads: each only once (X or a button or link stops it), never over a call (it waits until the call ends); some only for owners and admins. Still on the What's New page.",
   "- A partner chooses whether What's New is on; when it's off there is no card or page.",
   "- The weekly issue never shows in partner workspaces.",
@@ -31,7 +33,8 @@ const RIGHT = [
 
 test("Foreman#745's section is refused for its partner line and lacks every pop-up fact (ENG-25142)", () => {
   assert.equal(claims(...FOREMAN_745), 1);
-  assert.equal(missing(...FOREMAN_745).length, 4);
+  // The four pop-up and partner facts, and where the card sits.
+  assert.equal(missing(...FOREMAN_745).length, 5);
 });
 
 test("a section with the pop-up updates and the partner rule passes", () => {
@@ -70,6 +73,8 @@ test("the page's own words pass every check", () => {
   const page = [
     "- Now and then an important update opens by itself, on top of the page, the next time you load Acquisity. Some are only for workspace owners and admins.",
     "- You see each one only once. It never opens over a call you're on. It waits until the call ends.",
+    "- When we ship something worth knowing about, a small card shows above **Help Center** in the left menu.",
+    "- Click **Show older weeks** to load more. It works in both views.",
     "- If your workspace belongs to a partner, the partner chooses whether What's New is turned on. When it's off, you won't see the card or the page. Our weekly issue names our own tools, so it doesn't show in partner workspaces.",
   ];
   assert.equal(claims(...page), 0);
@@ -81,4 +86,50 @@ test("the weekly issue's \"once a week\" doesn't stand for a pop-up opening only
     line.replace("each only once", "each again")
   ).concat("- One issue once a week.");
   assert.equal(missing(...weekly).length, 1);
+});
+
+// Foreman#746's whats-new section at Acquisity 3a127620b88c, written with the
+// pop-up correction: it says "Menu card" without where the card sits, and
+// drops "Show older weeks".
+const FOREMAN_746 = [
+  `Get here: In the left sidebar, click "What's New".`,
+  `- Weekly: "This week's big one", "Also new", "Improvements", "Fixes".`,
+  "- Menu card: click to read; X hides it.",
+  "- Important updates open by themselves over the page when Acquisity next loads, once (X, button or link stops it); never over a call (waits); some owners/admins only; readable on the page.",
+  '- Page: "Big launches", "Search updates".',
+  '- Stop emails: "Settings" > "Notifications" > "Product update emails".',
+  "- Partner chooses if on; off: no card or page.",
+  "- Weekly issue never shows in partner workspaces.",
+];
+
+test('Foreman#746\'s section lacks where the card sits and "Show older weeks"', () => {
+  assert.equal(claims(...FOREMAN_746), 0);
+  assert.equal(missing(...FOREMAN_746).length, 2);
+});
+
+test("the card's place passes in the guide's and the page's words", () => {
+  for (const line of [
+    "- Left-menu card: click to read, or X to hide for good.",
+    '- Card above "Help Center" in the left menu: click to read; X hides it.',
+    "- An update shows as a card in the left sidebar; X hides it.",
+    "- A small card shows above **Help Center** in the left menu.",
+    "- Card above **Help Center**: click to read; X hides it.",
+  ]) {
+    const lines = FOREMAN_746.map((l) =>
+      l.startsWith("- Menu card") ? line : l
+    ).concat('- "Show older weeks" loads more.');
+    assert.deepEqual(missing(...lines), [], line);
+  }
+});
+
+test("a card said not to be in the left menu, or a click path past one, doesn't place it", () => {
+  for (const line of [
+    "- The update card is not in the left menu.",
+    "- There is no card in the left sidebar.",
+    "- No update card in the left menu for partner workspaces.",
+    "- In the left menu, click the card for What's New.",
+  ]) {
+    const lines = FOREMAN_746.concat('- "Show older weeks" loads more.', line);
+    assert.equal(missing(...lines).length, 1, line);
+  }
 });
