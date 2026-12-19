@@ -347,6 +347,16 @@ const MENU_HELPERS = `function canSeeCalendlySettings({
 function canSeeIntegrationsSettings(args: {
   allowedFeatures: Parameters<typeof isFeatureAllowed>[0];
 }): boolean {
+  return isAnyFeatureAllowed(
+    args.allowedFeatures,
+    INTEGRATIONS_SETTINGS_FEATURES
+  );
+}
+`;
+/** Integrations' helper as one feature check, as at Acquisity 970c81f71ea (ENG-25069). */
+const ONE_FEATURE_INTEGRATIONS = `function canSeeIntegrationsSettings(args: {
+  allowedFeatures: Parameters<typeof isFeatureAllowed>[0];
+}): boolean {
   return isFeatureAllowed(args.allowedFeatures, FEATURES.CALENDLY_INTEGRATION);
 }
 `;
@@ -376,7 +386,7 @@ const SETTINGS_MENU = [
     "meetings",
     "isOrganizationAdmin || isFeatureAllowed(allowedFeatures, FEATURES.ZOOM_CLOUD_RECORDING_SYNC)"
   ),
-  // Integrations' gate sits in a one-line helper, as at Acquisity 970c81f71ea (ENG-25069).
+  // Integrations' gate sits in a helper, as at Acquisity c2c25698876 (ENG-25108).
   menuItem(
     "Integrations",
     "integrations",
@@ -416,11 +426,31 @@ const CRM_ROUTES = `export const LEGACY_CRM_SETTINGS_TARGETS = {
 test("the settings menu follows the app's grouping, with alternate slots and its other pages", () => {
   assert.equal(
     parseSettingsMenu(SETTINGS_NAV, SETTINGS_MENU, CRM_ROUTES, FEATURES),
-    '"Account": "Profile", "Notifications", "Appearance", "Security"; "Your calendar": "Email & Calendar", "Availability"; "Workspace": "General", "Members", "Teams" [feature: workspace_rbac], "Billing", "Integrations" [feature: calendly_integration], "Meetings", "Workflow Notifications", "Webhooks", "Booking"; "CRM": "Pipelines", "Records & fields", "Messaging", "Phone", "Payments" [feature: crm_payments]; "Outreach": "Your Niche & Offer" (or "Acquisity Brain" where turned on), "Cold Email Agent"'
+    '"Account": "Profile", "Notifications", "Appearance", "Security"; "Your calendar": "Email & Calendar", "Availability"; "Workspace": "General", "Members", "Teams" [feature: workspace_rbac], "Billing", "Integrations" [feature: integrations_page], "Meetings", "Workflow Notifications", "Webhooks", "Booking"; "CRM": "Pipelines", "Records & fields", "Messaging", "Phone", "Payments" [feature: crm_payments]; "Outreach": "Your Niche & Offer" (or "Acquisity Brain" where turned on), "Cold Email Agent"'
   );
   assert.throws(() => parseSettingsMenu("", "", "", FEATURES), {
     message: "settings menu parse found 0 groups, 0 pages",
   });
+});
+
+test("a one-feature helper marks its feature, and an any-of helper only the docs gate it opens (ENG-25108)", () => {
+  const integrations = (menu: string) =>
+    parseSettingsMenu(SETTINGS_NAV, menu, CRM_ROUTES, FEATURES).match(
+      /"Integrations"(?: \[feature: [a-z_, ]+\])?/u
+    )?.[0];
+  assert.equal(
+    integrations(SETTINGS_MENU.replace(MENU_HELPERS, ONE_FEATURE_INTEGRATIONS)),
+    '"Integrations" [feature: calendly_integration]'
+  );
+  assert.equal(
+    integrations(
+      SETTINGS_MENU.replace(
+        "INTEGRATIONS_SETTINGS_FEATURES",
+        "CALLING_SETTINGS_FEATURES"
+      )
+    ),
+    '"Integrations"'
+  );
 });
 
 test("a path that opens at a retired sidebar label opens at the real page", () => {
