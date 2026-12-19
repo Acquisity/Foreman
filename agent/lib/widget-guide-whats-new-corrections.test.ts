@@ -72,6 +72,7 @@ test("the role summary's off-only partner line is refused", () => {
 
 test("the page's own words pass every check", () => {
   const page = [
+    "What's New is where we post every product update, newest first.",
     "- Now and then an important update opens by itself, on top of the page, the next time you load Acquisity. Some are only for workspace owners and admins.",
     "- You see each one only once. It never opens over a call you're on. It waits until the call ends.",
     "- When we ship something worth knowing about, a small card shows above **Help Center** in the left menu.",
