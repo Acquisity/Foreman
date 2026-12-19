@@ -73,7 +73,8 @@ export const correctionKeyInputs = (slug: string): string[] => {
       c?.rejectSummary ||
       c?.require ||
       c?.requireSummary ||
-      c?.requireSummaryInPart
+      c?.requireSummaryInPart ||
+      c?.partConditions
     )
   ) {
     return [];
@@ -107,6 +108,11 @@ export const correctionKeyInputs = (slug: string): string[] => {
               patterns.map(String),
             ]),
           ]
+        ),
+      }),
+      ...(c.partConditions && {
+        partConditions: Object.entries(c.partConditions).map(
+          ([feature, { checks, says }]) => [feature, says, checks.map(String)]
         ),
       }),
     }),
@@ -158,6 +164,38 @@ export function pageSections(text: string): Map<string, string> {
   );
 }
 
+/** A fact line: not a heading or a "Get here:" line, after its bullet if any. */
+const FACT_START = /^(?!#|Get here:)(\s*(?:[-*]|\d+\.)?\s*)(?=\S)/gmu;
+
+/**
+ * The page with its parts folded in, as `pattern` reads it: a part shows only
+ * where its feature is on, so for a check its correction lists under that
+ * feature each of the part's lines opens with the condition it leaves unsaid
+ * (ENG-25107).
+ */
+const checkedPage = (
+  c: GuideCorrection | undefined,
+  section: string,
+  sections: Map<string, string>,
+  pattern: RegExp
+) => {
+  const says = (slug: string) => {
+    const condition = c?.partConditions?.[partOf(slug)?.feature ?? ""];
+    return condition?.checks.includes(pattern) ? condition.says : undefined;
+  };
+  if (![...sections.keys()].some(says)) {
+    return foldParts(section);
+  }
+  return foldParts(
+    [...sections]
+      .map(([slug, text]) => {
+        const condition = says(slug);
+        return condition ? text.replace(FACT_START, `$1${condition}, `) : text;
+      })
+      .join("\n\n")
+  );
+};
+
 /**
  * The checks an article's distilled section fails; empty when it passes.
  * `section` is the page's with its parts' sections, headings and all: the
@@ -166,13 +204,12 @@ export function pageSections(text: string): Map<string, string> {
  */
 export function failedChecks(slug: string, section: string): SectionCheck[] {
   const c = bySlug.get(slug);
-  const page = foldParts(section);
   const own = splitGuideSections(section);
   const sections = own.size ? own : new Map([[slug, section]]);
+  const reads = (pattern: RegExp) =>
+    pattern.test(checkedPage(c, section, sections, pattern));
   const claims = new Set([
-    ...[...GUIDE_WIDE_REJECT, ...(c?.reject ?? [])].filter((pattern) =>
-      pattern.test(page)
-    ),
+    ...[...GUIDE_WIDE_REJECT, ...(c?.reject ?? [])].filter(reads),
     ...[...sections].flatMap(([s, text]) => misplaced(c, s, text)),
   ]);
   return [
@@ -182,7 +219,7 @@ export function failedChecks(slug: string, section: string): SectionCheck[] {
       slug,
     })),
     ...(c?.require ?? [])
-      .filter((pattern) => !pattern.test(page))
+      .filter((pattern) => !reads(pattern))
       .map((pattern) => ({ kind: "missing" as const, pattern, slug })),
   ];
 }
