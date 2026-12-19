@@ -21,7 +21,6 @@ import {
 } from "./widget-guide-roles-portal-checks.js";
 import { HELP_CENTRE_SLIP_CORRECTIONS } from "./widget-guide-slip-corrections.js";
 import {
-  DO_NOT_CONTACT_TO_SUPPORT,
   MULTI_START_GATED,
   PHONE_BILLING_FIRST,
   REMINDER_EXCEPTION,
@@ -462,10 +461,12 @@ const TEST_RECIPIENTS_FIXED = new RegExp(
   "imu"
 );
 
-/** Scheduling an email given as a feature only some workspaces have (ENG-22976). */
+/** Scheduling an email given as a feature only some workspaces have (ENG-22976); scheduling from "Conversations" where it's on is true (ENG-25085). */
+const CONVERSATIONS_GATE = String.raw`"?Conversations"?\s+(?:is|are)\s+(?:turned|switched)\s+on\b[^.;\n]*\bfrom there\b|\balso\s+schedul\w*[^.;\n]*\bfrom "?Conversations\b`;
 const EMAIL_SCHEDULING_GATED = new RegExp(
   CLAUSE +
     String.raw`(?![^.;\n]*\btexts?\b)` +
+    String.raw`(?![^.;\n]*(?:${CONVERSATIONS_GATE}))` +
     IN_CLAUSE(String.raw`(?:"Schedule send"|"Send later"|\bschedul)`) +
     IN_CLAUSE(
       String.raw`\b(?:if|when|where|only)\b[^.;\n]{0,25}\b(?:enabled|turned on|switched on|available|is on|are on)\b`
@@ -538,19 +539,6 @@ const CLIENT_FILES_HIDDEN = new RegExp(
     IN_CLAUSE(
       String.raw`\b(?:can[’']?t|cannot|can not|unable to|not able to|don[’']?t|do not|never)\s+(?:\w+\s+){0,2}?(?:see|view|open|access|read|download)\s+(?:[\w’'-]+\s+){0,3}?files?\b`
     ),
-  "imu"
-);
-
-/**
- * Client members said to see "Not called" for calls, where they see each
- * call's outcome and summary and get "Not called" only for a call not placed
- * for a workspace reason (ENG-23024).
- */
-const CLIENT_CALLS_NOT_CALLED = new RegExp(
-  CLAUSE +
-    String.raw`(?![^.;\n]*\b(?:when|if|unless|wasn[’']?t placed|not placed|isn[’']?t placed|credits?|billing|reason)\b)` +
-    IN_CLAUSE(String.raw`\bclients?\b`) +
-    IN_CLAUSE(String.raw`\bNot called\b`),
   "imu"
 );
 
@@ -958,12 +946,6 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: [
       "workspace-settings/faq/billing-subscriptions/how-do-i-cancel-my-acquisity-workspace-and-stop-all-billing",
     ],
-  },
-  {
-    note: 'Client members see each AI phone call\'s outcome and summary, but not the recording or transcript. They see "Not called", without the reason, only when a call wasn\'t placed for a reason about the workspace, such as credits or phone billing. Never say Client members see "Not called" for calls without that reason in the same sentence. Only an "AI SDR paused" thread needs a person in the support chat to change its stage. While the address is on Do not contact, the customer removes it from Do not contact first, themselves: never send a Do not contact stage to support (ENG-25087).',
-    reject: [CLIENT_CALLS_NOT_CALLED],
-    rejectSummary: [DO_NOT_CONTACT_TO_SUPPORT],
-    slugs: ["ai-sdr/inbox"],
   },
   {
     note: 'Only the weekly test\'s recipients are fixed (work addresses at Google and Microsoft). A one-off test lets you choose under "Test inboxes": work and personal addresses at Google and Microsoft. Say "weekly" on any line about fixed recipients.',

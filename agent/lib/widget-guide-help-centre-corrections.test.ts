@@ -213,6 +213,10 @@ const RIGHT_SECTIONS: [string, string[]][] = [
       '- "Schedule send" ("Send later" in some boxes) on a record or in "Conversations"; "Scheduled" until sent. Texts too where phone calling is on.',
       "- Scheduled messages show on the person's record marked Scheduled until they go out.",
       "- Texts can be scheduled the same way as emails, if phone calling is on.",
+      // The three rewrites the widget-guide runs refused from 18 Dec 2026 (ENG-25085).
+      '- Everyone can schedule an email. Write it, for example from the person\'s record, and click "Schedule send" ("Send later" in some text boxes). Pick a date and time, or send at the person\'s local time. Scheduled messages show on the record marked "Scheduled" until sent. Where "Conversations" is turned on, you can also schedule from there.\n- Texts can be scheduled the same way, only on workspaces with phone calling turned on.',
+      '- Where "Conversations" is turned on, you can also schedule a message from there.',
+      '- Where turned on, your tasks due today show on "My Day", and you can also schedule a message from "Conversations".',
     ],
   ],
   [
@@ -370,6 +374,23 @@ test("rewordings of the wrong claims are still refused", () => {
     [KB, "- The knowledge base is limited to 6,000 characters."],
     [CONSULTANT, "- No chat sharing."],
     [TASKS, '- "Schedule send" only where it is turned on.'],
+    [
+      TASKS,
+      '- "Schedule send" only where enabled, on a record or in "Conversations".',
+    ],
+    [
+      TASKS,
+      "- Schedule send is only available where enabled, and also in Conversations.",
+    ],
+    [
+      TASKS,
+      "- Email scheduling is only available if enabled, also from Conversations.",
+    ],
+    [TASKS, '- Schedule send only works where "Conversations" is turned on.'],
+    [
+      TASKS,
+      '- "Schedule send" only where enabled. Where "Conversations" is turned on, you can also schedule from there.',
+    ],
     [KB_FAQ, "- Only admins can edit the knowledge base."],
     [BOOKED, "- Excludes imported leads and non-campaign calls."],
     [
