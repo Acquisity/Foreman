@@ -197,19 +197,19 @@ const PRICE_HANDOVER_UNCONDITIONED = new RegExp(
 );
 
 /**
+ * The "On phone calls" card's AI phone calls condition: the Help Centre now
+ * puts the card in an ai_sdr_voice_calls part, whose lines are read as
+ * opening with it (ENG-25111), so a line may also open with the condition.
+ */
+const ON_PHONE_CALLS_CONDITION =
+  /"On phone calls"[^\n]*\b(?:only|if|when)\b[^\n]*\bAI phone calls\b|^[ \t]*(?:(?:[-*]|\d+\.)[ \t]*)?(?:only|if)\b[^\n]*\bAI phone calls\b[^\n]*"On phone calls"/imu;
+
+/**
  * The Campaign brief facts a customer asks the widget about that the guide
  * left out (ENG-21934). A fact counts only when its words share one line, so
  * the "Edit" then "Save and use" step, a fee line naming workspace knowledge
  * or the Google reviews step in "When they say yes" doesn't pass.
  */
-/**
- * The "On phone calls" card's AI phone calls condition: the Help Centre now
- * puts the card in an ai_sdr_voice_calls part, whose lines state it
- * (ENG-25111).
- */
-const ON_PHONE_CALLS_CONDITION =
-  /"On phone calls"[^\n]*\b(?:only|if|when)\b[^\n]*\bAI phone calls\b|\b(?:only|if|when)\b[^\n]*\bAI phone calls\b[^\n]*"On phone calls"/iu;
-
 const CAMPAIGN_BRIEF_FACTS = [
   /\b(?:still|also) uses?\b[^\n]*\bworkspace knowledge\b|\bworkspace knowledge\b[^\n]*\b(?:still|too|as well)\b|\b(?:adds? to|on top of|(?:doesn['’]?t|does not|not) replace)\b[^\n]*\bworkspace knowledge\b/iu,
   /^(?=[^\n]*(?:\bunsaved\b|\bhaven['’]?t saved\b|\bnot saved\b|\bsave\b(?! and use)))(?=[^\n]*\bcheck)(?=[^\n]*\b(?:wait|first|before|then|until)\b)/imu,

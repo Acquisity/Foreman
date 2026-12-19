@@ -538,7 +538,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     },
     reject: [UNASSIGNED_FOR_ADMINS, DO_NOT_CONTACT_UNDER_SCHEDULED],
     rejectSummary: [EVERYONE_SEE_ALL_ONLY],
-    require: [EVERYONE_ALLOWED, SOME_WORKSPACES],
+    require: [EVERYONE_ALLOWED, SOME_WORKSPACES, /\bUnassigned\b/u],
     slugs: ["crm/conversations"],
   },
   {

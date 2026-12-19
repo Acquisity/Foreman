@@ -170,7 +170,10 @@ test("the Conversations page passes when Unassigned is in its gated part", () =>
   assert.deepEqual(sectionProblems(CONVERSATIONS, page), []);
   assert.deepEqual(
     sectionProblems(CONVERSATIONS, page.split("\n").slice(0, 2).join("\n")),
-    [`${CONVERSATIONS} lacks /\\bsome workspaces\\b/iu`]
+    [
+      `${CONVERSATIONS} lacks /\\bsome workspaces\\b/iu`,
+      `${CONVERSATIONS} lacks /\\bUnassigned\\b/u`,
+    ]
   );
 });
 
@@ -188,4 +191,13 @@ test("the Campaign brief's On phone calls card passes from its gated part", () =
     missingFacts(brief, text).some((fact) => fact.includes("On phone calls"));
   assert.equal(lacksCondition(`${section(brief)}\n${part}`), false);
   assert.equal(lacksCondition(onPage), true);
+  assert.equal(
+    lacksCondition(
+      section(
+        brief,
+        '- Email replies only use the first cards; AI phone calls use "On phone calls".'
+      )
+    ),
+    true
+  );
 });
