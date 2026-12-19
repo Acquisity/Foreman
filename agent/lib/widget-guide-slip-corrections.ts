@@ -273,17 +273,20 @@ const CLIENT_CALLS_NOT_CALLED = new RegExp(
  */
 const NOT_CALLED_ONLY_FOR_WORKSPACE_REASON =
   /\bNot called"?,?\s+only (?:when|if)\b|\bonly see\b[^.;\n]*\bNot called\b/iu;
-/** The reason, not "Not called", is what Client members don't see (ENG-25114). */
+/**
+ * The reason, not "Not called", is what Client members don't see, said on the
+ * same line as "without the reason" or "the reason is hidden" (ENG-25114).
+ */
 const NOT_CALLED_WITHOUT_REASON =
-  /\bNot called\b[^.;\n]*\bwithout (?:the|its|a|any) reason\b/iu;
+  /\bNot called\b[^\n]*(?:\bwithout (?:the|its|a|any) reason\b|\breason (?:is |stays )?(?:hidden|not shown)\b)/iu;
 
 /**
- * The page's line giving owners and admins the "Assign member" steps repeated
- * under one of its gated parts, which reads as if only that feature's
- * workspaces had them (ENG-25114). A part's own line may still name a step.
+ * The page's Numbers tab steps, all of them, repeated in a summary line for
+ * one of its gated parts, which reads as if only that feature's workspaces
+ * had them (ENG-25114). A part's own line naming one step is kept.
  */
 const NUMBERS_STEPS_IN_PART =
-  /^\s*-?\s*Owners? (?:and|or|&|\/)\s*admins?\b[^\n]*\b(?:Assign member|Reassign member|Hand over)\b[^\n]*\{crm\/calling-from-your-own-number@/iu;
+  /^(?=[^\n]*\bReassign member\b)(?=[^\n]*\bHand over\b)[^\n]*\{crm\/calling-from-your-own-number@/iu;
 
 /** A run's own words, not the article's: "Select all is not the issue" (ENG-25114). */
 const NOT_THE_ISSUE = /\b(?:is|are)(?:n['’]t| not) the (?:issue|problem)\b/iu;

@@ -42,6 +42,8 @@ test("a gated part's summary line repeating the Numbers tab steps is refused", (
   const wrong = [
     `- Owners and admins give reps numbers on the "Numbers" tab ("Assign member", "Reassign member", or "Hand over" when the member has left). {${OWN_NUMBER}@power_dialer}`,
     `- Owners and admins give reps numbers on the "Numbers" tab ("Assign member", "Reassign member", or "Hand over" when the member has left). {${OWN_NUMBER}@texting}`,
+    // Foreman#737's rewording, which the first anchor on "Owners and admins" missed.
+    `- Giving reps numbers on the "Numbers" tab: owners and admins both do it, with "Assign member", "Reassign member", or "Hand over" when the member has left. {${OWN_NUMBER}@power_dialer}`,
   ];
   const right = [
     `- Owners and admins both give reps numbers on the "Numbers" tab: "Assign member", "Reassign member" when the number already has a member, or "Hand over" when that member has left. {${OWN_NUMBER}}`,
@@ -88,6 +90,13 @@ test('Client members are never said to see "Not called" only for a workspace rea
     `${page}\n\n${section(`${INBOX}@ai_sdr_voice_calls`, line)}`;
   const wrongSection = part(
     '- Client members see outcome and summary, not recording or transcript. They see "Not called" only when the reason is about the workspace (credits, phone billing).'
+  );
+  const hiddenReason = part(
+    '- On every call that wasn\'t placed they see "Not called"; when the reason is about your workspace (credits, phone billing) the reason is hidden.'
+  );
+  assert.deepEqual(
+    failedChecks(INBOX, pageSections(hiddenReason).get(INBOX) ?? ""),
+    []
   );
   const rightSection = part(
     '- Client members see outcome and summary, not recording or transcript. When a call wasn\'t placed for a reason about the workspace, such as credits or phone billing, they see "Not called" without the reason.'
