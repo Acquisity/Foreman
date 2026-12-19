@@ -248,6 +248,15 @@ const PART_HEAD = new RegExp(
 /** Guide text with each gated part's heading taken out, so its facts count as its page's. */
 export const foldParts = (text: string) => text.replace(PART_HEAD, "");
 
+const PART_SECTION =
+  /^### .+ \{slug: [^}\n]+@([a-z0-9_]+)\}\n[\s\S]*?(?=^### |(?![\s\S]))/gmu;
+
+/** Guide text without the sections of the parts gated on these features. */
+export const withoutParts = (text: string, features: ReadonlySet<string>) =>
+  text.replace(PART_SECTION, (part, feature: string) =>
+    features.has(feature) ? "" : part
+  );
+
 /**
  * A navigation entry's marker naming the features it needs, such as
  * `"Teams" [feature: workspace_rbac]`. Only the generated guide carries it:

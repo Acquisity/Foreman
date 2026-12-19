@@ -75,6 +75,8 @@ export interface GuideCorrection {
    */
   requireSummary?: Partial<Record<keyof GuideLimits, RegExp[]>>;
   slugs: string[];
+  /** Refusals a gated part on each feature may match, as its feature makes them true. */
+  trueInParts?: Partial<Record<string, RegExp[]>>;
 }
 
 const CREDITS_NOTE =
@@ -907,6 +909,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     require: [OWNERS_ADMINS_FULL_ACCESS, ...CLIENT_TASKS, ...RECORDINGS_ACCESS],
     requireSummary: { who: [OWNERS_ADMINS_FULL_ACCESS, ...RECORDINGS_ACCESS] },
     slugs: ["crm/access-and-roles"],
+    trueInParts: { workspace_rbac: [RECORDINGS_ROLE_UNCONDITIONED] },
   },
   {
     note: 'The AI SDR pauses bookings ("AI SDR bookings paused") when neither the campaign\'s call taker nor the workspace "Assigned Call Handler" has a calendar that can take bookings or a working Calendly or saved booking link. That includes an Assigned Call Handler who is set but has neither. Never say bookings pause only when no Assigned Call Handler is set.',

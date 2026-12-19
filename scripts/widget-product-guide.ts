@@ -324,6 +324,9 @@ const pagePaths = order(root);
  * FEATURE_DESCRIPTIONS label, named as the Help Centre names them (ENG-25087).
  */
 const CUSTOMER_FEATURE_NAMES: Record<string, string> = {
+  // A docs-only gate: Acquisity's withDerivedDocsGates turns it on with any
+  // feature the page holds, so features.ts never names it (ENG-25107).
+  integrations_page: "the Integrations page",
   zoom_cloud_recording_sync: "Zoom Cloud Recordings",
 };
 /** Version features' gates stay in their page, each note naming its feature. */
@@ -609,7 +612,15 @@ const distillBatch = (
       assertGuideSections(repaired, batch.flatMap(ownSlugs));
       assertOwnAnswers(repaired);
       const batchSlugs = batch.map((a) => a.slug);
-      const sections = splitGuideSections(foldParts(repaired));
+      const split = splitGuideSections(repaired);
+      const sections = new Map(
+        batch.map((a) => [
+          a.slug,
+          ownSlugs(a)
+            .map((slug) => split.get(slug) ?? "")
+            .join("\n\n"),
+        ])
+      );
       const refuse = batchRefusals(batchSlugs, sections, last);
       if (refuse.length) {
         console.log(refusedSections(batchSlugs, sections));
@@ -760,7 +771,7 @@ const lostReport = stillBehind.map(
 );
 // Kept on a last try short of a required fact: reported, and asked again next run.
 const shortOfFacts = available.flatMap((a) =>
-  failedChecks(a.slug, foldParts(withParts(a)))
+  failedChecks(a.slug, withParts(a))
 );
 lostReport.push(...shortOfFacts.map(describeCheck));
 const unsettled = new Set(shortOfFacts.map((check) => check.slug));

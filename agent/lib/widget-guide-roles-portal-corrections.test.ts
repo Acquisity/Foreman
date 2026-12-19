@@ -301,7 +301,7 @@ test("whole Client Portal sections that tell the truth are kept", () => {
 // recordings line needs no "with Roles & Permissions on".
 const RBAC_PART = "crm/access-and-roles@workspace_rbac";
 const RBAC_RECORDINGS =
-  "- Call recordings and transcripts follow the same reach: others need a role that allows viewing recordings for that call's owner. The \"SDR\" and \"SDR Manager\" templates leave recordings out on purpose.";
+  '- Call recordings and transcripts follow the same reach: others need a role that allows viewing recordings for that call\'s owner. The "SDR" and "SDR Manager" templates leave recordings out on purpose.';
 const withPart = (slug: string, ...lines: string[]) =>
   [
     section(ROLES, ...ROLES_641, CLIENT_TASKS, FULL_ACCESS, RECORDINGS),
@@ -309,7 +309,10 @@ const withPart = (slug: string, ...lines: string[]) =>
   ].join("\n\n");
 
 test("the Roles & Permissions part may say others need a role for recordings", () => {
-  assert.deepEqual(failedChecks(ROLES, withPart(RBAC_PART, RBAC_RECORDINGS)), []);
+  assert.deepEqual(
+    failedChecks(ROLES, withPart(RBAC_PART, RBAC_RECORDINGS)),
+    []
+  );
 });
 
 test("the unconditioned recordings line is still refused outside that part", () => {
@@ -320,7 +323,14 @@ test("the unconditioned recordings line is still refused outside that part", () 
   assert.notDeepEqual(
     wrongClaims(
       ROLES,
-      section(ROLES, ...ROLES_641, CLIENT_TASKS, FULL_ACCESS, RECORDINGS, RBAC_RECORDINGS)
+      section(
+        ROLES,
+        ...ROLES_641,
+        CLIENT_TASKS,
+        FULL_ACCESS,
+        RECORDINGS,
+        RBAC_RECORDINGS
+      )
     ),
     []
   );

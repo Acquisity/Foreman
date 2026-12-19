@@ -7,7 +7,7 @@ import {
   wordShare,
 } from "./widget-guide-cache.js";
 import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
-import { partOf } from "./widget-guide-gates.js";
+import { foldParts, partOf, withoutParts } from "./widget-guide-gates.js";
 import { droppedRoles, withoutRoles } from "./widget-guide-validation.js";
 
 const bySlug = new Map(
@@ -80,15 +80,36 @@ export interface SectionCheck {
   slug: string;
 }
 
-/** The checks an article's distilled section fails; empty when it passes. */
+/**
+ * The features whose parts a refusal skips: a part shows only where its
+ * feature is on, so a condition the refusal wants stated is already true
+ * there (ENG-25107).
+ */
+const skippedParts = (slug: string, pattern: RegExp) =>
+  new Set(
+    Object.entries(bySlug.get(slug)?.trueInParts ?? {}).flatMap(
+      ([feature, patterns]) => (patterns?.includes(pattern) ? [feature] : [])
+    )
+  );
+
+/**
+ * The checks an article's distilled section fails; empty when it passes. The
+ * section may carry its gated parts' sections after it: their facts count as
+ * the page's (ENG-25041).
+ */
 export function failedChecks(slug: string, section: string): SectionCheck[] {
   const c = bySlug.get(slug);
+  const folded = foldParts(section);
   return [
     ...(c?.reject ?? [])
-      .filter((pattern) => pattern.test(section))
+      .filter((pattern) =>
+        pattern.test(
+          foldParts(withoutParts(section, skippedParts(slug, pattern)))
+        )
+      )
       .map((pattern) => ({ kind: "claim" as const, pattern, slug })),
     ...(c?.require ?? [])
-      .filter((pattern) => !pattern.test(section))
+      .filter((pattern) => !pattern.test(folded))
       .map((pattern) => ({ kind: "missing" as const, pattern, slug })),
   ];
 }
