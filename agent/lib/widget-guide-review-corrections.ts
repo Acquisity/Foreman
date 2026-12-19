@@ -5,6 +5,10 @@ import {
   DO_NOT_CONTACT_UNDER_SCHEDULED,
 } from "./widget-guide-label-checks.js";
 import { ZOOM_RECORDING_OFF_UNSCOPED } from "./widget-guide-part-gate-checks.js";
+import {
+  RECORDS_FIELDS_FACTS,
+  RECORDS_FIELDS_NOTE,
+} from "./widget-guide-records-fields-checks.js";
 import { CANT_CALL_NOW_SKIPPED } from "./widget-guide-ticket-checks.js";
 
 /**
@@ -791,13 +795,14 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: ["cold-email-agent/email-accounts/warmup"],
   },
   {
-    note: 'Outcomes are one shared list of results the team logs after a meeting, and after a call too only when the workspace has calling. Never say outcomes cover calls without "when the workspace has calling" (ENG-24594). "Contact Status Changed", "Company Status Changed", "Contact Custom Field Changed" and "Company Custom Field Changed" are workflow triggers, each with its own filter ("Old Status", "New Status", "New Status name"; "Field", "Old value", "New value"): never call the triggers themselves filters. Give each pair what doesn\'t start it in its own sentence: Status Changed isn\'t started by saving a new record\'s form, imports, bulk edits, API batch requests or CRM workflow steps, though a single-record API update starts it; Custom Field Changed isn\'t started by API updates, imports, bulk edits, CRM workflow steps or lead forms (ENG-25114).',
+    keepWords: 50,
+    note: `Outcomes are one shared list of results the team logs after a meeting, and after a call too only when the workspace has calling. Never say outcomes cover calls without "when the workspace has calling" (ENG-24594). "Contact Status Changed", "Company Status Changed", "Contact Custom Field Changed" and "Company Custom Field Changed" are workflow triggers, each with its own filter ("Old Status", "New Status", "New Status name"; "Field", "Old value", "New value"): never call the triggers themselves filters. Give each pair what doesn't start it in its own sentence: Status Changed isn't started by saving a new record's form, imports, bulk edits, API batch requests or CRM workflow steps, though a single-record API update starts it; Custom Field Changed isn't started by API updates, imports, bulk edits, CRM workflow steps or lead forms (ENG-25114). ${RECORDS_FIELDS_NOTE}`,
     reject: [
       CALL_OUTCOMES_UNCONDITIONAL,
       CHANGED_TRIGGERS_AS_FILTERS,
       CHANGED_TRIGGERS_MERGED,
     ],
-    require: [STATUS_CHANGED_SINGLE_API_UPDATE],
+    require: [STATUS_CHANGED_SINGLE_API_UPDATE, ...RECORDS_FIELDS_FACTS],
     slugs: ["workspace-settings/records-and-fields"],
   },
   {

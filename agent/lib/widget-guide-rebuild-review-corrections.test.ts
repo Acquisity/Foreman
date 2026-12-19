@@ -10,6 +10,7 @@ import {
   pageSections,
   refuseSummaryLines,
 } from "./widget-guide-corrections.js";
+import { RECORDS_FIELDS_FACTS } from "./widget-guide-records-fields-checks.js";
 
 // Wrong lines are Foreman main's guide at dc23365a (Foreman#725, from Acquisity
 // 737fe3d3263f), listed in ENG-25114. Right lines follow the Help Centre at
@@ -20,6 +21,12 @@ const OWN_NUMBER = "crm/calling-from-your-own-number";
 const FIELDS = "workspace-settings/records-and-fields";
 const INBOX = "ai-sdr/inbox";
 const PEOPLE = "crm/people";
+
+/** The page's checks other than its field-type facts, which these lines don't cover (ENG-25117). */
+const triggerChecks = (slug: string, text: string) =>
+  failedChecks(slug, text).filter(
+    (check) => !RECORDS_FIELDS_FACTS.includes(check.pattern)
+  );
 
 const refused = (lines: string[]) =>
   refuseSummaryLines({ cannot: lines, who: [] }).refused;
@@ -78,10 +85,14 @@ test("the Changed triggers are neither filters nor given one list of exclusions"
   );
   assert.equal(wrongClaims(FIELDS, wrong).length, 2);
   assert.equal(wrongClaims(FIELDS, merged).length, 1);
-  assert.deepEqual(failedChecks(FIELDS, filterFields), []);
+  assert.deepEqual(triggerChecks(FIELDS, filterFields), []);
   assert.deepEqual(wrongClaims(FIELDS, acrossSentences), []);
-  assert.equal(missingFacts(FIELDS, acrossSentences).length, 1);
-  assert.deepEqual(failedChecks(FIELDS, right), []);
+  assert.equal(
+    triggerChecks(FIELDS, acrossSentences).filter((c) => c.kind === "missing")
+      .length,
+    1
+  );
+  assert.deepEqual(triggerChecks(FIELDS, right), []);
 });
 
 test('Client members are never said to see "Not called" only for a workspace reason', () => {
@@ -149,6 +160,6 @@ test("the Help Centre's own wording passes each new check", () => {
     ],
   ];
   for (const [slug, text] of pages) {
-    assert.deepEqual(failedChecks(slug, section(slug, text)), [], slug);
+    assert.deepEqual(triggerChecks(slug, section(slug, text)), [], slug);
   }
 });
