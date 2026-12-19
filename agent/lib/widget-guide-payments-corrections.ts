@@ -1,5 +1,6 @@
 import { CLAUSE, IN_CLAUSE, NOT } from "./widget-guide-clause.js";
 import type { GuideCorrection } from "./widget-guide-correction-data.js";
+import { ONLY_BUYER_NEVER_ADDED } from "./widget-guide-label-checks.js";
 
 /** "Record a refund" grouped with "Reassign" as blocked on link payments (ENG-22976). */
 const REFUND = String.raw`(?:"?Record a refund"?|\brefund(?:s|ing| recording)?\b)`;
@@ -54,11 +55,12 @@ const PAYMENTS_TAB_TIED_TO_STRIPE = new RegExp(
 /** The CRM payments article's corrections (ENG-22976, ENG-22986, ENG-23002, ENG-22079). */
 export const PAYMENTS_CORRECTIONS: GuideCorrection[] = [
   {
-    note: '"Record a refund" works on every payment, link payments included. Only "Reassign" is blocked for payments that came through a payment link. Say the two in separate sentences. Saved templates are always offered under "Start from" on "New link". Turning off "Show products when creating payment links" (in "Rules") only takes products away, so reps can pick only templates. Never say templates show only when that setting is off. A missing "Payments" tab, or no "Payments" in "Settings", means CRM payments aren\'t turned on for the workspace: ask for a person in the support chat. Stripe isn\'t supported at all, so never tie the tab to Stripe; say the Stripe fact in its own sentence. With "Attach payment details" ticked, the payment\'s details are added to the after-payment web address; only the buyer\'s name and email are never added. Never say buyer or payment details are never added.',
+    note: '"Record a refund" works on every payment, link payments included. Only "Reassign" is blocked for payments that came through a payment link. Say the two in separate sentences. Saved templates are always offered under "Start from" on "New link". Turning off "Show products when creating payment links" (in "Rules") only takes products away, so reps can pick only templates. Never say templates show only when that setting is off. A missing "Payments" tab, or no "Payments" in "Settings", means CRM payments aren\'t turned on for the workspace: ask for a person in the support chat. Stripe isn\'t supported at all, so never tie the tab to Stripe; say the Stripe fact in its own sentence. With "Attach payment details" ticked, the payment\'s details are added to the after-payment web address. The buyer\'s name and email are never added: say that sentence without "only". Never say buyer or payment details are never added.',
     reject: [
       REFUND_BLOCKED_ON_LINKS,
       TEMPLATES_SHOWN_ONLY_IF_OFF,
       PAYMENTS_TAB_TIED_TO_STRIPE,
+      ONLY_BUYER_NEVER_ADDED,
     ],
     rejectSummary: [PAYMENT_DETAILS_NEVER_ADDED],
     slugs: ["crm/payments"],

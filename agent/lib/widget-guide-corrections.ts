@@ -123,9 +123,13 @@ export const correctionKeyInputs = (slug: string): string[] => {
 export const correctionWords = (slug: string): number =>
   bySlug.get(slug)?.keepWords ?? 0;
 
-/** The "Get here:" path a correction sets for the article, if any. */
+/**
+ * The "Get here:" path a correction sets for the article, or for the page a
+ * gated part is on, if any: a part is reached the same way as its page, and
+ * the model garbled the Numbers path on a part (ENG-25111).
+ */
 export const correctionPath = (slug: string): string | undefined =>
-  bySlug.get(slug)?.path;
+  pageCorrection(slug)?.path;
 
 /** One check an article's section failed. */
 export interface SectionCheck {
