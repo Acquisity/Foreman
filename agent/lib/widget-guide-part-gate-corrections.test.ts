@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { section, wrongClaims } from "./widget-guide-corrections.fixture.js";
+import { refuseSummaryLines } from "./widget-guide-corrections.js";
+
+// Wrong lines are Foreman#725's at a2cd6795 (ENG-25104). Right lines follow the
+// Help Centre at Acquisity 2bd2a3f0521f.
+const CALLING = "crm/calling-and-texting";
+const PERMISSIONS = "ai-consultant/acquisity-agent/permissions";
+const SETTINGS = "cold-email-agent/settings";
+
+const refused = (...lines: string[]) =>
+  refuseSummaryLines({ cannot: lines, who: [] }).refused;
+
+test("the Phone numbers facts aren't put behind Phone Calling, and its link is", () => {
+  const numbers = [
+    '- Workspace owners and admins add numbers in "Settings", under "CRM", on "Phone & dialling".',
+    '- Each number shows a health status ("Healthy", "Watch", "Being fixed" or "Retired") and has a daily limit on new people it calls.',
+  ];
+  const gated = section(
+    CALLING,
+    "- **Phone numbers** (only on workspaces where Phone Calling has been turned on)",
+    ...numbers
+  );
+  assert.notDeepEqual(wrongClaims(CALLING, gated), []);
+  assert.notDeepEqual(
+    wrongClaims(
+      CALLING,
+      section(
+        CALLING,
+        '- Only on workspaces where Phone Calling has been turned on: workspace owners and admins add numbers on "Phone & dialling".'
+      )
+    ),
+    []
+  );
+  const right = section(
+    CALLING,
+    "- **Phone numbers**",
+    ...numbers,
+    "- Only on workspaces where Phone Calling has been turned on: steps and details are in Phone Numbers and Number Health (crm/phone-numbers).",
+    '- Only on workspaces where Phone Calling has been turned on: "Phone Numbers" covers getting numbers, automatic numbers, number health and daily limits.'
+  );
+  assert.deepEqual(wrongClaims(CALLING, right), []);
+});
+
+test("the Power Dialer's Contact hours rule is refused on the calling page and kept in its part", () => {
+  const rule =
+    "- When Contact hours is on for your workspace, the Power Dialer only calls inside them, in the person's own time zone.";
+  const page = section(
+    CALLING,
+    "- Calls and texts are saved on each person's record."
+  );
+  const part = section(`${CALLING}@power_dialer`, rule);
+  assert.notDeepEqual(
+    wrongClaims(CALLING, `${section(CALLING, rule)}\n\n${part}`),
+    []
+  );
+  assert.deepEqual(wrongClaims(CALLING, `${page}\n\n${part}`), []);
+});
+
+test("Keep going is refused on the Agent Permissions page and kept in its cold_email_engine part", () => {
+  const line = '  - Owners and Admins can change "Keep going if I\'m busy".';
+  const page = section(PERMISSIONS, "- Who can do what:", line);
+  const part = section(`${PERMISSIONS}@cold_email_engine`, line);
+  assert.equal(wrongClaims(PERMISSIONS, page).length, 1);
+  assert.deepEqual(
+    wrongClaims(
+      PERMISSIONS,
+      `${section(PERMISSIONS, "- Who can do what:")}\n\n${part}`
+    ),
+    []
+  );
+});
+
+test("Agent permissions on the Cold Email Agent's settings carries its Acquisity Agent condition", () => {
+  const wrong = [
+    'Get here: "Settings" > "Cold Email Agent" (the same settings are at "Settings" > "Agent permissions", "Cold Email Agent" tab)',
+    '- The "Agent permissions" page\'s "All agents" tab sets one preset for the Cold Email Agent and your Acquisity Agent together, with an "Undo" if you change your mind.',
+  ];
+  for (const line of wrong) {
+    assert.notDeepEqual(
+      wrongClaims(SETTINGS, section(`${SETTINGS}@cold_email_engine`, line)),
+      [],
+      line
+    );
+  }
+  assert.deepEqual(
+    wrongClaims(
+      SETTINGS,
+      section(
+        `${SETTINGS}@cold_email_engine`,
+        'Get here: "Settings" > "Cold Email Agent"',
+        '- Only on workspaces where the Acquisity Agent has been turned on: the same settings are on "Settings" > "Agent permissions", on the "Cold Email Agent" tab. Its "All agents" tab sets one preset for the Cold Email Agent and your Acquisity Agent together.'
+      )
+    ),
+    []
+  );
+});
+
+test("summary lines that drop their gate's condition are refused", () => {
+  const wrong = [
+    '- "Write it for me" is limited to 20 drafts an hour. {crm/sequences}',
+    '- With the "Zoom" meeting link type, Acquisity creates each meeting with automatic recording off, so your own Zoom "Automatic recording" setting does not apply, unless a Zoom admin has locked it on. Recording to Zoom\'s cloud needs a paid Zoom plan. {account-settings}',
+    '- A conflicting saved "Teach it something new" item changes nothing until you choose to replace or keep both. {ai-sdr/knowledge-base}',
+    "- If every campaign chosen for a lesson is deleted, it applies nowhere. {ai-sdr/knowledge-base}",
+    "- The cold email agent and Acquisity Agent read only all-campaign lessons. {ai-sdr/knowledge-base}",
+    `- When Contact hours is on, the Power Dialer only calls inside them, in the person's own time zone. {${CALLING}}`,
+  ];
+  const right = [
+    '- On workspaces without Phone Calling, "Write it for me" is limited to 20 drafts an hour. {crm/sequences}',
+    '- On workspaces without Zoom Cloud Recordings, with the "Zoom" meeting link type Acquisity creates each meeting with automatic recording off. {account-settings}',
+    '- "Teach it something new" is for owners and admins, only on workspaces where Acquisity Agent is turned on, and the box shows only when the workspace uses Acquisity Brain. {ai-sdr/knowledge-base}',
+    "- Only on workspaces where the Acquisity Agent has been turned on: the cold email agent and Acquisity Agent read only all-campaign lessons. {ai-sdr/knowledge-base}",
+    `- When Contact hours is on, the Power Dialer only calls inside them, in the person's own time zone. {${CALLING}@power_dialer}`,
+  ];
+  assert.deepEqual(refused(...wrong, ...right), wrong);
+});
