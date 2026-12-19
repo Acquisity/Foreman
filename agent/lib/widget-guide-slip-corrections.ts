@@ -272,7 +272,7 @@ const CLIENT_CALLS_NOT_CALLED = new RegExp(
  * about the workspace (ENG-25114).
  */
 const NOT_CALLED_ONLY_FOR_WORKSPACE_REASON =
-  /\bNot called\b[^.;\n]*\bonly (?:when|if|for)\b/iu;
+  /\bNot called\b[^.;\n]*\bonly (?:when|if)\b/iu;
 /** The reason, not "Not called", is what Client members don't see (ENG-25114). */
 const NOT_CALLED_WITHOUT_REASON =
   /\bNot called\b[^.;\n]*\bwithout (?:the|its|a|any) reason\b/iu;
