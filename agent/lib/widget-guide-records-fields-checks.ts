@@ -1,3 +1,5 @@
+import { CLAUSE, IN_CLAUSE } from "./widget-guide-clause.js";
+
 /**
  * The Records & fields facts Foreman#737 dropped while it spent the section's
  * words on the ENG-25114 trigger lines (ENG-25117). Each is read near its own
@@ -42,6 +44,41 @@ export const RECORDS_FIELDS_FACTS = [
   DEALS_PIPELINE_STAGES,
   APPOINTMENTS_FIXED,
 ];
+
+const RUN = String.raw`\bruns?\b`;
+const LIMIT = String.raw`\b2,?000\b`;
+const CUT_WORD = String.raw`\b(?:cut|truncat\w*|capped|caps?|trimmed|shortened|limit(?:s|ed)?|max(?:imum)?|at most|up to)\b`;
+/** "custom field text", "text fields", "the field itself"; not "Custom Field Changed" or "a field's value". */
+const FIELD_TEXT = String.raw`\b(?:(?:custom |text )fields?\b(?!['’]s| Changed)|fields? text|fields? itself)`;
+/** "no 2,000-character limit", "not limited to 2,000", "aren't capped". */
+const NEGATED_LIMIT = String.raw`(?![^.;\n]*(?:\b(?:no|not|never)\b|n['’]t\b)\s+(?:[\w,-]+\s+){0,2}?(?:${LIMIT}|${CUT_WORD}))`;
+const CUT_CLAUSE =
+  CLAUSE + IN_CLAUSE(LIMIT) + IN_CLAUSE(CUT_WORD) + NEGATED_LIMIT;
+/** The Help Centre's lead-in, which scopes the clause after it to the run. */
+const AFTER_RUN_CARRIES = String.raw`\bcarr(?:y|ies)\b[^.;\n]*\bvalues?\s*`;
+
+/**
+ * Only the old and new value a Custom Field Changed run carries is cut at
+ * 2,000 characters, never the field (ENG-25182). A clause saying the field or
+ * its text is cut is wrong whatever else it says; any other cut clause needs
+ * "run" in it, or the Help Centre's "Each run carries the old and new value."
+ * just before it.
+ */
+export const CUSTOM_TEXT_CUT_UNSCOPED = [
+  new RegExp(CUT_CLAUSE + IN_CLAUSE(FIELD_TEXT), "imu"),
+  new RegExp(
+    String.raw`(?<!${AFTER_RUN_CARRIES})${CUT_CLAUSE}(?![^.;\n]*${RUN})`,
+    "imu"
+  ),
+];
+
+export const CUSTOM_TEXT_CUT_IN_RUN = new RegExp(
+  String.raw`${LIMIT}[^.;\n]*${RUN}|${RUN}[^.;\n]*${LIMIT}|${AFTER_RUN_CARRIES}[.;]\s*[^.;\n]*${LIMIT}`,
+  "iu"
+);
+
+export const CUSTOM_TEXT_CUT_NOTE =
+  'A Custom Field Changed run cuts a text value longer than 2,000 characters to 2,000, so an Old value or New value rule on it then only checks whether it is empty. Write it as "In a Custom Field Changed run, a text value longer than 2,000 characters is cut to 2,000, so an Old value or New value rule on it only checks whether it is empty." The field itself has no 2,000-character limit: never say a field or its text is cut, capped or limited to 2,000 (ENG-25182).';
 
 export const RECORDS_FIELDS_NOTE =
   'Keep each field type\'s limit: a Currency field takes USD, EUR, GBP, CAD or AUD, and changing its currency changes only the label; "Date & time" values in imports and the API need a timezone offset; a Member field has no default value or sorting; a URL field takes only http and https addresses; the Status field can\'t be added, deleted or archived. Keep "Save field" for saving a changed field, that "Do not contact" also blocks the "Send Email" and "Schedule Email" workflow steps, and that Deals use pipeline stages and Appointments have a fixed status list (ENG-25117).';
