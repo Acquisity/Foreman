@@ -449,3 +449,20 @@ test("the opening and limits lines the note asks for pass, where the run's own d
     String(DATE_TIME_OFFSET),
   ]);
 });
+
+test("no trigger is tacked onto that same workflow", () => {
+  // Foreman#766 at 288db966, line 2243 (ENG-25197).
+  const wrong = [
+    `- A workflow's own steps, and its HTTP Request step's API updates while it runs, never start that same workflow for the Custom Field Changed triggers, but can start other workflows. {${FIELDS}}`,
+    `- A workflow's own steps never start that same workflow for the Status Changed trigger. {${FIELDS}}`,
+    `- A workflow's own steps never start that same workflow of the Contact Custom Field Changed trigger. {${FIELDS}}`,
+  ];
+  const right = [
+    `- A workflow's own steps, and its HTTP Request step's API updates while it runs, never start that same workflow; they can still start other workflows. {${FIELDS}}`,
+    `- For Custom Field Changed, a workflow's own steps, and its HTTP Request step's API updates while it runs, never start that same workflow; they can still start other workflows. {${FIELDS}}`,
+    `- A workflow's own steps never start that same workflow's Status Changed or Custom Field Changed trigger. {${FIELDS}}`,
+    `- A workflow's own steps never start that same workflow with the same trigger, but can start others. {${FIELDS}}`,
+    `- A Status changed by a workflow's own Update or Upsert step never starts that same workflow, but can start your other workflows. An HTTP Request step's API update doesn't start that same workflow while it runs, but can start other workflows. {${FIELDS}}`,
+  ];
+  assert.deepEqual(refused([...wrong, ...right]), wrong);
+});

@@ -108,15 +108,16 @@ export const CUSTOM_TEXT_CUT_NOTE =
  * Two rules that keep workflows from starting each other, as Foreman#763's
  * summary garbled them (ENG-25195): "a person added by a lead form whose lead
  * is sent on by another workflow's HTTP Request step", and a workflow's own
- * steps never starting "that same workflow of a tag trigger".
+ * steps never starting "that same workflow of a tag trigger", or, in
+ * Foreman#766, "for the Custom Field Changed triggers" (ENG-25197).
  */
 export const LOOP_RULES_GARBLED = [
   /\badded by a lead form,? whose\b[^.;\n]*\bHTTP Request\b/iu,
-  /\bsame workflow (?:of|for) (?:(?:a|an|its) )?(?:\w+ ){0,2}triggers?\b/iu,
+  /\bsame workflow (?:of|for) (?:(?:a|an|its|the) )?(?:\w+ ){0,4}triggers?\b/iu,
 ];
 
 export const LOOP_RULES_NOTE =
-  'Write two workflow rules as the page does, each in its own sentence: "When another workflow\'s HTTP Request step sends a lead to a lead form, in this workspace or another, the person is added but normally doesn\'t start "person created" workflows again." and "A workflow\'s own steps, and its HTTP Request step\'s API updates while it runs, never start that same workflow; they can still start other workflows." Never fold the person a lead form adds into the lead the HTTP Request step sends, and never write "that same workflow of a tag trigger" (ENG-25195).';
+  'Write two workflow rules as the page does, each in its own sentence: "When another workflow\'s HTTP Request step sends a lead to a lead form, in this workspace or another, the person is added but normally doesn\'t start "person created" workflows again." and "A workflow\'s own steps, and its HTTP Request step\'s API updates while it runs, never start that same workflow; they can still start other workflows." Never fold the person a lead form adds into the lead the HTTP Request step sends, and never tack a trigger onto "that same workflow" ("of a tag trigger", "for the Custom Field Changed triggers"): when a rule is about one trigger, name it in its own clause, as in "For Custom Field Changed, …" (ENG-25195, ENG-25197).';
 
 /**
  * Lines the section keeps as written. The page's own description names "call
