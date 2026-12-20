@@ -2231,22 +2231,22 @@ Each article below opens with "Get here:", the path to the page it describes.
 - In a Member field, IDs from another workspace are rejected. {workspace-settings/records-and-fields}
 - A URL field accepts only \`http://\` and \`https://\` addresses, and anything else errors on save. {workspace-settings/records-and-fields}
 - The "Do not contact" status blocks emails, texts and calls from Acquisity, including the "Send Email" and "Schedule Email" workflow steps, but it can't stop a call started from a phone number link outside Acquisity. {workspace-settings/records-and-fields}
-- Clearing a status removes only the blocks it added. Someone who replied STOP or was marked do not contact by hand stays blocked. {workspace-settings/records-and-fields}
+- Clearing a status removes only the blocks it added. Someone who replied STOP to a text or was marked do not contact by hand stays blocked. {workspace-settings/records-and-fields}
 - Company status meanings are informational and never change how its people are contacted. {workspace-settings/records-and-fields}
-- An option can't be both Won and Lost. {workspace-settings/records-and-fields}
+- A status option can't be both Won and Lost. {workspace-settings/records-and-fields}
 - "Contact Status Changed" and "Company Status Changed" must be the trigger's only event, in the workflow's only event trigger. {workspace-settings/records-and-fields}
 - "Contact Status Changed" and "Company Status Changed" are not started by creating a record, imports, bulk edits or API batch requests. {workspace-settings/records-and-fields}
-- There is no rule on the old Status by name, so use "Old Status". {workspace-settings/records-and-fields}
-- A workflow's own Update or Upsert step never starts that same workflow, but can start others. An HTTP Request step's API update doesn't restart that workflow while it runs, but can start others. {workspace-settings/records-and-fields}
-- The old Status is used only for the "Old Status" filter and isn't kept in the run. Retry or replay works while the trigger is unchanged. If it changed, start a new run. {workspace-settings/records-and-fields}
+- Rules on the old Status by name aren't supported in Status Changed triggers, so use "Old Status". {workspace-settings/records-and-fields}
+- A Status changed by a workflow's own Update or Upsert step never starts that same workflow, but can start your other workflows. An HTTP Request step's API update doesn't start that same workflow while it runs, but can start other workflows. {workspace-settings/records-and-fields}
+- The old Status is used only for the "Old Status" filter and isn't kept in the run. You can retry or replay a run only while the workflow keeps the same Status Changed trigger. If the trigger changed since, start a new run. {workspace-settings/records-and-fields}
 - "Contact Custom Field Changed", "Company Custom Field Changed" and "Deal Custom Field Changed" are not started by creating a record, imports, bulk edits or API batch requests. Status fields never start them. {workspace-settings/records-and-fields}
+- A workflow's own steps, and its HTTP Request step's API updates while it runs, never start that same workflow for the Custom Field Changed triggers, but can start other workflows. {workspace-settings/records-and-fields}
 - In a Custom Field Changed run, a text value longer than 2,000 characters is cut to 2,000, so an Old value or New value rule on it only checks whether it is empty. {workspace-settings/records-and-fields}
 - The tag triggers ("Contact Tag Added", "Contact Tag Removed", "Company Tag Added", "Company Tag Removed", "Deal Tag Added", "Deal Tag Removed") are not started by creating a record, imports, bulk edits, merges or API batch requests. {workspace-settings/records-and-fields}
 - Changing only the capitals or order of tags starts nothing. {workspace-settings/records-and-fields}
-- A workflow's own steps and its HTTP Request API updates never start that same workflow of a tag trigger, but can start others. {workspace-settings/records-and-fields}
-- Trigger filters offer only the first 200 tags. With more, you type each tag on its own line. {workspace-settings/records-and-fields}
-- A record trigger doesn't run when fields, tags and custom fields together exceed 128 KB. {workspace-settings/records-and-fields}
-- A person added by a lead form whose lead is sent on by another workflow's HTTP Request step to a lead form, in this or another workspace, is added but normally doesn't start "person created" workflows again. {workspace-settings/records-and-fields}
+- Trigger filters offer only the first 200 tags. A workspace with more types each tag on its own line. {workspace-settings/records-and-fields}
+- A record trigger doesn't run when the record's fields, tags and custom fields together come to more than 128 KB. {workspace-settings/records-and-fields}
+- When another workflow's HTTP Request step sends a lead to a lead form, in this workspace or another, the person is added but normally doesn't start "person created" workflows again. {workspace-settings/records-and-fields}
 - Outcomes cover results logged after a call only when the workspace has calling. {workspace-settings/records-and-fields}
 - "Messaging" settings are available on a computer only; text templates need phone calling. {workspace-settings/messaging}
 - An agent (API or MCP) can't add an email template once the workspace has 1,000 email templates. {workspace-settings/messaging}
@@ -9087,65 +9087,85 @@ Get here: "Settings" > "Integrations" under "Workspace"
 - Related: Integrations (/docs/workspace-settings/integrations) for note takers such as Fathom.
 
 ### Records & fields {slug: workspace-settings/records-and-fields}
-Get here: "Settings" > "Records & fields" (click the workspace name in the top-left corner, then "Settings", then "Records & fields" under "CRM" in the left menu)
+Get here: "Settings" > "Records & fields"
 
-- Add custom fields and groups to People, Companies, Deals and Appointments, set statuses, and manage meeting outcomes.
+- Add custom fields and groups to People, Companies, Deals and Appointments, set their statuses, and manage meeting outcomes (and call outcomes when the workspace has calling).
+- To open it: click the workspace name in the top-left corner, click "Settings", then click "Records & fields" under "CRM" in the left menu.
 - Only Owners and Admins can open it. It needs a computer, not a phone.
-- "People", "Companies", "Deals" and "Appointments" are built in (marked "Built in"). Each shows its record count and opens to "Fields" and "Statuses" tabs.
-- "Statuses" holds options for People and Companies only. Deals use pipeline stages. Appointments have a fixed list (scheduled, took place, no show, cancelled).
-- Some workspaces can add record types and activity types (things logged against a record, such as a site visit). They see a "New record type" button and an "Activity types" list. Archiving a type you added keeps its records and hides it from records and forms. You can restore it later.
 
-**Add a field**
-- "Fields" tab > "Add field" > "Name" > "Type" (some types ask for more, such as select options or currency) > optionally "Group", "Description", "Icon" > "Add field".
+**Record types**
+- "People", "Companies", "Deals" and "Appointments" are built in (marked "Built in"). Each shows its record count. People are the people in your CRM, Companies are where they work, Deals are deals in your pipelines, Appointments are meetings booked with people.
+- Click a type to open it. Each has "Fields" and "Statuses" tabs.
+- Some workspaces can add their own record types and activity types (things logged against a record, such as a site visit). They see a "New record type" button and an "Activity types" list. Archiving a type you added keeps its records but hides it from records and forms. You can restore it later.
+
+**Add a custom field**
+1. "Fields" tab > "Add field".
+2. Fill in "Name".
+3. Choose a "Type". Some types ask for more, such as select options or the currency.
+4. Optionally choose a "Group", add a "Description" and pick an "Icon".
+5. Click "Add field".
 - To change a field, open it and click "Save field".
-- "Add group" makes a group. Pick it as "Group" when adding or editing a field, or move fields into it. Groups show on the record page in the listed order.
 - A new field shows on every record of that type. A type with none says "No custom fields yet".
+- "Add group" makes a group. Pick it as "Group" when adding or editing a field, or move fields into it. Groups appear on the record page in the order shown.
 - An AI agent connected through the API or MCP can add, change, archive, restore and reorder fields. It can also add, rename, reorder and delete groups, and move fields between them. When it acts for a person, that person must be an Owner or Admin. Nobody can change fields or groups this way while the CRM is turned off in the workspace, even with a workspace API key.
 
 **Statuses and outcomes**
-- "Delete" on a status moves records and saved filters that use it to a status you pick. A status used in a workflow's trigger filter can't be deleted, even if the workflow is paused. The dialog names those workflows, or gives a count if you can't see workflows. Remove the status from their trigger filters first.
+- "Statuses" tab holds status options for People and Companies only. Deals use pipeline stages. Appointments have a fixed list (scheduled, took place, no show, cancelled).
+- "Delete" on a status: records and saved filters that use it move to a status you pick. A status used in a workflow's trigger filter can't be deleted, even if the workflow is paused. The dialog names those workflows, or gives a count if you can't see workflows. Remove the status from their trigger filters first.
 - "Outcomes" (bottom of the page) > "Add outcome". It is one shared list of results your team logs after a meeting, and after a call too when the workspace has calling, so reports line up.
 
 **Field types**
-- Text, Rich text, Number, Date, Select, Multi-select, Boolean.
-- "Status": built in for People and Companies. It can't be added, deleted or archived.
-- Currency: choose USD, EUR, GBP, CAD or AUD. Amounts show two decimals. Zero and negatives are allowed. More than two decimals is rejected, not rounded. Maximum absolute amount is 9,999,999,999,999.99. Changing the currency changes only the label, with no conversion. Filtering and sorting compare plain numbers. CSV uses plain decimals like \`123.45\`, and blank update-import cells leave values unchanged. API values are numbers, the currency is in \`config.currency\`, and \`null\` clears.
-- Date & time: stored as exact instants and shown in the browser's timezone. Relative filters such as "is today" use the browser timezone too. Existing Date fields use the profile timezone. CSV imports, workflow and API writes need an offset like \`2026-09-21T09:00:00+05:30\` or \`Z\`, otherwise they are rejected. CSV exports are ISO 8601 UTC.
-- Member: one active teammate. Search by name or email, or choose "Unassigned" to clear. No default values or sorting. Filters: is, is not, is empty, is any of. Renaming a teammate keeps assignments and saved filters. Removed members keep values labelled "former member" but can't be newly assigned. CSV imports match by email, and blank cells leave values unchanged. Exports use email. If the account was deleted, the cell is blank and the download warns. Workflows and API writes use the teammate's user ID, and workflow inputs can use a template that resolves to it. IDs from another workspace are rejected.
-- URL: only \`http://\` and \`https://\` accepted, anything else errors on save. Shows as a clickable link labelled by its domain. Filters, sorting, CSV, API and dashboard widgets work like Text. Blank update-import cells leave values unchanged.
+- Text: single or multi-line text. Rich text: formatted text. Number: numeric values. Currency: an amount of money. Date: date picker values. Date & time: a precise date and time. Select: one choice from options. Multi-select: several choices. Boolean: true/false toggle. Member: one workspace teammate, shown by name and avatar. URL: a web address shown as a clickable link. Status: a single coloured choice whose options can carry meanings.
+- Field limits: Currency (USD, EUR, GBP, CAD or AUD; changing the currency changes only the label); Date & time (imports and workflow or API writes need a timezone offset); Member (no default value or sorting); URL (only http and https addresses); Status (built in; can't be added, deleted or archived).
+- Currency: amounts show two decimals. Zero and negatives are allowed. More than two decimals is rejected, not rounded. Maximum absolute amount is 9,999,999,999,999.99. The saved amount isn't converted. Filtering and sorting compare plain numbers. CSV uses plain decimals like \`123.45\` without symbols or thousands separators, and blank update-import cells leave values unchanged. API values are numbers, the currency is in \`config.currency\`, and \`null\` clears.
+- Date & time: stored as exact instants and shown in the browser's timezone. Relative filters such as "is today" use the browser timezone too. Existing Date fields use the profile timezone. CSV imports, workflow and API writes need an offset like \`2026-09-21T09:00:00+05:30\` or \`Z\`. Local timestamps without one are rejected. CSV exports are ISO 8601 UTC.
+- Member: assigns one active teammate. Search by name or email, or choose "Unassigned" to clear. Filters: is, is not, is empty, is any of. Renaming a teammate keeps assignments and saved filters. Removed members keep values labelled "former member" but can't be newly assigned. CSV imports match by email, and blank cells leave values unchanged. Exports use email. If the account was deleted, the cell is blank and the download warns. Workflows and API writes use the teammate's user ID, and workflow inputs can use a template that resolves to it. IDs from another workspace are rejected.
+- URL: anything other than \`http://\` or \`https://\` errors on save. Shows as a clickable link labelled by its domain, such as \`acquisity.com\`. Filters, sorting, CSV import and export, the API and dashboard widgets work like Text. Blank update-import cells leave values unchanged.
 
 **Status field (People and Companies)**
-- Shown with a lock icon. You can relabel it, change icon and description, and reorder it. You can't delete or archive it, or create another field named Status. It isn't in the "Type" list.
-- Each option has a name, colour and any number of meanings: "Do not contact", "Customer", "Disqualified", "Won", "Lost", "Churned". An option can't be both Won and Lost.
-- "Do not contact" blocks emails, texts and calls from Acquisity, including the "Send Email" and "Schedule Email" workflow steps, and covers addresses and numbers added later. Buttons say why. It can't stop a call started from a phone number link outside Acquisity.
-- Clearing the status removes only blocks it added. Someone who replied STOP or was marked do not contact by hand stays blocked.
-- Changing a meaning for more than 200 people: email blocks catch up a moment later, text and call blocks apply at once.
-- Company meanings are informational and never change how its people are contacted.
-- Changes show on the timeline. Filter by "Status" and "changed within". Imports accept option name (any capitalisation) or ID, exports use the name, and the API uses option ID.
+- Shown with a lock icon. You can relabel it, change its icon and description, and drag it to a new position. You can't delete or archive it, or create another field named Status. It isn't in the "Type" list.
+- Manage options on the "Statuses" tab of "People" or "Companies". Each option has a name, a colour and any number of meanings: "Do not contact", "Customer", "Disqualified", "Won", "Lost", "Churned". An option can't be both Won and Lost.
+- "Do not contact": while a person has it, emails, texts and calls to them from Acquisity are blocked, and the buttons say why. It also covers email addresses and phone numbers added later, and blocks the "Send Email" and "Schedule Email" workflow steps. It can't stop a call started from a phone number link outside Acquisity.
+- Clearing the status removes only the blocks it added. Someone who replied STOP to a text, or was marked do not contact by hand, stays blocked.
+- When you change a meaning for more than 200 people, email blocks catch up a moment later. Text and call blocks apply at once.
+- Meanings on Companies statuses are informational. A company status never changes how its people are contacted.
+- Every status change appears on the record's timeline. Filter People and Companies by "Status", and by "changed within" to find recent changes.
+- CSV imports accept the option name (any capitalisation) or its ID. Exports use the name. The API reads and writes an option ID.
 
-**Workflows and custom fields**
-- Triggers for person, company or deal created or updated (and deal stage change) can check tags, owner and custom fields. In the trigger's filter pick a custom field by name, and for pick-lists choose from the options. Renaming a field or option keeps filters working. Tags ignore capitals. The first 200 tags are offered, and with more you type each tag on its own line.
-- A person added by a lead form (a Form or Incoming Webhook workflow running Create Contact or Upsert Contact) starts "person created" workflows once, with tags, owner and custom fields. If another workflow's HTTP Request step sends the lead to a lead form, in this or another workspace, the person is added but normally doesn't start them again. If the form is on a partner's address (their own domain, or their subdomain of an Acquisity domain) and it can't be confirmed in time, it counts as an outside lead and can start them.
-- A record trigger doesn't run when fields, tags and custom fields together exceed 128 KB.
+**Custom fields in workflows**
+- Workflows that start when a person, company or deal is created or updated (and when a deal changes stage) can check tags, owner and custom fields. In the trigger's filter, pick a custom field by name, and for a pick-list field choose the value from its options. Renaming a field or option keeps filters working.
+- Tags match whatever their capitals, so "VIP" also matches "vip". The first 200 tags are offered as choices. A workspace with more types each tag on its own line.
+- A person added by a lead form (a workflow started by a Form or an Incoming Webhook that runs Create Contact or Upsert Contact) starts "person created" workflows once, with their tags, owner and custom fields.
+- When another workflow's HTTP Request step sends a lead to a lead form, in this workspace or another, the person is added but normally doesn't start "person created" workflows again.
+- If the lead form is on a partner's address (their own domain, or their subdomain of an Acquisity domain) and it can't be confirmed in time, it counts as an outside lead and can start them.
+- A record trigger doesn't run when the record's fields, tags and custom fields together come to more than 128 KB.
 
 **Status Changed triggers**
-- "Contact Status Changed" or "Company Status Changed" must be the trigger's only event, in the workflow's only event trigger.
-- Filter: "Old Status" and "New Status" (equals, does not equal, is one of, is not one of, is empty, is not empty). "New Status name" checks the new name as text, such as contains "Qual". There is no rule on the old Status by name, so use "Old Status".
-- A Status changed in the record's header Status, its fields list or a table cell starts it. A single-record API update, a CRM workflow step or a lead form also starts it. Creating a record, imports, bulk edits and API batch requests don't.
-- A workflow's own Update or Upsert step never starts that same workflow but can start others. An HTTP Request step's API update adds an \`X-Acquisity-Workflow-Run\` header, so it doesn't restart that workflow while it runs, but can start others.
-- The old Status is used only for the "Old Status" filter and isn't kept in the run. Anyone who can see the runs sees the new Status. Retry or replay works while the trigger is unchanged. If it changed, start a new run.
+- "Contact Status Changed" and "Company Status Changed" are workflow triggers. Pick one as the trigger's only event, in the workflow's only event trigger.
+- Filter: "Old Status" and "New Status" pick from your Status options (equals, does not equal, is one of, is not one of, is empty, is not empty). "New Status name" checks the new name as text, such as contains "Qual" matching Qualified. Rules on the old Status by name aren't supported, so use "Old Status".
+- A Status changed in the record's header Status, its fields list or a table cell starts Status Changed.
+- A single-record update through the API, a CRM workflow step or a lead form also starts it.
+- Creating a record, imports, bulk edits and API batch requests don't start it.
+- A Status changed by a workflow's own Update or Upsert step never starts that same workflow, but can start your other workflows. When a workflow's HTTP Request step updates a record through the API, it adds an \`X-Acquisity-Workflow-Run\` header, so the change doesn't start that same workflow while it runs. It can still start other workflows.
+- The old Status is used only for the "Old Status" filter and isn't kept in the run. Anyone who can see the workflow's runs sees the new Status. You can retry or replay a run while the workflow keeps the same Status Changed trigger. If the trigger changed since, start a new run.
 
 **Custom Field Changed triggers**
-- "Contact Custom Field Changed", "Company Custom Field Changed", "Deal Custom Field Changed".
-- Filter: "Field" (equals or is one of; every rule group that can start the workflow needs one). "Old value" and "New value" check values as the record shows them: pick-lists use the option name, numbers and checkboxes use text (42, true), and is empty matches unset or cleared.
-- A custom field changed in the record's fields list or a table cell starts it. Status fields never start it, so use Status Changed. A single-record API update, a CRM workflow step or a lead form also starts it. Creating a record, imports, bulk edits and API batch requests don't. A workflow's own steps, and its HTTP Request API updates, never start that same workflow but can start others.
+- "Contact Custom Field Changed", "Company Custom Field Changed" and "Deal Custom Field Changed" are workflow triggers.
+- Filter: "Field" (equals or is one of; every rule group that can start the workflow needs one). "Old value" and "New value" check the value before and after as the record shows it. Pick-lists use the option's name, numbers and checkboxes use text (such as 42 or true), and is empty matches a field that was unset or cleared.
+- A custom field changed in the record's fields list or a table cell starts Custom Field Changed. Status fields never start it, so use Status Changed.
+- A single-record update through the API, a CRM workflow step or a lead form also starts it.
+- Creating a record, imports, bulk edits and API batch requests don't start it.
+- A workflow's own steps, and its HTTP Request step's API updates while it runs, never start that same workflow; they can still start other workflows.
 - Each run carries the old and new value. In a Custom Field Changed run, a text value longer than 2,000 characters is cut to 2,000, so an Old value or New value rule on it only checks whether it is empty.
 
 **Tag triggers**
 - "Contact Tag Added", "Contact Tag Removed", "Company Tag Added", "Company Tag Removed", "Deal Tag Added", "Deal Tag Removed".
-- Starts once per tag, so two added tags start it twice. An "Added tag" or "Removed tag" rule limits it to one tag, and leaving it out starts on any tag.
-- Tags ignore capitals. Changing only capitals or order starts nothing.
-- Tags changed in the record's tags, by a single-record API update, a CRM workflow step or a lead form start it. Creating a record, imports, bulk edits, merges and API batch requests don't. A workflow's own steps and its HTTP Request API updates never start that same workflow but can start others. Runs carry the tag and the record.
+- The workflow starts once for each tag added or removed, so a save that adds two tags starts it twice. An "Added tag" or "Removed tag" rule limits it to one tag. Leave it out to start on any tag.
+- Tags match whatever their capitals. Changing only a tag's capitals or the order of tags starts nothing.
+- A tag added or removed in the record's tags starts these triggers. So does a single-record update through the API, a CRM workflow step or a lead form.
+- Creating a record, imports, bulk edits, merges and API batch requests don't start them.
+- A workflow's own steps, and its HTTP Request step's API updates while it runs, never start that same workflow; they can still start other workflows.
+- Each run carries the tag and the record.
 
 ### Messaging {slug: workspace-settings/messaging}
 Get here: Click your workspace name in the top-left corner > "Settings" > "Messaging" under "CRM".
