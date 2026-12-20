@@ -47,12 +47,30 @@ const CRM_V2_PAGE_SPECS: readonly CrmPageSpec[] = [
     segment: 'my-day',
     isVisible: (ctx) => crmV2Access(ctx).myDay,
   },
+  {
+    key: 'crm-conversations',
+    label: 'Conversations',
+    segment: 'conversations',
+    isVisible: (ctx) => crmV2Access(ctx).conversations,
+  },
   { key: 'crm-deals', label: 'Deals', segment: 'deals' },
   { key: 'crm-people', label: 'People', segment: 'people' },
   { key: 'crm-companies', label: 'Companies', segment: 'companies' },
   { key: 'crm-meetings', label: 'Meetings', segment: 'meetings' },
   { key: 'crm-tasks', label: 'Tasks', segment: 'tasks' },
+  {
+    key: 'crm-sequences',
+    label: 'Sequences',
+    segment: 'sequences',
+    isVisible: (ctx) => crmV2Access(ctx).sequences,
+  },
   { key: 'crm-notes', label: 'Notes', segment: 'notes' },
+  {
+    key: 'crm-my-sales',
+    label: 'My sales',
+    segment: 'commissions',
+    isVisible: (ctx) => crmV2Access(ctx).commissions,
+  },
 ];
 
 export const SIDEBAR_CATALOG_PAGES: SidebarCatalogPage[] = [
@@ -113,7 +131,32 @@ export const OPT_IN_FEATURES: FeatureName[] = [
   FEATURES.CRM_PAYMENTS,
 ];`;
 
-const sidebar = parseGuideSidebar(CATALOG, FEATURES);
+/** Shaped like Acquisity's apps/web/lib/crm/nav-access.ts at be9914cca150. */
+const NAV_ACCESS = `export function resolveCrmNavAccess({
+  allowedFeatures,
+  memberRole,
+  isOrganizationClient,
+}: CrmNavAccessInput): CrmNavAccess {
+  const myDay = isFeatureAllowed(allowedFeatures, FEATURES.MY_DAY);
+  return {
+    myDay,
+    // Conversations ships inside the My Day feature.
+    conversations: myDay,
+    meetingRecordings: isMeetingRecordingsFeatureOn(allowedFeatures),
+    scheduledMessages: !isOrganizationClient,
+    commissions: Boolean(
+      memberRole &&
+      !isOrganizationClient &&
+      allowedFeatures?.success &&
+      allowedFeatures.result?.[FEATURES.CRM_PAYMENTS] === true
+    ),
+    // Follow-up sequences (ENG-14600): on with CRM v2, never for client accounts.
+    sequences: !isOrganizationClient && isCrmV2ToolAllowed(allowedFeatures),
+  };
+}
+`;
+
+const sidebar = parseGuideSidebar(CATALOG, FEATURES, NAV_ACCESS);
 const ENTRIES = new Set(["Home", "Dashboard", "Settings"]);
 const QUOTED = /"([^"]+)"/gu;
 const check = (path: string) => {
@@ -130,7 +173,7 @@ test("the guide's sidebar lists no page the app never shows", () => {
   assert.equal(
     sidebar.lines,
     [
-      '- Under the "CRM" heading: "My Day" (only where turned on) [feature: my_day], "Deals", "People", "Companies", "Meetings", "Tasks", "Notes"',
+      '- Under the "CRM" heading: "My Day" (only where turned on) [feature: my_day], "Conversations" (only where turned on) [feature: my_day], "Deals", "People", "Companies", "Meetings", "Tasks", "Sequences", "Notes", "My sales" (only where turned on) [feature: crm_payments]',
       '- Under the "Cold Email" heading: "Campaigns", "Leads" (only where turned on), "AI Inbox", "Email accounts", "Deliverability"',
       '- Under the "Build" heading: "Workflows" (only where turned on) [feature: workflow_builder], "Sites", "Growth Plan Creator", "Market Researcher", "Offer Creator"',
     ].join("\n")
@@ -213,21 +256,104 @@ export const FEATURE_DESCRIPTIONS: Record<FeatureName, string> = {
 
 test("a reshaped catalog fails instead of shipping a guide without a sidebar", () => {
   assert.throws(
-    () => parseGuideSidebar("export const nothing = 1;", FEATURES),
+    () => parseGuideSidebar("export const nothing = 1;", FEATURES, NAV_ACCESS),
     {
       message: "sidebar parse found 0 groups, 0 pages",
     }
   );
-  assert.throws(() => parseGuideSidebar(CATALOG, "export const nothing = 1;"), {
-    message: "features parse found no OPT_IN_FEATURES",
-  });
+  assert.throws(
+    () => parseGuideSidebar(CATALOG, "export const nothing = 1;", NAV_ACCESS),
+    {
+      message: "features parse found no OPT_IN_FEATURES",
+    }
+  );
   assert.throws(
     () =>
       parseGuideSidebar(
         CATALOG,
-        "export const OPT_IN_FEATURES: FeatureName[] = [\n  FEATURES.MY_DAY,\n];"
+        "export const OPT_IN_FEATURES: FeatureName[] = [\n  FEATURES.MY_DAY,\n];",
+        NAV_ACCESS
       ),
     { message: "features parse found no FEATURES block" }
+  );
+});
+
+const MARKED_CONVERSATIONS =
+  /"Conversations" \(only where turned on\) \[feature: my_day\]/u;
+
+test("a CRM page behind a CRM switch the reader can't read fails instead of going unmarked", () => {
+  const recordings = CATALOG.replace(
+    "segment: 'commissions',\n    isVisible: (ctx) => crmV2Access(ctx).commissions,",
+    "segment: 'commissions',\n    isVisible: (ctx) => crmV2Access(ctx).meetingRecordings,"
+  );
+  assert.throws(() => parseGuideSidebar(recordings, FEATURES, NAV_ACCESS), {
+    message:
+      "sidebar parse could not read the CRM gate meetingRecordings of My sales",
+  });
+  const aliased = NAV_ACCESS.replace(
+    "scheduledMessages: !isOrganizationClient,",
+    "scheduledMessages: meetingRecordings,"
+  );
+  assert.throws(
+    () =>
+      parseGuideSidebar(
+        CATALOG.replace(".commissions,", ".scheduledMessages,"),
+        FEATURES,
+        aliased
+      ),
+    {
+      message:
+        "sidebar parse could not read the CRM gate scheduledMessages of My sales",
+    }
+  );
+  const unknownName = NAV_ACCESS.replace(
+    "conversations: myDay,",
+    "conversations: myDayFlag,"
+  );
+  assert.throws(() => parseGuideSidebar(CATALOG, FEATURES, unknownName), {
+    message:
+      "sidebar parse could not read the CRM gate conversations of Conversations",
+  });
+  const compound = NAV_ACCESS.replace(
+    "conversations: myDay,",
+    "conversations: !isOrganizationClient && myDay,"
+  );
+  assert.match(
+    parseGuideSidebar(CATALOG, FEATURES, compound).lines,
+    MARKED_CONVERSATIONS
+  );
+  for (const gate of [
+    "!isOrganizationClient && myDayFlag",
+    "!myDay",
+    "memberRole !== undefined",
+  ]) {
+    const unread = NAV_ACCESS.replace(
+      "conversations: myDay,",
+      `conversations: ${gate},`
+    );
+    assert.throws(() => parseGuideSidebar(CATALOG, FEATURES, unread), {
+      message:
+        "sidebar parse could not read the CRM gate conversations of Conversations",
+    });
+  }
+  const missing = CATALOG.replace(".commissions,", ".payouts,");
+  assert.throws(() => parseGuideSidebar(missing, FEATURES, NAV_ACCESS), {
+    message: "sidebar parse could not read the CRM gate payouts of My sales",
+  });
+  assert.throws(
+    () => parseGuideSidebar(CATALOG, FEATURES, "export const nothing = 1;"),
+    { message: "CRM nav access parse found no resolveCrmNavAccess return" }
+  );
+});
+
+test("a CRM switch with a comment after it on the same line is still read", () => {
+  const commented = NAV_ACCESS.replace(
+    "    myDay,\n",
+    "    myDay, // the My Day feature\n"
+  );
+  assert.equal(
+    parseGuideSidebar(CATALOG, FEATURES, commented).lines,
+    sidebar.lines
   );
 });
 
@@ -238,18 +364,21 @@ const LEADING_SPACE = /^ /u;
 
 test("a catalog page the reader can't place fails instead of being dropped", () => {
   const unreadable = CATALOG.replace("label: 'Sites',", "label: SITES_LABEL,");
-  assert.throws(() => parseGuideSidebar(unreadable, FEATURES), {
+  assert.throws(() => parseGuideSidebar(unreadable, FEATURES, NAV_ACCESS), {
     message: "sidebar parse could not read the label or group of sites",
   });
   const keyedByConstant = CATALOG.replace("key: 'sites',", "key: SITES_KEY,");
-  assert.throws(() => parseGuideSidebar(keyedByConstant, FEATURES), {
-    message: UNREAD_KEY,
-  });
+  assert.throws(
+    () => parseGuideSidebar(keyedByConstant, FEATURES, NAV_ACCESS),
+    {
+      message: UNREAD_KEY,
+    }
+  );
 });
 
 test("a catalog page written in another layout is still listed", () => {
   const leads = (catalog: string) =>
-    parseGuideSidebar(catalog, FEATURES).lines.split("\n")[1];
+    parseGuideSidebar(catalog, FEATURES, NAV_ACCESS).lines.split("\n")[1];
   const expected =
     '- Under the "Cold Email" heading: "Campaigns", "Leads" (only where turned on), "AI Inbox", "Email accounts", "Deliverability"';
   assert.equal(
