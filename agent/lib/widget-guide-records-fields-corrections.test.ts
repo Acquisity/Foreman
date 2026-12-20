@@ -6,6 +6,7 @@ import {
   wrongClaims,
 } from "./widget-guide-corrections.fixture.js";
 import {
+  correctionNotes,
   failedChecks,
   refuseSummaryLines,
 } from "./widget-guide-corrections.js";
@@ -17,6 +18,8 @@ import {
   DATE_TIME_OFFSET,
   DEALS_PIPELINE_STAGES,
   MEMBER_NO_DEFAULT_OR_SORT,
+  RECORDS_FIELDS_LIMITS,
+  RECORDS_FIELDS_OPENING,
   STATUS_NOT_REMOVED,
   URL_HTTP_ONLY,
 } from "./widget-guide-records-fields-checks.js";
@@ -400,4 +403,49 @@ test("the lead form and tag trigger rules read as the Help Centre words them", (
     `- A workflow's own steps never start that same workflow with the same trigger, but can start others. {${FIELDS}}`,
   ];
   assert.deepEqual(refused([...wrong, ...right]), wrong);
+});
+
+test("the opening and limits lines the note asks for pass, where the run's own did not", () => {
+  // The regeneration after Foreman#764 (Foreman run 50578309084, Acquisity
+  // 9c11cf879eb6): its first and third tries opened with the page's
+  // description, and its second gave Date & time a heading of its own.
+  const rest = [
+    "- Owners, Admins only; computer only.",
+    '- "People", "Companies", "Deals", "Appointments": "Fields", "Statuses" tabs; "Statuses" options only People, Companies (Deals: pipeline stages; Appointments fixed).',
+    '- "Add field": "Name", "Type", "Group", "Description"; "Save field" edits; "Add group".',
+    '- Meanings: "Do not contact" (blocks Acquisity emails, texts, calls, "Send Email", "Schedule Email"), "Customer", "Disqualified", "Won", "Lost", "Churned".',
+    '- "Contact Status Changed" and "Company Status Changed": a single-record API update, a CRM workflow step or a lead form starts them.',
+    CUT_LINE,
+  ];
+  const asked = section(
+    FIELDS,
+    `- ${RECORDS_FIELDS_OPENING}`,
+    `- ${RECORDS_FIELDS_LIMITS}`,
+    ...rest
+  );
+  assert.deepEqual(failedChecks(FIELDS, asked), []);
+  const note = correctionNotes(FIELDS).join(" ");
+  assert.ok(note.includes(RECORDS_FIELDS_OPENING));
+  assert.ok(note.includes(RECORDS_FIELDS_LIMITS));
+
+  const pageDescription = section(
+    FIELDS,
+    "- Add custom fields and groups to People, Companies, Deals and Appointments, set their statuses, and manage call and meeting outcomes.",
+    `- ${RECORDS_FIELDS_LIMITS}`,
+    ...rest
+  );
+  assert.equal(wrongClaims(FIELDS, pageDescription).length, 1);
+
+  const dateTimeHeading = section(
+    FIELDS,
+    `- ${RECORDS_FIELDS_OPENING}`,
+    "- Types: Currency (USD, EUR, GBP, CAD, AUD; changing relabels only), Member (no defaults/sorting), URL (http/https only), Status (built in; can't add, delete, archive).",
+    "**Date & time**",
+    "- Stored as exact instants and shown in the browser's timezone.",
+    "- CSV imports and workflow or API writes need an offset like +05:30 or Z.",
+    ...rest
+  );
+  assert.deepEqual(missingFacts(FIELDS, dateTimeHeading), [
+    String(DATE_TIME_OFFSET),
+  ]);
 });
