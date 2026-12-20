@@ -117,6 +117,7 @@ jobs:
           lost=$(grep -m1 '^lost=' "$RUNNER_TEMP/guide.log" | cut -d= -f2-)
           recheck=$(cat "$RUNNER_TEMP/recheck.txt")
           dropped=$(grep '^dropped: ' "$RUNNER_TEMP/guide.log" | sed 's/^dropped: //' || true)
+          thinned=$(grep '^thinned: ' "$RUNNER_TEMP/guide.log" | sed 's/^thinned: //' || true)
           calls=$(grep -o 'successful_calls=[0-9]*' "$RUNNER_TEMP/guide.log" | tail -1 | cut -d= -f2)
           attempts=$(grep -o 'attempts=[0-9]*' "$RUNNER_TEMP/guide.log" | tail -1 | cut -d= -f2)
           unpriced=$(grep -o 'unpriced_calls=[0-9]*' "$RUNNER_TEMP/guide.log" | tail -1 | cut -d= -f2)
@@ -133,6 +134,10 @@ jobs:
           Summary lines that repeat a sentence their Help Centre page dropped since main's guide, so may keep a rule the page reversed or removed (check each against its page):
 
           ${dropped:-none}
+
+          Summary lines main's guide had that this rebuild's summary no longer says, though the article's section still does (the words after "rewrite lacks" are in none of its rewritten lines; check each against the article's section):
+
+          ${thinned:-none}
 
           Model calls: $calls successful responses over $attempts attempts, all through the CLI Proxy, which reports no cost ($unpriced unpriced calls).
 

@@ -105,6 +105,7 @@ import {
   summariseInBatches,
   summaryBatches,
 } from "../agent/lib/widget-guide-summary.js";
+import { thinnedSummaryLines } from "../agent/lib/widget-guide-thinned-summary.js";
 import {
   addedParts,
   answerLosses,
@@ -933,6 +934,7 @@ for (const [slug, kept] of outcome.kept) {
 }
 const limits = finishedSummary(slugs, summarised, finished);
 const droppedLines = droppedReport(summarised, available, mainPages);
+const thinnedLines = thinnedSummaryLines(summarised, onMain);
 for (const article of available) {
   if (!(retryFailed.has(article.slug) || unsettled.has(article.slug))) {
     cache.set(
@@ -1016,6 +1018,9 @@ const getHere = (body.match(/^Get here:/gmu) ?? []).length;
 console.log(`regenerated=${regenerated.join(",") || "none"}`);
 console.log(`lost=${lostReport.join("; ")}`);
 console.log(droppedLines.join("\n"));
+if (thinnedLines.length) {
+  console.log(thinnedLines.join("\n"));
+}
 console.log(
   `successful_calls=${stats.successfulCalls} attempts=${stats.attempts} get_here=${getHere} rejected=${dropped} headed=${slugs.filter((slug) => headed.has(slug)).length} articles=${articles.length} distilled=${available.length} batches=${batches.length} source_chars=${available.reduce((s, a) => s + a.text.length, 0)} guide_chars=${plain.length} ~tokens=${tokens} unpriced_calls=${unpriced} s=${Math.round((Date.now() - startedAt) / 1000)}`
 );

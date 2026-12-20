@@ -339,7 +339,8 @@ export function previousSummary(
 
 /**
  * The summary lines main's guide has for the articles being summarised again,
- * so a rewrite keeps each exception and condition they carried (ENG-23810).
+ * so a rewrite keeps each fact, exception and condition they carried
+ * (ENG-23810, ENG-25203).
  * Empty when main has none for them.
  */
 export function previousSummaryNote(
@@ -351,6 +352,6 @@ export function previousSummaryNote(
     return was ? [...was.who, ...was.cannot] : [];
   });
   return lines.length
-    ? `\n\nPREVIOUS LINES for these articles (not part of the guide; the summary's last version): keep each line, with every exception and condition it gives, while the guide above still states it, and drop or correct one it no longer states.\n${lines.join("\n")}`
+    ? `\n\nPREVIOUS LINES for these articles (not part of the guide; the summary's last version): keep each line while the guide above still states it, with every fact it gives (what it allows, blocks or changes, and for which channels, steps or fields) as well as every exception and condition, and drop or correct one it no longer states. Never shorten a line to its exception alone.\n${lines.join("\n")}`
     : "";
 }
