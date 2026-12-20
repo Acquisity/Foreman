@@ -62,7 +62,7 @@ const FILLER = new Set([
   "your",
 ]);
 const ENDING = /(?:ing|ed|es|e|(?<!s)s)$/u;
-/** Letters a stem keeps, so "thing" and "setting" keep their "ing". */
+/** Letters a stem keeps, so "thing" keeps its "ing". */
 const MIN_STEM = 4;
 
 /**
