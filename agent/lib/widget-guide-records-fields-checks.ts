@@ -104,5 +104,19 @@ export const CUSTOM_TEXT_CUT_IN_RUN = new RegExp(
 export const CUSTOM_TEXT_CUT_NOTE =
   'A Custom Field Changed run cuts a text value longer than 2,000 characters to 2,000, so an Old value or New value rule on it then only checks whether it is empty. Write it as "In a Custom Field Changed run, a text value longer than 2,000 characters is cut to 2,000, so an Old value or New value rule on it only checks whether it is empty." The field itself has no 2,000-character limit: never say a field or its text is cut, capped or limited to 2,000 (ENG-25182).';
 
+/**
+ * Two rules that keep workflows from starting each other, as Foreman#763's
+ * summary garbled them (ENG-25195): "a person added by a lead form whose lead
+ * is sent on by another workflow's HTTP Request step", and a workflow's own
+ * steps never starting "that same workflow of a tag trigger".
+ */
+export const LOOP_RULES_GARBLED = [
+  /\badded by a lead form,? whose\b[^.;\n]*\bHTTP Request\b/iu,
+  /\bsame workflow (?:of|for) (?:(?:a|an|its) )?(?:\w+ ){0,2}triggers?\b/iu,
+];
+
+export const LOOP_RULES_NOTE =
+  'Write two workflow rules as the page does, each in its own sentence: "When another workflow\'s HTTP Request step sends a lead to a lead form, in this workspace or another, the person is added but normally doesn\'t start "person created" workflows again." and "A workflow\'s own steps, and its HTTP Request step\'s API updates while it runs, never start that same workflow; they can still start other workflows." Never fold the person a lead form adds into the lead the HTTP Request step sends, and never write "that same workflow of a tag trigger" (ENG-25195).';
+
 export const RECORDS_FIELDS_NOTE =
   'Keep each field type\'s limit: a Currency field takes USD, EUR, GBP, CAD or AUD, and changing its currency changes only the label; "Date & time" values in imports and the API need a timezone offset; a Member field has no default value or sorting; a URL field takes only http and https addresses; the Status field can\'t be added, deleted or archived. Keep "Save field" for saving a changed field, that "Do not contact" also blocks the "Send Email" and "Schedule Email" workflow steps, and that Deals use pipeline stages and Appointments have a fixed status list (ENG-25117).';
