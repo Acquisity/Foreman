@@ -69,3 +69,31 @@ test("a rewrite citing a gated part of the page counts for the page", () => {
   ]);
   assert.deepEqual(thinnedSummaryLines(moved, previous()), []);
 });
+
+test("short lines that each share one of a dropped line's words don't hide it", () => {
+  const scattered = [
+    ...REWRITE,
+    `- Blocks expire. {${FIELDS}}`,
+    `- Emails queue. {${FIELDS}}`,
+    `- Texts queue. {${FIELDS}}`,
+    `- Sending pauses. {${FIELDS}}`,
+    `- Schedules expire. {${FIELDS}}`,
+    `- Workflow steps queue. {${FIELDS}}`,
+    `- Status expires. {${FIELDS}}`,
+  ];
+  assert.equal(thinnedSummaryLines(limits(scattered), previous()).length, 1);
+});
+
+test("plural and singular forms ending in -ing or -ss are one word", () => {
+  const line = `- Only an Owner changes workspace settings, email addresses and member access. {${FIELDS}}`;
+  const section = `${SECTION}\n- Only an Owner changes workspace settings, email addresses and member access.`;
+  assert.deepEqual(
+    thinnedSummaryLines(
+      limits([
+        `- Only an Owner changes a workspace setting, an email address or a member's accessed records. {${FIELDS}}`,
+      ]),
+      { limits: limits([line]), sections: new Map([[FIELDS, section]]) }
+    ),
+    []
+  );
+});

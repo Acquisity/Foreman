@@ -1,6 +1,7 @@
 import {
   type GuideLimits,
   type PreviousSummary,
+  wordShare,
   wordsOf,
 } from "./widget-guide-cache.js";
 import { partOf } from "./widget-guide-gates.js";
@@ -17,8 +18,12 @@ import { withoutRoles } from "./widget-guide-validation.js";
 
 /** Fewer lost words than this is a rewording, not a lost fact. */
 const MIN_LOST = 3;
-/** A rewritten line sharing this share of its own or a main line's words rewrites it. */
+/**
+ * A rewritten line sharing this share of its own or a main line's words, and
+ * at least MIN_SHARED of them, rewrites it: one shared word is chance.
+ */
 const REWRITE_SHARE = 0.5;
+const MIN_SHARED = 2;
 /** Words that carry no fact of their own. */
 const FILLER = new Set([
   "about",
@@ -29,10 +34,13 @@ const FILLER = new Set([
   "even",
   "from",
   "have",
+  "including",
   "into",
   "it's",
   "just",
+  "other",
   "some",
+  "still",
   "such",
   "than",
   "that",
@@ -53,11 +61,18 @@ const FILLER = new Set([
   "with",
   "your",
 ]);
-const ENDING = /(?:ing|ed|es|s)$/u;
-const FINAL_E = /e$/u;
+const ENDING = /(?:ing|ed|es|e|(?<!s)s)$/u;
+/** Letters a stem keeps, so "thing" and "setting" keep their "ing". */
+const MIN_STEM = 4;
 
-/** A word without its ending, so "blocks" and "blocked" are one word. */
-const stem = (word: string) => word.replace(ENDING, "").replace(FINAL_E, "");
+/**
+ * A word without its endings, so "blocks" and "blocked", "settings" and
+ * "setting", "addresses" and "address" are one word.
+ */
+const stem = (word: string): string => {
+  const shorter = word.replace(ENDING, "");
+  return shorter === word || shorter.length < MIN_STEM ? word : stem(shorter);
+};
 
 /** Each fact word of `text` by its stem. */
 const factWords = (text: string): Map<string, string> =>
@@ -72,7 +87,8 @@ const linesOf = ({ cannot, who }: GuideLimits) => [...who, ...cannot];
 /**
  * Each main line not kept as it was that loses at least MIN_LOST words its
  * page's sections still have: words in none of its rewrites, the rewritten
- * lines of its page sharing at least REWRITE_SHARE of its words or of their own.
+ * lines of its page sharing at least REWRITE_SHARE of its words or of their
+ * own, and at least MIN_SHARED words.
  * A line with no rewrite was dropped, so all its words count. A page is
  * judged with its gated parts, since a rewrite may cite either.
  */
@@ -96,7 +112,7 @@ export function thinnedSummaryLines(
       });
     const was = lines(previous.limits);
     const now = lines(summarised);
-    const rewritten = now.map(factWords);
+    const rewritten = now.map((line) => new Set(factWords(line).keys()));
     const section = factWords(
       slugs.map((slug) => previous.sections.get(slug) ?? "").join("\n")
     );
@@ -104,10 +120,12 @@ export function thinnedSummaryLines(
       .filter((line) => !now.includes(line))
       .flatMap((line) => {
         const words = factWords(line);
+        const keys = new Set(words.keys());
         const rewrites = rewritten.filter(
           (said) =>
-            [...said.keys()].filter((key) => words.has(key)).length >=
-            Math.min(said.size, words.size) * REWRITE_SHARE
+            [...said].filter((key) => keys.has(key)).length >= MIN_SHARED &&
+            Math.max(wordShare(said, keys), wordShare(keys, said)) >=
+              REWRITE_SHARE
         );
         const lost = [...words]
           .filter(
