@@ -6,25 +6,49 @@ import { CLAUSE, IN_CLAUSE } from "./widget-guide-clause.js";
  * field type, so a long types line can't meet it with another type's words.
  */
 const NEGATED = String.raw`(?:\b(?:no|not|never|without|cannot)\b|n['’]t\b)`;
+/** Within one type's parentheses, which may hold one level of their own. */
+const IN_PARENS = String.raw`(?:[^()\n]|\([^()\n]*\))`;
+/** Within one type's sentence, up to a parenthesis; "9.99" doesn't end it. */
+const IN_SENTENCE = String.raw`(?:[^().\n]|\.(?=\d))`;
 
-export const CURRENCY_LABEL_ONLY = new RegExp(
-  String.raw`\bcurrency\b[^)\n]{0,60}?(?:\brelabel|\blabels? only\b|\bonly (?:changes? )?(?:the |its )?label\b|\bwithout convert|${NEGATED}\s*convert)`,
-  "iu"
+/**
+ * A fact said of the field type `name`: inside the parentheses right after it
+ * ("Member (…; no default value or sorting)"), or in the rest of its sentence
+ * ("Member fields don't support default values or sorting.", "The Status
+ * field (built in) can't be deleted or archived.").
+ * `fact` gets the scope's character class for every gap, so no other type's
+ * words count, however long the type's own parentheses grow (ENG-25188).
+ */
+const OF_TYPE = (name: string, fact: (gap: string) => string) =>
+  new RegExp(
+    String.raw`\b${name}\b(?:\s+fields?)?(?:\s*\(${fact(IN_PARENS)}|(?:\s*\(${IN_PARENS}*\))?${fact(IN_SENTENCE)})`,
+    "iu"
+  );
+
+export const CURRENCY_LABEL_ONLY = OF_TYPE(
+  "currency",
+  (gap) =>
+    String.raw`${gap}*?(?:\brelabel|\blabels? only\b|\bonly (?:changes? )?(?:the |its )?label\b|\bwithout convert|${NEGATED}\s*convert)`
 );
 export const CURRENCY_CHOICES =
   /^(?=[^\n]*\bcurrenc)(?=[^\n]*\bUSD\b)(?=[^\n]*\bEUR\b)(?=[^\n]*\bGBP\b)(?=[^\n]*\bCAD\b)(?=[^\n]*\bAUD\b)/imu;
-export const DATE_TIME_OFFSET =
-  /\bDate (?:&|and) time\b[^)\n]{0,100}?\boffset\b/iu;
-export const MEMBER_NO_DEFAULT_OR_SORT = new RegExp(
-  String.raw`\bMember\b[^)\n]{0,60}?${NEGATED}[^)\n]{0,40}?\bdefault[^)\n]{0,30}?\bsort`,
-  "iu"
+export const DATE_TIME_OFFSET = OF_TYPE(
+  "Date (?:&|and) time",
+  (gap) => String.raw`${gap}*?\boffset\b`
 );
-export const URL_HTTP_ONLY =
-  /\bURL\b[^)\n]{0,80}?\bhttp\b[^)\n]{0,20}?\bhttps\b/iu;
+export const MEMBER_NO_DEFAULT_OR_SORT = OF_TYPE(
+  "Member",
+  (gap) => String.raw`${gap}*?${NEGATED}${gap}*?\bdefault${gap}*?\bsort`
+);
+export const URL_HTTP_ONLY = OF_TYPE(
+  "URL",
+  (gap) => String.raw`${gap}*?\bhttp\b${gap}{0,20}?\bhttps\b`
+);
 /** Neither removal allowed: "can't be deleted, but can be archived" doesn't count. */
-export const STATUS_NOT_REMOVED = new RegExp(
-  String.raw`\bStatus\b(?![^.\n]*\b(?:but|though|yet)\b[^.\n]*\bcan\b(?!['’]?t|not))[^\n]{0,80}?(?:${NEGATED}|\bcan['’]?t\b)[^.\n]{0,40}?\b(?:delet\w*[^.\n]{0,30}?\barchiv|archiv\w*[^.\n]{0,30}?\bdelet)`,
-  "iu"
+export const STATUS_NOT_REMOVED = OF_TYPE(
+  String.raw`Status\b(?![^.\n]*\b(?:but|though|yet)\b[^.\n]*\bcan\b(?!['’]?t|not))`,
+  (gap) =>
+    String.raw`${gap}*?(?:${NEGATED}|\bcan['’]?t\b)${gap}*?\b(?:delet\w*${gap}*?\barchiv|archiv\w*${gap}*?\bdelet)`
 );
 export const SAVE_FIELD = /\bSave field\b/u;
 export const DO_NOT_CONTACT_WORKFLOW_STEPS =
