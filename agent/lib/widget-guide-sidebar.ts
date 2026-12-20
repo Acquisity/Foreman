@@ -50,11 +50,20 @@ const NAV_ACCESS_RETURN =
 const LOCAL_CONST = /\bconst (\w+) = ([^;]+);/gu;
 const LINE_COMMENT = /\s*\/\/.*$/gmu;
 const NAV_PROPERTY = /^(\w+)(?::\s*([\s\S]+))?$/u;
-const IDENTIFIER = /^\w+$/u;
 const OPTIONAL_CHAIN = /\?\./gu;
 /** A switch this reader can't read as "needs every feature it names". */
 const NAV_NOT_ALL_REQUIRED =
-  /\|\||\?|!==|===\s*false|!\s*(?:isFeatureAllowed|allowedFeatures)\b/u;
+  /\|\||\?|===\s*false|!(?!\s*isOrganizationClient\b)/u;
+/** A name a switch reads, other than a property or a call. */
+const NAV_NAME = /(?<![.\w])([A-Za-z_]\w*)\b(?!\s*\()/gu;
+/** Names a switch may read that need no feature: `resolveCrmNavAccess`'s inputs. */
+const NAV_INPUTS = new Set([
+  "FEATURES",
+  "allowedFeatures",
+  "isOrganizationClient",
+  "memberRole",
+  "true",
+]);
 /**
  * Calls a switch may make: a feature check, and `isCrmV2ToolAllowed`
  * (crm-v2/flag.ts), the CRM itself, which is on unless switched off, so a page
@@ -99,30 +108,41 @@ function topLevelParts(body: string) {
 }
 
 /**
- * The feature names a switch needs, or undefined when it can't be read: a
- * bare name that is neither an earlier switch nor a local constant is
+ * The feature names a switch needs, or undefined when it can't be read. Each
+ * other name it reads, an earlier switch or a local constant, adds the
+ * features `named` gives it, and a name `named` can't read makes the switch
  * unread. Unlike `requiredFeatureNames`, which reads a catalog or settings
  * gate as needing no feature when unsure (many have an "or"), this reads only
  * what it can be sure of, because a CRM page behind an unread switch stops the
  * run.
  */
-function navGateFeatures(expression: string): string[] | undefined {
+function navGateFeatures(
+  expression: string,
+  named: (name: string) => string[] | undefined
+): string[] | undefined {
   const plain = expression.replace(OPTIONAL_CHAIN, ".");
   if (
-    IDENTIFIER.test(plain) ||
     NAV_NOT_ALL_REQUIRED.test(plain) ||
     [...plain.matchAll(CALL)].some(([, name]) => !NAV_CALLS.has(name))
   ) {
     return;
   }
-  return [...new Set([...plain.matchAll(FEATURE_NAME)].map((m) => m[1]))];
+  const features = [...plain.matchAll(FEATURE_NAME)].map((m) => m[1]);
+  for (const [, name] of plain.matchAll(NAV_NAME)) {
+    const needs = NAV_INPUTS.has(name) ? [] : named(name);
+    if (!needs) {
+      return;
+    }
+    features.push(...needs);
+  }
+  return [...new Set(features)];
 }
 
 /**
  * Each switch `resolveCrmNavAccess` returns in apps/web/lib/crm/nav-access.ts,
  * with the feature names it needs, or undefined for one this reader can't
- * read. A switch set from a local constant or another switch, as
- * `conversations: myDay`, reads as that one.
+ * read. A switch reading a local constant or an earlier switch, as
+ * `conversations: myDay`, needs what that one needs too.
  */
 function parseCrmNavAccess(navAccess: string) {
   const [, head = "", body] = NAV_ACCESS_RETURN.exec(navAccess) ?? [];
@@ -133,17 +153,19 @@ function parseCrmNavAccess(navAccess: string) {
     [...head.matchAll(LOCAL_CONST)].map(([, name, value]) => [name, value])
   );
   const gates = new Map<string, string[] | undefined>();
+  const named = (name: string): string[] | undefined => {
+    if (gates.has(name)) {
+      return gates.get(name);
+    }
+    const local = locals.get(name);
+    return local === undefined ? undefined : navGateFeatures(local, named);
+  };
   for (const part of topLevelParts(body.replace(LINE_COMMENT, ""))) {
     const [, key, value = key] = NAV_PROPERTY.exec(part) ?? [];
     if (!key) {
       throw new Error(`CRM nav access parse could not read ${part}`);
     }
-    gates.set(
-      key,
-      gates.has(value)
-        ? gates.get(value)
-        : navGateFeatures(locals.get(value) ?? value)
-    );
+    gates.set(key, navGateFeatures(value, named));
   }
   return gates;
 }

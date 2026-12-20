@@ -278,6 +278,9 @@ test("a reshaped catalog fails instead of shipping a guide without a sidebar", (
   );
 });
 
+const MARKED_CONVERSATIONS =
+  /"Conversations" \(only where turned on\) \[feature: my_day\]/u;
+
 test("a CRM page behind a CRM switch the reader can't read fails instead of going unmarked", () => {
   const recordings = CATALOG.replace(
     "segment: 'commissions',\n    isVisible: (ctx) => crmV2Access(ctx).commissions,",
@@ -311,6 +314,28 @@ test("a CRM page behind a CRM switch the reader can't read fails instead of goin
     message:
       "sidebar parse could not read the CRM gate conversations of Conversations",
   });
+  const compound = NAV_ACCESS.replace(
+    "conversations: myDay,",
+    "conversations: !isOrganizationClient && myDay,"
+  );
+  assert.match(
+    parseGuideSidebar(CATALOG, FEATURES, compound).lines,
+    MARKED_CONVERSATIONS
+  );
+  for (const gate of [
+    "!isOrganizationClient && myDayFlag",
+    "!myDay",
+    "memberRole !== undefined",
+  ]) {
+    const unread = NAV_ACCESS.replace(
+      "conversations: myDay,",
+      `conversations: ${gate},`
+    );
+    assert.throws(() => parseGuideSidebar(CATALOG, FEATURES, unread), {
+      message:
+        "sidebar parse could not read the CRM gate conversations of Conversations",
+    });
+  }
   const missing = CATALOG.replace(".commissions,", ".payouts,");
   assert.throws(() => parseGuideSidebar(missing, FEATURES, NAV_ACCESS), {
     message: "sidebar parse could not read the CRM gate payouts of My sales",
