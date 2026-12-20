@@ -50,14 +50,16 @@ const ALL_AGENTS_607 = `- The "All agents" preset leaves the Cold Email Agent al
 const ALL_AGENTS_TAB = `- On the "All agents" tab, picking a preset leaves the Cold Email Agent alone if you're a Member. {${PERMISSIONS}}`;
 
 // Wrong sections and lines are Foreman#468's at 6bb4a48 (ENG-22458). Right ones
-// follow the Help Centre at Acquisity ee426fb3654c.
+// follow the Help Centre at Acquisity ee426fb3654c, and who can chat its page at
+// 4f4abb3e4f99 (ENG-25228).
 const ACCESS = [
-  "- Everyone in the workspace can chat with it.",
+  '- Owners, Admins and Members can chat with it in "Chat" and in the "Ask Acquisity" panel.',
   "- Clients always see only their own chats, even when chats are shared with the team.",
   "- It only sees the workspace you're in, and only what your role can see.",
   "- A Member sees only the CRM records, tasks and notes the CRM screens show them.",
   "- Each reply uses AI credits.",
   '- Open it with "Ask Acquisity" in the top bar, or Ctrl+J (Cmd+J on a Mac).',
+  '- Clients get the read-only Agent in "Chat" only, with no "Ask Acquisity" panel, and never on a white-label partner workspace.',
 ];
 
 test("the Acquisity Agent section keeps who can chat and what it sees", () => {
@@ -67,16 +69,58 @@ test("the Acquisity Agent section keeps who can chat and what it sees", () => {
     "- One assistant that reads your campaigns, leads, replies and CRM records, makes changes when asked, and shows how to use Acquisity. Replaces AI Consultant modes.",
     "- Acquisity team turns it on. Each reply uses AI credits."
   );
-  assert.equal(sectionProblems(AGENT, thin).length, 5);
+  assert.equal(sectionProblems(AGENT, thin).length, 6);
   assert.deepEqual(sectionProblems(AGENT, section(AGENT, ...ACCESS)), []);
   const terse = section(
     AGENT,
-    "- Acquisity team enables it; all members chat; Clients see only own chats, even when sharing is on.",
+    "- Acquisity team enables it; Owners, Admins, Members chat; Clients see only own chats, even when sharing is on.",
+    "- Clients: read-only Chat, not on white-label partner workspaces.",
     "- Sees only your workspace and role. Replies use AI credits.",
     "- Members see only the CRM records the CRM screens show them.",
     '- "Ask Acquisity" (Ctrl+J) opens a panel.'
   );
   assert.deepEqual(sectionProblems(AGENT, terse), []);
+});
+
+test("a line saying everyone can chat with the Acquisity Agent is refused (ENG-25228)", () => {
+  // Foreman#770's Who Has It and Who can do what lines at bot/widget-guide,
+  // written from a correction that predates the page's white-label exception.
+  for (const line of [
+    '- Everyone in the workspace can chat with the Agent. Owners, Admins and Members chat with it in "Chat" and in the "Ask Acquisity" panel.',
+    "- Acquisity team enables it; all members chat.",
+    "- Anyone in the workspace can chat with it.",
+  ]) {
+    const problems = sectionProblems(AGENT, section(AGENT, ...ACCESS, line));
+    assert.equal(problems.length, 1, line);
+    assert.match(problems[0], MATCHES, line);
+  }
+  for (const line of [
+    "- Then everyone sees the team's chats.",
+    "- It can publish a resource with a public link that anyone with the link can open, or import a CSV, in the same chat.",
+    "- Not everyone can chat with it: Clients on white-label partner workspaces can't.",
+  ]) {
+    assert.deepEqual(
+      sectionProblems(AGENT, section(AGENT, ...ACCESS, line)),
+      [],
+      line
+    );
+  }
+});
+
+test("the Acquisity Agent section names who chats and the Clients' white-label exception (ENG-25228)", () => {
+  const without = (from: string, to: string) =>
+    section(AGENT, ...ACCESS.map((line) => line.replace(from, to)));
+  for (const [from, to] of [
+    ["Owners, Admins and Members can", "You can"],
+    ["Owners, Admins and Members", "Owners and Admins"],
+    [", and never on a white-label partner workspace", ""],
+    [
+      "never on a white-label partner workspace",
+      "also on white-label workspaces",
+    ],
+  ]) {
+    assert.equal(sectionProblems(AGENT, without(from, to)).length, 1, from);
+  }
 });
 
 test("an access line with the right nouns but no restriction is refused", () => {
@@ -113,11 +157,12 @@ test("the role summary must carry the access facts under Who can do what", () =>
       cite("- Each reply from the Acquisity Agent uses AI credits."),
     ]
   );
-  assert.equal(summaryOutcome(thin, [AGENT]).missing.length, 4);
+  assert.equal(summaryOutcome(thin, [AGENT]).missing.length, 5);
   // A fact only under "What Acquisity cannot do" is not in the role reminder.
-  const misplaced = summary([ACCESS[0], ACCESS[1], ACCESS[3]].map(cite), [
-    cite(ACCESS[2]),
-  ]);
+  const misplaced = summary(
+    [ACCESS[0], ACCESS[1], ACCESS[3], ACCESS[6]].map(cite),
+    [cite(ACCESS[2])]
+  );
   assert.equal(summaryOutcome(misplaced, [AGENT]).missing.length, 1);
   const right = summary(ACCESS.map(cite), [
     "- Deals can be dragged. {crm/deals}",
@@ -294,7 +339,7 @@ test("Keep going summary lines must name their exceptions when they say it goes 
 
 test("a summary missing a required fact is asked again, and the last try is kept", async () => {
   const cite = (line: string) => `${line} {${AGENT}}`;
-  const short = summary(ACCESS.slice(0, 3).map(cite), []);
+  const short = summary([...ACCESS.slice(0, 3), ACCESS[6]].map(cite), []);
   const full = summary(ACCESS.map(cite), []);
   const run = (texts: string[]) =>
     checkedGuideCall(
@@ -856,4 +901,28 @@ test("a rewrite keeping a role in lowercase, a split line, and a short line are 
     reusableSummary(GENERAL, { cannot: [], who: [RESET_ONBOARDING] }, previous),
     true
   );
+});
+
+test("a line needing both the Cold Email Agent and the AI SDR for clients to view campaigns is refused (ENG-25228)", () => {
+  // Foreman#770's Team Members & Roles lines at bot/widget-guide. The page at
+  // Acquisity 4f4abb3e4f99 says either one is enough.
+  const both = [
+    `- Clients can't view campaigns unless the partner enables the Cold Email Agent and AI SDR on a white-label portal. {${MEMBERS}}`,
+    `- On white-label portals the partner can enable the Cold Email Agent and AI SDR for clients, who can then view campaigns. {${MEMBERS}}`,
+  ];
+  const either = [
+    `- Clients can't view campaigns unless the partner enables the Cold Email Agent or the AI SDR on a white-label portal. {${MEMBERS}}`,
+    `- On white-label portals the partner can turn on the Cold Email Agent and AI SDR for clients. Clients can view campaigns when either one is on. {${MEMBERS}}`,
+  ];
+  assert.deepEqual(
+    refuseSummaryLines({ cannot: [], who: [...both, ...either] }).refused,
+    both
+  );
+  const page = (...lines: string[]) =>
+    sectionProblems(
+      MEMBERS,
+      [`### Team Members & Roles {slug: ${MEMBERS}}`, ...lines].join("\n")
+    );
+  assert.equal(page(both[1].replace(` {${MEMBERS}}`, "")).length, 1);
+  assert.deepEqual(page(either[1].replace(` {${MEMBERS}}`, "")), []);
 });
