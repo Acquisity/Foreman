@@ -6,6 +6,7 @@ import {
   wrongClaims,
 } from "./widget-guide-corrections.fixture.js";
 import {
+  correctionNotes,
   failedChecks,
   refuseSummaryLines,
 } from "./widget-guide-corrections.js";
@@ -423,6 +424,9 @@ test("the opening and limits lines the note asks for pass, where the run's own d
     ...rest
   );
   assert.deepEqual(failedChecks(FIELDS, asked), []);
+  const note = correctionNotes(FIELDS).join(" ");
+  assert.ok(note.includes(RECORDS_FIELDS_OPENING));
+  assert.ok(note.includes(RECORDS_FIELDS_LIMITS));
 
   const pageDescription = section(
     FIELDS,

@@ -131,7 +131,7 @@ export const RECORDS_FIELDS_OPENING =
 export const RECORDS_FIELDS_LIMITS =
   "Field limits: Currency (USD, EUR, GBP, CAD or AUD; changing the currency changes only the label); Date & time (imports and workflow or API writes need a timezone offset); Member (no default value or sorting); URL (only http and https addresses); Status (built in; can't be added, deleted or archived).";
 
-export const RECORDS_FIELDS_SHAPE_NOTE = `Open the section with this line, not the page's description: "${RECORDS_FIELDS_OPENING}" Never name call outcomes anywhere without "when the workspace has calling". Keep this line as written, wherever the field types' details go: "${RECORDS_FIELDS_LIMITS}" (ENG-25195).`;
+export const RECORDS_FIELDS_SHAPE_NOTE = `Open the section with this line, not the page's description: "${RECORDS_FIELDS_OPENING}" Keep each field type's limit in this one line, as written, wherever the field types' details go: "${RECORDS_FIELDS_LIMITS}" (ENG-25117, ENG-25195).`;
 
 export const RECORDS_FIELDS_NOTE =
-  'Keep each field type\'s limit: a Currency field takes USD, EUR, GBP, CAD or AUD, and changing its currency changes only the label; "Date & time" values in imports and the API need a timezone offset; a Member field has no default value or sorting; a URL field takes only http and https addresses; the Status field can\'t be added, deleted or archived. Keep "Save field" for saving a changed field, that "Do not contact" also blocks the "Send Email" and "Schedule Email" workflow steps, and that Deals use pipeline stages and Appointments have a fixed status list (ENG-25117).';
+  'Keep "Save field" for saving a changed field, that "Do not contact" also blocks the "Send Email" and "Schedule Email" workflow steps, and that Deals use pipeline stages and Appointments have a fixed status list (ENG-25117).';
