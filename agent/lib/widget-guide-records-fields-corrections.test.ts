@@ -322,6 +322,30 @@ test("a fact far into its own type's parentheses still counts", () => {
   }
 });
 
+test("a fact after an abbreviation or in the type's next sentence still counts", () => {
+  const passes = [
+    [
+      MEMBER_NO_DEFAULT_OR_SORT,
+      "- Member fields, e.g. an owner, have no default value or sorting.",
+    ],
+    [
+      MEMBER_NO_DEFAULT_OR_SORT,
+      "- Member fields pick a teammate. They have no default value or sorting.",
+    ],
+    [
+      DATE_TIME_OFFSET,
+      "- Date & time fields, e.g. a meeting start, need a timezone offset in imports and the API.",
+    ],
+    [
+      STATUS_NOT_REMOVED,
+      "- Status: built in. Can't be added, deleted or archived.",
+    ],
+  ] as const;
+  for (const [pattern, line] of passes) {
+    assert.ok(!lacks(line).includes(pattern), line);
+  }
+});
+
 test("another type's words never state a type's fact", () => {
   const fails = [
     [
@@ -331,10 +355,6 @@ test("another type's words never state a type's fact", () => {
     [
       MEMBER_NO_DEFAULT_OR_SORT,
       "- Types: Member, Select (no default value or sorting).",
-    ],
-    [
-      MEMBER_NO_DEFAULT_OR_SORT,
-      "- Member fields pick a teammate. Select fields have no default value or sorting.",
     ],
     [
       CURRENCY_LABEL_ONLY,

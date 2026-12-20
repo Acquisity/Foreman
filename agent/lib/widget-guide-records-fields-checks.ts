@@ -8,20 +8,20 @@ import { CLAUSE, IN_CLAUSE } from "./widget-guide-clause.js";
 const NEGATED = String.raw`(?:\b(?:no|not|never|without|cannot)\b|n['’]t\b)`;
 /** Within one type's parentheses, which may hold one level of their own. */
 const IN_PARENS = String.raw`(?:[^()\n]|\([^()\n]*\))`;
-/** Within one type's sentence, up to a parenthesis; "9.99" doesn't end it. */
-const IN_SENTENCE = String.raw`(?:[^().\n]|\.(?=\d))`;
+/** The rest of the type's line, up to the next type's parentheses. */
+const IN_LINE = "[^()\\n]";
 
 /**
  * A fact said of the field type `name`: inside the parentheses right after it
- * ("Member (…; no default value or sorting)"), or in the rest of its sentence
- * ("Member fields don't support default values or sorting.", "The Status
- * field (built in) can't be deleted or archived.").
- * `fact` spans its own gaps with the scope's `gap`, so no other type's words
- * count, however long the type's own parentheses grow (ENG-25188).
+ * ("Member (…; no default value or sorting)"), or in the rest of its line
+ * ("Member fields, e.g. an owner, don't support default values or sorting.",
+ * "The Status field (built in) can't be deleted or archived.").
+ * `fact` spans its own gaps with the scope's `gap`, so another type's
+ * parentheses never count, however long the type's own grow (ENG-25188).
  */
 const OF_TYPE = (name: string, fact: (gap: string) => string) =>
   new RegExp(
-    String.raw`\b${name}\b(?:\s+fields?)?(?:\s*\(${IN_PARENS}*?${fact(IN_PARENS)}|(?:\s*\(${IN_PARENS}*\))?${IN_SENTENCE}*?${fact(IN_SENTENCE)})`,
+    String.raw`\b${name}\b(?:\s+fields?)?(?:\s*\(${IN_PARENS}*?${fact(IN_PARENS)}|(?:\s*\(${IN_PARENS}*\))?${IN_LINE}*?${fact(IN_LINE)})`,
     "iu"
   );
 
