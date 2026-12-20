@@ -14,9 +14,11 @@ import {
   CURRENCY_CHOICES,
   CURRENCY_LABEL_ONLY,
   CUSTOM_TEXT_CUT_IN_RUN,
+  DATE_TIME_OFFSET,
   DEALS_PIPELINE_STAGES,
   MEMBER_NO_DEFAULT_OR_SORT,
   STATUS_NOT_REMOVED,
+  URL_HTTP_ONLY,
 } from "./widget-guide-records-fields-checks.js";
 
 // The short lines are Foreman#737's guide (from Acquisity c113f3c99e26), listed
@@ -255,5 +257,103 @@ test("the section keeps the cut scoped to the run, as the Help Centre words it",
       !missingFacts(FIELDS, text).includes(String(CUSTOM_TEXT_CUT_IN_RUN)),
       line
     );
+  }
+});
+
+// Foreman#761's Records & fields section (bot/widget-guide at 47c17c28, from
+// Acquisity ef1ab6983416), whose Member fact sat past a 60-character window
+// (ENG-25188).
+const PR_761 = section(
+  FIELDS,
+  'Get here: "Settings" > "Records & fields" (workspace name, top-left > "Settings")',
+  "- Owners and Admins only; computer only (not on a phone).",
+  '- "People", "Companies", "Deals", "Appointments" are built in; each shows its record count and has "Fields" and "Statuses" tabs. "Statuses" holds options for People and Companies only; Deals use pipeline stages, Appointments have a fixed list (scheduled, took place, no show, cancelled).',
+  '- Some workspaces can add record types and activity types ("New record type", "Activity types"). Archiving a type keeps its records, hides it from records and forms, and can be restored.',
+  '- Add field: "Fields" tab > "Add field" > "Name", "Type" (some types ask for more, e.g. select options, currency), "Group", "Description", "Icon" > "Add field". Edit a field, then "Save field". "Add group" makes a group; groups show on the record page in listed order. A new field shows on every record of that type ("No custom fields yet" when none).',
+  "- API/MCP agents can add, change, archive, restore, reorder fields and manage groups; an agent acting for a person needs Owner/Admin. Nobody can change fields or groups this way while the CRM is off, even with a workspace API key.",
+  "- Status \"Delete\": records and saved filters move to a status you pick. A status used in a workflow's trigger filter can't be deleted, even if paused; the dialog names those workflows (or gives a count if you can't see workflows).",
+  '- "Outcomes" > "Add outcome": one shared list of meeting results, and call results too when the workspace has calling.',
+  '- Types: Text, Rich text, Number, Currency (USD, EUR, GBP, CAD, AUD; max 9,999,999,999,999.99, two decimals, more rejected; changing currency changes only the label, no conversion), Date, Date & time (browser timezone; imports/API need an offset like +05:30 or Z, else rejected; exports ISO 8601 UTC), Select, Multi-select, Boolean, Member (active teammate; search by name or email; "Unassigned" clears; no default value or sorting; filters is, is not, is empty, is any of; removed members show "former member", can\'t be newly assigned; imports match by email, blank cells unchanged), URL (http/https only), Status (built in for People/Companies; can\'t be added, deleted or archived).',
+  '- Status field: relabel, change icon/description, reorder; each option has a name, colour, meanings. "Do not contact" blocks Acquisity emails, texts, calls and the "Send Email" and "Schedule Email" steps (not calls from a phone link outside Acquisity); other meanings: "Customer", "Disqualified", "Won", "Lost" (not both), "Churned". Company meanings are informational. Clearing a status removes only blocks it added. Changes appear on the timeline; filter by "Status" and "changed within". Imports accept option name or ID.',
+  '- Triggers "Contact Status Changed", "Company Status Changed": pick as the workflow\'s only event trigger. Filter: "Old Status", "New Status" (equals, does not equal, is one of, is not one of, is empty, is not empty), "New Status name" (text, e.g. contains "Qual"). No old-status name rule; use "Old Status". Started by a Status changed in the record\'s header Status, fields list or a table cell. Old Status isn\'t kept in the run. Retry/replay only while the trigger is unchanged.',
+  '- Triggers "Contact Custom Field Changed", "Company Custom Field Changed", "Deal Custom Field Changed": filter "Field" (equals or is one of; every rule group needs one), "Old value", "New value" (as the record shows it; pick-list uses option name; is empty matches unset/cleared). Started by a custom field changed in the fields list or a table cell. Status fields never start it. In a Custom Field Changed run, a text value longer than 2,000 characters is cut to 2,000, so an Old value or New value rule on it only checks whether it is empty.',
+  '- Both kinds are also started by a single-record API update, a CRM workflow step or a lead form; not by creating a record, imports, bulk edits or API batch requests. A workflow\'s own steps (and its HTTP Request API updates, which send an "X-Acquisity-Workflow-Run" header) never start that same workflow but can start others.',
+  '- Tag triggers: "Contact Tag Added", "Contact Tag Removed", "Company Tag Added", "Company Tag Removed", "Deal Tag Added", "Deal Tag Removed". Start once per tag (two tags = two starts). "Added tag" or "Removed tag" rule limits to one tag. Tags ignore capitals; changing only capitals or order starts nothing. Started by tags in the record\'s tags, a single-record API update, a CRM workflow step or a lead form; not by creating a record, imports, bulk edits, merges or API batch requests. Own steps never start the same workflow. Runs carry the tag and record.',
+  "- Filters pick custom fields by name (renaming keeps filters working); first 200 tags offered, more are typed one per line. Record triggers don't run when fields, tags and custom fields together exceed 128 KB.",
+  "- A person added by a lead form (Form or Incoming Webhook workflow running Create Contact or Upsert Contact) starts \"person created\" workflows once. A lead sent by HTTP Request to another lead form normally doesn't start them again, unless the form is on a partner address that can't be confirmed in time.",
+  "- Member/currency via workflows and API use the teammate's user ID or number (`null` clears); other-workspace IDs rejected. URL fields filter, sort, import/export like Text. CSV: currency plain decimals (`123.45`), blank update cells unchanged; Member exports email (blank plus warning if account deleted)."
+);
+
+test("Foreman#761's Records & fields section states every fact", () => {
+  assert.deepEqual(failedChecks(FIELDS, PR_761), []);
+});
+
+test("a fact far into its own type's parentheses still counts", () => {
+  const filler =
+    "search by name or email; shows on every record of its type; filters is, is not, is empty, is any of";
+  const passes = [
+    [
+      MEMBER_NO_DEFAULT_OR_SORT,
+      `- Member (${filler}; no default value or sorting).`,
+    ],
+    [
+      CURRENCY_LABEL_ONLY,
+      `- Currency (USD, EUR, GBP, CAD, AUD; max 9,999,999,999,999.99; ${filler}; changing it relabels only).`,
+    ],
+    [
+      DATE_TIME_OFFSET,
+      `- Date & time (browser timezone; ${filler}; exports ISO 8601 UTC; imports/API need an offset).`,
+    ],
+    [
+      URL_HTTP_ONLY,
+      `- URL (${filler}; filters, sorts, imports and exports like Text; http and https only).`,
+    ],
+    [
+      STATUS_NOT_REMOVED,
+      `- Status (built in for People and Companies; relabel, change icon or description, reorder; ${filler}; can't be added, deleted or archived).`,
+    ],
+    [
+      STATUS_NOT_REMOVED,
+      `- The Status field (built in for People and Companies; ${filler}) can't be added, deleted or archived.`,
+    ],
+  ] as const;
+  for (const [pattern, line] of passes) {
+    assert.ok(!lacks(line).includes(pattern), line);
+  }
+});
+
+test("another type's words never state a type's fact", () => {
+  const fails = [
+    [
+      MEMBER_NO_DEFAULT_OR_SORT,
+      "- Types: Member (pick a teammate), Select (no default value or sorting).",
+    ],
+    [
+      MEMBER_NO_DEFAULT_OR_SORT,
+      "- Types: Member, Select (no default value or sorting).",
+    ],
+    [
+      MEMBER_NO_DEFAULT_OR_SORT,
+      "- Member fields pick a teammate. Select fields have no default value or sorting.",
+    ],
+    [
+      CURRENCY_LABEL_ONLY,
+      "- Types: Currency (USD, EUR, GBP, CAD, AUD), Select (relabel options only).",
+    ],
+    [
+      DATE_TIME_OFFSET,
+      "- Types: Date & time (browser timezone), Number (no offset).",
+    ],
+    [
+      URL_HTTP_ONLY,
+      "- Types: URL (any address), Text (http or https links shown).",
+    ],
+    [
+      STATUS_NOT_REMOVED,
+      "- Types: Status (built in), Select (can't be deleted or archived).",
+    ],
+  ] as const;
+  for (const [pattern, line] of fails) {
+    assert.ok(lacks(line).includes(pattern), line);
   }
 });
