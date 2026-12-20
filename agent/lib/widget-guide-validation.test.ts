@@ -225,7 +225,7 @@ test("a section that keeps its length but drops a role main names has lost groun
     "- Sees only your workspace, and only what your role sees.",
   ].join("\n");
   const page =
-    "Everyone in the workspace can chat with it. Clients always see only their own chats. A Member sees only the CRM records the CRM screens show them.";
+    "Owners, Admins and Members can chat with it. Clients always see only their own chats. A Member sees only the CRM records the CRM screens show them.";
   const [loss] = answerLosses(regenerated, main, new Map([[slug, page]]));
   assert.deepEqual(loss.dropped, ["role: Client"]);
   assert.ok(lostGround(loss));
