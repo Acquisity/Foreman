@@ -303,6 +303,14 @@ test("a CRM page behind a CRM switch the reader can't read fails instead of goin
         "sidebar parse could not read the CRM gate scheduledMessages of My sales",
     }
   );
+  const unknownName = NAV_ACCESS.replace(
+    "conversations: myDay,",
+    "conversations: myDayFlag,"
+  );
+  assert.throws(() => parseGuideSidebar(CATALOG, FEATURES, unknownName), {
+    message:
+      "sidebar parse could not read the CRM gate conversations of Conversations",
+  });
   const missing = CATALOG.replace(".commissions,", ".payouts,");
   assert.throws(() => parseGuideSidebar(missing, FEATURES, NAV_ACCESS), {
     message: "sidebar parse could not read the CRM gate payouts of My sales",
@@ -310,6 +318,17 @@ test("a CRM page behind a CRM switch the reader can't read fails instead of goin
   assert.throws(
     () => parseGuideSidebar(CATALOG, FEATURES, "export const nothing = 1;"),
     { message: "CRM nav access parse found no resolveCrmNavAccess return" }
+  );
+});
+
+test("a CRM switch with a comment after it on the same line is still read", () => {
+  const commented = NAV_ACCESS.replace(
+    "    myDay,\n",
+    "    myDay, // the My Day feature\n"
+  );
+  assert.equal(
+    parseGuideSidebar(CATALOG, FEATURES, commented).lines,
+    sidebar.lines
   );
 });
 

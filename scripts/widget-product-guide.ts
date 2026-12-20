@@ -90,8 +90,8 @@ import {
   getHereFor,
   labelsIn,
   parseFeatureTitles,
-  parseGuideSidebar,
   parseSettingsMenu,
+  readGuideSidebar,
   retiredFor,
   startsAtSidebarPage,
   UNLABELLED,
@@ -135,9 +135,7 @@ const NO_THINKING = {
   anthropic: { thinking: { type: "between_tools" } },
 } as const;
 const DOCS = "apps/web/content/docs";
-const CATALOG = "apps/web/lib/sidebar/catalog.ts";
 const FEATURES = "apps/web/lib/features.ts";
-const CRM_NAV_ACCESS = "apps/web/lib/crm/nav-access.ts";
 const SETTINGS_NAV = "apps/web/lib/new-design/settings-nav.ts";
 const SETTINGS_MENU_ITEMS =
   "apps/web/components/organization/settings-menu-items.tsx";
@@ -267,11 +265,7 @@ execFileSync(
 );
 const root = join(dir, DOCS);
 
-const GUIDE_SIDEBAR = parseGuideSidebar(
-  git("show", `${sha}:${CATALOG}`),
-  git("show", `${sha}:${FEATURES}`),
-  git("show", `${sha}:${CRM_NAV_ACCESS}`)
-);
+const GUIDE_SIDEBAR = readGuideSidebar((path) => git("show", `${sha}:${path}`));
 const SETTINGS_MENU = parseSettingsMenu(
   git("show", `${sha}:${SETTINGS_NAV}`),
   git("show", `${sha}:${SETTINGS_MENU_ITEMS}`),

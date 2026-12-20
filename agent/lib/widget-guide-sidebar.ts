@@ -48,8 +48,9 @@ const CRM_SWITCH = /crmV2Access\(ctx\)\.(\w+)/u;
 const NAV_ACCESS_RETURN =
   /function resolveCrmNavAccess\b([\s\S]*?)\n {2}return \{\n([\s\S]*?)\n {2}\};/u;
 const LOCAL_CONST = /\bconst (\w+) = ([^;]+);/gu;
-const LINE_COMMENT = /^\s*\/\/.*$/gmu;
+const LINE_COMMENT = /\s*\/\/.*$/gmu;
 const NAV_PROPERTY = /^(\w+)(?::\s*([\s\S]+))?$/u;
+const IDENTIFIER = /^\w+$/u;
 const OPTIONAL_CHAIN = /\?\./gu;
 /** A switch this reader can't read as "needs every feature it names". */
 const NAV_NOT_ALL_REQUIRED =
@@ -66,30 +67,49 @@ const NAV_CALLS = new Set([
   "isFeatureAllowed",
 ]);
 
+/**
+ * The bracket depth at each character of `text`: outside the bracket for an
+ * opening or closing one, so both brackets of a top-level pair are at 0.
+ */
+function bracketDepths(text: string) {
+  const depths: number[] = [];
+  let depth = 0;
+  for (const char of text.split("")) {
+    depth -= ")]}".includes(char) ? 1 : 0;
+    depths.push(depth);
+    depth += "([{".includes(char) ? 1 : 0;
+  }
+  return depths;
+}
+
 /** `body` split at its top-level commas. */
 function topLevelParts(body: string) {
+  const depths = bracketDepths(body);
   const parts: string[] = [];
-  let depth = 0;
   let start = 0;
-  for (let at = 0; at < body.length; at += 1) {
-    if ("([{".includes(body[at])) {
-      depth += 1;
-    } else if (")]}".includes(body[at])) {
-      depth -= 1;
-    } else if (body[at] === "," && depth === 0) {
+  depths.forEach((depth, at) => {
+    if (body[at] === "," && depth === 0) {
       parts.push(body.slice(start, at));
       start = at + 1;
     }
-  }
+  });
   return [...parts, body.slice(start)]
     .map((part) => part.trim())
     .filter(Boolean);
 }
 
-/** The feature names a switch needs, or undefined when it can't be read. */
+/**
+ * The feature names a switch needs, or undefined when it can't be read: a
+ * bare name that is neither an earlier switch nor a local constant is
+ * unread. Unlike `requiredFeatureNames`, which reads a catalog or settings
+ * gate as needing no feature when unsure (many have an "or"), this reads only
+ * what it can be sure of, because a CRM page behind an unread switch stops the
+ * run.
+ */
 function navGateFeatures(expression: string): string[] | undefined {
   const plain = expression.replace(OPTIONAL_CHAIN, ".");
   if (
+    IDENTIFIER.test(plain) ||
     NAV_NOT_ALL_REQUIRED.test(plain) ||
     [...plain.matchAll(CALL)].some(([, name]) => !NAV_CALLS.has(name))
   ) {
@@ -129,6 +149,9 @@ function parseCrmNavAccess(navAccess: string) {
 }
 
 const OPT_IN_NOTE = " (only where turned on)";
+const CATALOG_SOURCE = "apps/web/lib/sidebar/catalog.ts";
+const FEATURES_SOURCE = "apps/web/lib/features.ts";
+const NAV_ACCESS_SOURCE = "apps/web/lib/crm/nav-access.ts";
 const UNDER_GROUP = /"([^"]+)" \(under (the )?"([^"]+)"( group)?\)/gu;
 
 export interface GuideSidebar {
@@ -287,20 +310,19 @@ interface SidebarGroup {
 
 /** Each top-level `{ ... }` in the pages array, however it is laid out. */
 function topLevelEntries(block: string) {
+  const depths = bracketDepths(block);
   const entries: string[] = [];
-  let depth = 0;
   let start = 0;
-  for (let at = 0; at < block.length; at += 1) {
-    if (block[at] === "{") {
-      start = depth === 0 ? at : start;
-      depth += 1;
-    } else if (block[at] === "}") {
-      depth -= 1;
-      if (depth === 0) {
-        entries.push(block.slice(start, at + 1));
-      }
+  depths.forEach((depth, at) => {
+    if (depth !== 0) {
+      return;
     }
-  }
+    if (block[at] === "{") {
+      start = at;
+    } else if (block[at] === "}") {
+      entries.push(block.slice(start, at + 1));
+    }
+  });
   return entries;
 }
 
@@ -458,6 +480,14 @@ export function parseGuideSidebar(
     pages,
   };
 }
+
+/** The guide's sidebar from Acquisity at one ref, `show` reading a file there. */
+export const readGuideSidebar = (show: (path: string) => string) =>
+  parseGuideSidebar(
+    show(CATALOG_SOURCE),
+    show(FEATURES_SOURCE),
+    show(NAV_ACCESS_SOURCE)
+  );
 
 const IN_SIDEBAR = /\bsidebar\b|\bleft menu\b/iu;
 const escapeRegExp = (text: string) =>
