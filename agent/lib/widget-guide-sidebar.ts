@@ -42,15 +42,14 @@ const FEATURE_TITLE = /\[FEATURES\.(\w+)\]:\s*(?:'([^'\n]*)'|"([^"\n]*)")/gu;
  * workspaces have.
  */
 const CONTEXT_OPT_IN = /ctx\.canViewLeads\b/u;
-/** A CRM page gated by one of `resolveCrmNavAccess`'s switches. */
 const CALL = /\b(\w+)\(/gu;
+/** A CRM page gated by one of `resolveCrmNavAccess`'s switches. */
 const CRM_SWITCH = /crmV2Access\(ctx\)\.(\w+)/u;
 const NAV_ACCESS_RETURN =
-  /function resolveCrmNavAccess\b[\s\S]*?\n {2}return \{\n([\s\S]*?)\n {2}\};/u;
+  /function resolveCrmNavAccess\b([\s\S]*?)\n {2}return \{\n([\s\S]*?)\n {2}\};/u;
 const LOCAL_CONST = /\bconst (\w+) = ([^;]+);/gu;
 const LINE_COMMENT = /^\s*\/\/.*$/gmu;
 const NAV_PROPERTY = /^(\w+)(?::\s*([\s\S]+))?$/u;
-const IDENTIFIER = /^\w+$/u;
 const OPTIONAL_CHAIN = /\?\./gu;
 /** A switch this reader can't read as "needs every feature it names". */
 const NAV_NOT_ALL_REQUIRED =
@@ -106,12 +105,12 @@ function navGateFeatures(expression: string): string[] | undefined {
  * `conversations: myDay`, reads as that one.
  */
 function parseCrmNavAccess(navAccess: string) {
-  const body = NAV_ACCESS_RETURN.exec(navAccess)?.[1];
+  const [, head = "", body] = NAV_ACCESS_RETURN.exec(navAccess) ?? [];
   if (!body) {
     throw new Error("CRM nav access parse found no resolveCrmNavAccess return");
   }
   const locals = new Map(
-    [...navAccess.matchAll(LOCAL_CONST)].map(([, name, value]) => [name, value])
+    [...head.matchAll(LOCAL_CONST)].map(([, name, value]) => [name, value])
   );
   const gates = new Map<string, string[] | undefined>();
   for (const part of topLevelParts(body.replace(LINE_COMMENT, ""))) {
@@ -121,9 +120,9 @@ function parseCrmNavAccess(navAccess: string) {
     }
     gates.set(
       key,
-      IDENTIFIER.test(value) && (gates.has(value) || locals.has(value))
-        ? (gates.get(value) ?? navGateFeatures(locals.get(value) ?? ""))
-        : navGateFeatures(value)
+      gates.has(value)
+        ? gates.get(value)
+        : navGateFeatures(locals.get(value) ?? value)
     );
   }
   return gates;

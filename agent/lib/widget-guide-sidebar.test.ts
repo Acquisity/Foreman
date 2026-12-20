@@ -287,6 +287,22 @@ test("a CRM page behind a CRM switch the reader can't read fails instead of goin
     message:
       "sidebar parse could not read the CRM gate meetingRecordings of My sales",
   });
+  const aliased = NAV_ACCESS.replace(
+    "scheduledMessages: !isOrganizationClient,",
+    "scheduledMessages: meetingRecordings,"
+  );
+  assert.throws(
+    () =>
+      parseGuideSidebar(
+        CATALOG.replace(".commissions,", ".scheduledMessages,"),
+        FEATURES,
+        aliased
+      ),
+    {
+      message:
+        "sidebar parse could not read the CRM gate scheduledMessages of My sales",
+    }
+  );
   const missing = CATALOG.replace(".commissions,", ".payouts,");
   assert.throws(() => parseGuideSidebar(missing, FEATURES, NAV_ACCESS), {
     message: "sidebar parse could not read the CRM gate payouts of My sales",
