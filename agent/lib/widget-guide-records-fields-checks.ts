@@ -2,7 +2,7 @@ import { CLAUSE, IN_CLAUSE } from "./widget-guide-clause.js";
 
 /**
  * The Records & fields facts Foreman#737 dropped while it spent the section's
- * words on the ENG-25114 trigger lines (ENG-25117). Each is read near its own
+ * words on the ENG-25114 trigger lines (ENG-25117). Each is read within its own
  * field type, so a long types line can't meet it with another type's words.
  */
 const NEGATED = String.raw`(?:\b(?:no|not|never|without|cannot)\b|n['’]t\b)`;
@@ -16,39 +16,39 @@ const IN_SENTENCE = String.raw`(?:[^().\n]|\.(?=\d))`;
  * ("Member (…; no default value or sorting)"), or in the rest of its sentence
  * ("Member fields don't support default values or sorting.", "The Status
  * field (built in) can't be deleted or archived.").
- * `fact` gets the scope's character class for every gap, so no other type's
- * words count, however long the type's own parentheses grow (ENG-25188).
+ * `fact` spans its own gaps with the scope's `gap`, so no other type's words
+ * count, however long the type's own parentheses grow (ENG-25188).
  */
 const OF_TYPE = (name: string, fact: (gap: string) => string) =>
   new RegExp(
-    String.raw`\b${name}\b(?:\s+fields?)?(?:\s*\(${fact(IN_PARENS)}|(?:\s*\(${IN_PARENS}*\))?${fact(IN_SENTENCE)})`,
+    String.raw`\b${name}\b(?:\s+fields?)?(?:\s*\(${IN_PARENS}*?${fact(IN_PARENS)}|(?:\s*\(${IN_PARENS}*\))?${IN_SENTENCE}*?${fact(IN_SENTENCE)})`,
     "iu"
   );
 
 export const CURRENCY_LABEL_ONLY = OF_TYPE(
   "currency",
-  (gap) =>
-    String.raw`${gap}*?(?:\brelabel|\blabels? only\b|\bonly (?:changes? )?(?:the |its )?label\b|\bwithout convert|${NEGATED}\s*convert)`
+  () =>
+    String.raw`(?:\brelabel|\blabels? only\b|\bonly (?:changes? )?(?:the |its )?label\b|\bwithout convert|${NEGATED}\s*convert)`
 );
 export const CURRENCY_CHOICES =
   /^(?=[^\n]*\bcurrenc)(?=[^\n]*\bUSD\b)(?=[^\n]*\bEUR\b)(?=[^\n]*\bGBP\b)(?=[^\n]*\bCAD\b)(?=[^\n]*\bAUD\b)/imu;
 export const DATE_TIME_OFFSET = OF_TYPE(
   "Date (?:&|and) time",
-  (gap) => String.raw`${gap}*?\boffset\b`
+  () => String.raw`\boffset\b`
 );
 export const MEMBER_NO_DEFAULT_OR_SORT = OF_TYPE(
   "Member",
-  (gap) => String.raw`${gap}*?${NEGATED}${gap}*?\bdefault${gap}*?\bsort`
+  (gap) => String.raw`${NEGATED}${gap}*?\bdefault${gap}*?\bsort`
 );
 export const URL_HTTP_ONLY = OF_TYPE(
   "URL",
-  (gap) => String.raw`${gap}*?\bhttp\b${gap}{0,20}?\bhttps\b`
+  (gap) => String.raw`\bhttp\b${gap}{0,20}?\bhttps\b`
 );
 /** Neither removal allowed: "can't be deleted, but can be archived" doesn't count. */
 export const STATUS_NOT_REMOVED = OF_TYPE(
   String.raw`Status\b(?![^.\n]*\b(?:but|though|yet)\b[^.\n]*\bcan\b(?!['’]?t|not))`,
   (gap) =>
-    String.raw`${gap}*?(?:${NEGATED}|\bcan['’]?t\b)${gap}*?\b(?:delet\w*${gap}*?\barchiv|archiv\w*${gap}*?\bdelet)`
+    String.raw`(?:${NEGATED}|\bcan['’]?t\b)${gap}*?\b(?:delet\w*${gap}*?\barchiv|archiv\w*${gap}*?\bdelet)`
 );
 export const SAVE_FIELD = /\bSave field\b/u;
 export const DO_NOT_CONTACT_WORKFLOW_STEPS =
