@@ -168,6 +168,9 @@ test("the Changed triggers are never said to skip workflow steps, lead forms or 
   const right = [
     `- The "Contact Status Changed", "Company Status Changed", "Contact Custom Field Changed", "Company Custom Field Changed" and "Deal Custom Field Changed" triggers aren't started by creating a record, imports, bulk edits or API batch requests; a single-record API update, a CRM workflow step or a lead form starts them. {${FIELDS}}`,
     `- A workflow's own steps never start that same workflow's Status Changed or Custom Field Changed trigger. {${FIELDS}}`,
+    `- A person added by a lead form after another workflow's HTTP Request step sends the lead there normally doesn't start "person created" workflows again. {${FIELDS}}`,
+    `- A person added by a lead form, after another workflow's HTTP Request step sends the lead to a lead form, normally doesn't start "person created" workflows again. {${FIELDS}}`,
+    `- A workflow's own steps never start that same workflow with the same trigger, but can start others. {${FIELDS}}`,
   ];
   assert.deepEqual(refused([...wrong, ...right]), wrong);
 });
@@ -383,6 +386,7 @@ test("the lead form and tag trigger rules read as the Help Centre words them", (
   const wrong = [
     `- A person added by a lead form whose lead is sent on by another workflow's HTTP Request step to a lead form, in this or another workspace, is added but normally doesn't start "person created" workflows again. {${FIELDS}}`,
     `- A workflow's own steps and its HTTP Request API updates never start that same workflow of a tag trigger, but can start others. {${FIELDS}}`,
+    `- A workflow's own steps never start that same workflow of tag triggers. {${FIELDS}}`,
   ];
   const right = [
     `- When another workflow's HTTP Request step sends a lead to a lead form, in this or another workspace, the person is added but normally doesn't start "person created" workflows again. {${FIELDS}}`,
@@ -391,6 +395,9 @@ test("the lead form and tag trigger rules read as the Help Centre words them", (
     `- A workflow's own steps, and its HTTP Request step's API updates while it runs, never start that same workflow, but can start others. {${FIELDS}}`,
     `- A workflow's own Update or Upsert step never starts that same workflow, but can start others. An HTTP Request step's API update doesn't restart that workflow while it runs, but can start others. {${FIELDS}}`,
     `- A workflow's own steps never start that same workflow's Status Changed or Custom Field Changed trigger. {${FIELDS}}`,
+    `- A person added by a lead form after another workflow's HTTP Request step sends the lead there normally doesn't start "person created" workflows again. {${FIELDS}}`,
+    `- A person added by a lead form, after another workflow's HTTP Request step sends the lead to a lead form, normally doesn't start "person created" workflows again. {${FIELDS}}`,
+    `- A workflow's own steps never start that same workflow with the same trigger, but can start others. {${FIELDS}}`,
   ];
   assert.deepEqual(refused([...wrong, ...right]), wrong);
 });

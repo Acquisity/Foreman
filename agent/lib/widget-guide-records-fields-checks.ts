@@ -106,18 +106,17 @@ export const CUSTOM_TEXT_CUT_NOTE =
 
 /**
  * Two rules that keep workflows from starting each other, as Foreman#763's
- * summary garbled them (ENG-25195): the person a lead form adds run into the
- * lead another workflow's HTTP Request step sends on, before any verb or turn
- * ("starts", "but", "when") parts them, and a workflow's own steps never
- * starting "that same workflow of a tag trigger".
+ * summary garbled them (ENG-25195): "a person added by a lead form whose lead
+ * is sent on by another workflow's HTTP Request step", and a workflow's own
+ * steps never starting "that same workflow of a tag trigger".
  */
 export const LOOP_RULES_GARBLED = [
-  /\badded by a lead form\b(?:(?!\b(?:starts?|but|when)\b)[^.;\n])*\bHTTP Request\b/iu,
-  /\bsame workflow (?:of|for|with) (?:a|an|the|its)\b[^.;\n]*\btriggers?\b/iu,
+  /\badded by a lead form,? whose\b[^.;\n]*\bHTTP Request\b/iu,
+  /\bsame workflow (?:of|for) (?:(?:a|an|its) )?(?:\w+ ){0,2}triggers?\b/iu,
 ];
 
 export const LOOP_RULES_NOTE =
-  'Write two workflow rules as the page does, each in its own sentence: "When another workflow\'s HTTP Request step sends a lead to a lead form, the person is added but normally doesn\'t start "person created" workflows again." and "A workflow\'s own steps, and its HTTP Request step\'s API updates while it runs, never start that same workflow; they can still start other workflows." Never fold the person a lead form adds into the lead the HTTP Request step sends, and never write "that same workflow of a tag trigger" (ENG-25195).';
+  'Write two workflow rules as the page does, each in its own sentence: "When another workflow\'s HTTP Request step sends a lead to a lead form, in this workspace or another, the person is added but normally doesn\'t start "person created" workflows again." and "A workflow\'s own steps, and its HTTP Request step\'s API updates while it runs, never start that same workflow; they can still start other workflows." Never fold the person a lead form adds into the lead the HTTP Request step sends, and never write "that same workflow of a tag trigger" (ENG-25195).';
 
 export const RECORDS_FIELDS_NOTE =
   'Keep each field type\'s limit: a Currency field takes USD, EUR, GBP, CAD or AUD, and changing its currency changes only the label; "Date & time" values in imports and the API need a timezone offset; a Member field has no default value or sorting; a URL field takes only http and https addresses; the Status field can\'t be added, deleted or archived. Keep "Save field" for saving a changed field, that "Do not contact" also blocks the "Send Email" and "Schedule Email" workflow steps, and that Deals use pipeline stages and Appointments have a fixed status list (ENG-25117).';
