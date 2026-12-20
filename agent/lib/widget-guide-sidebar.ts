@@ -34,22 +34,101 @@ const FEATURE_NAME = /FEATURES\.(\w+)/gu;
 const DESCRIPTIONS_BLOCK = /FEATURE_DESCRIPTIONS[^=]*= \{([\s\S]*?)\n\};/u;
 const FEATURE_TITLE = /\[FEATURES\.(\w+)\]:\s*(?:'([^'\n]*)'|"([^"\n]*)")/gu;
 /**
- * Pages gated through the sidebar context rather than a feature name: the
- * CRM's My Day and Conversations follow the opt-in MY_DAY feature
- * (apps/web/lib/crm/nav-access.ts: `conversations: myDay`), and Cold Email's
- * Leads follows `canViewLeads`, which is `leadsEnabled` in
+ * Cold Email's Leads follows `canViewLeads`, which is `leadsEnabled` in
  * apps/web/lib/auth/organization-feature-access.ts: the BIG_DADDY_AGENT flag,
- * off for every workspace until Acquisity turns it on.
+ * off for every workspace until Acquisity turns it on. It carries no feature
+ * mark: `leadsEnabled` also holds without BIG_DADDY_AGENT on the house and
+ * self_serve playbooks, so dropping it for that flag would hide a page some
+ * workspaces have.
  */
-const CONTEXT_OPT_IN =
-  /crmV2Access\(ctx\)\.(?:myDay|conversations)|ctx\.canViewLeads\b/u;
+const CONTEXT_OPT_IN = /ctx\.canViewLeads\b/u;
+/** A CRM page gated by one of `resolveCrmNavAccess`'s switches. */
+const CALL = /\b(\w+)\(/gu;
+const CRM_SWITCH = /crmV2Access\(ctx\)\.(\w+)/u;
+const NAV_ACCESS_RETURN =
+  /function resolveCrmNavAccess\b[\s\S]*?\n {2}return \{\n([\s\S]*?)\n {2}\};/u;
+const LOCAL_CONST = /\bconst (\w+) = ([^;]+);/gu;
+const LINE_COMMENT = /^\s*\/\/.*$/gmu;
+const NAV_PROPERTY = /^(\w+)(?::\s*([\s\S]+))?$/u;
+const IDENTIFIER = /^\w+$/u;
+const OPTIONAL_CHAIN = /\?\./gu;
+/** A switch this reader can't read as "needs every feature it names". */
+const NAV_NOT_ALL_REQUIRED =
+  /\|\||\?|!==|===\s*false|!\s*(?:isFeatureAllowed|allowedFeatures)\b/u;
 /**
- * My Day and Conversations need MY_DAY, for the entry's marker (ENG-25041).
- * Leads is left unmarked: `leadsEnabled` also holds without BIG_DADDY_AGENT
- * on the house and self_serve playbooks (organization-feature-access.ts), so
- * dropping it for that flag would hide a page some workspaces have.
+ * Calls a switch may make: a feature check, and `isCrmV2ToolAllowed`
+ * (crm-v2/flag.ts), the CRM itself, which is on unless switched off, so a page
+ * behind it shows wherever the CRM group does. Any other call, such as
+ * `isMeetingRecordingsFeatureOn`'s any-of check, is unread.
  */
-const CONTEXT_GATE = /crmV2Access\(ctx\)\.(?:myDay|conversations)\b/u;
+const NAV_CALLS = new Set([
+  "Boolean",
+  "isCrmV2ToolAllowed",
+  "isFeatureAllowed",
+]);
+
+/** `body` split at its top-level commas. */
+function topLevelParts(body: string) {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let at = 0; at < body.length; at += 1) {
+    if ("([{".includes(body[at])) {
+      depth += 1;
+    } else if (")]}".includes(body[at])) {
+      depth -= 1;
+    } else if (body[at] === "," && depth === 0) {
+      parts.push(body.slice(start, at));
+      start = at + 1;
+    }
+  }
+  return [...parts, body.slice(start)]
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+/** The feature names a switch needs, or undefined when it can't be read. */
+function navGateFeatures(expression: string): string[] | undefined {
+  const plain = expression.replace(OPTIONAL_CHAIN, ".");
+  if (
+    NAV_NOT_ALL_REQUIRED.test(plain) ||
+    [...plain.matchAll(CALL)].some(([, name]) => !NAV_CALLS.has(name))
+  ) {
+    return;
+  }
+  return [...new Set([...plain.matchAll(FEATURE_NAME)].map((m) => m[1]))];
+}
+
+/**
+ * Each switch `resolveCrmNavAccess` returns in apps/web/lib/crm/nav-access.ts,
+ * with the feature names it needs, or undefined for one this reader can't
+ * read. A switch set from a local constant or another switch, as
+ * `conversations: myDay`, reads as that one.
+ */
+function parseCrmNavAccess(navAccess: string) {
+  const body = NAV_ACCESS_RETURN.exec(navAccess)?.[1];
+  if (!body) {
+    throw new Error("CRM nav access parse found no resolveCrmNavAccess return");
+  }
+  const locals = new Map(
+    [...navAccess.matchAll(LOCAL_CONST)].map(([, name, value]) => [name, value])
+  );
+  const gates = new Map<string, string[] | undefined>();
+  for (const part of topLevelParts(body.replace(LINE_COMMENT, ""))) {
+    const [, key, value = key] = NAV_PROPERTY.exec(part) ?? [];
+    if (!key) {
+      throw new Error(`CRM nav access parse could not read ${part}`);
+    }
+    gates.set(
+      key,
+      IDENTIFIER.test(value) && (gates.has(value) || locals.has(value))
+        ? (gates.get(value) ?? navGateFeatures(locals.get(value) ?? ""))
+        : navGateFeatures(value)
+    );
+  }
+  return gates;
+}
+
 const OPT_IN_NOTE = " (only where turned on)";
 const UNDER_GROUP = /"([^"]+)" \(under (the )?"([^"]+)"( group)?\)/gu;
 
@@ -176,7 +255,6 @@ const featureGateHelpers = (source: string): ReadonlyMap<string, string> =>
       }
     ),
   ]);
-const CALL = /\b(\w+)\(/gu;
 
 /**
  * The feature names an entry's `isVisible` needs, all of them; none when the
@@ -199,12 +277,7 @@ function requiredFeatureNames(
   if (NOT_ALL_REQUIRED.test(visible.replace(FEATURELESS_GROUP, ""))) {
     return [];
   }
-  return [
-    ...new Set([
-      ...[...visible.matchAll(REQUIRED_FEATURE)].map((m) => m[1]),
-      ...(CONTEXT_GATE.test(visible) ? ["MY_DAY"] : []),
-    ]),
-  ];
+  return [...new Set([...visible.matchAll(REQUIRED_FEATURE)].map((m) => m[1]))];
 }
 
 interface SidebarGroup {
@@ -288,18 +361,45 @@ function placeAfter(lines: string[], after: string | undefined, line: string) {
 /**
  * The sidebar's groups and pages, in order, from the catalog source. A page
  * whose gate is an opt-in feature in apps/web/lib/features.ts is marked, since
- * a new workspace doesn't have it.
+ * a new workspace doesn't have it, including a CRM page gated by a
+ * `crmV2Access` switch, read from apps/web/lib/crm/nav-access.ts. A page behind
+ * a switch this reader can't read stops the run rather than going unmarked
+ * (ENG-25232).
  */
 export function parseGuideSidebar(
   source: string,
-  features: string
+  features: string,
+  navAccess: string
 ): GuideSidebar {
   const optIn = parseOptIn(features);
-  const entryLine = (label: string, entry: string) =>
-    `"${label}"${opensOnlyWhereOn(entry) ? OPT_IN_NOTE : ""}${featureMark(requiredFeatureNames(entry).map(optIn.keyOf))}`;
-  const opensOnlyWhereOn = (entry: string) =>
-    CONTEXT_OPT_IN.test(entry) ||
-    [...entry.matchAll(FEATURE_NAME)].some((m) => optIn.names.has(m[1]));
+  const crmGates = parseCrmNavAccess(navAccess);
+  const crmFeatures = (label: string, entry: string) => {
+    const name = CRM_SWITCH.exec(entry)?.[1];
+    if (!name) {
+      return [];
+    }
+    const gate = crmGates.get(name);
+    if (!gate) {
+      throw new Error(
+        `sidebar parse could not read the CRM gate ${name} of ${label}`
+      );
+    }
+    return gate;
+  };
+  const entryLine = (label: string, entry: string) => {
+    const needs = [
+      ...new Set([
+        ...requiredFeatureNames(entry),
+        ...crmFeatures(label, entry),
+      ]),
+    ];
+    const onlyWhereOn =
+      CONTEXT_OPT_IN.test(entry) ||
+      [...[...entry.matchAll(FEATURE_NAME)].map((m) => m[1]), ...needs].some(
+        (name) => optIn.names.has(name)
+      );
+    return `"${label}"${onlyWhereOn ? OPT_IN_NOTE : ""}${featureMark(needs.map(optIn.keyOf))}`;
+  };
   const groupIds = Object.fromEntries(
     [...(source.match(GROUP_IDS_BLOCK)?.[1] ?? "").matchAll(GROUP_ID)].map(
       (m) => [m[1], m[2]]

@@ -261,9 +261,12 @@ test("a reshaped catalog fails instead of shipping a guide without a sidebar", (
       message: "sidebar parse found 0 groups, 0 pages",
     }
   );
-  assert.throws(() => parseGuideSidebar(CATALOG, "export const nothing = 1;", NAV_ACCESS), {
-    message: "features parse found no OPT_IN_FEATURES",
-  });
+  assert.throws(
+    () => parseGuideSidebar(CATALOG, "export const nothing = 1;", NAV_ACCESS),
+    {
+      message: "features parse found no OPT_IN_FEATURES",
+    }
+  );
   assert.throws(
     () =>
       parseGuideSidebar(
@@ -305,9 +308,12 @@ test("a catalog page the reader can't place fails instead of being dropped", () 
     message: "sidebar parse could not read the label or group of sites",
   });
   const keyedByConstant = CATALOG.replace("key: 'sites',", "key: SITES_KEY,");
-  assert.throws(() => parseGuideSidebar(keyedByConstant, FEATURES, NAV_ACCESS), {
-    message: UNREAD_KEY,
-  });
+  assert.throws(
+    () => parseGuideSidebar(keyedByConstant, FEATURES, NAV_ACCESS),
+    {
+      message: UNREAD_KEY,
+    }
+  );
 });
 
 test("a catalog page written in another layout is still listed", () => {

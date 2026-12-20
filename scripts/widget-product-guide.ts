@@ -137,6 +137,7 @@ const NO_THINKING = {
 const DOCS = "apps/web/content/docs";
 const CATALOG = "apps/web/lib/sidebar/catalog.ts";
 const FEATURES = "apps/web/lib/features.ts";
+const CRM_NAV_ACCESS = "apps/web/lib/crm/nav-access.ts";
 const SETTINGS_NAV = "apps/web/lib/new-design/settings-nav.ts";
 const SETTINGS_MENU_ITEMS =
   "apps/web/components/organization/settings-menu-items.tsx";
@@ -268,7 +269,8 @@ const root = join(dir, DOCS);
 
 const GUIDE_SIDEBAR = parseGuideSidebar(
   git("show", `${sha}:${CATALOG}`),
-  git("show", `${sha}:${FEATURES}`)
+  git("show", `${sha}:${FEATURES}`),
+  git("show", `${sha}:${CRM_NAV_ACCESS}`)
 );
 const SETTINGS_MENU = parseSettingsMenu(
   git("show", `${sha}:${SETTINGS_NAV}`),
