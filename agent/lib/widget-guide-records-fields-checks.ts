@@ -118,5 +118,20 @@ export const LOOP_RULES_GARBLED = [
 export const LOOP_RULES_NOTE =
   'Write two workflow rules as the page does, each in its own sentence: "When another workflow\'s HTTP Request step sends a lead to a lead form, in this workspace or another, the person is added but normally doesn\'t start "person created" workflows again." and "A workflow\'s own steps, and its HTTP Request step\'s API updates while it runs, never start that same workflow; they can still start other workflows." Never fold the person a lead form adds into the lead the HTTP Request step sends, and never write "that same workflow of a tag trigger" (ENG-25195).';
 
+/**
+ * Lines the section keeps as written. The page's own description names "call
+ * and meeting outcomes", which fails the outcomes-need-calling check, and the
+ * model spread the field types' limits under headings of their own, away from
+ * the type's name the fact checks read them by: every try of the regeneration
+ * after Foreman#764 failed one or the other (ENG-25195).
+ */
+export const RECORDS_FIELDS_OPENING =
+  "Add custom fields and groups to People, Companies, Deals and Appointments, set their statuses, and manage meeting outcomes (and call outcomes when the workspace has calling).";
+
+export const RECORDS_FIELDS_LIMITS =
+  "Field limits: Currency (USD, EUR, GBP, CAD or AUD; changing the currency changes only the label); Date & time (imports and workflow or API writes need a timezone offset); Member (no default value or sorting); URL (only http and https addresses); Status (built in; can't be added, deleted or archived).";
+
+export const RECORDS_FIELDS_SHAPE_NOTE = `Open the section with this line, not the page's description: "${RECORDS_FIELDS_OPENING}" Never name call outcomes anywhere without "when the workspace has calling". Keep this line as written, wherever the field types' details go: "${RECORDS_FIELDS_LIMITS}" (ENG-25195).`;
+
 export const RECORDS_FIELDS_NOTE =
   'Keep each field type\'s limit: a Currency field takes USD, EUR, GBP, CAD or AUD, and changing its currency changes only the label; "Date & time" values in imports and the API need a timezone offset; a Member field has no default value or sorting; a URL field takes only http and https addresses; the Status field can\'t be added, deleted or archived. Keep "Save field" for saving a changed field, that "Do not contact" also blocks the "Send Email" and "Schedule Email" workflow steps, and that Deals use pipeline stages and Appointments have a fixed status list (ENG-25117).';
