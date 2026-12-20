@@ -1,3 +1,4 @@
+import { AGENT_ACCESS_CORRECTIONS } from "./widget-guide-agent-access-corrections.js";
 import type { GuideLimits } from "./widget-guide-cache.js";
 import { CLAUSE, IN_CLAUSE, NOT } from "./widget-guide-clause.js";
 import { GAP_CORRECTIONS } from "./widget-guide-gap-corrections.js";
@@ -141,57 +142,6 @@ const LOW_SPACE = String.raw`(?:\b2,?000\b|\b2k\b|\bfree (?:lead )?(?:slots|spac
 const TOO_LITTLE_SPACE = String.raw`(?:\b(?:under|below|fewer than|less than)\s+(?:2,?000|2k)\b|\b(?:running out of|short (?:of|on)|low on) (?:lead )?(?:space|slots|room)\b|\b(?:space|room|storage) is (?:tight|short|low|full|running (?:out|low))\b|\bworkspace is (?:nearly |almost )?full\b)`;
 /** Limited to too little space, as Foreman#374 said of "Clear out old leads". */
 const ONLY_LOW_SPACE = String.raw`[^.;\n]*(?<!\bnot )\bonly (?:(?:when|if|once|while|with)\b[^.;\n]{0,40}?)?${TOO_LITTLE_SPACE}`;
-
-const SEES = String.raw`\b(?:sees?|shows?)\b`;
-/**
- * Everyone said to chat with the Acquisity Agent: Clients on a white-label
- * partner workspace don't get it (ENG-25228). Not "the team's chats", which is
- * who sees shared chats.
- */
-const EVERYONE_CHATS =
-  /(?<!\bnot )\b(?:everyone|anyone|all (?:members|users|roles|team members))\b[^.;,\n]{0,40}?(?<!['’]s |\b(?:the|their|your|own|shared) )\bchat(?:s|ting)?\b/iu;
-/** Who may chat with the Acquisity Agent and what it sees, from its "Who Has It" and "Good to Know". */
-const AGENT_ACCESS = [
-  new RegExp(
-    CLAUSE +
-      IN_CLAUSE(String.raw`\bOwners?\b`) +
-      IN_CLAUSE(String.raw`\bAdmins?\b`) +
-      IN_CLAUSE(String.raw`\bMembers?\b`) +
-      IN_CLAUSE(String.raw`\bchat`),
-    "imu"
-  ),
-  new RegExp(
-    CLAUSE +
-      IN_CLAUSE(String.raw`\bClients?\b`) +
-      IN_CLAUSE(
-        String.raw`(?:(?:${NOT}|\bexcept\b|\boutside\b)[^.;\n]{0,20}\bwhite-label\b|\bwhite-label\b[^.;\n]*${NOT})`
-      ),
-    "imu"
-  ),
-  new RegExp(
-    CLAUSE +
-      IN_CLAUSE(String.raw`\bClients?\b`) +
-      IN_CLAUSE(String.raw`\bonly (?:their |its )?own\b`) +
-      IN_CLAUSE(String.raw`\bshar`),
-    "imu"
-  ),
-  new RegExp(
-    CLAUSE +
-      IN_CLAUSE(String.raw`\bonly\b`) +
-      IN_CLAUSE(SEES) +
-      IN_CLAUSE(String.raw`\bworkspace\b`) +
-      IN_CLAUSE(String.raw`\broles?\b`),
-    "imu"
-  ),
-  new RegExp(
-    CLAUSE +
-      IN_CLAUSE(String.raw`\bMembers?\b`) +
-      IN_CLAUSE(String.raw`\bonly\b`) +
-      IN_CLAUSE(SEES) +
-      IN_CLAUSE(String.raw`\bCRM\b`),
-    "imu"
-  ),
-];
 
 /**
  * Autopilot never asking at all. Never asking before or to do one step is
@@ -849,14 +799,6 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     ],
   },
   {
-    keepWords: 25,
-    note: 'Keep the "Who Has It" and "Good to Know" facts, each on its own line, in the section and as "Who can do what" lines: Owners, Admins and Members can chat with the Agent in "Chat" and in the "Ask Acquisity" panel; Clients get the read-only Agent in "Chat" only, with no "Ask Acquisity" panel, and never on a white-label partner workspace; never say everyone in the workspace can chat with it (ENG-25228); Clients always see only their own chats, even when chats are shared with the team; it only sees the workspace you\'re in, and only what your role can see; a Member sees only the CRM records, tasks and notes the CRM screens show them. Keep "Each reply uses AI credits" in the section. Keep the ways to open the Agent: "Chat" at the top of the left sidebar opens the full chat page; "Ask Acquisity" in the top bar, or Ctrl+J (Cmd+J on a Mac), opens it in a panel on any page (ENG-24353).',
-    reject: [EVERYONE_CHATS],
-    require: [...AGENT_ACCESS, /\bAI credits\b/iu, /\bAsk Acquisity\b/u],
-    requireSummary: { who: AGENT_ACCESS },
-    slugs: ["ai-consultant/acquisity-agent"],
-  },
-  {
     keepWords: 96,
     note: `No preset skips everything: on every setting, "Ask me first", "Co-pilot" and "Autopilot" alike, the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a question a lead asked the AI SDR, and a new webhook waits for "Create webhook". Never write that Autopilot never asks. Keep that list, in the section and as a "What Acquisity cannot do" line. "Keep going if I'm busy" (Owners and Admins change it): the Acquisity Agent goes ahead after a day only when a background job asked to pause a campaign, switch off one email in a campaign, or lower a campaign's daily sending limits, all three in one sentence, and every other ask still waits, such as raising limits set by hand; never say pausing is the only one, and never say only hand-set limits are lowered: any lowering goes ahead; the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait; it never acts on an ask older than 7 days, when you're set to "Ask every time", while the Cold Email Agent asks before every change, isn't making changes yet or is switched off, or when the campaign's agent settings say "Never" for that change: list every one of these on the line saying when it never acts (ENG-24397). Say these exceptions on any line about "Keep going if I'm busy" going ahead. Also keep what each Acquisity Agent preset does ("Ask me first" asks before any change; "Co-pilot" asks before spending credits or deleting for good; "Autopilot" does everything else straight away), the page's tabs, one for each agent the workspace has ("All agents"; "Acquisity Agent", whose setting is yours alone, as its "Only you" row on "All agents" says, though everyone who opens the page sees the tab; "Cold Email Agent", only Owners and Admins see it; "AI SDR"), and that Client users don't see "Agent permissions". "Agent is on" is the Cold Email Agent's switch; the Acquisity Agent has none. In "Who can do what", say the Acquisity Agent preset is each person's own, and the Cold Email Agent setting is one setting shared with your team that only Owners and Admins change; never say the Acquisity Agent's setting is shared (ENG-24404). List every case "All agents" leaves the Cold Email Agent alone (it isn't set up yet, is off or paused, isn't in your plan, or you're a Member) on one "Who can do what" line and on one "What Acquisity cannot do" line (ENG-24548). Every "Keep going if I'm busy" fact, who changes it included, goes only in the cold_email_engine part, never in the page's own section or lines (ENG-25104). ${SUMMARY_HEADING_NOTE}`,
     onlyInPart: { cold_email_engine: [KEEP_GOING] },
@@ -1016,4 +958,5 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   ...LEAD_TEST_SIZE_CORRECTIONS,
   ...VARIANT_SWITCH_CORRECTIONS,
   ...WHATS_NEW_CORRECTIONS,
+  ...AGENT_ACCESS_CORRECTIONS,
 ];

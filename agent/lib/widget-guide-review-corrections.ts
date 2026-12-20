@@ -485,11 +485,15 @@ const TEAMMATE_ALL_TIME = new RegExp(
 
 /**
  * Viewing campaigns tied to the Cold Email Agent and the AI SDR both: either
- * one, enabled for clients, is enough (ENG-25228).
+ * one, enabled for clients, is enough (ENG-25228). A clause that also says
+ * either one, or "or", is left alone.
  */
 const BOTH_AGENTS_TO_VIEW_CAMPAIGNS = new RegExp(
   CLAUSE +
-    IN_CLAUSE(String.raw`\bCold Email Agent and (?:the )?AI SDR\b`) +
+    String.raw`(?![^.;\n]*(?:\beither\b|\bone of\b|\bAI SDR or\b|\bor (?:the )?(?:AI SDR|Cold Email Agent|both)\b))` +
+    IN_CLAUSE(
+      String.raw`(?:\bCold Email Agent (?:and|plus|&) (?:the )?AI SDR\b|\bboth\b)`
+    ) +
     IN_CLAUSE(String.raw`\bview\w* campaigns\b`),
   "imu"
 );
@@ -541,7 +545,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: ["crm/merging-records"],
   },
   {
-    note: 'Clients get no AI tools by default, but on a white-label portal the partner can turn on the Cold Email Agent and AI SDR for clients. Say that exception on the "Client" line. Clients can view campaigns when the partner enables either one, the Cold Email Agent or the AI SDR: say "or" on every line about viewing campaigns, never that both are needed (ENG-25228).',
+    note: 'Clients get no AI tools beyond the Client Portal\'s AI Account Manager, and, on an Acquisity workspace with the Acquisity Agent, its read-only "Chat", never on a white-label partner portal. On a white-label portal the partner can turn on the Cold Email Agent or the AI SDR for clients: say that exception on the "Client" line. Clients can view campaigns when the partner enables either one: say "or" on every line about viewing campaigns, never that both are needed (ENG-25228).',
     reject: [BOTH_AGENTS_TO_VIEW_CAMPAIGNS],
     require: [/\bwhite-label\b/iu],
     slugs: ["workspace-settings/members"],

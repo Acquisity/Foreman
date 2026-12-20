@@ -69,7 +69,7 @@ test("the Acquisity Agent section keeps who can chat and what it sees", () => {
     "- One assistant that reads your campaigns, leads, replies and CRM records, makes changes when asked, and shows how to use Acquisity. Replaces AI Consultant modes.",
     "- Acquisity team turns it on. Each reply uses AI credits."
   );
-  assert.equal(sectionProblems(AGENT, thin).length, 6);
+  assert.equal(sectionProblems(AGENT, thin).length, 7);
   assert.deepEqual(sectionProblems(AGENT, section(AGENT, ...ACCESS)), []);
   const terse = section(
     AGENT,
@@ -89,6 +89,11 @@ test("a line saying everyone can chat with the Acquisity Agent is refused (ENG-2
     '- Everyone in the workspace can chat with the Agent. Owners, Admins and Members chat with it in "Chat" and in the "Ask Acquisity" panel.',
     "- Acquisity team enables it; all members chat.",
     "- Anyone in the workspace can chat with it.",
+    "- Everyone in the workspace, including Clients, can chat with it.",
+    "- Everybody can chat with it.",
+    "- Every member of the workspace can chat with it.",
+    "- All workspace members can chat with it.",
+    "- The whole team can chat with it.",
   ]) {
     const problems = sectionProblems(AGENT, section(AGENT, ...ACCESS, line));
     assert.equal(problems.length, 1, line);
@@ -96,6 +101,8 @@ test("a line saying everyone can chat with the Acquisity Agent is refused (ENG-2
   }
   for (const line of [
     "- Then everyone sees the team's chats.",
+    "- All members can see team chats.",
+    "- Everyone can view chat history.",
     "- It can publish a resource with a public link that anyone with the link can open, or import a CSV, in the same chat.",
     "- Not everyone can chat with it: Clients on white-label partner workspaces can't.",
   ]) {
@@ -110,16 +117,44 @@ test("a line saying everyone can chat with the Acquisity Agent is refused (ENG-2
 test("the Acquisity Agent section names who chats and the Clients' white-label exception (ENG-25228)", () => {
   const without = (from: string, to: string) =>
     section(AGENT, ...ACCESS.map((line) => line.replace(from, to)));
-  for (const [from, to] of [
-    ["Owners, Admins and Members can", "You can"],
-    ["Owners, Admins and Members", "Owners and Admins"],
-    [", and never on a white-label partner workspace", ""],
+  for (const [from, to, problems] of [
+    ["Owners, Admins and Members can", "You can", 1],
+    ["Owners, Admins and Members", "Owners and Admins", 1],
+    [", and never on a white-label partner workspace", "", 1],
+    ["the read-only Agent", "the Agent", 1],
+    // Missing the exception and stating the opposite.
     [
       "never on a white-label partner workspace",
       "also on white-label workspaces",
+      2,
     ],
+  ] as const) {
+    assert.equal(
+      sectionProblems(AGENT, without(from, to)).length,
+      problems,
+      from
+    );
+  }
+  // A second line giving Clients the Agent on white-label is refused beside the right one.
+  for (const line of [
+    "- Clients on white-label partner workspaces get the read-only Agent in Chat too.",
+    '- On a white-label partner workspace, Clients can use "Chat".',
   ]) {
-    assert.equal(sectionProblems(AGENT, without(from, to)).length, 1, from);
+    assert.equal(
+      sectionProblems(AGENT, section(AGENT, ...ACCESS, line)).length,
+      1,
+      line
+    );
+  }
+  for (const line of [
+    "- On white-label partner workspaces, clients don't get it.",
+    "- Client logins get a read-only Agent where their team has it turned on. On white-label partner workspaces, clients don't get it.",
+  ]) {
+    assert.deepEqual(
+      sectionProblems(AGENT, section(AGENT, ...ACCESS, line)),
+      [],
+      line
+    );
   }
 });
 
@@ -157,7 +192,7 @@ test("the role summary must carry the access facts under Who can do what", () =>
       cite("- Each reply from the Acquisity Agent uses AI credits."),
     ]
   );
-  assert.equal(summaryOutcome(thin, [AGENT]).missing.length, 5);
+  assert.equal(summaryOutcome(thin, [AGENT]).missing.length, 6);
   // A fact only under "What Acquisity cannot do" is not in the role reminder.
   const misplaced = summary(
     [ACCESS[0], ACCESS[1], ACCESS[3], ACCESS[6]].map(cite),
@@ -909,10 +944,15 @@ test("a line needing both the Cold Email Agent and the AI SDR for clients to vie
   const both = [
     `- Clients can't view campaigns unless the partner enables the Cold Email Agent and AI SDR on a white-label portal. {${MEMBERS}}`,
     `- On white-label portals the partner can enable the Cold Email Agent and AI SDR for clients, who can then view campaigns. {${MEMBERS}}`,
+    `- Clients can view campaigns when both agents are enabled. {${MEMBERS}}`,
+    `- Clients can view campaigns when both the Cold Email Agent and the AI SDR are enabled. {${MEMBERS}}`,
+    `- Clients can view campaigns when the Cold Email Agent plus AI SDR are on. {${MEMBERS}}`,
   ];
   const either = [
     `- Clients can't view campaigns unless the partner enables the Cold Email Agent or the AI SDR on a white-label portal. {${MEMBERS}}`,
     `- On white-label portals the partner can turn on the Cold Email Agent and AI SDR for clients. Clients can view campaigns when either one is on. {${MEMBERS}}`,
+    `- On white-label portals the partner can turn on the Cold Email Agent, the AI SDR or both for clients, who can then view campaigns. {${MEMBERS}}`,
+    `- Clients can't create or view campaigns unless the partner enables the Cold Email Agent or the AI SDR. {${MEMBERS}}`,
   ];
   assert.deepEqual(
     refuseSummaryLines({ cannot: [], who: [...both, ...either] }).refused,
