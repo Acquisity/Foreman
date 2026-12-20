@@ -143,9 +143,31 @@ const TOO_LITTLE_SPACE = String.raw`(?:\b(?:under|below|fewer than|less than)\s+
 const ONLY_LOW_SPACE = String.raw`[^.;\n]*(?<!\bnot )\bonly (?:(?:when|if|once|while|with)\b[^.;\n]{0,40}?)?${TOO_LITTLE_SPACE}`;
 
 const SEES = String.raw`\b(?:sees?|shows?)\b`;
+/**
+ * Everyone said to chat with the Acquisity Agent: Clients on a white-label
+ * partner workspace don't get it (ENG-25228). Not "the team's chats", which is
+ * who sees shared chats.
+ */
+const EVERYONE_CHATS =
+  /(?<!\bnot )\b(?:everyone|anyone|all (?:members|users|roles|team members))\b[^.;,\n]{0,40}?(?<!['’]s |\b(?:the|their|your|own|shared) )\bchat(?:s|ting)?\b/iu;
 /** Who may chat with the Acquisity Agent and what it sees, from its "Who Has It" and "Good to Know". */
 const AGENT_ACCESS = [
-  /\b(?:everyone|all (?:members|users|roles|team members)|anyone)\b[^.;\n]*\bchat/iu,
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE(String.raw`\bOwners?\b`) +
+      IN_CLAUSE(String.raw`\bAdmins?\b`) +
+      IN_CLAUSE(String.raw`\bMembers?\b`) +
+      IN_CLAUSE(String.raw`\bchat`),
+    "imu"
+  ),
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE(String.raw`\bClients?\b`) +
+      IN_CLAUSE(
+        String.raw`(?:(?:${NOT}|\bexcept\b|\boutside\b)[^.;\n]{0,20}\bwhite-label\b|\bwhite-label\b[^.;\n]*${NOT})`
+      ),
+    "imu"
+  ),
   new RegExp(
     CLAUSE +
       IN_CLAUSE(String.raw`\bClients?\b`) +
@@ -828,7 +850,8 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   },
   {
     keepWords: 25,
-    note: 'Keep the "Who Has It" and "Good to Know" facts, each on its own line, in the section and as "Who can do what" lines: everyone in the workspace can chat with the Agent; Clients always see only their own chats, even when chats are shared with the team; it only sees the workspace you\'re in, and only what your role can see; a Member sees only the CRM records, tasks and notes the CRM screens show them. Keep "Each reply uses AI credits" in the section. Keep the ways to open the Agent: "Chat" at the top of the left sidebar opens the full chat page; "Ask Acquisity" in the top bar, or Ctrl+J (Cmd+J on a Mac), opens it in a panel on any page (ENG-24353).',
+    note: 'Keep the "Who Has It" and "Good to Know" facts, each on its own line, in the section and as "Who can do what" lines: Owners, Admins and Members can chat with the Agent in "Chat" and in the "Ask Acquisity" panel; Clients get the read-only Agent in "Chat" only, with no "Ask Acquisity" panel, and never on a white-label partner workspace; never say everyone in the workspace can chat with it (ENG-25228); Clients always see only their own chats, even when chats are shared with the team; it only sees the workspace you\'re in, and only what your role can see; a Member sees only the CRM records, tasks and notes the CRM screens show them. Keep "Each reply uses AI credits" in the section. Keep the ways to open the Agent: "Chat" at the top of the left sidebar opens the full chat page; "Ask Acquisity" in the top bar, or Ctrl+J (Cmd+J on a Mac), opens it in a panel on any page (ENG-24353).',
+    reject: [EVERYONE_CHATS],
     require: [...AGENT_ACCESS, /\bAI credits\b/iu, /\bAsk Acquisity\b/u],
     requireSummary: { who: AGENT_ACCESS },
     slugs: ["ai-consultant/acquisity-agent"],

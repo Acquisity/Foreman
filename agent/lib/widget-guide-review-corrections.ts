@@ -484,6 +484,17 @@ const TEAMMATE_ALL_TIME = new RegExp(
 );
 
 /**
+ * Viewing campaigns tied to the Cold Email Agent and the AI SDR both: either
+ * one, enabled for clients, is enough (ENG-25228).
+ */
+const BOTH_AGENTS_TO_VIEW_CAMPAIGNS = new RegExp(
+  CLAUSE +
+    IN_CLAUSE(String.raw`\bCold Email Agent and (?:the )?AI SDR\b`) +
+    IN_CLAUSE(String.raw`\bview\w* campaigns\b`),
+  "imu"
+);
+
+/**
  * Corrections for the Help Centre facts Foreman#518's reviews found dropped or
  * garbled and the guide on main still lacks (ENG-23227). Each has a note, and
  * a check only where one can catch the missing label or wrong claim alone.
@@ -530,7 +541,8 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: ["crm/merging-records"],
   },
   {
-    note: 'Clients get no AI tools by default, but on a white-label portal the partner can turn on the Cold Email Agent and AI SDR for clients. Say that exception on the "Client" line.',
+    note: 'Clients get no AI tools by default, but on a white-label portal the partner can turn on the Cold Email Agent and AI SDR for clients. Say that exception on the "Client" line. Clients can view campaigns when the partner enables either one, the Cold Email Agent or the AI SDR: say "or" on every line about viewing campaigns, never that both are needed (ENG-25228).',
+    reject: [BOTH_AGENTS_TO_VIEW_CAMPAIGNS],
     require: [/\bwhite-label\b/iu],
     slugs: ["workspace-settings/members"],
   },
