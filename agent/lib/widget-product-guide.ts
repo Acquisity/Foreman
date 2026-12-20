@@ -1091,10 +1091,10 @@ Each article below opens with "Get here:", the path to the page it describes.
 - Each person switches off Gmail email sync for their own inbox. {crm/faq/how-do-i-keep-personal-emails-out-of-my-crm}
 - Teammates whose CRM role lets them view email conversations can read emails filed under people they can see. {crm/faq/how-do-i-keep-personal-emails-out-of-my-crm}
 - Only owners and admins can fix "Do not contact" skips in the Power Dialer by removing the number from the do-not-contact list. {crm/faq/why-was-a-lead-skipped-in-the-power-dialer}
-- Everyone in the workspace can chat with the Acquisity Agent. {ai-consultant/acquisity-agent}
+- Owners, Admins and Members can chat with the Acquisity Agent in "Chat" and in the "Ask Acquisity" panel. {ai-consultant/acquisity-agent}
+- Clients get the read-only Acquisity Agent in "Chat" only, with no "Ask Acquisity" panel, where their team has it turned on, and never on a white-label partner workspace. {ai-consultant/acquisity-agent}
+- A Client login's read-only Acquisity Agent answers questions about their campaigns and the results on their Home page, and can't change anything or look at the CRM. {ai-consultant/acquisity-agent}
 - Clients always see only their own chats, even when chats are shared with the team. {ai-consultant/acquisity-agent}
-- Client logins get a read-only Acquisity Agent where their team has it turned on. It answers questions about their campaigns and the results on their Home page. {ai-consultant/acquisity-agent}
-- Clients get the Acquisity Agent in "Chat" only, with no "Ask Acquisity" panel, and never on a white-label partner workspace. {ai-consultant/acquisity-agent}
 - The Acquisity Agent only sees the workspace you're in, and only what your role can see. {ai-consultant/acquisity-agent}
 - A Member sees only the CRM records, tasks and notes the CRM screens show them. {ai-consultant/acquisity-agent}
 - "Your last 7 days" shows the comparison against the 7 days before only if your role can see comparisons on Home. {ai-consultant/acquisity-agent}
@@ -1234,18 +1234,25 @@ Each article below opens with "Get here:", the path to the page it describes.
 - Where turned on, when a campaign's rule disagrees with a workspace rule, Owners and Admins choose "Use the workspace rule" or "Keep both". Members see the same notice and ask an admin. {workspace-settings/acquisity-brain}
 - Your booking link and how it books calls are your own. Each person who opens the Brain sees and saves their own. {workspace-settings/acquisity-brain}
 - "Job title" is each teammate's own, the same as "Job title" in "Settings" > "Profile". {workspace-settings/acquisity-brain}
-- Only Owners transfer ownership or invite Owners. {workspace-settings/members}
-- Owners and Admins can invite members, resend invitations, revoke invitations, change roles and remove members. {workspace-settings/members}
-- Admins manage members, edit settings, email domains and phone funds, but not the plan or invoices. {workspace-settings/members}
-- Admins can change Admins, Members and Clients, but not an Owner, and can't make anyone an Owner. {workspace-settings/members}
-- A sole Owner can't change their own role until another Owner exists. {workspace-settings/members}
-- Members use all tools but view settings and cannot change them. {workspace-settings/members}
-- Clients get the "Client Portal" and "Dashboard", plus the CRM when enabled for the workspace. They get no AI tools by default beyond the Client Portal's AI Account Manager (limited), and can't create campaigns. On white-label portals the partner can enable the Cold Email Agent and AI SDR for clients, who can then view campaigns. {workspace-settings/members}
-- Clients can also ask the Acquisity Agent about their campaigns and results in "Chat", read only, on an Acquisity workspace with it turned on; Clients on a white-label partner portal don't get it. {workspace-settings/members}
-- The invitation "Accept" link works only for the invited email address. {workspace-settings/members}
-- A person invited with only a custom role (such as Closer or SDR) lacks "Default Member" and sees only what their custom role allows. {workspace-settings/members@workspace_rbac}
-- Unticking "Default Member" for someone with a custom role may mean they miss texts, calls, recordings, meetings and notes their teammates can see. {workspace-settings/members@workspace_rbac}
+- Owners can invite members as Owners, transfer ownership, and view and manage billing. {workspace-settings/members}
+- Only an Owner can invite someone as an Owner. {workspace-settings/members}
+- Only Owners and Admins can invite members, resend invitations, revoke invitations, change roles, remove members, and edit workspace settings. {workspace-settings/members}
+- Admins can manage email domains and phone funds, but not the plan or invoices. {workspace-settings/members}
+- Members can use all tools but can view settings and not change them. {workspace-settings/members}
+- Members and Clients can't view or manage billing. {workspace-settings/members}
+- Admins can change Admins, Members and Clients, but can't change an Owner or make anyone an Owner. {workspace-settings/members}
+- A sole Owner can't change their own role until someone else is made Owner. {workspace-settings/members}
+- Clients get the "Client Portal" and "Dashboard", plus the CRM when it is enabled for the workspace. {workspace-settings/members}
+- Clients get no AI tools beyond the Client Portal's AI Account Manager (limited). On white-label portals the partner can also enable Cold Email Agent or AI SDR for clients. {workspace-settings/members}
+- Clients can't create campaigns. {workspace-settings/members}
+- Clients can view campaigns only when the partner enabled Cold Email Agent or AI SDR for client access. {workspace-settings/members}
+- On an Acquisity workspace with the Acquisity Agent turned on, Clients can also ask it about their campaigns and results in "Chat", read only. Clients on a white-label partner portal don't get it. {workspace-settings/members}
+- The invitation "Accept" link only works for the email address it was sent to. {workspace-settings/members}
 - "Default Member" is offered for people with Member access only. {workspace-settings/members@workspace_rbac}
+- Someone invited with only a custom role, such as Closer or SDR, doesn't have Default Member and only sees what their custom role allows. {workspace-settings/members@workspace_rbac}
+- Unticking "Default Member" for someone who also has a custom role may mean they miss texts, calls, recordings, meetings and notes their teammates can see. {workspace-settings/members@workspace_rbac}
+- Clients get no AI tools beyond the Client Portal's AI Account Manager, and, on an Acquisity workspace with the Acquisity Agent, its read-only "Chat", never on a white-label partner portal. On a white-label portal the partner can turn on the Cold Email Agent or the AI SDR for clients. {workspace-settings/members@workspace_rbac}
+- Clients can view campaigns when the partner enables either the Cold Email Agent or the AI SDR. {workspace-settings/members@workspace_rbac}
 - Owners see everything on "Billing", even before the workspace has a subscription. {workspace-settings/billing}
 - Admins see only email domains and phone funds on "Billing", plus a note that the workspace owner sees the plan, credits and invoices. {workspace-settings/billing}
 - Members and Clients do not see "Billing" in the left menu. {workspace-settings/billing}
@@ -1633,7 +1640,6 @@ Each article below opens with "Get here:", the path to the page it describes.
 - AI Consultant file limits per file: images 5 MB, PDF and DOCX 10 MB, TXT and MD 1 MB. {ai-consultant}
 - "Export Chat" is only shown inside an existing chat. {ai-consultant}
 - The Acquisity Agent is only available on workspaces where it has been turned on. {ai-consultant/acquisity-agent}
-- A Client login's read-only Acquisity Agent can't change anything or look at the CRM. {ai-consultant/acquisity-agent}
 - The Acquisity Agent has no mode to pick, because it replaces the AI Consultant's modes. {ai-consultant/acquisity-agent}
 - If no Help Centre page covers a how-to question, the Acquisity Agent says so instead of guessing. {ai-consultant/acquisity-agent}
 - Code run in the private workspace (pilot) has no internet access, as the sandbox is isolated. {ai-consultant/acquisity-agent}
@@ -1642,7 +1648,6 @@ Each article below opens with "Get here:", the path to the page it describes.
 - In Slack, files from the private workspace come back as links that open in Acquisity after you sign in, never as uploads (pilot). {ai-consultant/acquisity-agent}
 - Importing a CSV the Agent made into a lead research list (pilot) follows the manual CSV import limits: up to 3 MB and 1,000 rows, with blocked and duplicate addresses skipped, and the rows never pass through the chat. {ai-consultant/acquisity-agent}
 - Each Acquisity Agent reply uses AI credits. {ai-consultant/acquisity-agent}
-- Only on workspaces with the Cold Email Agent: what the Acquisity Agent knows about your business comes from "Acquisity Brain" ("Settings" > "Acquisity Brain"), so it needs to be kept up to date. {ai-consultant/acquisity-agent}
 - Agent chats are only available on workspaces where the feature has been turned on. {ai-consultant/acquisity-agent/chats}
 - The Acquisity Agent's "Results and Charts" week figures are per campaign; email versions compare since launch only. {ai-consultant/acquisity-agent/results-and-charts}
 - Campaigns reaching under 100 people, or emails sent under 100 times, are marked "too early to judge". {ai-consultant/acquisity-agent/results-and-charts}
@@ -2201,8 +2206,6 @@ Each article below opens with "Get here:", the path to the page it describes.
 - Removing a member does not delete their notes and tasks. {workspace-settings/members}
 - Mail copied from a removed member's connected mailboxes stays in the workspace unless "Also remove their copied mail" is turned on (off by default). {workspace-settings/members}
 - "Also remove their copied mail" does not remove mail linked to deals or copied by other mailboxes, and it only removes copied mail and people made from it in this workspace; their other workspaces aren't touched. {workspace-settings/members}
-- Clients can't create campaigns. {workspace-settings/members}
-- Clients can't view campaigns unless the partner enables the Cold Email Agent and AI SDR on a white-label portal. {workspace-settings/members}
 - Plan credits and one-time packs never expire. {workspace-settings/billing}
 - No credit resets on the billing date, and your plan's renewal date doesn't change your balance. {workspace-settings/billing}
 - Monthly-pack credits carry over only while the pack is active. If the pack ends, its credits end with it. {workspace-settings/billing}
@@ -4669,12 +4672,13 @@ Get here: In the left sidebar, click "Chat" at the top (the Home/Chat toggle), w
 
 **Who Has It**
 - The Acquisity team turns the Acquisity Agent on for your workspace.
-- Everyone in the workspace can chat with the Agent. Owners, Admins and Members chat with it in "Chat" and in the "Ask Acquisity" panel.
+- Owners, Admins and Members can chat with it in "Chat" and in the "Ask Acquisity" panel.
 - Clients get the read-only Agent in "Chat" only, with no "Ask Acquisity" panel, and never on a white-label partner workspace.
 - Clients always see only their own chats, even when chats are shared with the team.
 
 **Who can do what**
-- Everyone in the workspace can chat with the Agent.
+- Owners, Admins and Members can chat with the Agent in "Chat" and in the "Ask Acquisity" panel.
+- Clients get the read-only Agent in "Chat" only, with no "Ask Acquisity" panel, and never on a white-label partner workspace.
 - Clients always see only their own chats, even when chats are shared with the team.
 - It only sees the workspace you're in, and only what your role can see.
 - A Member sees only the CRM records, tasks and notes the CRM screens show them.
@@ -8863,57 +8867,66 @@ Get here: "Settings" > "Acquisity Brain"
 Get here: Click your workspace name in the top-left corner > "Settings" > "Members" under "Workspace" in the left menu.
 
 - Roles (one per person):
-- "Owner": everything, including billing and all settings. Only Owners transfer ownership or invite Owners.
+- "Owner": everything, including billing and all settings.
 - "Admin": manage members, edit settings, manage email domains and phone funds (not the plan or invoices), use all tools.
 - "Member": use all tools, view settings but not change them.
-- "Client": "Client Portal" and "Dashboard", plus the CRM when enabled for the workspace. No AI tools by default beyond the Client Portal's AI Account Manager (limited). On white-label portals the partner can also enable Cold Email Agent and AI SDR for clients, who can then view campaigns. Without that, clients can't create or view campaigns. Clients can't create campaigns in any case.
-- Only Owners and Admins edit workspace settings, invite and remove members, and see billing (Admins: email domains and phone funds only).
+- "Client": "Client Portal" and "Dashboard", plus the CRM when it is enabled for the workspace. The only AI tool is the Client Portal's AI Account Manager (limited). On white-label portals the partner can also enable Cold Email Agent or AI SDR for clients, who can then view campaigns. Clients can't create campaigns.
 - On an Acquisity workspace with the Acquisity Agent turned on, Clients can also ask it about their campaigns and results in "Chat", read only. Clients on a white-label partner portal don't get it.
 
-- Invite (Owners and Admins only see "Invite members"):
-1. "Members" > "Invite members" (top right).
-2. Type email addresses in "Email addresses", comma-separated.
-3. Pick a role under "Access" (Owner, Admin, Member or Client). Everyone in one invite gets the same role. Only an Owner can invite an Owner.
-4. Click "Send invite" (or "Send 3 invites" and so on). A message says "Invitation sent successfully." For several addresses it shows how many were sent.
+- Who can do what:
+- Use AI tools: Owner, Admin and Member yes. Client limited, as above.
+- Create campaigns: Owner, Admin and Member yes. Client no. A Client can view campaigns only when the partner enabled Cold Email Agent or AI SDR for client access.
+- Manage CRM: Owner, Admin and Member yes. Client yes, when CRM is enabled for the workspace.
+- Edit workspace settings, and invite and remove members: Owner and Admin only.
+- View and manage billing: Owner. Admin only for email domains and phone funds. Member and Client no.
+- Transfer ownership: Owner only.
 
-- After inviting: the person gets an email with a link, appears under "Invitations", and moves to "Active members" on accepting. They can use the workspace right away based on their role.
+- Invite a new member (only Owners and Admins see "Invite members"):
+1. Click "Members" in the left menu, then "Invite members" (top right).
+2. Type one or more email addresses in "Email addresses", separated by commas.
+3. Pick a role under "Access" (Owner, Admin, Member or Client). Everyone in one invite gets the same role. Only an Owner can invite someone as an Owner.
+4. Click "Send invite" (or "Send 3 invites", for example, when you entered several addresses).
+5. A message says "Invitation sent successfully." For several addresses it shows how many were sent.
 
-- Accepting: the email shows the workspace name, who invited them and an "Accept" button. The link works only for the invited email address; don't forward it.
-- Existing account: click "Accept", log in; the workspace appears in their workspace switcher.
-- New account: click "Accept", sign up with the same email address, finish sign-up, click "Accept" in the email again; the workspace appears in the switcher.
+- After inviting: the person gets an email with a link to join and shows up in the "Invitations" section further down the page. When they accept, they move to "Active members" and can use the workspace right away based on their role.
+
+- Accepting an invitation:
+- The email shows the workspace name, who invited them and an "Accept" button. The link only works for the email address it was sent to. Don't forward or share it.
+- Existing account: click "Accept", log in, and the workspace appears in their workspace switcher.
+- New account: click "Accept", create an account with the same email address as the invitation, finish sign-up, then click "Accept" in the email again. The workspace appears in the switcher.
 
 - Pending invitations ("Members" > "Invitations"):
-- Filter with "Pending" or "Expired". Invitations expire after 7 days. With none, it shows "No invitations yet".
-- Click "Resend" on the row; a message says "Invitation resent successfully."
-- Revoke: three-dot menu on the row > "Revoke invitation" ("Remove invitation" if expired) > confirm. The link stops working. Use "Invite members" to send a fresh invite.
+- Filter with "Pending" or "Expired". An invitation expires after 7 days. If nobody has been invited, it shows "No invitations yet".
+- Resend: click "Resend" on the invitation's row. A message says "Invitation resent successfully."
+- Revoke: three-dot menu at the end of the row > "Revoke invitation" (or "Remove invitation" if it has expired) > confirm. The invite link stops working. Click "Invite members" to send a fresh invite if you still need them.
 
-- Change a role:
-1. "Members", find the person, open the dropdown in the "Access" column.
-2. Pick the new role, then click "Change to" plus the role (for example "Change to Admin").
-3. "Member role updated." It takes effect right away.
-- Each row shows when the person joined and was last active.
-- Only Owners and Admins change roles. Admins can change Admins, Members and Clients, but not an Owner, and can't make anyone an Owner.
-- A workspace must always have at least one Owner. A sole Owner can't change their own role until another Owner exists.
+- Change someone's role:
+1. "Members", find the person, open the dropdown in the "Access" column on their row.
+2. Pick the new role, then click "Change to" and the role name (for example "Change to Admin") to confirm.
+3. A message says "Member role updated." It takes effect right away.
+- Each row shows when the person joined and when they were last active.
+- Only Owners and Admins can change roles. Admins can change Admins, Members and Clients, but can't change an Owner or make anyone an Owner.
+- A workspace must always have at least one Owner. A sole Owner can't change their own role until someone else is made Owner.
 
 - Remove a member (Owners and Admins only):
-1. "Members", find the person, three-dot menu > "Remove member" > confirm.
-2. "Member removed successfully."
+1. "Members", find the person, three-dot menu at the end of their row > "Remove member" > confirm.
+2. A message says "Member removed successfully."
 - On your own row the option is "Leave organization".
-- They lose access right away and can't see workspace data. Their notes and tasks stay. They can be re-invited.
-- Mail copied from their connected mailboxes into this workspace stays, unless you turn on "Also remove their copied mail" in the confirmation. It is off by default and shows only for someone with a connected mailbox. It removes the copied mail and people made from it in this workspace only. Mail linked to deals or copied by other mailboxes stays, and their other workspaces aren't touched.
+- They lose access right away and can't see any workspace data. Their past work (notes, tasks) stays. They can be re-invited later.
+- Mail their connected mailboxes copied into this workspace stays, unless you turn on "Also remove their copied mail" in the confirmation. It is off by default and shows only for someone with a connected mailbox. Turning it on removes the copied mail and the people made from it in this workspace only. Mail linked to deals or copied by other mailboxes stays, and their other workspaces are not touched.
 
 - Troubleshooting:
-- No invite email: check spam or junk, typos in the pending list, or a company block (try a personal email). Click "Resend" on their row under "Invitations".
-- Can't change own role from Owner: you're the sole Owner. Make another person Owner first. To leave, do that, then choose "Leave organization" on your own row.
-- Removed person seems to still have access: an open browser tab. Removal is instant and their actions fail. After a refresh they're signed out. If it continues, ask in the support chat.
+- Person never got the invite email: ask them to check spam or junk, check the address for typos in the pending invitations list, then click "Resend" on their row in "Invitations". If their company blocks it, try inviting a personal email.
+- Can't change your own role from Owner: you are the only Owner. Make another trusted person Owner first, then change your role. To leave, do that, then choose "Leave organization" on your own row.
+- Removed person still seems to have access: they may have an old browser tab open. Removal is instant and any action they try fails. After a refresh they are signed out. If it continues, ask in the support chat.
 
 ### Team Members & Roles {slug: workspace-settings/members@workspace_rbac}
 Get here: Click your workspace name in the top-left corner > "Settings" > "Members" under "Workspace" in the left menu.
 - Only on workspaces where it has been turned on.
 
-- "Teams" and "Roles & Permissions" pages under Workspace settings give finer-grained access. See "Access and Roles" (/docs/crm/access-and-roles).
-- When inviting, before sending you can also pick roles under "Roles". For Member access, "Default Member" is ticked already. If you also pick a custom role, such as Closer, they get both. Untick "Default Member" to give only the custom role; a note then says they won't get Default Member and may miss texts, calls, recordings, meetings and notes their teammates can see.
-- Someone invited with only a custom role, such as Closer or SDR, doesn't have Default Member and sees only what their custom role allows. To add it: "Members" > in the "Roles" column on their row, click their roles > tick "Default Member". They keep their custom role.
+- The "Teams" and "Roles & Permissions" pages under Workspace settings give finer-grained access. More is in the "Access and Roles" article (/docs/crm/access-and-roles).
+- When inviting, before you send you can also pick roles under "Roles". For Member access, "Default Member" is ticked already. If you also pick a custom role, such as Closer, they get both. Untick "Default Member" to give them only the custom role. A note then says they won't get Default Member and may miss texts, calls, recordings, meetings and notes their teammates can see.
+- Someone invited with only a custom role, such as Closer or SDR, doesn't have Default Member and only sees what their custom role allows. To add it: "Members" > in the "Roles" column on their row, click their roles > tick "Default Member". They keep their custom role and get Default Member too.
 - Or use the three-dot menu on their row > "Manage roles..." > "Default Member". Default Member is offered for people with Member access only.
 
 ### Billing & Credits {slug: workspace-settings/billing}
