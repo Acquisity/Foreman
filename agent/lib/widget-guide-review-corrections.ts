@@ -9,8 +9,8 @@ import {
   CUSTOM_TEXT_CUT_IN_RUN,
   CUSTOM_TEXT_CUT_NOTE,
   CUSTOM_TEXT_CUT_UNSCOPED,
-  LEAD_FORM_RULES_GARBLED,
-  LEAD_FORM_RULES_NOTE,
+  LOOP_RULES_GARBLED,
+  LOOP_RULES_NOTE,
   RECORDS_FIELDS_FACTS,
   RECORDS_FIELDS_NOTE,
 } from "./widget-guide-records-fields-checks.js";
@@ -804,14 +804,14 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 50,
-    note: `Outcomes are one shared list of results the team logs after a meeting, and after a call too only when the workspace has calling. Never say outcomes cover calls without "when the workspace has calling" (ENG-24594). "Contact Status Changed", "Company Status Changed", "Contact Custom Field Changed" and "Company Custom Field Changed" are workflow triggers, each with its own filter ("Old Status", "New Status", "New Status name"; "Field", "Old value", "New value"): never call the triggers themselves filters. "Deal Custom Field Changed" is a trigger too. Give each trigger's own start in its own sentence: a Status changed in the record's header Status, its fields list or a table cell starts Status Changed; a custom field changed in the fields list or a table cell starts Custom Field Changed, and Status fields never start it. Both are also started by a single-record API update, a CRM workflow step or a lead form, and neither by creating a record, imports, bulk edits or API batch requests; a workflow's own steps never start that same workflow. Never say workflow steps, lead forms or API updates don't start them (ENG-25146). ${RECORDS_FIELDS_NOTE} ${CUSTOM_TEXT_CUT_NOTE} ${LEAD_FORM_RULES_NOTE}`,
+    note: `Outcomes are one shared list of results the team logs after a meeting, and after a call too only when the workspace has calling. Never say outcomes cover calls without "when the workspace has calling" (ENG-24594). "Contact Status Changed", "Company Status Changed", "Contact Custom Field Changed" and "Company Custom Field Changed" are workflow triggers, each with its own filter ("Old Status", "New Status", "New Status name"; "Field", "Old value", "New value"): never call the triggers themselves filters. "Deal Custom Field Changed" is a trigger too. Give each trigger's own start in its own sentence: a Status changed in the record's header Status, its fields list or a table cell starts Status Changed; a custom field changed in the fields list or a table cell starts Custom Field Changed, and Status fields never start it. Both are also started by a single-record API update, a CRM workflow step or a lead form, and neither by creating a record, imports, bulk edits or API batch requests; a workflow's own steps never start that same workflow. Never say workflow steps, lead forms or API updates don't start them (ENG-25146). ${RECORDS_FIELDS_NOTE} ${CUSTOM_TEXT_CUT_NOTE} ${LOOP_RULES_NOTE}`,
     reject: [
       CALL_OUTCOMES_UNCONDITIONAL,
       CHANGED_TRIGGERS_AS_FILTERS,
       CHANGED_TRIGGERS_SKIP_STEPS,
       ...CUSTOM_TEXT_CUT_UNSCOPED,
     ],
-    rejectSummary: LEAD_FORM_RULES_GARBLED,
+    rejectSummary: LOOP_RULES_GARBLED,
     require: [
       STATUS_CHANGED_SINGLE_API_UPDATE,
       CUSTOM_TEXT_CUT_IN_RUN,

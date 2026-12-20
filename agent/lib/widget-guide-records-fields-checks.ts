@@ -105,17 +105,18 @@ export const CUSTOM_TEXT_CUT_NOTE =
   'A Custom Field Changed run cuts a text value longer than 2,000 characters to 2,000, so an Old value or New value rule on it then only checks whether it is empty. Write it as "In a Custom Field Changed run, a text value longer than 2,000 characters is cut to 2,000, so an Old value or New value rule on it only checks whether it is empty." The field itself has no 2,000-character limit: never say a field or its text is cut, capped or limited to 2,000 (ENG-25182).';
 
 /**
- * Two Records & fields rules Foreman#763's summary garbled (ENG-25195): the
- * person a lead form adds tangled into the lead another workflow's HTTP
- * Request step sends on, with no turn to what happens between them, and a
- * workflow's own steps never starting "that same workflow of a tag trigger".
+ * Two rules that keep workflows from starting each other, as Foreman#763's
+ * summary garbled them (ENG-25195): the person a lead form adds run into the
+ * lead another workflow's HTTP Request step sends on, before any verb or turn
+ * ("starts", "but", "when") parts them, and a workflow's own steps never
+ * starting "that same workflow of a tag trigger".
  */
-export const LEAD_FORM_RULES_GARBLED = [
+export const LOOP_RULES_GARBLED = [
   /\badded by a lead form\b(?:(?!\b(?:starts?|but|when)\b)[^.;\n])*\bHTTP Request\b/iu,
   /\bsame workflow (?:of|for|with) (?:a|an|the|its)\b[^.;\n]*\btriggers?\b/iu,
 ];
 
-export const LEAD_FORM_RULES_NOTE =
+export const LOOP_RULES_NOTE =
   'Write two workflow rules as the page does, each in its own sentence: "When another workflow\'s HTTP Request step sends a lead to a lead form, the person is added but normally doesn\'t start "person created" workflows again." and "A workflow\'s own steps, and its HTTP Request step\'s API updates while it runs, never start that same workflow; they can still start other workflows." Never fold the person a lead form adds into the lead the HTTP Request step sends, and never write "that same workflow of a tag trigger" (ENG-25195).';
 
 export const RECORDS_FIELDS_NOTE =
