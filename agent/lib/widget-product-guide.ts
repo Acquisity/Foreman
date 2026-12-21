@@ -5900,7 +5900,7 @@ Get here: In the left sidebar, click "Deliverability", then the "Results" or "Do
 - Only an alert that names the inboxes that landed in spam has a "Pause inbox" or "Pause [N] inboxes" button.
 1. Click the button. A confirmation lists the inboxes it will pause.
 2. Confirm.
-3. Turn the inboxes back on later in "Cold Email" > "Email accounts" when a later test is "Good".
+3. Turn the inboxes back on later in "Email accounts" when a later test is "Good".
 - The inboxes stop sending until you turn them back on. Nothing else is paused; campaigns keep running from your other inboxes.
 - If a newer test changed the alert before you clicked, nothing is paused and you're asked to check it again.
 - If the alert names no inboxes (the test couldn't tie the results to a particular inbox), there's no "Pause" button, so a healthy inbox is never paused by mistake.
