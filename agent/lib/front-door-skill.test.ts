@@ -127,7 +127,7 @@ test("a known issue joins only when open, and a refusal hands off", () => {
 test("missing details go to Fixy, and the requester is told nothing on a plain hand-off (ENG-25318)", () => {
   const missing = section("5. Missing details");
   assert.ok(
-    missing.includes("Do not ask the requester; hand the report to Fixy now")
+    missing.includes("do not ask the requester: hand the report to Fixy now")
   );
   assert.ok(missing.includes("`workspaceUnknown`"));
   assert.ok(!missing.includes("`reply_to_requester`"));

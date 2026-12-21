@@ -999,7 +999,6 @@ test("a front-door money ask with no workspace goes to Fixy, never left open wit
     )
   );
   assert.ok(gate.includes("send no reply"));
-  // The reply-and-stop branch is only for tickets Fixy does not take.
   assert.ok(
     gate.includes(
       "On any other ticket, name the missing workspace or billing email in the closing reply as what would reopen it, and end the turn."
