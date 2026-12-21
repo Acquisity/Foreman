@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { section } from "./widget-guide-corrections.fixture.js";
-import { correctionNotes, failedChecks } from "./widget-guide-corrections.js";
+import {
+  missingFacts,
+  section,
+  wrongClaims,
+} from "./widget-guide-corrections.fixture.js";
+import { correctionNotes } from "./widget-guide-corrections.js";
 
 const KB = "ai-sdr/knowledge-base";
-const TARGET_CHECK = /3,\?500/u;
 const NOTE_TARGET = /under about 3,500 characters/u;
 const NOTE_NOT_ALONE = /never the 6,000 alone/u;
 
@@ -14,33 +17,47 @@ const KEPT = [
   "- If you changed that part in Brain yourself, Brain keeps your version and offers the new text for you to accept.",
 ];
 
-const missing = (line: string) =>
-  failedChecks(KB, section(KB, line, ...KEPT))
-    .filter((c) => c.kind === "missing")
-    .map((c) => String(c.pattern));
+const kb = (line: string) => section(KB, line, ...KEPT);
 
-// Foreman#795's line at 8ab6302e (ENG-25421): the prompt's 3,500 target dropped.
-const PROMPT_WITHOUT_TARGET =
-  "- Paste the article's prompt into Claude or ChatGPT. It asks one round of questions, then writes the Knowledge Base in the template format. It stays within 250 to 600 words (under about 6,000 characters) and doesn't invent details.";
-
-// Main's line at ddbe1829, and the Help Centre's prompt at Acquisity ed7ace986ebe.
-const PROMPT_WITH_TARGET = [
+// Foreman#795's line at 8ab6302e (ENG-25421) drops the 3,500 target; main's
+// line at ddbe1829 drops the 6,000 ceiling; the last one has 3,500 only in a
+// sentence that isn't about the prompt.
+const LACKING = [
+  "- Paste the article's prompt into Claude or ChatGPT. It asks one round of questions, then writes the Knowledge Base in the template format. It stays within 250 to 600 words (under about 6,000 characters) and doesn't invent details.",
   "- It also gives a prompt to paste into Claude or ChatGPT that asks at most two rounds of questions and writes the Knowledge Base under about 3,500 characters.",
-  "- The prompt for Claude or ChatGPT aims for 250 to 600 words (about 1,500 to 3,500 characters) and never goes past about 6,000.",
+  "- The prompt writes 250 to 600 words and never exceeds about 6,000 characters. The Knowledge Base can hold 3,500 entries.",
 ];
 
-test("a Knowledge Base section whose AI-writing prompt keeps only the 6,000 ceiling lacks its 3,500 target", () => {
-  assert.equal(missing(PROMPT_WITHOUT_TARGET).length, 1);
-  assert.match(missing(PROMPT_WITHOUT_TARGET)[0] ?? "", TARGET_CHECK);
-});
+// #795's line with the target put back, and the prompt's ceiling in the
+// page's own words ("do not exceed about 6,000 characters", Acquisity
+// ed7ace986ebe) and the other ways the model words it.
+const RIGHT = [
+  "- Paste the article's prompt into Claude or ChatGPT. It asks one round of questions, then writes the Knowledge Base in the template format. The prompt keeps it to 250 to 600 words, under about 3,500 characters, and never past about 6,000.",
+  "- The prompt for Claude or ChatGPT aims for 250 to 600 words, keeps the total under about 3,500 characters and doesn't exceed about 6,000.",
+  "- The prompt aims for 250 to 600 words and does not exceed about 6,000 characters; it keeps the total under about 3,500.",
+  "- The prompt keeps the total under about 3,500 characters, with a maximum of about 6,000.",
+];
 
-test("a Knowledge Base section that names the prompt's 3,500 target passes", () => {
-  for (const line of PROMPT_WITH_TARGET) {
-    assert.deepEqual(missing(line), [], line);
+test("a Knowledge Base section lacking the prompt's 3,500 target or 6,000 ceiling is asked again", () => {
+  for (const line of LACKING) {
+    assert.notDeepEqual(missingFacts(KB, kb(line)), [], line);
   }
 });
 
-test("the Knowledge Base note asks for the 3,500 target with the 6,000 ceiling on the prompt", () => {
+test("a Knowledge Base section naming the prompt's target and ceiling passes", () => {
+  for (const line of RIGHT) {
+    assert.deepEqual(missingFacts(KB, kb(line)), [], line);
+    assert.deepEqual(wrongClaims(KB, kb(line)), [], line);
+  }
+});
+
+test("6,000 as a limit on the Knowledge Base itself is still refused", () => {
+  const line =
+    "- The knowledge base is limited to 6,000 characters. The prompt keeps it under about 3,500.";
+  assert.equal(wrongClaims(KB, kb(line)).length, 1);
+});
+
+test("the Knowledge Base note asks for the prompt's 3,500 target with its 6,000 ceiling", () => {
   const [note = ""] = correctionNotes(KB);
   assert.match(note, NOTE_TARGET);
   assert.match(note, NOTE_NOT_ALONE);
