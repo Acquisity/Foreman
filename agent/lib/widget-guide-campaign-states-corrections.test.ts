@@ -106,6 +106,11 @@ test("a summary line that only says what a label means is refused, for any artic
   );
 });
 
+test("a role line that names a label is kept", () => {
+  const who = '- "Pipelines": Owners, Admins and Members. {crm/deals}';
+  assert.deepEqual(refuseSummaryLines({ cannot: [], who: [who] }).refused, []);
+});
+
 test("a label line that states a limit is kept", () => {
   const limits = [
     '- "Export CSV": shows on a computer, not on a phone. {crm/people}',
