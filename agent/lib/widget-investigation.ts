@@ -29,7 +29,6 @@ import {
   completeEscalation,
   couldNotStart,
   customerTurn,
-  escalated,
   escalatesToFixy,
   escalationFor,
   type FiledTicket,
@@ -805,6 +804,13 @@ function humanHandoff(
 
 const asksForPerson = (route: WidgetRoute) =>
   route.personAsk === true || route.asksForHuman >= HUMAN_REQUEST_SCORE;
+
+/** Fixy's hand-off for an ask for a person, or a cancel, on a lane that files its own refunds. */
+const personHandoff = (
+  scope: WidgetContext,
+  route: WidgetRoute,
+  person = asksForPerson(route)
+) => escalationFor(scope, person ? "person" : null, route, { refund: false });
 
 const CONFIRMED_TICKET_NOTE =
   "\n\nThe customer asked for a person. Nobody takes over this chat: the app has already filed or reused this conversation's ticket for the team, and the team's answer will be posted back into this chat. Answer the customer's remaining question as usual, and do not set needsHuman for the ask. Do not promise a person, a reply or a time yourself: the server appends a line saying where the answer will come.";
@@ -1923,12 +1929,7 @@ async function toggledPersonAsk(
   const person = asksForPerson(route);
   // An owner's toggled refund keeps investigating, an ask for a person with
   // it too: the investigator reads billing and files it in billing's queue.
-  const escalation = escalationFor(
-    scope,
-    person && !route.refund ? "person" : null,
-    route,
-    { refund: false }
-  );
+  const escalation = personHandoff(scope, route, person && !route.refund);
   if (escalation) {
     return completeEscalation(deps.complete, run.id, scope, escalation);
   }
@@ -1993,13 +1994,26 @@ async function answerBugReport(
   // An ask for a person after the report reaches Fixy, not the "added to your report" line (ENG-20461).
   const handoff =
     mode === "bug_report_addition" && escalatesToFixy() && customerTurn(scope)
-      ? deps.route(toWidgetAsk(input.question, input.history), { signal }).then(
-          (route) =>
-            asksForPerson(route)
-              ? escalationFor(scope, "person", route, { refund: false })
-              : null,
-          () => null
-        )
+      ? deps
+          .route(
+            toWidgetAsk(
+              input.question,
+              input.history,
+              input.screenshots,
+              input.images
+            ),
+            { signal }
+          )
+          .then(
+            (route) => {
+              logRouteDecision(
+                { conversationId: scope.conversationId, runId: run.id },
+                route
+              );
+              return personHandoff(scope, route);
+            },
+            () => null
+          )
       : null;
   const settled = report(
     scope,
@@ -2018,11 +2032,13 @@ async function answerBugReport(
     async ({ findings, message }) => {
       const escalation = await handoff;
       if (escalation) {
-        const handed = escalated(escalation, findings, {
-          conversationId: scope.conversationId,
-          runId: run.id,
-        });
-        return deps.complete(run.id, handed.result, handed.findings, run.id);
+        return completeEscalation(
+          deps.complete,
+          run.id,
+          scope,
+          escalation,
+          findings.ticket
+        );
       }
       return deps.complete(
         run.id,
