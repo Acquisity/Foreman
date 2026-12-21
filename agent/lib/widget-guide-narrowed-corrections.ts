@@ -11,21 +11,19 @@ import type { GuideCorrection } from "./widget-guide-correction-data.js";
 export const OWNER_COUNT_NARROWED =
   /\b(?:has|have|always)\s+(?:(?:only|just|exactly)\s+)?(?:one|a single|1)\s+owner\b/iu;
 
-const OFFER_AGENTS =
-  IN_CLAUSE(String.raw`\bCold Email Agent\b`) +
-  IN_CLAUSE(String.raw`\bAI SDR\b`);
-
 /**
  * The offer page's two agents said to be the only ones reading the offer or
  * the Brain, as Foreman#787 wrote: the page's table lists them without
- * "only", and the AI Consultant reads the Brain too (ENG-25334). "View-only"
- * results are not a claim about readers.
+ * "only", and the AI Consultant reads the Brain too (ENG-25334). Only an
+ * exclusive-reader phrase counts, so "read your offer only when connected"
+ * passes.
  */
 export const OFFER_READERS_ONLY = new RegExp(
   CLAUSE +
-    OFFER_AGENTS +
-    IN_CLAUSE(String.raw`(?<!-)\bonly\b`) +
-    IN_CLAUSE(String.raw`\bread`),
+    IN_CLAUSE(String.raw`\bread`) +
+    IN_CLAUSE(
+      String.raw`(?:\bonly (?:by )?(?:the )?(?:Cold Email Agent|AI SDR)\b|\bthe only (?:agents?|ones?)\b|\bonly (?:these|those|the) two\b|\bonly they\b)`
+    ),
   "imu"
 );
 

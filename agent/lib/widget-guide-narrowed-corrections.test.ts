@@ -100,6 +100,7 @@ test("the offer page's agents are never said to be the only ones reading the Bra
     "- Only the Cold Email Agent and AI SDR read the Acquisity Brain.",
     "- Your offer is read only by the Cold Email Agent and the AI SDR.",
     "- The Cold Email Agent and AI SDR are the only agents that read your offer.",
+    "- Only those two read your offer from the Brain.",
   ]) {
     assert.notDeepEqual(
       wrongClaims(OFFER_FAQ, section(OFFER_FAQ, line)),
@@ -112,6 +113,8 @@ test("the offer page's agents are never said to be the only ones reading the Bra
     "- Not on its own: Cold Email Agent, AI SDR and Growth Plan Creator don't read the view-only results. The agents read the Brain, in workspaces with the Cold Email Agent, for everyone except Clients.",
     "- The Cold Email Agent, AI SDR and Growth Plan Creator don't read the view-only Offer Creator results.",
     "- Only plan text in the Brain is read; the AI SDR also reads its knowledge base.",
+    "- The Cold Email Agent and AI SDR read your offer only when connected.",
+    "- The Cold Email Agent and AI SDR read your offer only in workspaces with the Cold Email Agent.",
   ]) {
     assert.deepEqual(
       wrongClaims(OFFER_FAQ, section(OFFER_FAQ, line)),
