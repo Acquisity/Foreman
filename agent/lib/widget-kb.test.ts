@@ -1,16 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { GROUND_PROMPT, nextStep } from "./widget-ground.js";
 import {
   activeArticleHits,
   answerFromHelpCenter,
   defaultKbDeps,
-  GROUND_PROMPT,
   hedged,
   indexLine,
   type KbDeps,
   loadImages,
   mergeHits,
-  nextStep,
   REPLY_PROMPT,
   renderTranscript,
   resolveCitations,
@@ -913,9 +912,8 @@ test("the legacy writer's ticket note replaces the no-notification rule while it
 });
 
 test("with escalation on, the legacy writer points a person ask to this chat in place of the no-notification rule", async () => {
-  const { groundPrompt, replyPrompt, writerCustomer } = await import(
-    "./widget-kb.js"
-  );
+  const { replyPrompt, writerCustomer } = await import("./widget-kb.js");
+  const { groundPrompt } = await import("./widget-ground.js");
   const customer = {
     canInvestigate: true,
     escalates: true as const,

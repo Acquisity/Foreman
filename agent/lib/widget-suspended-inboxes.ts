@@ -73,6 +73,13 @@ const customerText = (ask: WidgetAsk) => [
 export const asksAboutInboxes = (ask: WidgetAsk) =>
   customerText(ask).some((text) => INBOX_WORDS.test(text));
 
+/** An earlier reply already gave the notice, whose fact googleSuspendedRule words this way. */
+const SAID = /\bGoogle suspended the inboxes on\b/u;
+export const toldSuspension = (ask: WidgetAsk) =>
+  (ask.turns ?? []).some(
+    (turn) => turn.role === "assistant" && SAID.test(turn.text)
+  );
+
 /** The domains of the addresses and domains the customer wrote, matched only in Foreman and never sent. */
 export const namedDomains = (ask: WidgetAsk) =>
   new Set(
@@ -179,7 +186,8 @@ export function suspensionAlongside(
   signal: AbortSignal,
   graceMs = DRAFT_GRACE_MS
 ): Promise<GoogleSuspended | null> | undefined {
-  if (!(draft && read && asksAboutInboxes(ask))) {
+  // Once said, the note is never sent again: it opened a reply three times in a row (ENG-25313).
+  if (!(draft && read && asksAboutInboxes(ask)) || toldSuspension(ask)) {
     return;
   }
   return Promise.race([

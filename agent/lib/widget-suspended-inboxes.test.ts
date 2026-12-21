@@ -253,3 +253,37 @@ test("no read starts for other words or without a draft, and cancelling the draf
   assert.equal(readSignal?.aborted, true);
   pending?.catch(() => undefined);
 });
+
+test("no read starts once an earlier reply already gave the suspension notice", () => {
+  const { signal } = new AbortController();
+  let reads = 0;
+  const counting = () => {
+    reads += 1;
+    return Promise.resolve(found);
+  };
+  const told = {
+    latest: "These are new domains and mailboxes I added last Friday",
+    turns: [
+      {
+        role: "customer" as const,
+        text: "One of the mailboxes shows Error status",
+      },
+      {
+        role: "assistant" as const,
+        text: "Google suspended the inboxes on 3 of your domains (9 inboxes) in a sweep that started on 5 December 2026.",
+      },
+    ],
+  };
+  assert.equal(suspensionAlongside(told, never, counting, signal), undefined);
+  assert.equal(reads, 0);
+  assert.notEqual(
+    suspensionAlongside(
+      { ...told, turns: [told.turns[0]] },
+      never,
+      counting,
+      signal
+    ),
+    undefined
+  );
+  assert.equal(reads, 1);
+});
