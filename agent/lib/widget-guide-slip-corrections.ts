@@ -6,6 +6,11 @@ import {
   MEMBERS_SEE_NOTE,
   NOT_FOR_SALE_LABEL,
 } from "./widget-guide-label-checks.js";
+import {
+  CHANGED_EMAIL_UNCONDITIONED,
+  LOGIN_EMAIL_NOT_SELF_SERVE,
+  OFFER_READERS_ONLY,
+} from "./widget-guide-narrowed-corrections.js";
 import { AGENT_PERMISSIONS_UNSCOPED } from "./widget-guide-part-gate-checks.js";
 import {
   BRIEF_TAB_CONDITION,
@@ -497,8 +502,12 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["ai-consultant/acquisity-agent/connect-claude-or-chatgpt"],
   },
   {
-    note: "Allowed Emails approval is no longer needed for normal signup: never say signup isn't supported.",
-    reject: [/\b(?:isn['’]t|is not|not|no longer) supported\b/iu],
+    note: "Allowed Emails approval is no longer needed for normal signup: never say signup isn't supported. Asking for a person with both addresses is a troubleshooting step, only for someone who changed their email recently and still can't get in: keep that condition on the step, and never write that changing a login email isn't self-service or needs support (ENG-25334).",
+    reject: [
+      /\b(?:isn['’]t|is not|not|no longer) supported\b/iu,
+      LOGIN_EMAIL_NOT_SELF_SERVE,
+      CHANGED_EMAIL_UNCONDITIONED,
+    ],
     slugs: [
       "workspace-settings/faq/members-roles/how-do-i-activate-my-main-business-email-for-login-allowed-emails",
     ],
@@ -614,8 +623,9 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    note: "Nothing reads the Offer Creator results: not the Cold Email Agent, the AI SDR or Growth Plan Creator. Only the Cold Email Agent and the AI SDR read your offer from the Acquisity Brain: never write that Growth Plan Creator reads it (ENG-24397).",
+    note: "Nothing reads the Offer Creator results: not the Cold Email Agent, the AI SDR or Growth Plan Creator. The table names what the Cold Email Agent and the AI SDR read from the Acquisity Brain: never write that Growth Plan Creator reads it (ENG-24397), and never write that only those two read your offer or the Brain (ENG-25334).",
     reject: [
+      OFFER_READERS_ONLY,
       /\bGrowth Plan Creator\b[^.\n]*;\s*(?:they|all|each|these|both)\b[^.;\n]*\bBrain\b|\bGrowth Plan Creator\b[^.;\n]*?(?<!\b(?:not|never)\s|n['’]t\s)\bread\w*\b[^.;\n]*\bBrain\b/iu,
     ],
     slugs: [

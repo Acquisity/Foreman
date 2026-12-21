@@ -163,8 +163,8 @@ const CASES: { right: string[]; slug: string; wrong: string[] }[] = [
     right: [
       "- Not on its own. Nothing reads the view-only results: not the Cold Email Agent, the AI SDR or Growth Plan Creator.",
       "- The Cold Email Agent and the AI SDR read your offer from the Acquisity Brain, for everyone except Clients.",
-      "- The Cold Email Agent, AI SDR and Growth Plan Creator do not read Offer Creator results. Only the Cold Email Agent and AI SDR read your offer from the Acquisity Brain.",
-      "- Growth Plan Creator does not read your offer from the Acquisity Brain; only the Cold Email Agent and AI SDR do.",
+      "- The Cold Email Agent, AI SDR and Growth Plan Creator do not read Offer Creator results. The Cold Email Agent and AI SDR read your offer from the Acquisity Brain.",
+      "- Growth Plan Creator does not read your offer from the Acquisity Brain.",
       "- Growth Plan Creator doesn't read the Brain.",
     ],
     slug: OFFER,
@@ -172,6 +172,7 @@ const CASES: { right: string[]; slug: string; wrong: string[] }[] = [
       "- Not on its own. Cold Email Agent, AI SDR, Growth Plan Creator don't read the view-only results; they read the Brain, in workspaces with the Cold Email Agent, for everyone except Clients.",
       "- Growth Plan Creator reads your offer from the Acquisity Brain.",
       "- Growth Plan Creator doesn't read the view-only results but reads your offer from the Acquisity Brain.",
+      "- The Cold Email Agent, AI SDR and Growth Plan Creator do not read Offer Creator results. Only the Cold Email Agent and AI SDR read your offer from the Acquisity Brain.",
     ],
   },
 ];
@@ -294,11 +295,12 @@ test("ENG-24397 summary lines that cite the guide or widen a scope are refused",
     `- Each workspace has its own plan, not covered by another's. {${WORKSPACE_PLAN}}`,
     `- The Cold Email Agent, AI SDR and Growth Plan Creator don't read the view-only Offer Creator results; they read the Acquisity Brain, for everyone except Clients. {${OFFER}}`,
     `- Only these copied knowledge base parts are knowledge, not rules, even when one says "never". {${BRAIN}}`,
+    `- Only the Cold Email Agent and the AI SDR read your offer from the Acquisity Brain; nothing reads the Offer Creator results. {${OFFER}}`,
   ];
   const right = [
     `- Home totals can still differ slightly from per-campaign totals even after you select "All time". {${TOTALS}}`,
     `- A workspace you create yourself needs its own plan; the ones your plan includes are added by a person from the support chat. {${WORKSPACE_PLAN}}`,
-    `- Only the Cold Email Agent and the AI SDR read your offer from the Acquisity Brain; nothing reads the Offer Creator results. {${OFFER}}`,
+    `- The Cold Email Agent and the AI SDR read your offer from the Acquisity Brain; nothing reads the Offer Creator results. {${OFFER}}`,
   ];
   assert.deepEqual(
     refuseSummaryLines({ cannot: [...wrong, ...right], who: [] }),
