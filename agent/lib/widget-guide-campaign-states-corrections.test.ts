@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { LAUNCHING_WAITS } from "./widget-guide-campaign-states-corrections.js";
 import {
   missingFacts,
   section,
@@ -115,6 +116,13 @@ test("a label line that states a limit is kept", () => {
   assert.deepEqual(refuseSummaryLines({ cannot: limits, who: [] }).refused, []);
 });
 
-test("the Campaign states article gets its own cache key input", () => {
-  assert.equal(correctionKeyInputs(STATES).length, 1);
+test("both articles' cache keys carry the new checks, so the next run redoes them", () => {
+  for (const slug of [CAMPAIGNS, STATES]) {
+    const [key] = correctionKeyInputs(slug);
+    assert.ok(key?.includes(JSON.stringify(String(LAUNCHING_WAITS))), slug);
+    assert.ok(key?.includes("Launching when ready"), slug);
+  }
+  assert.ok(
+    correctionKeyInputs(STATES)[0]?.includes("never (?:been )?emailed")
+  );
 });
