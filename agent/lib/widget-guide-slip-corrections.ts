@@ -6,7 +6,11 @@ import {
   MEMBERS_SEE_NOTE,
   NOT_FOR_SALE_LABEL,
 } from "./widget-guide-label-checks.js";
-import { OFFER_READERS_ONLY } from "./widget-guide-narrowed-corrections.js";
+import {
+  CHANGED_EMAIL_UNCONDITIONED,
+  LOGIN_EMAIL_NOT_SELF_SERVE,
+  OFFER_READERS_ONLY,
+} from "./widget-guide-narrowed-corrections.js";
 import { AGENT_PERMISSIONS_UNSCOPED } from "./widget-guide-part-gate-checks.js";
 import {
   BRIEF_TAB_CONDITION,
@@ -498,8 +502,12 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["ai-consultant/acquisity-agent/connect-claude-or-chatgpt"],
   },
   {
-    note: "Allowed Emails approval is no longer needed for normal signup: never say signup isn't supported.",
-    reject: [/\b(?:isn['’]t|is not|not|no longer) supported\b/iu],
+    note: "Allowed Emails approval is no longer needed for normal signup: never say signup isn't supported. Asking for a person with both addresses is a troubleshooting step, only for someone who changed their email recently and still can't get in: keep that condition on the step, and never write that changing a login email isn't self-service or needs support (ENG-25334).",
+    reject: [
+      /\b(?:isn['’]t|is not|not|no longer) supported\b/iu,
+      LOGIN_EMAIL_NOT_SELF_SERVE,
+      CHANGED_EMAIL_UNCONDITIONED,
+    ],
     slugs: [
       "workspace-settings/faq/members-roles/how-do-i-activate-my-main-business-email-for-login-allowed-emails",
     ],

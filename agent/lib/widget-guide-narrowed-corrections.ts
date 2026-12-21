@@ -1,4 +1,4 @@
-import { CLAUSE, IN_CLAUSE } from "./widget-guide-clause.js";
+import { CLAUSE, IN_CLAUSE, NOT } from "./widget-guide-clause.js";
 import type { GuideCorrection } from "./widget-guide-correction-data.js";
 
 /**
@@ -9,7 +9,7 @@ import type { GuideCorrection } from "./widget-guide-correction-data.js";
  * describe one person's case and pass.
  */
 export const OWNER_COUNT_NARROWED =
-  /\b(?:(?:has|have|always|only|just|exactly)\s+)+(?:one|a single|1)\s+owner\b/iu;
+  /\b(?:has|have|always)\s+(?:(?:only|just|exactly)\s+)?(?:one|a single|1)\s+owner\b/iu;
 
 const OFFER_AGENTS =
   IN_CLAUSE(String.raw`\bCold Email Agent\b`) +
@@ -26,6 +26,32 @@ export const OFFER_READERS_ONLY = new RegExp(
     OFFER_AGENTS +
     IN_CLAUSE(String.raw`(?<!-)\bonly\b`) +
     IN_CLAUSE(String.raw`\bread`),
+  "imu"
+);
+
+/**
+ * Changing a login email said to need support, as Foreman#787 wrote
+ * "Changing a login email isn't self-service": customers change it in
+ * "Profile" > "Update your email" (ENG-25334).
+ */
+export const LOGIN_EMAIL_NOT_SELF_SERVE = new RegExp(
+  CLAUSE +
+    IN_CLAUSE(String.raw`\bemail\b`) +
+    IN_CLAUSE(
+      String.raw`(?:${NOT}[^.;\n]*\bself-serv|\b(?:can['’]?t|cannot|can not) (?:be )?(?:chang|updat))`
+    ),
+  "imu"
+);
+
+/**
+ * The page's troubleshooting step without its condition: ask support only if
+ * you changed your email recently and still can't get in (ENG-25334).
+ */
+export const CHANGED_EMAIL_UNCONDITIONED = new RegExp(
+  CLAUSE +
+    IN_CLAUSE(String.raw`\bchang\w* (?:(?:your|a|login) )*email\b`) +
+    IN_CLAUSE(String.raw`\b(?:ask|contact)\b`) +
+    String.raw`(?![^.;\n]*(?:\brecent|\bstill\b|\bcan['’]?t (?:get|log) in\b|\bcannot (?:get|log) in\b))`,
   "imu"
 );
 

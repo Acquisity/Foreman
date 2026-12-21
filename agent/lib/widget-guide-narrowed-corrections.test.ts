@@ -14,10 +14,16 @@ const ROLE_FAQ =
   "workspace-settings/faq/members-roles/how-do-i-change-my-workspace-role-from-membereditor-to-owner";
 const OFFER_FAQ =
   "offer-creator/faq/how-does-my-offer-connect-to-email-campaigns-and-the-ai";
+const LOGIN_FAQ =
+  "workspace-settings/faq/members-roles/how-do-i-activate-my-main-business-email-for-login-allowed-emails";
 
 /** Foreman#787's lines (Acquisity 127fac735740), word for word (ENG-25334). */
 const PR_787_OWNER = `- A workspace always has one Owner. {${ROLE_FAQ}}`;
+const PR_787_LOGIN = `- Changing a login email isn't self-service: ask for a person in the support chat with both addresses. {${LOGIN_FAQ}}`;
 const PR_787_OFFER = `- Only the Cold Email Agent and the AI SDR read your offer from the Acquisity Brain. {${OFFER_FAQ}}`;
+/** The login FAQ section on main and in Foreman#787. */
+const MAIN_LOGIN_SECTION =
+  '- Existing account: use "Log in". Changed email: ask for a person in the support chat with both addresses.';
 /** The role-change FAQ section on main since before Foreman#787. */
 const MAIN_ROLE_SECTION =
   '- Always one Owner. Success shows "Member role updated."; else refresh, then ask support.';
@@ -25,11 +31,38 @@ const MAIN_ROLE_SECTION =
 const refused = (...cannot: string[]) =>
   refuseSummaryLines({ cannot, who: [] }).refused;
 
-test("Foreman#787's one-Owner and only-two-agents summary lines are refused", () => {
-  assert.deepEqual(refused(PR_787_OWNER, PR_787_OFFER), [
+test("Foreman#787's three summary lines are refused", () => {
+  assert.deepEqual(refused(PR_787_LOGIN, PR_787_OWNER, PR_787_OFFER), [
+    PR_787_LOGIN,
     PR_787_OWNER,
     PR_787_OFFER,
   ]);
+});
+
+test("the login page's support step keeps its condition, and nothing says the email can't be changed", () => {
+  for (const line of [
+    MAIN_LOGIN_SECTION,
+    "- You can't change your login email yourself; contact support.",
+    "- A login email cannot be updated in the app.",
+  ]) {
+    assert.notDeepEqual(
+      wrongClaims(LOGIN_FAQ, section(LOGIN_FAQ, line)),
+      [],
+      line
+    );
+  }
+  for (const line of [
+    '- Existing account: use "Log in". Changed your email recently and still can\'t get in: ask for a person in the support chat with both addresses.',
+    "- If you changed your email recently, ask for a person in the support chat and include both the old and new email addresses.",
+    "- Allowed Emails approval is no longer required. Sign up with your business email, or the exact invited address.",
+    "- If you still cannot get in, check you use the email tied to your invite, purchase or workspace.",
+  ]) {
+    assert.deepEqual(
+      wrongClaims(LOGIN_FAQ, section(LOGIN_FAQ, line)),
+      [],
+      line
+    );
+  }
 });
 
 test("a narrowed Owner count is refused on any page, section or summary", () => {
@@ -41,6 +74,7 @@ test("a narrowed Owner count is refused on any page, section or summary", () => 
     "- A workspace has only one Owner. {workspace-settings/members}",
     "- Each workspace has exactly one owner. {account-settings}",
     "- A workspace can have just one Owner. {workspace-settings/members}",
+    "- You must always have one owner. {workspace-settings/members}",
   ];
   assert.deepEqual(refused(...elsewhere), elsewhere);
 });
@@ -52,6 +86,7 @@ test("lines that keep the page's Owner rule pass", () => {
     "- Can't change your own role from Owner: you are the only Owner. Make another trusted person Owner first.",
     "- Every workspace where you're the only owner is deleted when you delete your account. {account-settings}",
     "- Only Owners grant Owner; Admins can't change Owners.",
+    "- Only one Owner can be the billing contact. {workspace-settings/billing}",
     '- At least one Owner always. Success shows "Member role updated.".',
   ];
   for (const line of right) {
