@@ -207,12 +207,30 @@ const LINE_WORD = /[a-z0-9']{4,}/gu;
 export const wordsOf = (text: string) =>
   new Set(uncited(text).toLowerCase().match(LINE_WORD));
 
+const PART_TITLE = /^### (.+?) \{slug: /u;
+
+/**
+ * Whether `line` states a rule for workspaces without the gated part whose
+ * section is `section`, named by the part's heading ("Without Agent mode,
+ * ..."), the name the summary call sees (ENG-25412).
+ */
+export const saysWithoutPart = (line: string, section: string) => {
+  const title = PART_TITLE.exec(section)?.[1]?.toLowerCase();
+  const text = uncited(line).toLowerCase();
+  return (
+    title !== undefined &&
+    (text.includes(`without ${title}`) || text.includes(`without the ${title}`))
+  );
+};
+
 /**
  * Summary lines with each citation of a page that has gated parts moved to
  * the part whose section holds at least PART_SHARE of the line's words, when
  * the page's own section holds fewer, so the chat drops the line with the
  * part (ENG-25073). Main's summary predates the parts, and its lines for a
- * part's facts, kept as told, still cited the page.
+ * part's facts, kept as told, still cited the page. A line stating a rule for
+ * workspaces without a part never moves to it, or they would lose the rule
+ * (ENG-25412).
  */
 export function citeParts(
   text: string,
@@ -241,7 +259,12 @@ export function citeParts(
         const own = share(cited.trim());
         const [best] = (parts.get(cited.trim()) ?? [])
           .map((part) => ({ part, share: share(part) }))
-          .filter((p) => p.share >= PART_SHARE && p.share > own)
+          .filter(
+            (p) =>
+              p.share >= PART_SHARE &&
+              p.share > own &&
+              !saysWithoutPart(line, sections.get(p.part) ?? "")
+          )
           .sort((a, b) => b.share - a.share);
         return best ? citation.replace(cited, best.part) : citation;
       });

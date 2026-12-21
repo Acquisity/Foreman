@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { guideFor } from "./widget-chat.js";
+import { finishedSummary } from "./widget-guide-cache.js";
 import { section, wrongClaims } from "./widget-guide-corrections.fixture.js";
 import {
   checkSummary,
@@ -239,4 +241,40 @@ test("a rule for workspaces without a gated part's feature is asked again off it
     reusableSummary(part, { cannot: right.slice(1), who: [] }, previous),
     true
   );
+});
+
+test("a rule for workspaces without a part stays on its page through the finished guide", () => {
+  const part = `${SETTINGS}@cold_email_engine`;
+  const sections = new Map([
+    [
+      SETTINGS,
+      `### Overview {slug: ${SETTINGS}}\n- This page sets the defaults new campaigns start from.`,
+    ],
+    [
+      part,
+      `### Agent mode {slug: ${part}}\n- Bounce alert: when 8% or more of a campaign's new leads bounce on their first email, the agent pauses that campaign. (Without Agent mode, the agent does not pause a campaign by itself.)`,
+    ],
+  ]);
+  // Scores 0.857 on the page's words and 1.0 on the part's, so citeParts
+  // moved it behind the gate.
+  const rule = `- Without Agent mode, the agent does not pause a campaign by itself. {${SETTINGS}}`;
+  const bounce = `- When 8% or more of a campaign's new leads bounce on their first email, the agent pauses that campaign. {${SETTINGS}}`;
+  const summary = finishedSummary(
+    [SETTINGS, part],
+    new Map([[SETTINGS, { cannot: [rule, bounce], who: [] }]]),
+    sections
+  );
+  assert.ok(summary.includes(rule), summary);
+  assert.ok(
+    summary.includes(
+      `bounce on their first email, the agent pauses that campaign. {${part}}`
+    )
+  );
+  const guide = `${summary}\n## Articles\n${[...sections.values()].join("\n\n")}\n`;
+  const without = guideFor(
+    { hidden: new Set(), off: new Set(["cold_email_engine"]) },
+    guide
+  );
+  assert.ok(without.includes("Without Agent mode, the agent does not pause"));
+  assert.ok(!without.includes("the agent pauses that campaign. {"));
 });

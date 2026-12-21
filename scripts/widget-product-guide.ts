@@ -102,6 +102,8 @@ import {
 import { guideSourcePath } from "../agent/lib/widget-guide-source.js";
 import {
   consecutiveBatches,
+  gatedPartNote,
+  partPages,
   summariseInBatches,
   summaryBatches,
 } from "../agent/lib/widget-guide-summary.js";
@@ -392,13 +394,6 @@ Every role limit the guide states: which roles (Owner, Admin, Member, Client) ca
 Every explicit limit and unsupported thing the guide states, one line each with its slug in braces.
 
 Only what the guide states; never generalise one line to other features or roles. Each line restates one statement from one article: never combine two statements into one, and never turn an exception ("not for link payments") into a rule about everything else. Keep the condition and scope each line has in the guide ("only for CRM payments", "only where Acquisity bills directly", "except when no domain was provisioned", "support can sometimes"): a limit without its condition is wrong. Never narrow a line beyond its article: keep every "only" and "always" it says, but never add one it doesn't, never turn "at least one" into "one", and never read a list of what does something as the only things that do it. A troubleshooting step ("if you still can't get in, ask support") stays a step with its condition, never a rule that something can't be done yourself. A limit says what can't be done, isn't supported or only happens in some cases; a line that only says what a label, badge, row note or screen shows or means is not a limit, so leave it out. When the guide gives two labels or states side by side, each keeps its own meaning: never give one's rule to both. Start with the line "## Who can do what". Plain markdown, no tables, no em dashes. About 2,000 words in total.`;
-
-/**
- * Added to a summary call whose articles include a gated part: the chat shows
- * a line citing only the part to workspaces with its feature alone (ENG-25412).
- */
-const GATED_PART_NOTE =
-  '\n\nGATED PARTS (not part of the guide): a slug with "@", such as {page@feature}, is a part of its page that only workspaces with that feature see, and so is every line citing only it. A fact about workspaces without the part\'s feature ("Without Agent mode, ...") goes on its own line citing the page\'s own slug, never on a line citing only the part.';
 
 /** CLI Proxy calls report no cost, so the run counts them instead. */
 let unpriced = 0;
@@ -902,14 +897,7 @@ const stale = slugs.filter((slug) => {
   }
   return true;
 });
-// A gated part's page is written again with it, so a rule for workspaces
-// without the part's feature has an ungated line to go on (ENG-25412).
-for (const slug of [...stale]) {
-  const page = partOf(slug)?.page;
-  if (page && summarised.delete(page)) {
-    stale.push(page);
-  }
-}
+stale.push(...partPages(stale, summarised));
 // A stored line that also cites a changed article is written again with it.
 const changedSlugs = new Set(stale);
 for (const [slug, summary] of summarised) {
@@ -929,7 +917,7 @@ const { fresh: limitsFresh, outcome } = await summariseInBatches(
         "About 2,000 words in total.",
         "Write nothing for an article that states no role limit or unsupported thing."
       ),
-      `${batch.map((slug) => finished.get(slug)).join("\n\n")}${batch.flatMap(reviewNote).join("")}${batch.some((slug) => partOf(slug)) ? GATED_PART_NOTE : ""}${previousSummaryNote(onMain.limits, batch)}`,
+      `${batch.map((slug) => finished.get(slug)).join("\n\n")}${batch.flatMap(reviewNote).join("")}${gatedPartNote(batch)}${previousSummaryNote(onMain.limits, batch)}`,
       LIMITS_MAX_TOKENS,
       LIMITS_MODEL,
       false

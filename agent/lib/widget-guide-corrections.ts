@@ -3,6 +3,7 @@ import {
   type GuideLimits,
   type PreviousSummary,
   reusedArticleSection,
+  saysWithoutPart,
   splitGuideLimits,
   splitGuideSections,
   uncited,
@@ -441,13 +442,10 @@ export function droppedSummaryRoles(
   });
 }
 
-const PART_TITLE = /^### (.+?) \{slug: /u;
-
 /**
  * A line citing only gated parts that states a rule for workspaces without
- * one of them, by the part's title ("Without Agent mode, ..."): the chat
- * shows that line only to workspaces with the feature, so the customers the
- * rule is about never see it (ENG-25412).
+ * one of them: the chat shows that line only to workspaces with the feature,
+ * so the customers the rule is about never see it (ENG-25412).
  */
 export function withoutRuleBehindGate(
   line: string,
@@ -456,18 +454,11 @@ export function withoutRuleBehindGate(
   const cited = [...line.matchAll(GUIDE_CITATION)].map(([, slug]) =>
     slug.trim()
   );
-  if (!(cited.length && cited.every((slug) => partOf(slug)))) {
-    return false;
-  }
-  const text = uncited(line).toLowerCase();
-  return cited.some((slug) => {
-    const title = PART_TITLE.exec(sections.get(slug) ?? "")?.[1]?.toLowerCase();
-    return (
-      title !== undefined &&
-      (text.includes(`without ${title}`) ||
-        text.includes(`without the ${title}`))
-    );
-  });
+  return (
+    cited.length > 0 &&
+    cited.every((slug) => partOf(slug)) &&
+    cited.some((slug) => saysWithoutPart(line, sections.get(slug) ?? ""))
+  );
 }
 
 const gatedRules = (limits: GuideLimits, previous: PreviousSummary) =>
