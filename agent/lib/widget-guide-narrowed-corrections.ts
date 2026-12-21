@@ -83,4 +83,9 @@ export const NARROWED_CORRECTIONS: GuideCorrection[] = [
       "workspace-settings/faq/members-roles/how-do-i-change-my-workspace-role-from-membereditor-to-owner",
     ],
   },
+  {
+    note: 'The person who takes the calls ("Call host", or a campaign\'s "Who takes the calls") must be a workspace member, invited from "Settings" > "Members" if they aren\'t in yet. The page says nothing about the CRM: never add a CRM check or say what to do when the CRM is missing (ENG-25337).',
+    reject: [MEETING_LINK_CRM],
+    slugs: ["crm/faq/which-meeting-link-should-i-configure-mine-or-my-clients"],
+  },
 ];
