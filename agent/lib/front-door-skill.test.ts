@@ -130,6 +130,12 @@ test("missing details go to Fixy, and the requester is told nothing on a plain h
     missing.includes("do not ask the requester: hand the report to Fixy now")
   );
   assert.ok(missing.includes("`workspaceUnknown`"));
+  // hand_to_fixy refuses an eng handoff with no steps, so a vague report gets one.
+  assert.ok(
+    missing.includes(
+      "still goes on the `eng` lane, with one step saying what the requester reported"
+    )
+  );
   assert.ok(!missing.includes("`reply_to_requester`"));
   assert.ok(!missing.includes("end the session"));
   assert.ok(

@@ -62,7 +62,7 @@ When `route_ticket` refuses only because optional labels are missing, retry once
 
 ## 5. Missing details
 
-When the report does not say what went wrong, or the workspace cannot be found, or it is ambiguous and the report does not say which, do not ask the requester: hand the report to Fixy now in step 6 with what is known. Pass `workspaceUnknown` with the reason when the workspace is the missing part, write `stepsToReproduce` as far as the report goes, and name what is missing in `notes`. Fixy asks the requester itself and keeps them updated until it is settled, so a ticket never waits on an answer nobody is watching for (ENG-25318).
+When the report does not say what went wrong, or the workspace cannot be found, or it is ambiguous and the report does not say which, do not ask the requester: hand the report to Fixy now in step 6 with what is known. Pass `workspaceUnknown` with the reason when the workspace is the missing part, and name what is missing in `notes`. A report that does not say what went wrong still goes on the `eng` lane, with one step saying what the requester reported, because `hand_to_fixy` refuses an `eng` handoff with no steps. Fixy asks the requester itself and keeps them updated until it is settled, so a ticket never waits on an answer nobody is watching for (ENG-25318).
 
 ## 6. Hand the report to Fixy
 

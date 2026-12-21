@@ -991,18 +991,24 @@ test("triage carries worked examples for its hardest calls", () => {
   assert.equal(howTo.includes("Needs grouping"), false);
 });
 
-test("a front-door money ask with no workspace goes to Fixy, never left open with a reply (ENG-25318)", () => {
+test("a money ask with no workspace goes to Fixy on a Fixy team, whatever loaded the skill (ENG-25318)", () => {
   const gate = extractInstruction(billingSkill, "3. Identity gate:", "\n4. ");
   assert.ok(
     gate.includes(
-      "On a ticket that reached this skill from the front-door-intake skill (a Fixy triage team), call `hand_to_fixy` with `workspaceUnknown`"
+      "On a ticket that already exists, call `hand_to_fixy` as Routing says, with `workspaceUnknown`"
     )
   );
   assert.ok(gate.includes("send no reply"));
+  assert.ok(!gate.includes("front-door-intake"));
+  // hand_to_fixy's off-team refusal names FIXY_TRIAGE_TEAMS (hand_to_fixy.test.ts).
   assert.ok(
     gate.includes(
-      "On any other ticket, name the missing workspace or billing email in the closing reply as what would reopen it, and end the turn."
+      "Only when it refuses because the ticket is not on a team in FIXY_TRIAGE_TEAMS, or there is no ticket yet, name the missing workspace or billing email in the closing reply"
     )
+  );
+  const routing = billingSkill.slice(billingSkill.indexOf("## Routing"));
+  assert.ok(
+    routing.includes("`workspaceUnknown` with the identity gate's reason")
   );
   const reply = extractInstruction(
     billingSkill,
