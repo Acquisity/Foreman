@@ -13,6 +13,7 @@ import {
   withoutRetiredStart,
   withRealGroups,
 } from "./widget-guide-sidebar.js";
+import { PRODUCT_GUIDE } from "./widget-product-guide.js";
 
 const page = (key: string, label: string, group: string, extra = "") => `  {
     key: '${key}',
@@ -223,10 +224,27 @@ test("a heading written as a click is taken out of the path", () => {
   const placed =
     'Click "Email accounts" under "Cold Email", then "Domain forwarding"';
   assert.equal(withoutHeadings(sidebar, placed), placed);
+  const tab =
+    'Click "Phone & dialling" under "CRM" > "Team calls" tab, then "Open"';
+  assert.equal(withoutHeadings(sidebar, tab), tab);
   assert.equal(
     withoutHeadings(sidebar, 'Go to "Build" > "Sites"'),
     'Go to "Sites"'
   );
+});
+
+test("no line of the guide tells a customer to click a sidebar heading", () => {
+  const headings = new Set(
+    [...PRODUCT_GUIDE.matchAll(/^- Under the "([^"]+)" heading:/gmu)].map(
+      (m) => m[1]
+    )
+  );
+  assert.ok(headings.has("Cold Email") && headings.has("CRM"));
+  const guideSidebar = { ...sidebar, headings };
+  const clicked = PRODUCT_GUIDE.split("\n").filter(
+    (line) => withoutHeadings(guideSidebar, line) !== line
+  );
+  assert.deepEqual(clicked, []);
 });
 
 test("each feature's app name is read by its key", () => {
