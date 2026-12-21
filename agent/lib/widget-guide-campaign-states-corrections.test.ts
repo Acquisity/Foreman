@@ -43,7 +43,7 @@ const RIGHT_LAUNCH = [
 /** The Help Centre's "Finished with leads never emailed" row, and a short form of it. */
 const NEVER_EMAILED = [
   "- Finished with leads never emailed: the email platform finished the campaign while some leads were never emailed; the reason says how many and why. If the end date passed, change or remove it in the campaign's settings, then resume. Otherwise delete those leads from the campaign and add them again.",
-  "- Finished with leads never emailed (reason says how many, why): end date passed, change or remove it in \"Settings\", then resume; else delete those leads and add them again.",
+  '- Finished with leads never emailed (reason says how many, why): end date passed, change or remove it in "Settings", then resume; else delete those leads and add them again.',
 ];
 
 test("Foreman#781's 'Launching when ready' waits-for-launch lines are refused", () => {
@@ -63,7 +63,10 @@ test("lines that give each badge its own meaning pass", () => {
 });
 
 test("Foreman#781's Campaign states section lacks the never-emailed case, and passes with it", () => {
-  assert.notDeepEqual(missingFacts(STATES, section(STATES, PR_781_ATTENTION)), []);
+  assert.notDeepEqual(
+    missingFacts(STATES, section(STATES, PR_781_ATTENTION)),
+    []
+  );
   for (const line of NEVER_EMAILED) {
     assert.deepEqual(
       missingFacts(STATES, section(STATES, PR_781_ATTENTION, line)),
@@ -76,8 +79,14 @@ test("Foreman#781's Campaign states section lacks the never-emailed case, and pa
 test("each fix is required: the end date with resume, and deleting and adding again", () => {
   const [full] = NEVER_EMAILED;
   for (const cut of [
-    full.replace(" If the end date passed, change or remove it in the campaign's settings, then resume.", ""),
-    full.replace(" Otherwise delete those leads from the campaign and add them again.", ""),
+    full.replace(
+      " If the end date passed, change or remove it in the campaign's settings, then resume.",
+      ""
+    ),
+    full.replace(
+      " Otherwise delete those leads from the campaign and add them again.",
+      ""
+    ),
   ]) {
     assert.notDeepEqual(missingFacts(STATES, section(STATES, cut)), [], cut);
   }
@@ -103,10 +112,7 @@ test("a label line that states a limit is kept", () => {
     '- "Members": only Owners and Admins can open it. {workspace-settings/members}',
     '- "Restart sending" works only on a campaign that never started. {cold-email-agent/campaigns}',
   ];
-  assert.deepEqual(
-    refuseSummaryLines({ cannot: limits, who: [] }).refused,
-    []
-  );
+  assert.deepEqual(refuseSummaryLines({ cannot: limits, who: [] }).refused, []);
 });
 
 test("the Campaign states article gets its own cache key input", () => {
