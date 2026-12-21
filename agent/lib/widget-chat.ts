@@ -285,10 +285,8 @@ export function citedSections(
   guide: string
 ): string[] {
   const at = guide.indexOf(ARTICLES);
-  const summary = at < 0 ? [] : guide.slice(0, at).split("\n");
-  const sections = splitGuideSections(
-    at < 0 ? guide : guide.slice(at + ARTICLES.length)
-  );
+  const summary = guide.slice(0, at).split("\n");
+  const sections = splitGuideSections(guide.slice(at + ARTICLES.length));
   const onPage = (slug: string, page: string) =>
     (partOf(slug)?.page ?? slug) === page;
   return slugs.map((page) => {
@@ -557,7 +555,7 @@ export const defaultChatDeps = {
 /**
  * The written reply checked against what the guide says on the pages it
  * cites, with the note's facts and the navigation map beside them (ENG-25313).
- * The writer reads the whole guide and contradicted or stretched it in 13 of
+ * The writer reads the whole guide and contradicted or stretched it in most of
  * the week's 16 wrong chats; this trims what nothing it cites supports.
  */
 function checkReply(
