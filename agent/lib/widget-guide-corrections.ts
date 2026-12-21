@@ -8,6 +8,7 @@ import {
   uncited,
   wordShare,
 } from "./widget-guide-cache.js";
+import { NOT } from "./widget-guide-clause.js";
 import {
   GUIDE_CORRECTIONS,
   type GuideCorrection,
@@ -321,6 +322,18 @@ const CITES_THE_GUIDE =
  */
 const ASKS_A_QUESTION = /\?(?!["'”’)])/u;
 
+/**
+ * A "What Acquisity cannot do" line that only says what a quoted label means,
+ * as Foreman#781 listed the Campaigns row notes as limits (ENG-25315). A line
+ * whose meaning limits something (a negation, "only", "until", "unless", "up
+ * to", a number) is a limit and stays. Role lines are left alone, since
+ * '"Pipelines": Owners, Admins and Members' is a role limit.
+ */
+const DESCRIBES_A_LABEL = new RegExp(
+  String.raw`^- "[^"\n]+"(?: (?:or|and|/) "[^"\n]+")*: (?![^\n{]*(?:${NOT}|\b(?:only|until|unless|up to|at most|max(?:imum)?|minimum|at least)\b|\d))`,
+  "iu"
+);
+
 const lineRefused = (line: string) =>
   CITES_THE_GUIDE.test(line) ||
   GUIDE_WIDE_REJECT.some((pattern) => pattern.test(line)) ||
@@ -343,7 +356,12 @@ export function refuseSummaryLines(limits: GuideLimits): {
   kept: GuideLimits;
   refused: string[];
 } {
-  const refused = [...limits.who, ...limits.cannot].filter(lineRefused);
+  const refused = [
+    ...limits.who.filter(lineRefused),
+    ...limits.cannot.filter(
+      (line) => lineRefused(line) || DESCRIBES_A_LABEL.test(line)
+    ),
+  ];
   const keep = (lines: string[]) => lines.filter((l) => !refused.includes(l));
   return {
     kept: { cannot: keep(limits.cannot), who: keep(limits.who) },

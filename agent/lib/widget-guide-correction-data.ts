@@ -1,5 +1,10 @@
 import { AGENT_ACCESS_CORRECTIONS } from "./widget-guide-agent-access-corrections.js";
 import type { GuideLimits } from "./widget-guide-cache.js";
+import {
+  BADGES_NOTE,
+  CAMPAIGN_STATES_CORRECTIONS,
+  LAUNCHING_WAITS,
+} from "./widget-guide-campaign-states-corrections.js";
 import { CLAUSE, IN_CLAUSE, NOT } from "./widget-guide-clause.js";
 import { GAP_CORRECTIONS } from "./widget-guide-gap-corrections.js";
 import { KNOWLEDGE_BASE_CORRECTIONS } from "./widget-guide-knowledge-base-corrections.js";
@@ -943,8 +948,8 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   },
   {
     keepWords: 70,
-    note: "A past version dropped the article's list of short notes a campaign row can show, so customers asking what one means got a guess. Keep every note in that list, each with its label and the meaning the article gives it, one line per note.",
-    reject: ROW_NOTE_MISREAD,
+    note: `A past version dropped the article's list of short notes a campaign row can show, so customers asking what one means got a guess. Keep every note in that list in the article's section, each with its label and the meaning the article gives it, one line per note. They describe the row, so never write them as "What Acquisity cannot do" lines. ${BADGES_NOTE}`,
+    reject: [...ROW_NOTE_MISREAD, LAUNCHING_WAITS],
     require: ROW_NOTES,
     slugs: ["cold-email-agent/campaigns"],
   },
@@ -959,4 +964,5 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   ...VARIANT_SWITCH_CORRECTIONS,
   ...WHATS_NEW_CORRECTIONS,
   ...AGENT_ACCESS_CORRECTIONS,
+  ...CAMPAIGN_STATES_CORRECTIONS,
 ];
