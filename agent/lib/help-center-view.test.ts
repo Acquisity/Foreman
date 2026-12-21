@@ -6,9 +6,9 @@ import {
   readHelpIndex,
   searchHelpPages,
 } from "./help-center.js";
+import { groundPrompt } from "./widget-ground.js";
 import {
   answerFromHelpCenter,
-  groundPrompt,
   type KbDeps,
   REPLY_PROMPT,
   writerCustomer,

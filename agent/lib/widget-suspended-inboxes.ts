@@ -14,6 +14,8 @@ import type { WidgetContext } from "./widget-scope.js";
  * workspace's: those suspended and the others.
  */
 export interface GoogleSuspended {
+  /** The first and last day (UTC, YYYY-MM-DD) Acquisity cancelled them, so newer domains are told apart. */
+  cancelled: { first: string; last: string };
   domains: number;
   inboxes: number;
   named: { other: string[]; suspended: string[] };
@@ -71,6 +73,13 @@ const customerText = (ask: WidgetAsk) => [
 export const asksAboutInboxes = (ask: WidgetAsk) =>
   customerText(ask).some((text) => INBOX_WORDS.test(text));
 
+/** An earlier reply already gave the notice, whose fact googleSuspendedRule words this way. */
+const SAID = /\bGoogle suspended the inboxes on\b/u;
+export const toldSuspension = (ask: WidgetAsk) =>
+  (ask.turns ?? []).some(
+    (turn) => turn.role === "assistant" && SAID.test(turn.text)
+  );
+
 /** The domains of the addresses and domains the customer wrote, matched only in Foreman and never sent. */
 export const namedDomains = (ask: WidgetAsk) =>
   new Set(
@@ -119,18 +128,24 @@ export async function readGoogleSuspended(
     return null;
   }
   const { domains, ownedInboxes } = parsed.data.sections;
+  const recent = (domain: (typeof domains)[number]) =>
+    (domain.cancellations ?? []).filter(
+      (cancellation) =>
+        cancellation.domainErrorReason === SUSPENDED &&
+        now - Date.parse(cancellation.createdAt) <= RECENT_MS
+    );
   const suspended = domains.filter(
-    (domain) =>
-      domain.reason === SUSPENDED &&
-      domain.cancellations?.some(
-        (cancellation) =>
-          cancellation.domainErrorReason === SUSPENDED &&
-          now - Date.parse(cancellation.createdAt) <= RECENT_MS
-      )
+    (domain) => domain.reason === SUSPENDED && recent(domain).length > 0
   );
   if (suspended.length === 0) {
     return null;
   }
+  const days = suspended
+    .flatMap(recent)
+    .map((cancellation) =>
+      new Date(cancellation.createdAt).toISOString().slice(0, 10)
+    )
+    .sort();
   const suspendedNames = new Set(
     suspended.map((domain) => domain.domain.toLowerCase())
   );
@@ -139,6 +154,7 @@ export async function readGoogleSuspended(
   );
   const namedHere = [...named].filter((name) => workspaceNames.has(name));
   return {
+    cancelled: { first: days[0], last: days.at(-1) ?? days[0] },
     domains: suspended.length,
     inboxes: suspended.reduce(
       (total, domain) => total + (domain.inboxes?.length ?? 0),
@@ -170,7 +186,8 @@ export function suspensionAlongside(
   signal: AbortSignal,
   graceMs = DRAFT_GRACE_MS
 ): Promise<GoogleSuspended | null> | undefined {
-  if (!(draft && read && asksAboutInboxes(ask))) {
+  // Once said, the note is never sent again: it opened a reply three times in a row (ENG-25313).
+  if (!(draft && read && asksAboutInboxes(ask)) || toldSuspension(ask)) {
     return;
   }
   return Promise.race([

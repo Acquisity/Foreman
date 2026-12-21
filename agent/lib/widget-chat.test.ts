@@ -7,8 +7,10 @@ import {
   answerFromGuide,
   chatGuideEnabled,
   chatMessages,
+  citedSections,
   customerWords,
   defaultChatDeps,
+  googleSuspendedRule,
   guideCitations,
   guideFor,
   numberSlugs,
@@ -18,6 +20,7 @@ import {
   GUIDE_CITATION,
   splitGuideSections,
 } from "./widget-guide-cache.js";
+import type { KbDeps } from "./widget-kb.js";
 import { PRODUCT_GUIDE } from "./widget-product-guide.js";
 import type { GoogleSuspended } from "./widget-suspended-inboxes.js";
 
@@ -169,7 +172,13 @@ test("the Google-suspended counts reach the guide writer, with other errors and 
       { latest: "my inboxes are in error" },
       googleSuspended ? { ...customer, googleSuspended } : customer
     )[0].content;
-  const all = system({ domains: 6, inboxes: 18, named: none, otherErrors: 0 });
+  const all = system({
+    cancelled: { first: "2026-12-08", last: "2026-12-08" },
+    domains: 6,
+    inboxes: 18,
+    named: none,
+    otherErrors: 0,
+  });
   assert.ok(
     all.includes(
       "Google suspended the inboxes on 6 of its domains (18 inboxes)"
@@ -177,12 +186,19 @@ test("the Google-suspended counts reach the guide writer, with other errors and 
   );
   assert.ok(!all.includes("in Error now on its other domains"));
   assert.ok(!all.includes("googleSuspended"));
-  const mixed = system({ domains: 1, inboxes: 0, named: none, otherErrors: 1 });
+  const mixed = system({
+    cancelled: { first: "2026-12-08", last: "2026-12-08" },
+    domains: 1,
+    inboxes: 0,
+    named: none,
+    otherErrors: 1,
+  });
   assert.ok(mixed.includes("on 1 of its domains in a sweep"));
   assert.ok(
     mixed.includes("also has 1 inbox in Error now on its other domains")
   );
   const unknown = system({
+    cancelled: { first: "2026-12-08", last: "2026-12-08" },
     domains: 1,
     inboxes: 2,
     named: none,
@@ -190,6 +206,7 @@ test("the Google-suspended counts reach the guide writer, with other errors and 
   });
   assert.ok(!unknown.includes("in Error now on its other domains"));
   const elsewhere = system({
+    cancelled: { first: "2026-12-08", last: "2026-12-08" },
     domains: 1,
     inboxes: 2,
     named: { other: ["alive.co"], suspended: [] },
@@ -202,12 +219,14 @@ test("the Google-suspended counts reach the guide writer, with other errors and 
   );
   assert.ok(elsewhere.includes("unless they say they already reconnected it"));
   const one = system({
+    cancelled: { first: "2026-12-08", last: "2026-12-08" },
     domains: 2,
     inboxes: 6,
     named: { other: ["b.co"], suspended: ["a.co"] },
     otherErrors: null,
   });
   const swapped = system({
+    cancelled: { first: "2026-12-08", last: "2026-12-08" },
     domains: 2,
     inboxes: 6,
     named: { other: ["a.co"], suspended: ["b.co"] },
@@ -722,4 +741,155 @@ test("a stored summary line for a gated part's fact reaches only workspaces with
   const off = guideFor({ hidden: none, off: new Set(["power_dialer"]) }, guide);
   assert.ok(!off.includes("setup check never shows"));
   assert.ok(off.includes(texting));
+});
+
+const INBOXES = "cold-email-agent/email-accounts";
+const PAUSED = `Click "Email accounts" {${INBOXES}}. A paused inbox keeps warming up {${INBOXES}}.`;
+type GroundInput = Parameters<KbDeps["ground"]>[0];
+
+test("the written reply is checked against what the guide says on the pages it cites, and the customer gets the checked reply", async () => {
+  const seen: GroundInput[] = [];
+  const answer = await answerFromGuide(
+    { latest: "what happens when I pause an inbox?" },
+    { conversationId: "c", runId: "r" },
+    { ...owner, askedAt: "ASKED AT: Monday, 15 December 2026" },
+    undefined,
+    {
+      generate: () => Promise.resolve(attempt(PAUSED)),
+      ground: (checked) => {
+        seen.push(checked);
+        return Promise.resolve({
+          notSure: "",
+          reply: `Click "Email accounts" [1]. I'm not sure whether a paused inbox keeps warming up.`,
+          stillAnswers: true,
+          unsupported: ["A paused inbox keeps warming up"],
+        });
+      },
+    }
+  );
+  assert.equal(
+    answer.message,
+    `Click "Email accounts". I'm not sure whether a paused inbox keeps warming up.`
+  );
+  assert.equal(answer.citations.length, 1);
+  const [input] = seen;
+  assert.equal(input?.model, "kbChat");
+  assert.equal(
+    input?.reply,
+    `Click "Email accounts" [1]. A paused inbox keeps warming up [1].`
+  );
+  assert.equal(input?.articles.length, 1);
+  assert.ok(
+    input?.articles[0].content.startsWith(`### Overview {slug: ${INBOXES}}`)
+  );
+  assert.ok(input?.facts?.includes("ASKED AT: Monday, 15 December 2026"));
+  assert.ok(input?.facts?.some((fact) => fact.startsWith("Left sidebar")));
+});
+
+test("a check that fails sends the writer's reply, and one that finds nothing left sends its short honest reply with no sources", async () => {
+  const ask = (ground: KbDeps["ground"]) =>
+    answerFromGuide(
+      "pause?",
+      { conversationId: "c", runId: "r" },
+      owner,
+      undefined,
+      {
+        generate: () => Promise.resolve(attempt(PAUSED)),
+        ground,
+      }
+    );
+  const failed = await ask(() => Promise.reject(new Error("down")));
+  assert.equal(
+    failed.message,
+    `Click "Email accounts". A paused inbox keeps warming up.`
+  );
+  const emptied = await ask(() =>
+    Promise.resolve({
+      notSure:
+        "I'm not sure what happens to a paused inbox. Which inbox is it?",
+      reply: "",
+      stillAnswers: false,
+      unsupported: ["A paused inbox keeps warming up"],
+    })
+  );
+  assert.equal(
+    emptied.message,
+    "I'm not sure what happens to a paused inbox. Which inbox is it?"
+  );
+  assert.equal(emptied.citations.length, 0);
+});
+
+test("a cited page's text for the check is its article, its gated parts and the summary lines citing either, and nothing else", () => {
+  const guide = [
+    "# Guide",
+    "- Paused inboxes send nothing. {a/page}",
+    "- A gated fact. {a/page@flag}",
+    "- Another page's fact. {b/page}",
+    "",
+    "## Articles",
+    "",
+    "### Page {slug: a/page}",
+    "Get here: Settings.",
+    "",
+    "### Gated {slug: a/page@flag}",
+    "Only with the flag.",
+    "",
+    "### Other {slug: b/page}",
+    "Unrelated.",
+  ].join("\n");
+  const [page, none] = citedSections(["a/page", "c/page"], guide);
+  assert.equal(
+    page,
+    [
+      "### Page {slug: a/page}\nGet here: Settings.",
+      "### Gated {slug: a/page@flag}\nOnly with the flag.",
+      "- Paused inboxes send nothing. {a/page}",
+      "- A gated fact. {a/page@flag}",
+    ].join("\n")
+  );
+  assert.equal(none, "");
+});
+
+test("the writer is told today's date when the app sends it", () => {
+  const [note] = chatMessages(
+    { latest: "why no slots on Wednesday?" },
+    { ...owner, askedAt: "ASKED AT: Monday, 15 December 2026" }
+  );
+  assert.ok(note.content.includes("ASKED AT: Monday, 15 December 2026"));
+  assert.ok(
+    !chatMessages({ latest: "hi" }, owner)[0].content.includes("ASKED AT")
+  );
+});
+
+test("the suspension note says when the domains were cancelled, and only for a question about inboxes, once", () => {
+  const rule = (first: string, last: string) =>
+    googleSuspendedRule({
+      cancelled: { first, last },
+      domains: 3,
+      inboxes: 9,
+      named: { other: [], suspended: [] },
+      otherErrors: 0,
+    });
+  const oneDay = rule("2026-12-08", "2026-12-08");
+  assert.ok(oneDay.includes("cancelled those domains on 8 December 2026,"));
+  assert.ok(
+    rule("2026-12-08", "2026-12-10").includes(
+      "cancelled those domains between 8 December 2026 and 10 December 2026,"
+    )
+  );
+  assert.ok(
+    oneDay.includes(
+      "Domains and inboxes bought after that were not part of it."
+    )
+  );
+  assert.ok(
+    oneDay.includes(
+      "Mention the suspension only when the latest message asks about inboxes"
+    )
+  );
+  assert.ok(
+    oneDay.includes(
+      "when an earlier reply in this conversation already said it, do not repeat it"
+    )
+  );
 });

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { GROUND_PROMPT, nextStep } from "./widget-ground.js";
 import {
   activeArticleHits,
   answerFromHelpCenter,
   defaultKbDeps,
-  GROUND_PROMPT,
   hedged,
   indexLine,
   type KbDeps,
@@ -18,7 +18,7 @@ import {
 } from "./widget-kb.js";
 
 const TRY_AGAIN = /try your message again/u;
-const GROUND_MS = /^ms=\d+$/u;
+const GROUND_MS = /^ms=\d+ unsupported=\d+$/u;
 const GENERATE_529 =
   /^step=generate attempt=1 reason=AI_APICallError:529 ms=\d+$/;
 
@@ -912,9 +912,8 @@ test("the legacy writer's ticket note replaces the no-notification rule while it
 });
 
 test("with escalation on, the legacy writer points a person ask to this chat in place of the no-notification rule", async () => {
-  const { groundPrompt, replyPrompt, writerCustomer } = await import(
-    "./widget-kb.js"
-  );
+  const { replyPrompt, writerCustomer } = await import("./widget-kb.js");
+  const { groundPrompt } = await import("./widget-ground.js");
   const customer = {
     canInvestigate: true,
     escalates: true as const,
@@ -933,4 +932,21 @@ test("with escalation on, the legacy writer points a person ask to this chat in 
   const check = groundPrompt(customer);
   assert.ok(check.includes("a reply saying that is supported"));
   assert.ok(check.includes("unsupported even when an article says it"));
+});
+
+test("the check's next step is a sentence to the customer, never an instruction it could paste in", () => {
+  const owner = { canInvestigate: true, role: "owner", workspace: "w" };
+  assert.equal(
+    nextStep({ ...owner, glassOffered: true }),
+    "You can ask in this chat for the team to look into your workspace, and the team's answer will come here."
+  );
+  assert.equal(
+    nextStep({ ...owner, escalates: true, glassOffered: true }),
+    "You can ask for a person right here in this chat at any time, and Support will answer here."
+  );
+  assert.equal(
+    nextStep(owner),
+    "Tap the magnifying glass next to the message box and send your message again to have your account investigated."
+  );
+  assert.equal(nextStep({ ...owner, ticketFiling: true }), "");
 });
