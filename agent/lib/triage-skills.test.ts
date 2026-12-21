@@ -990,3 +990,21 @@ test("triage carries worked examples for its hardest calls", () => {
   );
   assert.equal(howTo.includes("Needs grouping"), false);
 });
+
+test("a front-door money ask with no workspace goes to Fixy, never left open with a reply (ENG-25318)", () => {
+  const gate = extractInstruction(billingSkill, "3. Identity gate:", "\n4. ");
+  assert.ok(
+    gate.includes(
+      "On a ticket that reached this skill from the front-door-intake skill (a Fixy triage team), call `hand_to_fixy` with `workspaceUnknown`"
+    )
+  );
+  assert.ok(gate.includes("send no reply"));
+  // The reply-and-stop branch is only for tickets Fixy does not take.
+  assert.ok(
+    gate.includes(
+      "On any other ticket, name the missing workspace or billing email in the closing reply as what would reopen it, and end the turn."
+    )
+  );
+  const reply = extractInstruction(billingSkill, "## Requester reply", "## Routing");
+  assert.ok(reply.includes("or handed to Fixy at the identity gate"));
+});

@@ -124,8 +124,14 @@ test("a known issue joins only when open, and a refusal hands off", () => {
   assert.ok(known.includes("`hand_to_fixy` names the candidate in the notes"));
 });
 
-test("the requester is asked once and told nothing on a plain hand-off", () => {
-  assert.ok(section("5. Missing details").includes("Never ask twice."));
+test("missing details go to Fixy, and the requester is told nothing on a plain hand-off (ENG-25318)", () => {
+  const missing = section("5. Missing details");
+  assert.ok(
+    missing.includes("Do not ask the requester; hand the report to Fixy now")
+  );
+  assert.ok(missing.includes("`workspaceUnknown`"));
+  assert.ok(!missing.includes("`reply_to_requester`"));
+  assert.ok(!missing.includes("end the session"));
   assert.ok(
     section("6. Hand the report to Fixy").includes(
       "Post nothing to the requester on a plain hand-off"
