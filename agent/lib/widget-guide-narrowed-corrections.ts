@@ -54,6 +54,23 @@ export const CHANGED_EMAIL_UNCONDITIONED = new RegExp(
 );
 
 /**
+ * High-volume calling called a tab: it is a section at the bottom of the
+ * "Team calls" tab (Acquisity's phone-calling.tsx renders it there). The
+ * page's own troubleshooting line says "the High-volume calling tab", and
+ * Foreman#787 wrote "Only owners and admins see the "High-volume calling"
+ * tab" (ENG-25337).
+ */
+export const HIGH_VOLUME_TAB = /\bHigh-volume calling"?\s+tab\b/iu;
+
+/**
+ * The CRM on the meeting-link page, which never mentions it: Foreman#787
+ * wrote that "Settings" > "Members" is where an admin checks access "when
+ * the CRM is missing" (ENG-25337). Upper case only, so the page's own
+ * "crm/" slug passes.
+ */
+export const MEETING_LINK_CRM = /\bCRM\b/u;
+
+/**
  * The role-change page carries the guide-wide Owner check as its own too, so
  * its cache keys change and its stored section ("Always one Owner.") is
  * written again (ENG-25334).

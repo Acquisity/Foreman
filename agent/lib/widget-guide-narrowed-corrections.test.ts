@@ -6,6 +6,8 @@ import {
   refuseSummaryLines,
 } from "./widget-guide-corrections.js";
 import {
+  HIGH_VOLUME_TAB,
+  MEETING_LINK_CRM,
   OFFER_READERS_ONLY,
   OWNER_COUNT_NARROWED,
 } from "./widget-guide-narrowed-corrections.js";
@@ -14,6 +16,9 @@ const ROLE_FAQ =
   "workspace-settings/faq/members-roles/how-do-i-change-my-workspace-role-from-membereditor-to-owner";
 const OFFER_FAQ =
   "offer-creator/faq/how-does-my-offer-connect-to-email-campaigns-and-the-ai";
+const HIGH_VOLUME = "crm/high-volume-calling";
+const MEETING_LINK_FAQ =
+  "crm/faq/which-meeting-link-should-i-configure-mine-or-my-clients";
 const LOGIN_FAQ =
   "workspace-settings/faq/members-roles/how-do-i-activate-my-main-business-email-for-login-allowed-emails";
 
@@ -37,6 +42,76 @@ test("Foreman#787's three summary lines are refused", () => {
     PR_787_OWNER,
     PR_787_OFFER,
   ]);
+});
+
+/** Foreman#787's lines at ca0b83be (Acquisity f368caa915c0), word for word (ENG-25337). */
+const PR_787_HIGH_VOLUME_TAB = `- Only owners and admins see the "High-volume calling" tab; for anyone else it does not show. {${HIGH_VOLUME}}`;
+const PR_787_MEETING_LINK = `- The "Settings" > "Members" page is where an admin checks access when the CRM is missing; the handler chosen for "Who takes the calls" must be a member, invited via "Settings" > "Members". {${MEETING_LINK_FAQ}}`;
+
+test("Foreman#787's High-volume calling tab and missing-CRM lines are refused", () => {
+  assert.deepEqual(refused(PR_787_HIGH_VOLUME_TAB, PR_787_MEETING_LINK), [
+    PR_787_HIGH_VOLUME_TAB,
+    PR_787_MEETING_LINK,
+  ]);
+});
+
+test("High-volume calling is a section on the Team calls tab, never a tab of its own", () => {
+  for (const line of [
+    "- No High-volume calling tab: only owners and admins see it.",
+    '- Open the "High-volume calling" tab in "Settings" > "Phone & dialling".',
+    "- Only owners and admins see the High-volume Calling tab.",
+  ]) {
+    assert.ok(
+      wrongClaims(HIGH_VOLUME, section(HIGH_VOLUME, line)).some(
+        (check) => String(check.pattern) === String(HIGH_VOLUME_TAB)
+      ),
+      line
+    );
+  }
+  for (const line of [
+    'Get here: "Settings" > "Phone & dialling" > "Team calls" tab > "High-volume calling" section at the bottom.',
+    "- No High-volume calling section: only owners and admins see it.",
+    '- Turn on the "High-volume calling" switch, then refresh the tab.',
+    '- Only owners and admins see "High-volume calling" at the bottom of the "Team calls" tab. {crm/high-volume-calling}',
+  ]) {
+    assert.ok(
+      !wrongClaims(HIGH_VOLUME, section(HIGH_VOLUME, line)).some(
+        (check) => String(check.pattern) === String(HIGH_VOLUME_TAB)
+      ),
+      line
+    );
+  }
+});
+
+test("the meeting-link page adds no CRM check", () => {
+  for (const line of [
+    '- CRM missing: admin checks "Settings" > "Members".',
+    "- If the CRM doesn't show, ask an admin to check your access.",
+  ]) {
+    assert.notDeepEqual(
+      wrongClaims(MEETING_LINK_FAQ, section(MEETING_LINK_FAQ, line)),
+      [],
+      line
+    );
+  }
+  for (const line of [
+    'Get here: In "Settings", click "AI SDR Agent" and pick the "Call host".',
+    '- Handler must be a member; invite via "Settings" > "Members".',
+    '- Per campaign: open it, "Settings" tab > "Booking and replies" > "Who takes the calls".',
+    "- Match handler, calendar and link to the same person.",
+  ]) {
+    assert.deepEqual(
+      wrongClaims(MEETING_LINK_FAQ, section(MEETING_LINK_FAQ, line)),
+      [],
+      line
+    );
+  }
+  assert.deepEqual(
+    refused(
+      `- The handler chosen as "Call host" must be a member; invite via "Settings" > "Members". {${MEETING_LINK_FAQ}}`
+    ),
+    []
+  );
 });
 
 test("the login page's support step keeps its condition, and nothing says the email can't be changed", () => {
@@ -133,6 +208,16 @@ test("both articles' cache keys carry the new checks, so the next run redoes the
   assert.ok(
     correctionKeyInputs(OFFER_FAQ)[0]?.includes(
       JSON.stringify(String(OFFER_READERS_ONLY))
+    )
+  );
+  assert.ok(
+    correctionKeyInputs(HIGH_VOLUME)[0]?.includes(
+      JSON.stringify(String(HIGH_VOLUME_TAB))
+    )
+  );
+  assert.ok(
+    correctionKeyInputs(MEETING_LINK_FAQ)[0]?.includes(
+      JSON.stringify(String(MEETING_LINK_CRM))
     )
   );
 });
