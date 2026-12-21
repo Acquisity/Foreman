@@ -344,11 +344,14 @@ export const completeEscalation = <T>(
   ) => Promise<T>,
   runId: string,
   scope: WidgetContext,
-  escalation: Escalation
+  escalation: Escalation,
+  filed?: WidgetFindings["ticket"]
 ) => {
-  const { findings, result } = escalated(escalation, null, {
-    conversationId: scope.conversationId,
-    runId,
-  });
+  const { findings, result } = escalated(
+    escalation,
+    null,
+    { conversationId: scope.conversationId, runId },
+    filed
+  );
   return complete(runId, result, findings, runId);
 };
