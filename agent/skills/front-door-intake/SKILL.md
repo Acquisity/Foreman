@@ -1,5 +1,5 @@
 ---
-description: "Front door for a customer report on a Linear team whose real reports Fixy investigates: answer how-to asks, join an open known issue, ask once for missing details, otherwise hand the report to Fixy with hand_to_fixy. Load only when the session's route line names this skill. Not for other triage tickets, Slack asks, or widget feedback."
+description: "Front door for a customer report on a Linear team whose real reports Fixy investigates: answer how-to asks, join an open known issue, otherwise hand the report to Fixy, missing details included, with hand_to_fixy. Load only when the session's route line names this skill. Not for other triage tickets, Slack asks, or widget feedback."
 ---
 
 # Front door intake
@@ -62,12 +62,7 @@ When `route_ticket` refuses only because optional labels are missing, retry once
 
 ## 5. Missing details
 
-Ask the requester once, with `reply_to_requester`, only when:
-
-- the report does not say what went wrong, or
-- the workspace cannot be found, or it is ambiguous and the report does not say which.
-
-Ask for exactly what is missing in one short message, then end the session. When they reply, the session continues from step 2 with their answer. Never ask twice. If you already asked on this ticket and the reply still leaves it missing, hand off with what is known: pass `workspaceUnknown` with the reason.
+When the report does not say what went wrong, or the workspace cannot be found, or it is ambiguous and the report does not say which: Do not ask the requester; hand the report to Fixy now in step 6 with what is known. Pass `workspaceUnknown` with the reason when the workspace is the missing part, write `stepsToReproduce` as far as the report goes, and name what is missing in `notes`. Fixy asks the requester itself and keeps them updated until it is settled, so a ticket never waits on an answer nobody is watching for (ENG-25318).
 
 ## 6. Hand the report to Fixy
 
@@ -88,7 +83,7 @@ Post nothing to the requester on a plain hand-off: the received message they get
 
 ## 7. End the session
 
-End with one short line saying what you did: answered, joined a known issue, asked for details, or handed to Fixy.
+End with one short line saying what you did: answered, joined a known issue, or handed to Fixy.
 
 ## 8. Follow-ups after the hand-off
 

@@ -1005,6 +1005,10 @@ test("a front-door money ask with no workspace goes to Fixy, never left open wit
       "On any other ticket, name the missing workspace or billing email in the closing reply as what would reopen it, and end the turn."
     )
   );
-  const reply = extractInstruction(billingSkill, "## Requester reply", "## Routing");
+  const reply = extractInstruction(
+    billingSkill,
+    "## Requester reply",
+    "## Routing"
+  );
   assert.ok(reply.includes("or handed to Fixy at the identity gate"));
 });
