@@ -983,20 +983,20 @@ for (const [question, route] of [
   });
 }
 
-test("a bug_report_addition that isn't an ask for a person, or whose route fails, still says it was added", async (t) => {
-  enabled(t);
-  for (const route of [
-    scored(0.1),
-    () => Promise.reject(new Error("router down")),
-  ]) {
+for (const [name, route] of [
+  ["isn't an ask for a person", scored(0.1)],
+  ["can't be routed", () => Promise.reject(new Error("router down"))],
+] as const) {
+  test(`a bug_report_addition that ${name} still says it was added`, async (t) => {
+    enabled(t);
     const body = await sendAddition(
       additionDeps(route),
       "It started after I changed the sending window."
     );
     assert.equal(body.message, BUG_REPORT_ADDED);
     assert.equal(body.findings.escalate, undefined);
-  }
-});
+  });
+}
 
 test("with escalation off, an ask for a person in a bug_report_addition is added to the report and nothing is routed", async (t) => {
   enabled(t);

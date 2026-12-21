@@ -29,6 +29,7 @@ import {
   completeEscalation,
   couldNotStart,
   customerTurn,
+  escalated,
   escalatesToFixy,
   escalationFor,
   type FiledTicket,
@@ -1988,6 +1989,18 @@ async function answerBugReport(
     mode === "bug_report"
       ? (deps.bugReport ?? fileBugReport)
       : (deps.bugReportAddition ?? addToBugReport);
+  const signal = AbortSignal.timeout(BUG_REPORT_MS);
+  // An ask for a person after the report reaches Fixy, not the "added to your report" line (ENG-20461).
+  const handoff =
+    mode === "bug_report_addition" && escalatesToFixy() && customerTurn(scope)
+      ? deps.route(toWidgetAsk(input.question, input.history), { signal }).then(
+          (route) =>
+            asksForPerson(route)
+              ? escalationFor(scope, "person", route, { refund: false })
+              : null,
+          () => null
+        )
+      : null;
   const settled = report(
     scope,
     run.id,
@@ -2000,10 +2013,18 @@ async function answerBugReport(
       reportedAt: input.reported_at,
       screenshots: input.screenshots,
     },
-    AbortSignal.timeout(BUG_REPORT_MS)
+    signal
   ).then(
-    ({ findings, message }) =>
-      deps.complete(
+    async ({ findings, message }) => {
+      const escalation = await handoff;
+      if (escalation) {
+        const handed = escalated(escalation, findings, {
+          conversationId: scope.conversationId,
+          runId: run.id,
+        });
+        return deps.complete(run.id, handed.result, handed.findings, run.id);
+      }
+      return deps.complete(
         run.id,
         {
           citations: [],
@@ -2014,7 +2035,8 @@ async function answerBugReport(
         },
         findings,
         run.id
-      ),
+      );
+    },
     () => {
       logOpsEvent("widget.bug_report.unfiled", {
         conversationId: scope.conversationId,
