@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { section, wrongClaims } from "./widget-guide-corrections.fixture.js";
 import {
   correctionKeyInputs,
+  correctionPath,
   refuseSummaryLines,
 } from "./widget-guide-corrections.js";
 import {
@@ -83,10 +84,18 @@ test("High-volume calling is a section on the Team calls tab, never a tab of its
   }
 });
 
+test("High-volume calling's Get here path always ends at the bottom of Team calls", () => {
+  assert.equal(
+    correctionPath(HIGH_VOLUME),
+    '"Settings" > "Phone & dialling" > "Team calls" tab > "High-volume calling" section at the bottom'
+  );
+});
+
 test("the meeting-link page adds no CRM check", () => {
   for (const line of [
     '- CRM missing: admin checks "Settings" > "Members".',
     "- If the CRM doesn't show, ask an admin to check your access.",
+    '- If the crm is missing, ask an admin to check "Settings" > "Members".',
   ]) {
     assert.notDeepEqual(
       wrongClaims(MEETING_LINK_FAQ, section(MEETING_LINK_FAQ, line)),
@@ -106,6 +115,12 @@ test("the meeting-link page adds no CRM check", () => {
       line
     );
   }
+  assert.equal(
+    refused(
+      `- If the crm is missing, an admin checks "Settings" > "Members". {${MEETING_LINK_FAQ}}`
+    ).length,
+    1
+  );
   assert.deepEqual(
     refused(
       `- The handler chosen as "Call host" must be a member; invite via "Settings" > "Members". {${MEETING_LINK_FAQ}}`

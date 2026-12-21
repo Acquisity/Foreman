@@ -65,10 +65,9 @@ export const HIGH_VOLUME_TAB = /\bHigh-volume calling"?\s+tab\b/iu;
 /**
  * The CRM on the meeting-link page, which never mentions it: Foreman#787
  * wrote that "Settings" > "Members" is where an admin checks access "when
- * the CRM is missing" (ENG-25337). Upper case only, so the page's own
- * "crm/" slug passes.
+ * the CRM is missing" (ENG-25337). The page's own "crm/" slug passes.
  */
-export const MEETING_LINK_CRM = /\bCRM\b/u;
+export const MEETING_LINK_CRM = /\bCRM\b(?!\/)/iu;
 
 /**
  * The role-change page carries the guide-wide Owner check as its own too, so
