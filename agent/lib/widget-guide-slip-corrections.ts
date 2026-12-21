@@ -8,6 +8,7 @@ import {
 } from "./widget-guide-label-checks.js";
 import {
   CHANGED_EMAIL_UNCONDITIONED,
+  HIGH_VOLUME_TAB,
   LOGIN_EMAIL_NOT_SELF_SERVE,
   OFFER_READERS_ONLY,
 } from "./widget-guide-narrowed-corrections.js";
@@ -554,8 +555,13 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 40,
-    note: 'Only owners and admins see High-volume calling and can add it, but every rep\'s new calls use it: say "see" and "add", never that only owners and admins can use it. "Before you can add it" lists whatever is missing from the "What You Need First" table, and the table has five rows: name each one ("The CRM is off", "Billed through a partner", "Shared billing account", "Numbers not on your own phone account", "Signed calls not approved"). The table has no row for the add-on not being for sale: never quote a label for it.',
-    reject: [new RegExp(ONLY_THEY_USE, "iu"), NOT_FOR_SALE_LABEL],
+    note: 'Only owners and admins see High-volume calling and can add it, but every rep\'s new calls use it: say "see" and "add", never that only owners and admins can use it. "Before you can add it" lists whatever is missing from the "What You Need First" table, and the table has five rows: name each one ("The CRM is off", "Billed through a partner", "Shared billing account", "Numbers not on your own phone account", "Signed calls not approved"). The table has no row for the add-on not being for sale: never quote a label for it. High-volume calling is a section at the bottom of the "Team calls" tab, in "Settings" > "Phone & dialling": never call it a tab, even where the page\'s troubleshooting says "the High-volume calling tab" (ENG-25337).',
+    path: '"Settings" > "Phone & dialling" > "Team calls" tab > "High-volume calling" section at the bottom',
+    reject: [
+      new RegExp(ONLY_THEY_USE, "iu"),
+      NOT_FOR_SALE_LABEL,
+      HIGH_VOLUME_TAB,
+    ],
     require: [
       new RegExp(String.raw`${OWNERS_ADMINS}[^.;\n]*\bsees?\b`, "iu"),
       new RegExp(
