@@ -520,8 +520,9 @@ const headings = (sidebar: GuideSidebar) =>
 
 /**
  * A path with a sidebar heading taken out where it is written as a click:
- * before " > " unless "under" comes right before it, or before ", then " at
- * the start of the path or right after "click" or "open". A heading after
+ * before " > " unless "under" comes right before it, before ", then " at
+ * the start of the path or right after "click" or "open", or between "click"
+ * or "open" and " and click" or " and open". A heading after
  * "under" says where a page sits and stays, as in "Phone & dialling" under
  * "CRM" > "Team calls" in Settings.
  */
@@ -539,9 +540,19 @@ export const withoutHeadings = (sidebar: GuideSidebar, path: string) =>
           ),
           "$1"
         )
+        .replace(
+          new RegExp(
+            `(\\b(?:click|open) )"(?:${headings(sidebar)})" and (?:click|open) `,
+            "giu"
+          ),
+          "$1"
+        )
     : path;
 
-/** Every line of a guide text with its heading clicks taken out (ENG-25271). */
+/**
+ * Every line of a guide text with its heading clicks taken out (ENG-25271):
+ * fact and step lines copy the article's paths, which often start at a heading.
+ */
 export const withoutHeadingClicks = (sidebar: GuideSidebar, text: string) =>
   text
     .split("\n")

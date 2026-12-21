@@ -958,10 +958,7 @@ const regenerated = [
     : []),
 ];
 const availability = AVAILABILITY.map((line) => `- ${line}`).join("\n");
-// Fact and step lines copy the article's paths, which often start at a heading.
-const guide = withoutHeadingClicks(
-  GUIDE_SIDEBAR,
-  `# Acquisity product guide
+const guide = `# Acquisity product guide
 
 Distilled from the Acquisity help center (apps/web/content/docs at ${sha.slice(0, 12)}). Each article heading carries its slug in braces; the article lives at https://app.acquisity.ai/docs/<slug>.
 
@@ -977,10 +974,9 @@ ${limits}
 ## Articles
 
 ${body}
-`
-);
+`;
 rmSync(dir, { force: true, recursive: true });
-const plain = plainDashes(guide);
+const plain = plainDashes(withoutHeadingClicks(GUIDE_SIDEBAR, guide));
 const vendors = plain.match(VENDOR_LEFT) ?? [];
 if (vendors.length) {
   throw new Error(`vendor names left in the guide: ${vendors.join(", ")}`);

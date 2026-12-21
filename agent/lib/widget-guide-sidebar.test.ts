@@ -231,6 +231,10 @@ test("a heading written as a click is taken out of the path", () => {
     withoutHeadings(sidebar, 'Go to "Build" > "Sites"'),
     'Go to "Sites"'
   );
+  assert.equal(
+    withoutHeadings(sidebar, 'Open "Cold Email" and click "Email accounts"'),
+    'Open "Email accounts"'
+  );
 });
 
 test("no line of the guide tells a customer to click a sidebar heading", () => {
@@ -240,11 +244,18 @@ test("no line of the guide tells a customer to click a sidebar heading", () => {
     )
   );
   assert.ok(headings.has("Cold Email") && headings.has("CRM"));
-  const guideSidebar = { ...sidebar, headings };
-  const clicked = PRODUCT_GUIDE.split("\n").filter(
-    (line) => withoutHeadings(guideSidebar, line) !== line
+  const heading = `"(?:${[...headings].join("|")})"`;
+  // Written apart from withoutHeadings, so a form it misses still fails here.
+  const click = new RegExp(
+    `(?<!\\bunder )(?:\\b(?:click|open|go to|select|tap)(?: the)? ${heading}|${heading}(?: >|, then| and (?:click|open|then)\\b))`,
+    "iu"
   );
-  assert.deepEqual(clicked, []);
+  assert.ok(click.test('Open "Cold Email" and click "Email accounts"'));
+  assert.ok(!click.test('Click "Phone & dialling" under "CRM" > "Numbers"'));
+  assert.deepEqual(
+    PRODUCT_GUIDE.split("\n").filter((line) => click.test(line)),
+    []
+  );
 });
 
 test("each feature's app name is read by its key", () => {
