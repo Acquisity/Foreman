@@ -16,9 +16,14 @@ import { GUIDE_CITATION, splitGuideSections } from "./widget-guide-cache.js";
 import { PART_SUFFIX, partOf, withFeaturesOff } from "./widget-guide-gates.js";
 import { WIDGET_VOICE } from "./widget-instructions.js";
 import {
+  defaultKbDeps,
+  grounded,
   hedged,
   type KbAnswer,
+  type KbArticle,
   type KbCustomer,
+  type KbDeps,
+  renderTranscript,
   resolveCitations,
   TICKET_WRITER_NOTE,
 } from "./widget-kb.js";
@@ -57,6 +62,8 @@ const MAX_OUTPUT_TOKENS = 900;
 const MAX_TURNS = 12;
 const MAX_TURN_CHARS = 2000;
 const MAX_ANSWER_CHARS = 4000;
+/** What the check reads for one cited page: its article, its gated parts and the summary lines citing it. */
+const MAX_CITED_CHARS = 40_000;
 // {slug}, {slug: slug} or a comma-separated list of them, as the prompt and the guide write them.
 const TRAILING_SLASH = /\/+$/u;
 const SLUG = `[a-z0-9][a-z0-9/_-]*(?:${PART_SUFFIX})?`;
@@ -115,6 +122,8 @@ export interface ChatDeps {
     signal: AbortSignal;
     view?: HelpCenterView;
   }) => Promise<ChatAttempt>;
+  /** The check of the written reply against what it cites; see GROUND_PROMPT. Absent, the reply goes as written. */
+  ground?: KbDeps["ground"];
 }
 
 const ARTICLES = "\n## Articles\n";
@@ -237,25 +246,81 @@ const namedInboxNote = ({ other, suspended }: GoogleSuspended["named"]) => {
     : `${elsewhere} ${suspended.join(", ")} is on those domains.`;
 };
 
+const DAY = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+  year: "numeric",
+});
+const day = (iso: string) => DAY.format(new Date(`${iso}T00:00:00Z`));
+const cancelledWhen = ({ first, last }: GoogleSuspended["cancelled"]) =>
+  first === last
+    ? `on ${day(first)}`
+    : `between ${day(first)} and ${day(last)}`;
+
 export function googleSuspendedRule({
+  cancelled,
   domains,
   inboxes,
   named,
   otherErrors,
 }: GoogleSuspended) {
   const suspended = `the inboxes on ${domains} of its domains${inboxes > 0 ? ` (${inboxCount(inboxes)})` : ""}`;
-  const fact = `The app checked this workspace's records, so state this as a fact and put no article slug after it, since no article says it: Google suspended ${suspended} in a sweep that started on 5 December 2026, so Acquisity cancelled those domains, and Reconnect can't bring those inboxes back.`;
+  const fact = `The app checked this workspace's records, so state this as a fact and put no article slug after it, since no article says it: Google suspended ${suspended} in a sweep that started on 5 December 2026, so Acquisity cancelled those domains ${cancelledWhen(cancelled)}, and Reconnect can't bring those inboxes back. Domains and inboxes bought after that were not part of it.`;
   const others =
     otherErrors !== null && otherErrors > 0
       ? ` The workspace also has ${inboxCount(otherErrors)} in Error now on its other domains. Those were not part of the suspension, so give the guide's usual steps for them. When the customer says they already reconnected them, don't tell them to Reconnect again or to wait 48 hours: say those need a look at their account instead.`
       : "";
-  return `${fact}${others}${namedInboxNote(named)} When the customer asks about inboxes in Error, inboxes or campaigns that stopped sending, Reconnect, or suspended inboxes, and what they named is not only on their other domains, say plainly first, with the counts, that Google suspended them, it was out of Acquisity's control, Reconnect can't bring them back, and there is nothing to wait for. Never tell them to Reconnect those inboxes or to wait 48 hours for them. Then give the steps the guide gives to buy new pre-warmed inboxes and to put them in their campaigns. They don't need to cancel those domains; never say whether they are still billed. Never say all of their inboxes in Error are on those domains: the app can't confirm that.`;
+  return `${fact}${others}${namedInboxNote(named)} Mention the suspension only when the latest message asks about inboxes in Error, inboxes or campaigns that stopped sending, Reconnect, or suspended inboxes; for anything else, such as leads, plans or billing, leave it out. Say it once: when an earlier reply in this conversation already said it, do not repeat it, and answer the latest message. When the customer says the inboxes they mean are new, bought after those domains were cancelled, they are not on those domains: do not tie them to the suspension. Otherwise, when the latest message asks about them and what they named is not only on their other domains, say plainly first, with the counts and when the domains were cancelled, that Google suspended them, it was out of Acquisity's control, Reconnect can't bring them back, and there is nothing to wait for. Never tell them to Reconnect those inboxes or to wait 48 hours for them. Then give the steps the guide gives to buy new pre-warmed inboxes and to put them in their campaigns. They don't need to cancel those domains; never say whether they are still billed. Never say all of their inboxes in Error are on those domains: the app can't confirm that.`;
 }
+
+/**
+ * What the customer's guide says about each cited page, for the check after
+ * the writer: the page's article, its gated parts, and the summary lines that
+ * cite any of them. The writer reads the whole guide, so the check reads what
+ * it cited rather than the one article heading (ENG-25313).
+ */
+export function citedSections(
+  slugs: readonly string[],
+  guide: string
+): string[] {
+  const at = guide.indexOf(ARTICLES);
+  const summary = at < 0 ? [] : guide.slice(0, at).split("\n");
+  const sections = splitGuideSections(
+    at < 0 ? guide : guide.slice(at + ARTICLES.length)
+  );
+  const onPage = (slug: string, page: string) =>
+    (partOf(slug)?.page ?? slug) === page;
+  return slugs.map((page) => {
+    const articles = [...sections]
+      .filter(([slug]) => onPage(slug, page))
+      .map(([, section]) => section);
+    const lines = summary.filter((line) =>
+      [...line.matchAll(GUIDE_CITATION)].some(([, slug]) => onPage(slug, page))
+    );
+    return [...articles, ...lines].join("\n").slice(0, MAX_CITED_CHARS);
+  });
+}
+
+const NAVIGATION = /\n## Navigation\n([\s\S]*?)\n## /u;
+/** The guide's map of the sidebar and Settings, which every "how to get there" step uses. */
+const navigation = (guide: string) => {
+  const map = guide.match(NAVIGATION)?.[1]?.trim();
+  return map ? [map] : [];
+};
 
 /** The customer's guide's role limits, repeated in the note for a customer who is not an owner. */
 const WHO_CAN = /\n## Who can do what\n([\s\S]*?)\n## /u;
 const roleLimits = (view: HelpCenterView | undefined) =>
   guideFor(guideView(view)).match(WHO_CAN)?.[1]?.trim() ?? "";
+
+/** What the app's note tells the writer as fact, so the check after it keeps them too. */
+const noteFacts = (customer: KbCustomer | undefined) => [
+  ...(customer?.askedAt ? [customer.askedAt] : []),
+  ...(customer?.googleSuspended
+    ? [googleSuspendedRule(customer.googleSuspended)]
+    : []),
+];
 
 /** The app's facts about the customer, then the conversation as chat turns. */
 export function chatMessages(
@@ -287,9 +352,7 @@ export function chatMessages(
         ...(featuresOff.length > 0 ? [FEATURES_OFF_RULE] : []),
         ...(customer?.ticketFiling ? [TICKET_WRITER_NOTE] : []),
         ...(customer?.escalates ? [PERSON_HERE_RULE] : []),
-        ...(customer?.googleSuspended
-          ? [googleSuspendedRule(customer.googleSuspended)]
-          : []),
+        ...noteFacts(customer),
         ...(customer?.officeSchedule ? [customer.officeSchedule] : []),
         ...(customer?.ticketNote ? [customer.ticketNote] : []),
         ...(note.role === "owner" || !limits
@@ -350,7 +413,7 @@ export function numberSlugs(
     title: known[slug] ?? slug,
     url: new URL(`/docs/${slug}`, HELP_CENTER_BASE_URL).toString(),
   }));
-  return { articles, numbered };
+  return { articles, numbered, slugs };
 }
 
 const GET_HERE_LABEL = /\bGet here:\s*/giu;
@@ -488,7 +551,48 @@ export const defaultChatDeps = {
       ttftMs,
     };
   },
+  ground: defaultKbDeps.ground,
 } satisfies ChatDeps;
+
+/**
+ * The written reply checked against what the guide says on the pages it
+ * cites, with the note's facts and the navigation map beside them (ENG-25313).
+ * The writer reads the whole guide and contradicted or stretched it in 13 of
+ * the week's 16 wrong chats; this trims what nothing it cites supports.
+ */
+function checkReply(
+  numbered: string,
+  ask: WidgetAsk,
+  articles: { title: string; url: string }[],
+  slugs: readonly string[],
+  view: GuideView,
+  reader: KbCustomer | undefined,
+  run: {
+    ground: KbDeps["ground"];
+    log: { conversationId: string; runId: string };
+    signal?: AbortSignal;
+  }
+) {
+  const guide = guideFor(view);
+  const cited = citedSections(slugs, guide);
+  return grounded(
+    numbered,
+    renderTranscript(ask),
+    articles.map(
+      (article, n): KbArticle => ({ ...article, content: cited[n] })
+    ),
+    reader,
+    run.signal ?? new AbortController().signal,
+    { ground: run.ground },
+    run.log,
+    {
+      event: "widget.chat.ground",
+      facts: [...noteFacts(reader), ...navigation(guide)],
+      // The writer's own model: flash-lite missed 7 of the week's 17 wrong replies.
+      model: "kbChat",
+    }
+  );
+}
 
 /** One streamed reply from the guide. Always a reply: a failure is a short ask to send again. */
 export async function answerFromGuide(
@@ -525,11 +629,23 @@ export async function answerFromGuide(
       }
       return written;
     });
-    const { articles, numbered } = numberSlugs(
+    const view = guideView(reader?.helpCenter);
+    const { articles, numbered, slugs } = numberSlugs(
       customerWords(attempt.text.slice(0, MAX_ANSWER_CHARS * 2)),
-      guideView(reader?.helpCenter)
+      view
     );
-    const answer = resolveCitations(numbered, articles);
+    const checked = deps.ground
+      ? await checkReply(numbered, ask, articles, slugs, view, reader, {
+          ground: deps.ground,
+          log,
+          signal,
+        })
+      : { replaced: false, reply: numbered };
+    // The check's short honest reply cites nothing.
+    const answer = resolveCitations(
+      checked.reply,
+      checked.replaced ? [] : articles
+    );
     if (!answer.message) {
       throw new Error("empty_reply");
     }

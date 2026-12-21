@@ -3,6 +3,7 @@ import { type TestContext, test } from "node:test";
 import type { RouteHandlerArgs, Session } from "eve/channels";
 import { isUnattended } from "./trust.js";
 import { verifiedWidgetContext as scope } from "./widget.fixture.js";
+import { askedAtLine } from "./widget-asked-at.js";
 import {
   composerInput,
   type GateResult,
@@ -740,6 +741,7 @@ test("a member or client is answered in help-center mode, never investigated", a
     assert.deepEqual(gated, []);
     assert.equal(run.outcome?.reason, "kb");
     assert.deepEqual(customers.at(-1), {
+      askedAt: askedAtLine(scope, run.created_at),
       canInvestigate: false,
       role,
       workspace: scope.organizationName,
@@ -3243,7 +3245,7 @@ test("a confirmed refund ticket adds the answer-comes-here line without another 
 test("only an explicit-person route restarts the guide draft with the server's person note", async (t) => {
   enabled(t);
   for (const kind of ["person", "question"] as const) {
-    const { deps } = dependencies();
+    const { deps, run } = dependencies();
     const customers: (KbCustomer | undefined)[] = [];
     deps.answerChat = (_ask, _log, customer) => {
       customers.push(customer && { ...customer });
@@ -3258,6 +3260,7 @@ test("only an explicit-person route restarts the guide draft with the server's p
     // biome-ignore lint/performance/noAwaitInLoops: compare each route's writer inputs independently.
     await receiveWidgetMessage(request(start), noWork(), 200, verify, deps);
     const ordinary = {
+      askedAt: askedAtLine(scope, run.created_at),
       canInvestigate: true,
       role: scope.role,
       workspace: scope.organizationName,
@@ -3800,6 +3803,7 @@ test("what the turn's workspace reads returned reaches the gate to vouch for the
 test("an owner's inbox question redrafts with the Google-suspended counts; other turns, members and failed reads keep the plain draft", async (t) => {
   enabled(t);
   const found = {
+    cancelled: { first: "2026-12-08", last: "2026-12-08" },
     domains: 6,
     inboxes: 18,
     named: { other: [], suspended: [] },
@@ -3844,7 +3848,7 @@ test("an owner's inbox question redrafts with the Google-suspended counts; other
     },
   ];
   for (const { expected, question, read, reads, role } of cases) {
-    const { deps } = dependencies();
+    const { deps, run } = dependencies();
     const customers: (KbCustomer | undefined)[] = [];
     let calls = 0;
     deps.answerChat = (_ask, _log, customer) => {
@@ -3867,19 +3871,27 @@ test("an owner's inbox question redrafts with the Google-suspended counts; other
     );
     assert.equal(response.status, 200, question);
     assert.equal(calls, reads, question);
-    assert.deepEqual(customers, expected, question);
+    assert.deepEqual(
+      customers,
+      expected.map((customer) => ({
+        askedAt: askedAtLine(scope, run.created_at),
+        ...customer,
+      })),
+      question
+    );
   }
 });
 
 test("a ticket-filing turn that also finds suspended domains redrafts once with both notes", async (t) => {
   enabled(t);
   const found = {
+    cancelled: { first: "2026-12-08", last: "2026-12-08" },
     domains: 2,
     inboxes: 6,
     named: { other: [], suspended: [] },
     otherErrors: 1,
   };
-  const { deps } = dependencies();
+  const { deps, run } = dependencies();
   const customers: (KbCustomer | undefined)[] = [];
   deps.answerChat = (_ask, _log, customer) => {
     customers.push(customer && { ...customer });
@@ -3897,6 +3909,7 @@ test("a ticket-filing turn that also finds suspended domains redrafts once with 
     deps
   );
   const ordinary = {
+    askedAt: askedAtLine(scope, run.created_at),
     canInvestigate: true,
     role: scope.role,
     workspace: scope.organizationName,

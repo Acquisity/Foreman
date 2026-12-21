@@ -18,7 +18,7 @@ import {
 } from "./widget-kb.js";
 
 const TRY_AGAIN = /try your message again/u;
-const GROUND_MS = /^ms=\d+$/u;
+const GROUND_MS = /^ms=\d+ unsupported=\d+$/u;
 const GENERATE_529 =
   /^step=generate attempt=1 reason=AI_APICallError:529 ms=\d+$/;
 

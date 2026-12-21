@@ -1626,6 +1626,7 @@ async function answerFromKnowledgeBase(
   { note = null, needsLook = false }: FrontDoorOptions = {}
 ): Promise<WidgetRun | null> {
   const customer = {
+    askedAt: askedAtLine(scope, run.created_at),
     canInvestigate: !helpCenterOnly,
     ...whenPersonAnswers(scope),
     ...(scope.helpCenter ? { helpCenter: scope.helpCenter } : {}),

@@ -57,7 +57,7 @@ test("counts the domains Google suspended in the last 30 days, their inboxes, an
           domains: [
             domain("google_suspended", 3),
             domain(null, 3),
-            domain("google_suspended", 2),
+            domain("google_suspended", 2, "2026-12-10T01:00:00Z"),
             domain("not_paid", 3),
             domain("google_suspended", 3, "2026-10-01T00:00:00Z"),
           ],
@@ -69,6 +69,7 @@ test("counts the domains Google suspended in the last 30 days, their inboxes, an
     )
   );
   assert.deepEqual(found, {
+    cancelled: { first: "2026-12-08", last: "2026-12-10" },
     domains: 2,
     inboxes: 5,
     named: { other: [], suspended: [] },
@@ -110,6 +111,7 @@ test("matches the inboxes and domains the customer named, and leaves the other e
     named
   );
   assert.deepEqual(found, {
+    cancelled: { first: "2026-12-08", last: "2026-12-08" },
     domains: 1,
     inboxes: 3,
     named: { other: ["alive.co"], suspended: ["dead.co"] },
@@ -183,6 +185,7 @@ test("the customer's own words about inboxes, suspension or sending ask for the 
 });
 
 const found = {
+  cancelled: { first: "2026-12-08", last: "2026-12-08" },
   domains: 1,
   inboxes: 3,
   named: { other: [], suspended: [] },

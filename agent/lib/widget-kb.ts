@@ -172,7 +172,7 @@ export interface KbAnswer {
   message: string;
 }
 
-interface KbArticle {
+export interface KbArticle {
   content: string;
   title: string;
   url: string;
@@ -395,6 +395,8 @@ export async function hedged<T>(
 
 /** Who is writing in, from the verified widget scope: never from the message. */
 export interface KbCustomer {
+  /** When the customer asked, in their time zone; see askedAtLine. Absent, the writer has no date. */
+  askedAt?: string;
   /** An owner or admin outside help-center mode, who can start a look with the magnifying glass. */
   canInvestigate: boolean;
   /** A customer's turn with escalation on: asking here reaches a person; see PERSON_HERE_RULE. */
@@ -432,6 +434,10 @@ export interface KbDeps {
   ground: (input: {
     articles: KbArticle[];
     customer?: KbCustomer;
+    /** Facts the writer was given beside the articles and promptFacts, such as the chat note's. */
+    facts?: string[];
+    /** The model that checks; the help-center lane's own by default. */
+    model?: "kb" | "kbChat";
     question: string;
     reply: string;
     signal: AbortSignal;
@@ -511,8 +517,16 @@ export const defaultKbDeps: KbDeps = {
     );
     return object;
   },
-  async ground({ articles, customer, question, reply, signal }) {
-    const model = await resolveModel("kb");
+  async ground({
+    articles,
+    customer,
+    facts = [],
+    model: slot = "kb",
+    question,
+    reply,
+    signal,
+  }) {
+    const model = await resolveModel(slot);
     const { object } = await hedged("ground", signal, (abortSignal) =>
       generateObject({
         abortSignal,
@@ -522,7 +536,7 @@ export const defaultKbDeps: KbDeps = {
           articles: articleInput(articles),
           conversation: question,
           nextStep: nextStep(customer),
-          promptFacts: promptFacts(customer),
+          promptFacts: [...promptFacts(customer), ...facts],
           reply,
         }),
         ...fastCallOptions(model),
@@ -857,20 +871,24 @@ function withSources(
  * The writer's reply after the check. It trims, never blocks: a check that
  * fails, times out or comes back empty sends the writer's reply as written.
  */
-async function grounded(
+export async function grounded(
   reply: string,
   question: string,
   articles: KbArticle[],
   customer: KbCustomer | undefined,
   signal: AbortSignal,
-  deps: KbDeps,
-  log: { conversationId: string; runId: string }
+  deps: Pick<KbDeps, "ground">,
+  log: { conversationId: string; runId: string },
+  lane: { event: string; facts?: string[]; model?: "kbChat" } = {
+    event: "widget.kb.ground",
+  }
 ): Promise<{ replaced: boolean; reply: string }> {
   const startedAt = Date.now();
+  let unsupported = 0;
   const done = (outcome: string, text: string) => {
-    logOpsEvent("widget.kb.ground", {
+    logOpsEvent(lane.event, {
       ...log,
-      message: `ms=${Date.now() - startedAt}`,
+      message: `ms=${Date.now() - startedAt} unsupported=${unsupported}`,
       outcome,
     });
     return { replaced: outcome === "replaced", reply: text };
@@ -882,6 +900,8 @@ async function grounded(
         await deps.ground({
           articles,
           customer,
+          ...(lane.facts?.length ? { facts: lane.facts } : {}),
+          ...(lane.model ? { model: lane.model } : {}),
           question,
           reply,
           signal: AbortSignal.any([
@@ -890,6 +910,7 @@ async function grounded(
           ]),
         })
       );
+    unsupported = result.unsupported?.length ?? 0;
     const checked = result.reply.trim();
     const notSure = result.notSure?.trim();
     // Trimming that removed the answer itself sends the check's short honest
