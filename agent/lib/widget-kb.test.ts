@@ -10,6 +10,7 @@ import {
   type KbDeps,
   loadImages,
   mergeHits,
+  nextStep,
   REPLY_PROMPT,
   renderTranscript,
   resolveCitations,
@@ -933,4 +934,21 @@ test("with escalation on, the legacy writer points a person ask to this chat in 
   const check = groundPrompt(customer);
   assert.ok(check.includes("a reply saying that is supported"));
   assert.ok(check.includes("unsupported even when an article says it"));
+});
+
+test("the check's next step is a sentence to the customer, never an instruction it could paste in", () => {
+  const owner = { canInvestigate: true, role: "owner", workspace: "w" };
+  assert.equal(
+    nextStep({ ...owner, glassOffered: true }),
+    "You can ask in this chat for the team to look into your workspace, and the team's answer will come here."
+  );
+  assert.equal(
+    nextStep({ ...owner, escalates: true, glassOffered: true }),
+    "You can ask for a person right here in this chat at any time, and Support will answer here."
+  );
+  assert.equal(
+    nextStep(owner),
+    "Tap the magnifying glass next to the message box and send your message again to have your account investigated."
+  );
+  assert.equal(nextStep({ ...owner, ticketFiling: true }), "");
 });

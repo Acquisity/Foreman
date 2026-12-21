@@ -287,21 +287,26 @@ The customer can ask for a person right here in this chat at any time, and Suppo
     : GROUND_PROMPT;
 
 /** REPLY_PROMPT's own next step for an answer the articles do not give. */
-const nextStep = (customer: KbCustomer | undefined) => {
+// Written to the customer: the check pastes it into a reply as it is, and an
+// instruction here reached a customer word for word (ENG-25313).
+export const nextStep = (customer: KbCustomer | undefined) => {
   // A filing turn already says where the team's answer will come.
-  if (customer?.glassOffered || customer?.ticketFiling) {
-    return "Ask the one question that would help find the answer.";
+  if (customer?.ticketFiling) {
+    return "";
+  }
+  if (customer?.glassOffered) {
+    return customer.escalates
+      ? "You can ask for a person right here in this chat at any time, and Support will answer here."
+      : "You can ask in this chat for the team to look into your workspace, and the team's answer will come here.";
   }
   return customer?.canInvestigate
-    ? "Tap the magnifying glass next to the message box and send the message again to start a look into the workspace."
-    : "Ask in this chat for the team to look into the workspace; the team's answer will come here.";
+    ? "Tap the magnifying glass next to the message box and send your message again to have your account investigated."
+    : "You can ask in this chat for the team to look into your workspace, and the team's answer will come here.";
 };
 
 /** What REPLY_PROMPT itself tells the writer, so the check never trims it. */
 const promptFacts = (customer: KbCustomer | undefined) => [
-  ...(customer?.glassOffered || customer?.ticketFiling
-    ? []
-    : [nextStep(customer)]),
+  ...(customer?.ticketFiling ? [] : [nextStep(customer)]),
   "Foreman, the writer, does not write or review copy, give strategy, or assess campaign performance, and says so.",
   "The AI Consultant is under the Chat toggle at the top of the left sidebar, for advice, strategy, copywriting and campaign performance reviews.",
   "Foreman cannot see the customer's account and cannot make changes; nobody makes changes on the customer's behalf, so the customer does the steps themselves.",
