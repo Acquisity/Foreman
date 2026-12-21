@@ -889,6 +889,7 @@ test("bug_report_addition comments once, and a retry with the same message_id ad
           }),
         now: fixed.now,
       }),
+    route: scored(0.1),
   });
   const send = () =>
     receiveWidgetMessage(
@@ -917,6 +918,94 @@ test("bug_report_addition comments once, and a retry with the same message_id ad
       identifier: TICKET.identifier,
     },
   ]);
+});
+
+const additionDeps = (
+  route: WidgetDependencies["route"],
+  comments: string[] = []
+) =>
+  routeDeps({
+    bugReportAddition: (s, runId, input, signal) =>
+      addToBugReport(s, runId, input, signal, {
+        comment: (_identifier, body) => {
+          comments.push(body);
+          return Promise.resolve();
+        },
+        file: () => assert.fail("the ticket exists"),
+        find: () =>
+          Promise.resolve({
+            ...TICKET,
+            kind: "case" as const,
+            stateType: "triage",
+          }),
+        now: fixed.now,
+      }),
+    route,
+  });
+
+const scored = (asksForHuman: number, personAsk?: true) => () =>
+  Promise.resolve({ asksForHuman, personAsk, source: "jev" as const });
+
+const sendAddition = (deps: WidgetDependencies, question: string) =>
+  receiveWidgetMessage(
+    request({ mode: "bug_report_addition", question }),
+    handlers(),
+    30_000,
+    () => Promise.resolve(verifiedWidgetContext),
+    deps
+  ).then((response) => response.json());
+
+// Chats 188f653f (6 Dec 2026) and c200928f (17 Dec 2026) got "Thanks, I've added that to your report." for an ask for a person.
+for (const [question, route] of [
+  ["give me a human", scored(0.2, true)],
+  ["Have a real person review the question and get back to me.", scored(0.9)],
+] as const) {
+  test(`a bug_report_addition asking for a person hands the chat to Fixy with the ticket: ${question}`, async (t) => {
+    enabled(t);
+    const comments: string[] = [];
+    const asked: string[] = [];
+    const body = await sendAddition(
+      additionDeps((ask) => {
+        asked.push(typeof ask === "string" ? ask : ask.latest);
+        return route();
+      }, comments),
+      question
+    );
+    assert.deepEqual(asked, [question]);
+    assert.equal(body.message, null);
+    assert.equal(body.findings.escalate.reason, "asked_for_human");
+    assert.deepEqual(body.findings.ticket, {
+      id: TICKET.identifier,
+      url: TICKET.url,
+    });
+    assert.equal(comments.length, 1);
+    assert.ok(comments[0].includes(question));
+  });
+}
+
+test("a bug_report_addition that isn't an ask for a person, or whose route fails, still says it was added", async (t) => {
+  enabled(t);
+  for (const route of [
+    scored(0.1),
+    () => Promise.reject(new Error("router down")),
+  ]) {
+    const body = await sendAddition(
+      additionDeps(route),
+      "It started after I changed the sending window."
+    );
+    assert.equal(body.message, BUG_REPORT_ADDED);
+    assert.equal(body.findings.escalate, undefined);
+  }
+});
+
+test("with escalation off, an ask for a person in a bug_report_addition is added to the report and nothing is routed", async (t) => {
+  enabled(t);
+  process.env.WIDGET_ESCALATE_TO_FIXY = "off";
+  const body = await sendAddition(
+    additionDeps(() => assert.fail("nothing to route")),
+    "give me a human"
+  );
+  assert.equal(body.message, BUG_REPORT_ADDED);
 });
 
 test("the addition's comment id is fixed per message", () => {
