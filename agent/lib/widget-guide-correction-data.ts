@@ -9,6 +9,7 @@ import { CLAUSE, IN_CLAUSE, NOT } from "./widget-guide-clause.js";
 import { GAP_CORRECTIONS } from "./widget-guide-gap-corrections.js";
 import { KNOWLEDGE_BASE_CORRECTIONS } from "./widget-guide-knowledge-base-corrections.js";
 import { LEAD_TEST_SIZE_CORRECTIONS } from "./widget-guide-lead-test-size-corrections.js";
+import { NARROWED_CORRECTIONS } from "./widget-guide-narrowed-corrections.js";
 import {
   KEEP_GOING,
   PHONE_COSTS_NOTE,
@@ -965,4 +966,5 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   ...WHATS_NEW_CORRECTIONS,
   ...AGENT_ACCESS_CORRECTIONS,
   ...CAMPAIGN_STATES_CORRECTIONS,
+  ...NARROWED_CORRECTIONS,
 ];

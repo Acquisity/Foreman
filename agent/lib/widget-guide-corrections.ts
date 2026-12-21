@@ -14,6 +14,7 @@ import {
   type GuideCorrection,
 } from "./widget-guide-correction-data.js";
 import { foldParts, partOf } from "./widget-guide-gates.js";
+import { OWNER_COUNT_NARROWED } from "./widget-guide-narrowed-corrections.js";
 import { droppedRoles, withoutRoles } from "./widget-guide-validation.js";
 
 const bySlug = new Map(
@@ -32,11 +33,13 @@ const REFERENCE = String.raw`(?:(?:ENG|SAN)-\d[\d_]*|(?:Acquisity|Foreman)#\d+)`
 /**
  * Words no article's section or summary line may hold (ENG-25105): an
  * internal ticket or PR reference, which the model copied out of a review
- * note into a customer answer, and the company name misspelt "Acquisition".
+ * note into a customer answer, the company name misspelt "Acquisition", and
+ * a workspace limited to one Owner (ENG-25334).
  */
 const GUIDE_WIDE_REJECT = [
   new RegExp(String.raw`\b${REFERENCE}`, "u"),
   /\bAcquisition\b/u,
+  OWNER_COUNT_NARROWED,
 ];
 
 /**

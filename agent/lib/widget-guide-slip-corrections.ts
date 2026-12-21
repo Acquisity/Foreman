@@ -6,6 +6,7 @@ import {
   MEMBERS_SEE_NOTE,
   NOT_FOR_SALE_LABEL,
 } from "./widget-guide-label-checks.js";
+import { OFFER_READERS_ONLY } from "./widget-guide-narrowed-corrections.js";
 import { AGENT_PERMISSIONS_UNSCOPED } from "./widget-guide-part-gate-checks.js";
 import {
   BRIEF_TAB_CONDITION,
@@ -614,8 +615,9 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    note: "Nothing reads the Offer Creator results: not the Cold Email Agent, the AI SDR or Growth Plan Creator. Only the Cold Email Agent and the AI SDR read your offer from the Acquisity Brain: never write that Growth Plan Creator reads it (ENG-24397).",
+    note: "Nothing reads the Offer Creator results: not the Cold Email Agent, the AI SDR or Growth Plan Creator. The table names what the Cold Email Agent and the AI SDR read from the Acquisity Brain: never write that Growth Plan Creator reads it (ENG-24397), and never write that only those two read your offer or the Brain (ENG-25334).",
     reject: [
+      OFFER_READERS_ONLY,
       /\bGrowth Plan Creator\b[^.\n]*;\s*(?:they|all|each|these|both)\b[^.;\n]*\bBrain\b|\bGrowth Plan Creator\b[^.;\n]*?(?<!\b(?:not|never)\s|n['’]t\s)\bread\w*\b[^.;\n]*\bBrain\b/iu,
     ],
     slugs: [
