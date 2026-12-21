@@ -520,9 +520,10 @@ const headings = (sidebar: GuideSidebar) =>
 
 /**
  * A path with a sidebar heading taken out where it is written as a click:
- * anywhere before " > ", or before ", then " at the start of the path or right
- * after "click" or "open". A heading after "under" or "in" says where a page
- * sits and stays.
+ * before " > " unless "under" comes right before it, or before ", then " at
+ * the start of the path or right after "click" or "open". A heading after
+ * "under" says where a page sits and stays, as in "Phone & dialling" under
+ * "CRM" > "Team calls" in Settings.
  */
 export const withoutHeadings = (sidebar: GuideSidebar, path: string) =>
   sidebar.headings.size
