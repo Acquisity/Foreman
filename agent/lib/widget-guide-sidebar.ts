@@ -527,7 +527,10 @@ const headings = (sidebar: GuideSidebar) =>
 export const withoutHeadings = (sidebar: GuideSidebar, path: string) =>
   sidebar.headings.size
     ? path
-        .replace(new RegExp(`"(?:${headings(sidebar)})" > `, "giu"), "")
+        .replace(
+          new RegExp(`(?<!\\bunder )"(?:${headings(sidebar)})" > `, "giu"),
+          ""
+        )
         .replace(
           new RegExp(
             `(^|\\b(?:click|open) )"(?:${headings(sidebar)})", then `,
@@ -536,6 +539,13 @@ export const withoutHeadings = (sidebar: GuideSidebar, path: string) =>
           "$1"
         )
     : path;
+
+/** Every line of a guide text with its heading clicks taken out (ENG-25271). */
+export const withoutHeadingClicks = (sidebar: GuideSidebar, text: string) =>
+  text
+    .split("\n")
+    .map((line) => withoutHeadings(sidebar, line))
+    .join("\n");
 
 /**
  * False only for a path that says it starts in the sidebar and whose first

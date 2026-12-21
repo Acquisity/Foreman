@@ -1320,7 +1320,7 @@ Each article below opens with "Get here:", the path to the page it describes.
 - Campaigns: with an ads-only setup the Campaigns list is missing; ask for a person in the support chat to switch to the B2B services toolset. {dashboard/faq/where-are-my-campaigns}
 - There is no workspace-wide bounced-leads export; export is one campaign at a time. {dashboard/faq/where-do-i-find-my-bounce-rate-and-bounced-emails}
 - The "Calls booked" count on Home does not include cancelled or declined bookings, imported appointments, or non-campaign bookings; it counts only scheduled calls. {dashboard/faq/why-does-the-dashboard-show-a-booked-call-but-my-inbox-does-not}
-- Home totals can still differ slightly from per-campaign totals even after you select "All time" and compare with "Cold Email" > "Campaigns". {dashboard/faq/why-dont-dashboard-and-per-campaign-totals-match}
+- Home totals can still differ slightly from per-campaign totals even after you select "All time" and compare with "Campaigns". {dashboard/faq/why-dont-dashboard-and-per-campaign-totals-match}
 - Mid-send campaigns keep adding, so totals can shift while you compare. {dashboard/faq/why-dont-dashboard-and-per-campaign-totals-match}
 - Bulk actions on People: people you can't edit are skipped. {crm/people}
 - When the list runs to more than one page, "Select all" picks everyone who matches, and only "Start a sequence", "Send email" and "Send text" work on that wider selection, up to 5,000 people. {crm/people}
@@ -2424,7 +2424,7 @@ Get here: "Home" > "Calls booked"
 ### Why don't my Home totals match per-campaign numbers? {slug: dashboard/faq/why-dont-dashboard-and-per-campaign-totals-match}
 Get here: In the left sidebar, click "Home"
 - Home shows 30 days by default; campaign pages differ.
-- Fix: "All time", compare "Cold Email" > "Campaigns"; small differences can remain.
+- Fix: "All time", compare "Campaigns"; small differences can remain.
 - "Leads contacted": first-emailed people, not emails.
 - "Calls booked": scheduled calendar bookings, once per lead per campaign.
 - Check workspace; mid-send campaigns keep adding.
@@ -4481,7 +4481,7 @@ Get here: In the left sidebar, click "People".
 - Click the "Export CSV" download icon and a CSV downloads. The CRM has a one-click CSV export on "People", "Companies", "Deals" and "Meetings". Whatever filter or search is active is what gets exported, so refine the list first; to export everything, clear filters first.
 
 **How to export People**
-1. Open "CRM" > "People".
+1. Open "People".
 2. Apply any filter or search (or leave it open to export everything).
 3. Click the download icon ("Export CSV") next to the search box. It shows on a computer, not on a phone.
 4. A CSV downloads to your browser's default download folder.
@@ -4492,7 +4492,7 @@ Get here: In the left sidebar, click "People".
 - "Full Name", "First Name", "Last Name"; "Title" (if set); "Primary Email"; "All Emails" (comma-separated); "Primary Phone"; "All Phones" (comma-separated); "Tags" (comma-separated); "Linked Companies"; "Linked Deals"; "LinkedIn"; "Twitter", "Facebook", "Instagram"; "Address"; "Timezone"; one column per custom field you can see; "Created At", "Updated At".
 
 **Using the export with a campaign**
-1. Export from "CRM" > "People".
+1. Export from "People".
 2. Open "Campaigns" > "New campaign".
 3. Click "Upload a list instead".
 4. Upload the file. The Cold Email Agent maps the standard columns automatically.
@@ -4508,7 +4508,7 @@ Get here: In the left sidebar, click "People".
 - Related: How do I import my CRM contacts into a spreadsheet for cold email?; How do I import a lead list into the CRM?; Managing People.
 
 ### How Do I Go Back a Lead in the Power Dialer? {slug: crm/faq/how-do-i-go-back-a-lead-in-the-power-dialer}
-Get here: "CRM" > "People" or "Deals", open a saved view, click "Power dialler", then "Start calling". "Back a lead" is at the top of the session
+Get here: "People" or "Deals", open a saved view, click "Power dialler", then "Start calling". "Back a lead" is at the top of the session
 - Only on workspaces where it has been turned on.
 - Click "Back a lead" (top; reads "Back to" and first name) to open the previous person. The Power Dialer pauses after your current call; no new call starts.
 - After the call, click "Pause" in wrap-up (saves person); on the record screen, "Pause after this one".
@@ -4532,7 +4532,7 @@ Get here: "Settings" > "Email & Calendar"
 - Outlook inboxes have no such switch. Under "Connected accounts", click the disconnect icon on the account's row. In the "Disconnect from all workspaces?" dialog choose: "Keep them" (every email and person stays) or "Remove them" (deletes emails the account copied in and the people added from them; emails linked to a deal, emails a teammate's connected account also received, and people with deals, tasks, notes, other emails or team changes stay; can't be undone). Then click "Disconnect and keep emails" or "Disconnect and remove emails". This stops email and calendar sync for that account in every workspace you belong to. Removing runs in the background.
 - "New people from email" section (Gmail and Outlook; only an owner or admin can change it): menu "Add new people from email". "Only people already in your CRM" (default): nobody new is added. "Also add people you email": someone you email directly is added. Some workspaces still use an older "Everyone new" setting; the section says so and you can pick one of the two options.
 - If an address matches more than one person, emails wait for someone to pick. If you can edit people, a note above the conversation list says e.g. "3 addresses need a person". Select it, then link each address to a person, add a new person, or dismiss it. The same list is under "Settings" > "Email & Calendar".
-- Neither setting removes emails already copied. To clean up, open "CRM" > "People" and delete the unwanted people. Deleting is permanent: their record and email conversations are hidden now for everyone in the workspace's CRM, usually erased after 30 days. The AI SDR inbox and workspace email reads through the API or an MCP connection still show those conversations until erased.
+- Neither setting removes emails already copied. To clean up, open "People" and delete the unwanted people. Deleting is permanent: their record and email conversations are hidden now for everyone in the workspace's CRM, usually erased after 30 days. The AI SDR inbox and workspace email reads through the API or an MCP connection still show those conversations until erased.
 - Calendar: under "Calendar", keep "Show my event names to my team" switched off, and teammates see "External Event" instead of your titles.
 
 ### How do I reset my CRM pipeline / delete deals? {slug: crm/faq/how-do-i-reset-my-crm-pipeline-delete-deals}
@@ -4593,7 +4593,7 @@ Get here: In "Settings", click "AI SDR Agent" and pick the "Call host".
 Get here: In the left sidebar, click "Companies".
 - The AI SDR creates People and Deals, not companies.
 - Add with "New company", the upload icon ("Import CSV"), or import People/Deals with a company column (auto-creates).
-- Link existing: open person in "CRM" > "People", click "Link a company".
+- Link existing: open person in "People", click "Link a company".
 
 ### Why is the CRM showing no results? {slug: crm/faq/why-is-the-crm-showing-no-results}
 - Wrong workspace: click workspace name (top-left), switch.
@@ -5735,7 +5735,7 @@ Get here: In the left sidebar, click "Email accounts", then click a row for its 
 - Burnt inbox, in order: remove it from active campaigns (switching "Enabled" off also stops warmup). Check list, copy, early sending, SPF, DKIM, DMARC. Buy a pre-warmed inbox (fastest) or a DFY inbox. Swap inboxes on each campaign's "Settings" tab. Rest the old inbox for weeks, or cancel its domain in "Settings" > "Billing" > "Email domains and inboxes".
 - "Daily limit" starts at 30 (1 to 300; above 30 sends more to spam).
 - Health 80% to 90%: keep warmup, add no campaign volume. Replace below 80%, or under 1% reply rate (auto-replies included) across multiple clean campaigns.
-- Cold Email Agent workspaces: "Cold Email" > "Deliverability" "Results" tab shows placement tests.
+- Cold Email Agent workspaces: "Deliverability" "Results" tab shows placement tests.
 
 ### DFY warmup & reconnect errors {slug: cold-email-agent/email-accounts/dfy-warmup-and-reconnect-errors}
 Get here: In the left sidebar, click "Email accounts".
@@ -6527,7 +6527,7 @@ Get here: "Deliverability"
 Get here: "Campaigns" > open the campaign > "Analytics"
 - Almost always spam placement. Check:
 - Bounce rate: under 3% fine, 3–5% marginal, over 5% the problem. Stop, re-verify the list.
-- "Cold Email" > "Email accounts" > "Warm-up health": 90%+ fine, 80–90% don't add volume, below 80% pause that inbox from the campaign.
+- "Email accounts" > "Warm-up health": 90%+ fine, 80–90% don't add volume, below 80% pause that inbox from the campaign.
 - Rows showing "Error": click, use "Reconnect". If missing, fix in your email provider or ask support chat ("Feedback" in account menu). SPF/DKIM/DMARC warning: ask support chat with domain name.
 - Send one test to personal Gmail.
 - If all fine, review list relevance, Step 1 copy and volume.
@@ -6538,13 +6538,13 @@ Get here: In the left sidebar, click "Deliverability", then the "Details" tab.
 - If the domain is on Spamhaus, Barracuda or SpamCop, pause its inboxes until it's removed. Other lists need no action.
 - A blocklist is a public list of domains someone reported for spam. Many company mail servers refuse email from domains on Spamhaus, Barracuda or SpamCop. Other lists, such as SURBL, aren't used on their own to refuse email.
 - Inbox placement tests check every sending domain against the common public blocklists. The results are for information only: there is no alert or notification.
-- To see them, open "Cold Email" > "Deliverability", the "Details" tab, then the domain under "Blocklists and spam filter". In "Cold Email" > "Email accounts", the "Domains" view shows a "Blocklists" pill when you open the domain. Each inbox's "Health" tab has a "Blocklists" line.
+- To see them, open "Deliverability", the "Details" tab, then the domain under "Blocklists and spam filter". In "Email accounts", the "Domains" view shows a "Blocklists" pill when you open the domain. Each inbox's "Health" tab has a "Blocklists" line.
 
 - Steps:
-1. Pause its inboxes in "Cold Email" > "Email accounts", or take them out of your campaigns. Campaigns keep sending from your other inboxes. The test can't show this problem: it sends to Gmail and Outlook, which use their own spam filters, while your leads' company mail servers may refuse the email.
+1. Pause its inboxes in "Email accounts", or take them out of your campaigns. Campaigns keep sending from your other inboxes. The test can't show this problem: it sends to Gmail and Outlook, which use their own spam filters, while your leads' company mail servers may refuse the email.
 2. Find the cause. Listings usually follow a burst of bounces from a bad list, spam complaints, or wording that looks like spam. Fix it, or the domain gets listed again.
 3. Ask the list to remove it. Each list's website has a lookup and a removal request.
-4. Turn the inboxes back on in "Cold Email" > "Email accounts" once a finished test finds the domain off the list.
+4. Turn the inboxes back on in "Email accounts" once a finished test finds the domain off the list.
 
 - If the domain stays listed, replacing it is usually faster than waiting. Add a new domain and take the listed one's inboxes out of your campaigns. A new domain needs about 3 weeks of warm-up, so start early.
 - A grey "On 1 list" badge on the "Details" tab means the domain is on a list mail servers don't use on its own to refuse email, such as SURBL. Nothing to do.
@@ -6556,7 +6556,7 @@ Get here: Open the campaign, click the "Leads" tab.
 1. Filter "Leads" by status "Bounced" and read reasons: "Mailbox does not exist"/"Invalid recipient" (list quality, usually the culprit); "Mailbox full"/"Over quota" (rare); "Spam rejected"/"Reputation error" (deliverability, worse).
 2. "Analytics" tab: under 3% healthy, over 5% dangerous, over 10% catastrophic.
 3. Clean the list: run email verification on remaining leads (Email Verification toggle on import, see "Import leads"); remove bounced leads with bulk actions; consider discarding a purchased list (often 20%+ invalid; damage may already be done).
-4. "Cold Email" > "Email accounts": check "Warm-up health" on each sending inbox. 90%+: reputation survived, resume once list cleaned. 80-90%: keep warmup running, resume on fewer inboxes. Below 80%: pause affected inboxes from campaigns for 2-3 weeks while warmup rebuilds.
+4. "Email accounts": check "Warm-up health" on each sending inbox. 90%+: reputation survived, resume once list cleaned. 80-90%: keep warmup running, resume on fewer inboxes. Below 80%: pause affected inboxes from campaigns for 2-3 weeks while warmup rebuilds.
 5. Resume, watch "Analytics" the first day; pause immediately if bounces spike.
 - Prevent: verify every new list; keep bounce under 3% (the AI agent flags higher; don't override); spread volume across inboxes.
 
@@ -6593,7 +6593,7 @@ Get here: In the left sidebar, click "Email accounts".
 Get here: "Deliverability"
 - Both are right. The "Deliverability" page shows only the latest finished test.
 - The "Inbox placement" tile on the Cold Email Agent "Analytics" page adds up every test started in your picked dates. Pick dates with only the latest test and they match.
-- For one test's detail use "Cold Email" > "Deliverability" > "Results".
+- For one test's detail use "Deliverability" > "Results".
 
 ### Why doesn't my business name appear on the emails my agent sends? {slug: cold-email-agent/faq/deliverability/why-doesnt-my-business-name-appear-on-the-emails-my-agent-sends}
 Get here: left sidebar > "Email accounts"
@@ -9072,7 +9072,7 @@ Get here: Click your workspace name in the top-left corner > "Settings" > "Billi
 **Email domains and inboxes**
 - Lists the managed domains and inboxes your cold email sends from: each domain's status, type ("Pre-warmed" or "Normal"), number of inboxes, yearly domain cost and monthly inbox cost, with totals at the bottom.
 - Pre-warmed domains cost $18 per year each, and their inboxes $8 per month each. Each domain comes with a set number of inboxes, shown when you pick the domain.
-- "Buy more" opens "Cold Email" > "Email accounts" to buy more domains and inboxes.
+- "Buy more" opens "Email accounts" to buy more domains and inboxes.
 - A domain's "⋯" menu has "Renew automatically" (turning it off asks you to confirm first), "Resubscribe" and "Cancel domain…".
 - "Cancel all domains and inboxes" at the bottom cancels every domain you can cancel. It says "Cancel eligible domains" if some can only be cancelled by support.
 - The confirmation says what happens. Cancelling can't be undone. Some domains keep working until the end of the month you've paid for, then are removed. Others are deleted straight away and campaigns using them stop sending.
@@ -9179,7 +9179,7 @@ Get here: Click "Settings" at the bottom of the sidebar > "Integrations" under "
 
 - Where your call notes go:
 - On the deal: when a call matches one open deal, its notes go on that deal's "Call notes" tab. A call matches by the meeting booked on your calendar, or by the people on the call. Only people who can see the deal can read them.
-- Waiting for you: when a call could belong to more than one deal, or matches none, it waits in "CRM" > "Meetings", "Recordings" tab. Click "Pick a deal" to put its notes on a deal. Only you see these calls.
+- Waiting for you: when a call could belong to more than one deal, or matches none, it waits in "Meetings", "Recordings" tab. Click "Pick a deal" to put its notes on a deal. Only you see these calls.
 
 - Disconnect:
 1. On "Integrations", click the app.
@@ -9424,7 +9424,7 @@ Get here: "Settings" > "Billing" > "Email domains and inboxes"
 - Domains billed on their own are cancelled from "Email domains and inboxes". Most run to paid month end, some go at once (the confirmation says which). Their inboxes and campaigns stop with them.
 - Owners and admins are emailed on cancelling, a week before (if the plan ends over eight days later), and after. Reactivate before the end to keep everything.
 - Prepaid domains aren't refunded. Deleting a workspace also cancels its domains and inboxes.
-- Export leads, CRM, analytics first. Move inboxes: "Cold Email" > "Email accounts", "Move to workspace".
+- Export leads, CRM, analytics first. Move inboxes: "Email accounts", "Move to workspace".
 
 ### When do my credits reset? {slug: workspace-settings/faq/billing-subscriptions/when-do-my-credits-reset}
 Get here: "Settings" > "Billing" > "Credits"
@@ -9574,7 +9574,7 @@ Get here: Click the workspace name, then "New workspace".
 - A workspace you create yourself has its own plan: "Pick your plan", paid goes to checkout. Included ones: ask support chat for a person.
 - Unneeded: "Exit onboarding"; stays "Inactive"; delete in settings.
 - Domains $18/year, inboxes $8/month, Done-For-You $6/inbox/month plus registration.
-- "Cold Email" > "Email accounts" > "Add inboxes" > "Pre-warmed inboxes" (greyed out during order), "Move to workspace".
+- "Email accounts" > "Add inboxes" > "Pre-warmed inboxes" (greyed out during order), "Move to workspace".
 
 ### Complete the Guided Setup {slug: onboarding}
 Get here: opens on sign-in; redo via "Settings" > "General" > "Reset onboarding" (owners, admins)
