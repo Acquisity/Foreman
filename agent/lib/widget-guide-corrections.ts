@@ -3,6 +3,7 @@ import {
   type GuideLimits,
   type PreviousSummary,
   reusedArticleSection,
+  saysWithoutPart,
   splitGuideLimits,
   splitGuideSections,
   uncited,
@@ -442,6 +443,46 @@ export function droppedSummaryRoles(
 }
 
 /**
+ * A line citing only gated parts that states a rule for workspaces without
+ * one of them: the chat shows that line only to workspaces with the feature,
+ * so the customers the rule is about never see it (ENG-25412).
+ */
+export function withoutRuleBehindGate(
+  line: string,
+  sections: ReadonlyMap<string, string>
+): boolean {
+  const cited = [...line.matchAll(GUIDE_CITATION)].map(([, slug]) =>
+    slug.trim()
+  );
+  return (
+    cited.length > 0 &&
+    cited.every((slug) => partOf(slug)) &&
+    cited.some((slug) => saysWithoutPart(line, sections.get(slug) ?? ""))
+  );
+}
+
+const gatedRules = (limits: GuideLimits, previous: PreviousSummary) =>
+  [...limits.who, ...limits.cannot].filter((line) =>
+    withoutRuleBehindGate(line, previous.sections)
+  );
+
+/** What an article's kept lines lose from main's or hide behind a gate. */
+const summaryLosses = (
+  slug: string,
+  kept: GuideLimits,
+  previous?: PreviousSummary
+): string[] =>
+  previous
+    ? [
+        ...droppedSummaryRoles(slug, kept, previous),
+        ...gatedRules(kept, previous).map(
+          (line) =>
+            `${slug} summary line puts a rule for workspaces without the feature behind its gate: ${line}`
+        ),
+      ]
+    : [];
+
+/**
  * An article's stored section, unless a guide-wide check refuses it: those
  * checks are in no article's cache key, so a section stored before one
  * existed is distilled again (ENG-25105).
@@ -458,7 +499,8 @@ export const reusableSection = (
 
 /**
  * Whether a stored summary can be reused: a newer check refuses none of its
- * lines, and it drops no role main's lines name.
+ * lines, it drops no role main's lines name, and it puts no rule for
+ * workspaces without a feature behind that feature's gate.
  */
 export const reusableSummary = (
   slug: string,
@@ -467,7 +509,8 @@ export const reusableSummary = (
 ): boolean =>
   !(
     refuseSummaryLines(stored).refused.length ||
-    droppedSummaryRoles(slug, stored, previous).length
+    droppedSummaryRoles(slug, stored, previous).length ||
+    gatedRules(stored, previous).length
   );
 
 /**
@@ -498,9 +541,9 @@ export function summaryOutcome(
         (line) => `  summary line refused by a correction: ${line}`
       )
     );
-    const lostRoles = previous ? droppedSummaryRoles(slug, kept, previous) : [];
-    outcome.missing.push(...lostRoles);
-    if (lostRoles.length) {
+    const losses = summaryLosses(slug, kept, previous);
+    outcome.missing.push(...losses);
+    if (losses.length) {
       outcome.short.add(slug);
     }
     const gated = partOf(slug);

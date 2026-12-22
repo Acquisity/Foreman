@@ -7,6 +7,7 @@ import {
   checkSummary,
   type SummaryOutcome,
 } from "./widget-guide-corrections.js";
+import { partOf } from "./widget-guide-gates.js";
 
 /**
  * Main's summary words per summary call. One call rewriting main's 20,000-word
@@ -64,16 +65,49 @@ export const summaryCost = (slug: string, previous: PreviousSummary) => {
   );
 };
 
-/** The articles whose summary lines are written again, a call's worth each. */
+const pageOf = (slug: string) => partOf(slug)?.page ?? slug;
+
+/**
+ * The articles whose summary lines are written again, a call's worth each. A
+ * page and its gated parts share a call, so a fact the part's lines can't
+ * hold can go on the page's (ENG-25412).
+ */
 export const summaryBatches = (
   stale: readonly string[],
   previous: PreviousSummary
 ): string[][] =>
   consecutiveBatches(
-    stale,
-    (slug) => summaryCost(slug, previous),
+    consecutiveBatches(
+      stale,
+      () => 0,
+      0,
+      (first, slug) => pageOf(slug) === pageOf(first)
+    ),
+    (page) => page.reduce((sum, slug) => sum + summaryCost(slug, previous), 0),
     SUMMARY_BATCH_WORDS
-  );
+  ).map((batch) => batch.flat());
+
+/**
+ * The pages of `stale`'s gated parts that `summarised` holds, taken out of
+ * it: each is written again with its part, so a rule for workspaces without
+ * the part's feature has an ungated line to go on (ENG-25412).
+ */
+export function partPages(
+  stale: readonly string[],
+  summarised: Map<string, unknown>
+): string[] {
+  const pages = [...new Set(stale.flatMap((slug) => partOf(slug)?.page ?? []))];
+  return pages.filter((page) => summarised.delete(page));
+}
+
+/**
+ * Added to a summary call whose articles include a gated part: the chat shows
+ * a line citing only the part to workspaces with its feature alone (ENG-25412).
+ */
+export const gatedPartNote = (batch: readonly string[]) =>
+  batch.some((slug) => partOf(slug))
+    ? '\n\nGATED PARTS (not part of the guide): a slug with "@", such as {page@feature}, is a part of its page that only workspaces with that feature see, and so is every line citing only it. A fact about workspaces without the part\'s feature ("Without Agent mode, ...") goes on its own line citing the page\'s own slug, never on a line citing only the part.'
+    : "";
 
 /**
  * Writes each batch's summary lines with `ask` on `pool`, checked as one call

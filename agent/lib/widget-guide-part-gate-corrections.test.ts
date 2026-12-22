@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { guideFor } from "./widget-chat.js";
+import { finishedSummary } from "./widget-guide-cache.js";
 import { section, wrongClaims } from "./widget-guide-corrections.fixture.js";
 import {
+  checkSummary,
   pageSections,
   refuseBatch,
   refuseSummaryLines,
+  reusableSummary,
   summaryOutcome,
 } from "./widget-guide-corrections.js";
 
@@ -15,6 +19,7 @@ const PERMISSIONS = "ai-consultant/acquisity-agent/permissions";
 const SETTINGS = "cold-email-agent/settings";
 
 const REFUSED = /corrections refused/u;
+const SUMMARY_REFUSED = /summary refused/u;
 
 const refused = (...lines: string[]) =>
   refuseSummaryLines({ cannot: lines, who: [] }).refused;
@@ -181,4 +186,95 @@ test("a distilled batch is grouped by page, and an onlyInPart fact is refused on
   const batch = [{ slug: CALLING }];
   assert.doesNotThrow(() => refuseBatch(batch, right, true));
   assert.throws(() => refuseBatch(batch, text(rule), true), REFUSED);
+});
+
+// Foreman#793's two Agent mode lines, and the right lines from the Help Centre
+// at Acquisity 03cc0dd92d6a (ENG-25412): a line citing only a gated part is
+// hidden from the workspaces without its feature, so a rule for them is lost.
+test("a rule for workspaces without a gated part's feature is asked again off its gate", () => {
+  const part = `${SETTINGS}@cold_email_engine`;
+  const previous = {
+    limits: new Map(),
+    sections: new Map([
+      [SETTINGS, `### Overview {slug: ${SETTINGS}}\n- The page sets defaults.`],
+      [part, `### Agent mode {slug: ${part}}\n- Bounce alert.`],
+    ]),
+  };
+  const wrong = [
+    `- Without Agent mode, the agent does not pause a campaign by itself: "Pause underperforming campaigns" applies only when the agent also has an enabled replacement-campaign action. In Agent mode, when 8% or more of a campaign's new leads bounce on their first email, the agent pauses it, or asks first if that's how pausing is set; set to Never, it only shows the alert. {${part}}`,
+    `- With Agent mode, when 8% or more of a campaign's new leads bounce on their first email, the agent pauses that campaign, or asks first if pausing is set that way; set to Never, it only shows the alert. Without Agent mode, the agent does not pause a campaign by itself. {${part}}`,
+  ];
+  const right = [
+    `- Without Agent mode, the agent does not pause a campaign by itself: "Pause underperforming campaigns" applies only when the agent also has an enabled replacement-campaign action. {${SETTINGS}}`,
+    `- With Agent mode, when 8% or more of a campaign's new leads bounce on their first email, the agent pauses that campaign, or asks first if pausing is set that way; set to Never, it only shows the alert. {${part}}`,
+    `- With Agent mode: leads removed by "Clear out old leads" can't be brought back, even without waiting for a replacement. {${part}}`,
+  ];
+  const summary = (lines: string[]) =>
+    ["## Who can do what", "## What Acquisity cannot do", ...lines].join("\n");
+  const outcome = summaryOutcome(
+    summary([...wrong, ...right]),
+    [SETTINGS, part],
+    previous
+  );
+  const hidden = outcome.missing.filter((m) => m.includes("behind its gate"));
+  assert.equal(hidden.length, 2);
+  assert.ok(hidden.every((m) => m.startsWith(part)));
+  assert.deepEqual(
+    [...outcome.short].filter((s) => s === part),
+    [part]
+  );
+  assert.throws(
+    () => checkSummary(summary(wrong), [SETTINGS, part], false, previous),
+    SUMMARY_REFUSED
+  );
+  assert.deepEqual(
+    summaryOutcome(summary(right), [SETTINGS, part], previous).missing.filter(
+      (m) => m.includes("behind its gate")
+    ),
+    []
+  );
+  assert.equal(
+    reusableSummary(part, { cannot: wrong.slice(1), who: [] }, previous),
+    false
+  );
+  assert.equal(
+    reusableSummary(part, { cannot: right.slice(1), who: [] }, previous),
+    true
+  );
+});
+
+test("a rule for workspaces without a part stays on its page through the finished guide", () => {
+  const part = `${SETTINGS}@cold_email_engine`;
+  const sections = new Map([
+    [
+      SETTINGS,
+      `### Overview {slug: ${SETTINGS}}\n- This page sets the defaults new campaigns start from.`,
+    ],
+    [
+      part,
+      `### Agent mode {slug: ${part}}\n- Bounce alert: when 8% or more of a campaign's new leads bounce on their first email, the agent pauses that campaign. (Without Agent mode, the agent does not pause a campaign by itself.)`,
+    ],
+  ]);
+  // Scores 0.857 on the page's words and 1.0 on the part's, so citeParts
+  // moved it behind the gate.
+  const rule = `- Without Agent mode, the agent does not pause a campaign by itself. {${SETTINGS}}`;
+  const bounce = `- When 8% or more of a campaign's new leads bounce on their first email, the agent pauses that campaign. {${SETTINGS}}`;
+  const summary = finishedSummary(
+    [SETTINGS, part],
+    new Map([[SETTINGS, { cannot: [rule, bounce], who: [] }]]),
+    sections
+  );
+  assert.ok(summary.includes(rule), summary);
+  assert.ok(
+    summary.includes(
+      `bounce on their first email, the agent pauses that campaign. {${part}}`
+    )
+  );
+  const guide = `${summary}\n## Articles\n${[...sections.values()].join("\n\n")}\n`;
+  const without = guideFor(
+    { hidden: new Set(), off: new Set(["cold_email_engine"]) },
+    guide
+  );
+  assert.ok(without.includes("Without Agent mode, the agent does not pause"));
+  assert.ok(!without.includes("the agent pauses that campaign. {"));
 });

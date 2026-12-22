@@ -102,6 +102,8 @@ import {
 import { guideSourcePath } from "../agent/lib/widget-guide-source.js";
 import {
   consecutiveBatches,
+  gatedPartNote,
+  partPages,
   summariseInBatches,
   summaryBatches,
 } from "../agent/lib/widget-guide-summary.js";
@@ -895,6 +897,7 @@ const stale = slugs.filter((slug) => {
   }
   return true;
 });
+stale.push(...partPages(stale, summarised));
 // A stored line that also cites a changed article is written again with it.
 const changedSlugs = new Set(stale);
 for (const [slug, summary] of summarised) {
@@ -914,7 +917,7 @@ const { fresh: limitsFresh, outcome } = await summariseInBatches(
         "About 2,000 words in total.",
         "Write nothing for an article that states no role limit or unsupported thing."
       ),
-      `${batch.map((slug) => finished.get(slug)).join("\n\n")}${batch.flatMap(reviewNote).join("")}${previousSummaryNote(onMain.limits, batch)}`,
+      `${batch.map((slug) => finished.get(slug)).join("\n\n")}${batch.flatMap(reviewNote).join("")}${gatedPartNote(batch)}${previousSummaryNote(onMain.limits, batch)}`,
       LIMITS_MAX_TOKENS,
       LIMITS_MODEL,
       false
