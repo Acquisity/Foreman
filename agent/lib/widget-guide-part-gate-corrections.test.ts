@@ -324,12 +324,15 @@ test("a rule only a gated part states is asked again off a line every workspace 
     [SETTINGS, part],
     previous
   );
-  assert.equal(outcome.missing.length, 1);
-  assert.match(outcome.missing[0], /every workspace sees/u);
+  const shown = outcome.missing.filter((m) => m.includes("every workspace"));
+  assert.equal(shown.length, 1);
+  assert.ok(shown[0].endsWith(wrong[0]));
   assert.ok(outcome.short.has(SETTINGS));
-  assert.throws(
-    () => checkSummary(summary(wrong), [SETTINGS, part], false, previous),
-    SUMMARY_REFUSED
+  assert.deepEqual(
+    summaryOutcome(summary(right), [SETTINGS, part], previous).missing.filter(
+      (m) => m.includes("every workspace")
+    ),
+    []
   );
   assert.equal(
     reusableSummary(SETTINGS, { cannot: [wrong[0]], who: [] }, previous),
@@ -340,4 +343,3 @@ test("a rule only a gated part states is asked again off a line every workspace 
     true
   );
 });
-

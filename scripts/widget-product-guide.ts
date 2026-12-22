@@ -103,7 +103,7 @@ import { guideSourcePath } from "../agent/lib/widget-guide-source.js";
 import {
   consecutiveBatches,
   gatedPartNote,
-  partPages,
+  pagesAndParts,
   summariseInBatches,
   summaryBatches,
 } from "../agent/lib/widget-guide-summary.js";
@@ -897,7 +897,7 @@ const stale = slugs.filter((slug) => {
   }
   return true;
 });
-stale.push(...partPages(stale, summarised));
+stale.push(...pagesAndParts(stale, summarised));
 // A stored line that also cites a changed article is written again with it.
 const changedSlugs = new Set(stale);
 for (const [slug, summary] of summarised) {

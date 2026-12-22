@@ -1,6 +1,7 @@
 import {
   GUIDE_CITATION,
   type GuideLimits,
+  PART_SHARE,
   type PreviousSummary,
   reusedArticleSection,
   saysWithoutPart,
@@ -8,6 +9,7 @@ import {
   splitGuideSections,
   uncited,
   wordShare,
+  wordsOf,
 } from "./widget-guide-cache.js";
 import { NOT } from "./widget-guide-clause.js";
 import {
@@ -466,7 +468,51 @@ const gatedRules = (limits: GuideLimits, previous: PreviousSummary) =>
     withoutRuleBehindGate(line, previous.sections)
   );
 
-/** What an article's kept lines lose from main's or hide behind a gate. */
+/** A sentence's end: ".", ";" or ":" before a capital or a quoted label. */
+const SENTENCE_END = /(?<=[.;:])\s+(?=[A-Z"])/u;
+const BULLET = /^- /u;
+/** Fewer words than this are a label or a fragment, which any section holds. */
+const RULE_WORDS = 3;
+
+/**
+ * The gated part whose rule a line every workspace sees states: a sentence
+ * whose words the part's section holds at least PART_SHARE of, and the page's
+ * own section fewer, as citeParts weighs a whole line. Foreman#798 joined the
+ * Agent mode 8% bounce rule to the page's "Without Agent mode" line, so
+ * workspaces without Agent mode read it too (ENG-25434).
+ */
+export function featureRuleOnPage(
+  line: string,
+  sections: ReadonlyMap<string, string>
+): string | undefined {
+  const pages = [...line.matchAll(GUIDE_CITATION)]
+    .map(([, slug]) => slug.trim())
+    .filter((slug) => !partOf(slug));
+  const share = (words: Set<string>, slug: string) =>
+    wordShare(words, wordsOf(sections.get(slug) ?? ""));
+  for (const sentence of uncited(line)
+    .replace(BULLET, "")
+    .split(SENTENCE_END)) {
+    const words = wordsOf(sentence);
+    if (words.size < RULE_WORDS) {
+      continue;
+    }
+    for (const page of pages) {
+      const part = [...sections.keys()].find(
+        (slug) =>
+          partOf(slug)?.page === page &&
+          share(words, slug) >= PART_SHARE &&
+          share(words, slug) > share(words, page) &&
+          !saysWithoutPart(sentence, sections.get(slug) ?? "")
+      );
+      if (part) {
+        return part;
+      }
+    }
+  }
+}
+
+/** What an article's kept lines lose from main's, hide behind a gate, or show past one. */
 const summaryLosses = (
   slug: string,
   kept: GuideLimits,
@@ -479,6 +525,14 @@ const summaryLosses = (
           (line) =>
             `${slug} summary line puts a rule for workspaces without the feature behind its gate: ${line}`
         ),
+        ...[...kept.who, ...kept.cannot].flatMap((line) => {
+          const part = featureRuleOnPage(line, previous.sections);
+          return part
+            ? [
+                `${slug} summary line puts a rule only ${part} states on a line every workspace sees; give it its own line citing only {${part}}: ${line}`,
+              ]
+            : [];
+        }),
       ]
     : [];
 
@@ -499,8 +553,9 @@ export const reusableSection = (
 
 /**
  * Whether a stored summary can be reused: a newer check refuses none of its
- * lines, it drops no role main's lines name, and it puts no rule for
- * workspaces without a feature behind that feature's gate.
+ * lines, it drops no role main's lines name, it puts no rule for workspaces
+ * without a feature behind that feature's gate, and no gated part's rule on a
+ * line every workspace sees.
  */
 export const reusableSummary = (
   slug: string,
@@ -510,7 +565,10 @@ export const reusableSummary = (
   !(
     refuseSummaryLines(stored).refused.length ||
     droppedSummaryRoles(slug, stored, previous).length ||
-    gatedRules(stored, previous).length
+    gatedRules(stored, previous).length ||
+    [...stored.who, ...stored.cannot].some((line) =>
+      featureRuleOnPage(line, previous.sections)
+    )
   );
 
 /**

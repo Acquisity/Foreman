@@ -201,7 +201,7 @@ export const wordShare = (of: Set<string>, within: Set<string>) =>
   [...of].filter((word) => within.has(word)).length / of.size;
 
 /** A summary line's share of words a gated part's section must hold for it to cite the part. */
-const PART_SHARE = 0.9;
+export const PART_SHARE = 0.9;
 /** Words of four letters or more: shorter ones sit in every section and would hide the difference. */
 const LINE_WORD = /[a-z0-9']{4,}/gu;
 export const wordsOf = (text: string) =>
