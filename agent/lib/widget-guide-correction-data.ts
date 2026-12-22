@@ -27,9 +27,9 @@ import { RECORD_SUMMARY_CORRECTIONS } from "./widget-guide-record-summary-correc
 import { REVIEW_CORRECTIONS } from "./widget-guide-review-corrections.js";
 import {
   CLIENT_TASKS,
-  FULL_ACCESS_OFF_PART,
   OWNERS_ADMINS_EVERY_RECORD,
   OWNERS_ADMINS_FULL_ACCESS,
+  onPageLine,
   RECORDINGS_ACCESS,
   RECORDINGS_ROLE_UNCONDITIONED,
   RECORDINGS_ROLE_WITH_RBAC,
@@ -902,7 +902,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
       CLIENT_FILES_HIDDEN,
       RECORDINGS_ROLE_UNCONDITIONED,
     ],
-    rejectSummary: [FULL_ACCESS_OFF_PART],
+    rejectSummary: [onPageLine(OWNERS_ADMINS_FULL_ACCESS)],
     require: [OWNERS_ADMINS_FULL_ACCESS, ...CLIENT_TASKS, ...RECORDINGS_ACCESS],
     requireSummary: { who: [OWNERS_ADMINS_EVERY_RECORD, RECORDINGS_SHARING] },
     requireSummaryInPart: {

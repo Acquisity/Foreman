@@ -321,6 +321,13 @@ test("the split lines pass the gated-part checks on the real sections, and the j
   );
 });
 
+test("the full access line citing the page beside the part is refused", () => {
+  const line = `- Owners and Admins always have full access, whatever their roles say. {${ROLES}} {${RBAC}}`;
+  assert.deepEqual(refuseSummaryLines({ cannot: [], who: [line] }).refused, [
+    line,
+  ]);
+});
+
 test("an Owner and Admin line that only says they change every record doesn't count", () => {
   assert.equal(
     rolesSummary(

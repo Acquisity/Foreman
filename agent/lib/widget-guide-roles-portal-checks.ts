@@ -17,14 +17,15 @@ export const OWNERS_ADMINS_FULL_ACCESS = new RegExp(
 );
 
 /**
- * A summary line stating OWNERS_ADMINS_FULL_ACCESS that doesn't cite the
- * Roles & Permissions part, the only place the Help Centre says it: every
- * workspace would read a gated rule (ENG-21549).
+ * A summary line stating `rule` that cites a page, not only gated parts: the
+ * chat shows it to every workspace, so a rule the Help Centre gives only
+ * inside a feature gate reaches workspaces without the feature (ENG-21549).
  */
-export const FULL_ACCESS_OFF_PART = new RegExp(
-  String.raw`^(?![^\n]*\{crm/access-and-roles@workspace_rbac\})(?=[^\n]*?${OWNERS_ADMINS_FULL_ACCESS.source})`,
-  "imu"
-);
+export const onPageLine = (rule: RegExp) =>
+  new RegExp(
+    String.raw`^(?=[^\n]*\{[^@{}\n]+\})(?=[^\n]*?(?:${rule.source}))`,
+    rule.flags
+  );
 
 const EVERY_RECORD = String.raw`\b(?:see|view)\w*\b[^.;\n]*\b(?:change|edit)\w*\b[^.;\n]*\b(?:every|all)\b[^.;\n]*\brecords?\b`;
 const UNLIMITED = String.raw`(?:^|[.;])(?![^.;\n]*${LIMITED})`;
