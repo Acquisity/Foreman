@@ -49,7 +49,7 @@ const NOT_CONFIRMED = /did not confirm the ticket's creation/u;
 const LABEL_UNSAVED = /ENG-1 was saved without its label\./u;
 const HEALTHY_ROOT = {
   "foreman-stripe-api": { tools: ["customers.readCustomer"] },
-  "linear-foreman": { tools: ["save_issue"] },
+  "linear-foreman": { tools: ["CreateIssue"] },
   "planetscale-org": { tools: ["planetscale_execute_read_query"] },
   "sentry-foreman": { tools: ["get_issue_details"] },
 };
@@ -241,13 +241,13 @@ describe("laneFindings", () => {
         .filter(
           (finding) =>
             finding.kind === "tool" &&
-            (finding.tool === "list_runs" || finding.tool === "save_issue")
+            (finding.tool === "list_runs" || finding.tool === "CreateIssue")
         )
         .map(
           (finding) => finding.kind === "tool" && [finding.tool, finding.source]
         ),
       [
-        ["save_issue", "widget ticket filing"],
+        ["CreateIssue", "widget ticket filing"],
         ["list_runs", "the widget's bug report"],
       ]
     );
@@ -308,7 +308,7 @@ describe("checkLanes", () => {
     );
     const findings = await checkLanes(() =>
       Promise.resolve({
-        "linear-foreman": { tools: ["save_issue"] },
+        "linear-foreman": { tools: ["CreateIssue"] },
         "sentry-foreman": { tools: ["get_issue_details"] },
       })
     );
@@ -325,7 +325,7 @@ describe("checkLanes", () => {
       read.push(lane);
       return lane === SUPPORT
         ? Promise.reject(new ExecutorError("OAuthReconnectRequired", 409))
-        : Promise.resolve({ "linear-foreman": { tools: ["save_issue"] } });
+        : Promise.resolve({ "linear-foreman": { tools: ["CreateIssue"] } });
     });
     assert.deepEqual(new Set(read), new Set([ROOT, SUPPORT]));
     assert.deepEqual(findings, [

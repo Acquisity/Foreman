@@ -36,7 +36,7 @@ Every source a triage investigation can cite, and how the critic reaches it. Aut
 
 ## Call notes for the connections
 
-- Linear: the Engineering Team id is `8eaf95ab-56ac-4490-8253-f6a96793dc40`; passing the name `"Engineering"` to `list_issues` returns nothing silently. Page with `limit: 250` and the cursor until exhausted.
+- Linear: the Engineering Team id is `8eaf95ab-56ac-4490-8253-f6a96793dc40`; `ListIssues` takes it as `view: { type: "Team", teamId, facet: "all" }`, never the team's name. Page with `limit: 50` and `skip` until a page comes back short. Linear renamed these tools in December 2026, so read each one's input with `tools.search.describe` before the first call.
 - Inngest: `find_function_runs` with the function id from the code path covers the runs and the newest trace; the connection tools stay for a specific event's runs or an older run's trace.
 - Sentry: `get_issue_details` returns the stacktrace for one issue id; the natural-language search tools can be unavailable while the rest works.
 - Axiom: `queryDataset` takes APL (`Dataset | where ... | summarize ...`); call `listDatasets` and `getDatasetFields` first for real names. Metrics go through `queryMetrics`, not APL.
