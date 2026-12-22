@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { guideCallKey } from "./widget-guide-cache.js";
+import { guideCallKey, splitGuideSections } from "./widget-guide-cache.js";
 import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
 import { section, wrongClaims } from "./widget-guide-corrections.fixture.js";
 import {
@@ -14,7 +14,11 @@ import {
   refuseSummaryLines,
   sectionProblems,
 } from "./widget-guide-corrections.js";
-import { PRODUCT_GUIDE_ARTICLES } from "./widget-product-guide.js";
+import { partOf } from "./widget-guide-gates.js";
+import {
+  PRODUCT_GUIDE,
+  PRODUCT_GUIDE_ARTICLES,
+} from "./widget-product-guide.js";
 
 const AI_SDR_FAQ =
   "crm/faq/does-the-ai-sdr-update-crm-deal-stages-automatically";
@@ -40,6 +44,39 @@ test("every correction names an article the guide has", () => {
   for (const slug of GUIDE_CORRECTIONS.flatMap((c) => c.slugs)) {
     assert.ok(slug in PRODUCT_GUIDE_ARTICLES, slug);
   }
+});
+
+// When the Help Centre put three facts that corrections required on the page
+// summary behind Roles & Permissions (Foreman#803's guide), no summary could
+// pass and every regeneration kept a failed try until Foreman#805 (ENG-25475).
+test("no correction requires on the page's summary a fact only a gated part holds", () => {
+  const sections = splitGuideSections(PRODUCT_GUIDE);
+  const holds = (text: string, pattern: RegExp) =>
+    text.split("\n").some((line) => line.search(pattern) >= 0);
+  const onlyInParts = GUIDE_CORRECTIONS.flatMap((c) =>
+    c.slugs.flatMap((slug) =>
+      [...sections]
+        .flatMap(([part, text]) => {
+          const gated = partOf(part);
+          return gated?.page === slug ? [{ ...gated, part, text }] : [];
+        })
+        .flatMap(({ feature, part, text }) =>
+          Object.entries(c.requireSummary ?? {}).flatMap(([kind, patterns]) =>
+            patterns
+              .filter(
+                (pattern) =>
+                  holds(text, pattern) &&
+                  !holds(sections.get(slug) ?? "", pattern)
+              )
+              .map(
+                (pattern) =>
+                  `${slug}: requireSummary.${kind} ${pattern} matches only its ${part} part; move it to requireSummaryInPart.${feature}.${kind}`
+              )
+          )
+        )
+    )
+  );
+  assert.deepEqual(onlyInParts, []);
 });
 
 // Wrong lines are Foreman#353's at d9475c02 (ENG-21059) or the same claims
