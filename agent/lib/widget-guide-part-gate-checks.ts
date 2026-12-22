@@ -4,8 +4,11 @@ import { WITHOUT_IT } from "./widget-guide-zoom-recording-corrections.js";
 // in, or the gate put on facts it doesn't cover (ENG-25104). Each pattern is
 // one of Foreman#725's wrong lines, checked against the right line too.
 
-/** A line that says which workspaces have the Acquisity Agent, not which lack it. */
-const WITH_ACQUISITY_AGENT = String.raw`(?:\b(?:with|where|that have|has) (?:the |your )?Acquisity Agent\b(?! (?:has not|hasn['’]t|is not|isn['’]t|was not|wasn['’]t)\b)|\bAcquisity Agent (?:is |has been )?(?:turned|switched) on\b)`;
+/**
+ * A line that says which workspaces have the Acquisity Agent, not which lack
+ * it. "Start with Acquisity Agent" names its guide, not a condition (ENG-25501).
+ */
+const WITH_ACQUISITY_AGENT = String.raw`(?:\b(?:(?<!\bstart(?:s|ed|ing)? )with|where|that have|has) (?:the |your )?Acquisity Agent\b(?! (?:has not|hasn['’]t|is not|isn['’]t|was not|wasn['’]t)\b)|\bAcquisity Agent (?:is |has been )?(?:turned|switched) on\b)`;
 
 /**
  * "Agent permissions" or its "All agents" tab with no Acquisity Agent
