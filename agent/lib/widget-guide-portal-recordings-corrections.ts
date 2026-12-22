@@ -5,6 +5,8 @@ import {
   PORTAL_PREVIEW_ADDRESS,
   RECORDINGS_ACCESS,
   RECORDINGS_ROLE_UNCONDITIONED,
+  RECORDINGS_ROLE_WITH_RBAC,
+  RECORDINGS_SHARING,
 } from "./widget-guide-roles-portal-checks.js";
 
 /**
@@ -18,7 +20,7 @@ const CLIENTS_SEE_ONLY_OWN_RECORDS =
   /\bClients?\b[^.;{\n]*\b(?:(?:can )?(?:see|view)s? only|only (?:see|view)s?)(?=[^.;{\n]*\b(?:own|owns|owner|unowned|created|assigned)\b)\s+(?:[\w'’-]+\s+){0,4}?(?:deals?|tasks?)\b/iu;
 
 export const RECORDINGS_NOTE =
-  'Owners and Admins see every call recording and transcript. Others need a role that allows it only when Roles & Permissions is on: say "with Roles & Permissions on" in the same sentence as any line saying others need a role for recordings. While communication sharing is on, anyone who can see the linked person or deal can play its recordings, whatever their role says, but never Clients: keep that on the recordings line (ENG-24687).';
+  'Owners and Admins see every call recording and transcript. Others need a role that allows it only when Roles & Permissions is on: say "with Roles & Permissions on" in the same sentence as any line saying others need a role for recordings, and in "Who can do what" put it on its own line citing only the Roles & Permissions part (ENG-21549). While communication sharing is on, anyone who can see the linked person or deal can play its recordings, whatever their role says, but never Clients: keep that on the recordings line (ENG-24687).';
 
 /** The Client Portal and call recordings articles' corrections (ENG-24687). */
 export const PORTAL_RECORDINGS_CORRECTIONS: readonly GuideCorrection[] = [
@@ -40,7 +42,10 @@ export const PORTAL_RECORDINGS_CORRECTIONS: readonly GuideCorrection[] = [
     note: RECORDINGS_NOTE,
     reject: [RECORDINGS_ROLE_UNCONDITIONED],
     require: RECORDINGS_ACCESS,
-    requireSummary: { who: RECORDINGS_ACCESS },
+    requireSummary: { who: [RECORDINGS_SHARING] },
+    requireSummaryInPart: {
+      workspace_rbac: { who: [RECORDINGS_ROLE_WITH_RBAC] },
+    },
     slugs: ["crm/call-recordings-and-call-log"],
   },
 ];

@@ -206,7 +206,7 @@ test("a line saying less, or the opposite, doesn't count as the fact", () => {
   );
 });
 
-test("the full access line is wanted in the role summary", () => {
+test("the Owner and Admin line is wanted in the role summary", () => {
   const summary = (...who: string[]) =>
     summaryOutcome(
       joinGuideLimits([
@@ -222,11 +222,133 @@ test("the full access line is wanted in the role summary", () => {
     ).length,
     1
   );
-  // Main's line before #641.
+});
+
+// The Help Centre's role table says on every workspace that Owner sees and
+// changes every record and Admin is the same, and that communication sharing
+// lets anyone who can see the person or deal play its recordings. Only "always
+// have full access, whatever their roles say" and others needing a role for
+// recordings are inside the workspace_rbac gate (Acquisity 0607ac0b4d18,
+// ENG-21549).
+const RBAC = `${ROLES}@workspace_rbac`;
+const SHARED_RECORDINGS = `- Owners and Admins see all recordings and transcripts. While communication sharing is on, anyone who can see the linked person or deal can play its recordings. {${ROLES}}`;
+const RBAC_RECORDINGS_LINE = `- With Roles & Permissions on, others need a role that allows viewing recordings for that call's owner. {${RBAC}}`;
+const rolesSummary = (...who: string[]) =>
+  summaryOutcome(joinGuideLimits([{ cannot: [], who }]), [ROLES, RBAC]).missing;
+
+test("Owner and Admin lines cited only to the Roles & Permissions part are refused", () => {
+  // Foreman#804's two lines: workspaces without Roles & Permissions lose
+  // them, and neither names Owners and Admins keeping full access together.
+  assert.equal(
+    rolesSummary(
+      `- Owner can see and change every record and every CRM setting, and always keeps full access whatever their roles say. {${RBAC}}`,
+      `- Admin has the same access as Owner in the CRM, and always keeps full access whatever their roles say. {${RBAC}}`,
+      SHARED_RECORDINGS,
+      RBAC_RECORDINGS_LINE
+    ).length,
+    2
+  );
+});
+
+test("the full access line is wanted on the Roles & Permissions part, never joined to the page's", () => {
+  // Main's joined line is refused, so the page lacks its every-record line.
+  assert.equal(
+    rolesSummary(
+      `- Owner and Admin can see and change every record and every CRM setting, and always keep full access whatever their roles say. {${ROLES}}`,
+      SHARED_RECORDINGS,
+      RBAC_RECORDINGS_LINE
+    ).length,
+    2
+  );
+});
+
+test("an every-workspace Owner and Admin line and a gated full access line pass", () => {
   assert.deepEqual(
-    summary(
-      `- "Reach" ("Own records", "Their team", "Workspace") exists only when Roles & Permissions is turned on; with it on, a member's role sets which records they reach, records with no owner need "Workspace" reach, roles add up, and Owners and Admins keep full access. {${ROLES}}`
+    rolesSummary(
+      `- Owner and Admin can see and change every record and every CRM setting. {${ROLES}}`,
+      `- Owners and Admins always have full access, whatever their roles say. {${RBAC}}`,
+      SHARED_RECORDINGS,
+      RBAC_RECORDINGS_LINE
     ),
+    []
+  );
+});
+
+// Main's two Access and Roles sections at Acquisity 0607ac0b4d18, shortened
+// to the lines about Owners, Admins and recordings.
+const SECTIONS = new Map([
+  [
+    ROLES,
+    [
+      `### Access and Roles {slug: ${ROLES}}`,
+      "- Owner: sees and changes every record and can change every CRM setting.",
+      "- Admin: same as Owner in the CRM.",
+      "- Recordings and transcripts always go together. Owners and Admins see them all. While communication sharing is on, anyone who can see the linked person or deal can also play its recordings, whatever their role says.",
+    ].join("\n"),
+  ],
+  [
+    RBAC,
+    [
+      `### Access and Roles {slug: ${RBAC}}`,
+      "- Owners and Admins build roles here and assign them to members.",
+      "- Who can do what: Owners and Admins always have full access, whatever their roles say.",
+      "- With Roles & Permissions on, others need a role that allows viewing recordings for that call's owner. The same reach applies to recordings and transcripts.",
+    ].join("\n"),
+  ],
+]);
+
+test("the split lines pass the gated-part checks on the real sections, and the joined line doesn't", () => {
+  const previous = { limits: new Map(), sections: SECTIONS };
+  const outcome = (...who: string[]) =>
+    summaryOutcome(
+      joinGuideLimits([{ cannot: [], who }]),
+      [ROLES, RBAC],
+      previous
+    ).missing;
+  const split = [
+    `- Owner sees and changes every record and every CRM setting; Admin has the same access as Owner. {${ROLES}}`,
+    `- Owners and Admins always have full access, whatever their roles say. {${RBAC}}`,
+    SHARED_RECORDINGS,
+    RBAC_RECORDINGS_LINE,
+  ];
+  assert.deepEqual(outcome(...split), []);
+  assert.notDeepEqual(
+    outcome(
+      `- Owner and Admin can see and change every record and every CRM setting, and always keep full access whatever their roles say. {${ROLES}}`,
+      ...split.slice(1)
+    ),
+    []
+  );
+});
+
+test("the full access line citing the page beside the part is refused", () => {
+  const line = `- Owners and Admins always have full access, whatever their roles say. {${ROLES}} {${RBAC}}`;
+  assert.deepEqual(refuseSummaryLines({ cannot: [], who: [line] }).refused, [
+    line,
+  ]);
+});
+
+test("an Owner and Admin line that only says they change every record doesn't count", () => {
+  assert.equal(
+    rolesSummary(
+      `- Owner and Admin can change every record. {${ROLES}}`,
+      `- Owners and Admins always have full access, whatever their roles say. {${RBAC}}`,
+      SHARED_RECORDINGS,
+      RBAC_RECORDINGS_LINE
+    ).length,
+    1
+  );
+});
+
+test("the recordings role rule is wanted on the Roles & Permissions part, not the page", () => {
+  const owners = [
+    `- Owner and Admin can see and change every record and every CRM setting. {${ROLES}}`,
+    `- Owners and Admins always have full access, whatever their roles say. {${RBAC}}`,
+  ];
+  // Main's recordings line, which a past correction asked for on the page.
+  assert.equal(rolesSummary(...owners, `${RECORDINGS} {${ROLES}}`).length, 1);
+  assert.deepEqual(
+    rolesSummary(...owners, SHARED_RECORDINGS, RBAC_RECORDINGS_LINE),
     []
   );
 });
