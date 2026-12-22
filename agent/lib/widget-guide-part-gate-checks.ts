@@ -28,6 +28,20 @@ export const LESSON_UNSCOPED = new RegExp(
 );
 
 /**
+ * A campaign settings line on asking in chat to change a "Never" action, or
+ * on other members being told to ask an owner or admin, with no Acquisity
+ * Agent condition: the Help Centre gates it on acquisity_agent inside the
+ * cold_email_engine part (ENG-25515).
+ */
+export const NEVER_ACTION_CHAT_UNSCOPED = new RegExp(
+  String.raw`^(?![^\n]*${WITH_ACQUISITY_AGENT})[^\n]*(?:"Never"[^\n]*\bchat\b|\bchat\b[^\n]*"Never"|\btold to ask an? (?:owner|admin)\b)`,
+  "imu"
+);
+
+export const NEVER_ACTION_CHAT_NOTE =
+  'Asking the Acquisity Agent in chat to change a "Never" action, and other members being told to ask an owner or admin, are only on workspaces where the Acquisity Agent has been turned on: say that on the same line, in the section and in every summary line about it.';
+
+/**
  * A line that says a version feature's workspace condition (ENG-25111): its
  * gate stays in the page, so the summary has to carry it. Naming the feature
  * alone ("available with Phone Calling") doesn't say which workspaces.
