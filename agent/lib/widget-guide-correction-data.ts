@@ -27,6 +27,7 @@ import { RECORD_SUMMARY_CORRECTIONS } from "./widget-guide-record-summary-correc
 import { REVIEW_CORRECTIONS } from "./widget-guide-review-corrections.js";
 import {
   CLIENT_TASKS,
+  OWNERS_ADMINS_EVERY_RECORD,
   OWNERS_ADMINS_FULL_ACCESS,
   RECORDINGS_ACCESS,
   RECORDINGS_ROLE_UNCONDITIONED,
@@ -885,7 +886,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   },
   {
     keepWords: 30,
-    note: `A Client can change a deal they own or one with no owner, and can't change who owns a deal. Whenever you say which deals a Client can't change, say "no owner" in the same sentence. Members see and change every record only without Roles & Permissions, which is the default; with it on, a member's role sets which records they reach. Say "by default" or "without Roles & Permissions" on any line that says Members change every record. Clients see files others uploaded; they only can't change or remove files someone else uploaded. Never say Clients can't see others' files. "Reach" exists only when Roles & Permissions is on: say so on the Reach line. Owners and Admins always keep full access, whatever their roles say: say so in the section and in a "Who can do what" line. A Client can change only tasks they created or that are assigned to them, and can't reassign a task they didn't create: keep both in the Clients line (ENG-24677). ${RECORDINGS_NOTE}`,
+    note: `A Client can change a deal they own or one with no owner, and can't change who owns a deal. Whenever you say which deals a Client can't change, say "no owner" in the same sentence. Members see and change every record only without Roles & Permissions, which is the default; with it on, a member's role sets which records they reach. Say "by default" or "without Roles & Permissions" on any line that says Members change every record. Clients see files others uploaded; they only can't change or remove files someone else uploaded. Never say Clients can't see others' files. "Reach" exists only when Roles & Permissions is on: say so on the Reach line. On every workspace, Owners and Admins see and change every record and every CRM setting: say so on one "Who can do what" line citing the page. Only the Roles & Permissions part says Owners and Admins always keep full access, whatever their roles say: say so in that part and on its own "Who can do what" line citing only the part, never joined to the every-workspace line (ENG-21549). A Client can change only tasks they created or that are assigned to them, and can't reassign a task they didn't create: keep both in the Clients line (ENG-24677). ${RECORDINGS_NOTE}`,
     partConditions: {
       workspace_rbac: {
         checks: [RECORDINGS_ROLE_UNCONDITIONED, ...RECORDINGS_ACCESS],
@@ -899,7 +900,10 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
       RECORDINGS_ROLE_UNCONDITIONED,
     ],
     require: [OWNERS_ADMINS_FULL_ACCESS, ...CLIENT_TASKS, ...RECORDINGS_ACCESS],
-    requireSummary: { who: [OWNERS_ADMINS_FULL_ACCESS, ...RECORDINGS_ACCESS] },
+    requireSummary: { who: [OWNERS_ADMINS_EVERY_RECORD, ...RECORDINGS_ACCESS] },
+    requireSummaryInPart: {
+      workspace_rbac: { who: [OWNERS_ADMINS_FULL_ACCESS] },
+    },
     slugs: ["crm/access-and-roles"],
   },
   {

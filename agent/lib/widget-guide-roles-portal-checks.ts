@@ -16,6 +16,20 @@ export const OWNERS_ADMINS_FULL_ACCESS = new RegExp(
   "imu"
 );
 
+/**
+ * Owners and Admins seeing and changing every record, in a clause that
+ * neither negates nor limits it: the Help Centre's role table says so on
+ * every workspace (ENG-21549).
+ */
+export const OWNERS_ADMINS_EVERY_RECORD = new RegExp(
+  CLAUSE +
+    String.raw`(?![^.;\n]*${LIMITED})` +
+    IN_CLAUSE(
+      String.raw`\b(?:Owners? and Admins?|Admins? and Owners?)\b[^.;\n]*\bchange\w*\b[^.;\n]*\b(?:every|all)\b[^.;\n]*\brecords?\b`
+    ),
+  "imu"
+);
+
 const THEY = String.raw`\b(?:they|them|their|Clients?)\b`;
 const CANT = String.raw`\b(?:can[’']?t|cannot|can not|may not|never|unable to|not able to|not allowed to|aren[’']?t allowed to)\b`;
 const TASK = "(?:(?:a |any |the )?tasks?|ones?)";

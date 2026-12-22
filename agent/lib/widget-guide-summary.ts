@@ -111,7 +111,7 @@ export function pagesAndParts(
  */
 export const gatedPartNote = (batch: readonly string[]) =>
   batch.some((slug) => partOf(slug))
-    ? '\n\nGATED PARTS (not part of the guide): a slug with "@", such as {page@feature}, is a part of its page that only workspaces with that feature see, and so is every line citing only it. A fact about workspaces without the part\'s feature ("Without Agent mode, ...") goes on its own line citing the page\'s own slug, never on a line citing only the part. A fact only the part\'s section states goes on a line citing only the part, never joined to a line citing the page.'
+    ? "\n\nGATED PARTS (not part of the guide): a slug with \"@\", such as {page@feature}, is a part of its page that only workspaces with that feature see, and so is every line citing only it. A fact about workspaces without the part's feature (\"Without Agent mode, ...\") goes on its own line citing the page's own slug, never on a line citing only the part. A fact only the part's section states goes on a line citing only the part, never joined to a line citing the page. A fact the page's own section states goes on a line citing the page, never on a line citing only the part, even when the part repeats it. When one statement holds both, split it into a page line and a part line."
     : "";
 
 /**
