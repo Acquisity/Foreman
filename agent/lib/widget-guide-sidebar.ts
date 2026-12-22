@@ -512,7 +512,7 @@ export const readGuideSidebar = (show: (path: string) => string) =>
   );
 
 const IN_SIDEBAR = /\bsidebar\b|\bleft menu\b/iu;
-const escapeRegExp = (text: string) =>
+export const escapeRegExp = (text: string) =>
   text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 
 const headings = (sidebar: GuideSidebar) =>

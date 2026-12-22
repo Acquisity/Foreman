@@ -144,9 +144,14 @@ export const pageIsOptIn = (
 export const PART_SUFFIX = "@[a-z0-9_]+";
 /** A gated part's slug; its suffix is PART_SUFFIX, written out for lint's types. */
 const PART_SLUG = /^([^@\s]+)@([a-z0-9_]+)$/u;
+/** A whole part between its markers: its slug, then its text. */
+export const GATED_PART =
+  /\[GATED PART ([^\]\s]+)\]\n([\s\S]*?)\n?\[END GATED PART \1\]/gu;
 /** A whole part, or a marker left without its pair once the MDX was stripped. */
-const PART_OR_STRAY =
-  /\[GATED PART ([^\]\s]+)\]\n([\s\S]*?)\n?\[END GATED PART \1\]|^\[(?:END )?GATED PART [^\]\n]+\]\n?/gmu;
+const PART_OR_STRAY = new RegExp(
+  `${GATED_PART.source}|^\\[(?:END )?GATED PART [^\\]\\n]+\\]\\n?`,
+  "gmu"
+);
 
 const partSlug = (page: string, feature: string) => `${page}@${feature}`;
 

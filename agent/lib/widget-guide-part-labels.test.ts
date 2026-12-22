@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { partsNote, stripGuideMdx } from "./widget-guide-articles.js";
+import { splitGuideSections } from "./widget-guide-cache.js";
 import { refuseBatch } from "./widget-guide-corrections.js";
 import {
   leakedPartLabels,
@@ -56,6 +57,8 @@ const article = {
   title: page.title,
 };
 
+const own = (text: string) => splitGuideSections(text).get(SLUG) ?? "";
+
 /** Foreman#811's page section, which every workspace sees. */
 const LEAKED = `### Overview {slug: ${SLUG}}
 Get here: "Settings" > "Cold Email Agent"
@@ -99,7 +102,7 @@ test("a page's part-only labels are the bold ones it never names outside its par
 });
 
 test("a page section quoting a part-only label is refused, on every try", () => {
-  assert.deepEqual(leakedPartLabels(article, LEAKED), [
+  assert.deepEqual(leakedPartLabels(article, own(LEAKED)), [
     `${SLUG} quotes "What it knows about you", which only ${PART} has: put it in that part's section`,
     `${SLUG} quotes "Email sign-off", which only ${PART} has: put it in that part's section`,
     `${SLUG} quotes "Guarantee and other customers", which only ${PART} has: put it in that part's section`,
@@ -110,7 +113,7 @@ test("a page section quoting a part-only label is refused, on every try", () => 
 });
 
 test("the part-only labels in the part's own section, and a label the page names too, pass", () => {
-  assert.deepEqual(leakedPartLabels(article, KEPT), []);
+  assert.deepEqual(leakedPartLabels(article, own(KEPT)), []);
   // The last try keeps a section short of a fact the page's correction requires.
   assert.doesNotThrow(() => refuseBatch([article], KEPT, true));
 });
@@ -121,4 +124,29 @@ test("the parts note names each part's part-only labels", () => {
       `These labels are only in ${PART}, so only its section may quote them: "Agent mode", "What it knows about you", "Email sign-off", "Guarantee and other customers", "Your guarantee", "Other customers you can name".`
     )
   );
+});
+
+const CALLS = "crm/calls";
+const UK_REFUSED =
+  /quotes "UK numbers", which only crm\/calls@phone_calling has/u;
+
+test("punctuation after a label, in the Help Centre or inside the guide's closing quote, doesn't hide it", () => {
+  const calls = {
+    slug: CALLS,
+    text: `Calls.\n\n[GATED PART ${CALLS}@phone_calling]\n**UK numbers:** need an address.\n[END GATED PART ${CALLS}@phone_calling]`,
+  };
+  for (const line of [
+    '- "UK numbers" need an address.',
+    '- Add the address under "uk numbers."',
+  ]) {
+    assert.throws(
+      () =>
+        refuseBatch(
+          [calls],
+          `### Calls {slug: ${CALLS}}\nGet here: "Calls"\n${line}`,
+          true
+        ),
+      UK_REFUSED
+    );
+  }
 });
