@@ -8,9 +8,10 @@ import { WITHOUT_IT } from "./widget-guide-zoom-recording-corrections.js";
 const WITH_ACQUISITY_AGENT = String.raw`(?:\b(?:with|where|that have|has) (?:the |your )?Acquisity Agent\b(?! (?:has not|hasn['’]t|is not|isn['’]t|was not|wasn['’]t)\b)|\bAcquisity Agent (?:is |has been )?(?:turned|switched) on\b)`;
 
 /**
- * "Agent permissions" or its "All agents" tab on the Cold Email Agent's
- * settings page with no Acquisity Agent condition on the line: they sit in an
- * acquisity_agent gate inside the cold_email_engine one.
+ * "Agent permissions" or its "All agents" tab with no Acquisity Agent
+ * condition on the line: on the Cold Email Agent's settings page and the AI
+ * Agent tab they sit in an acquisity_agent gate inside the cold_email_engine
+ * one (ENG-25501).
  */
 export const AGENT_PERMISSIONS_UNSCOPED = new RegExp(
   String.raw`^(?![^\n]*${WITH_ACQUISITY_AGENT})[^\n]*(?:\bAgent permissions\b|"All agents")`,
