@@ -574,3 +574,18 @@ test("the CRM export answer keeps that only very large lists are emailed", () =>
   );
   assert.deepEqual(failedChecks(EXPORT, right), []);
 });
+
+// Foreman#798's Skills section at Acquisity b409d57d7818 (ENG-25434).
+test("the Skills section says the shortcut is typed in the chat box", () => {
+  const skills = "ai-consultant/acquisity-agent/skills";
+  const wrong = section(
+    skills,
+    "- Teaches the agent a task your way; run via shortcut like /today."
+  );
+  const right = section(
+    skills,
+    "- Teaches the agent a task your way; type its shortcut, such as /today, in the chat box."
+  );
+  assert.equal(failedChecks(skills, wrong).length, 1);
+  assert.deepEqual(failedChecks(skills, right), []);
+});

@@ -685,4 +685,9 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     rejectSummary: [ONE_BULK_SEND_UNSCOPED],
     slugs: ["crm/people"],
   },
+  {
+    note: 'Say where a skill\'s shortcut is typed: in the chat box, such as /today. A past run cut it to "run via shortcut like /today" (ENG-25434).',
+    require: [/\bchat box\b/iu],
+    slugs: ["ai-consultant/acquisity-agent/skills"],
+  },
 ];

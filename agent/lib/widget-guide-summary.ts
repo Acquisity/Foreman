@@ -88,25 +88,30 @@ export const summaryBatches = (
   ).map((batch) => batch.flat());
 
 /**
- * The pages of `stale`'s gated parts that `summarised` holds, taken out of
- * it: each is written again with its part, so a rule for workspaces without
- * the part's feature has an ungated line to go on (ENG-25412).
+ * The pages of `stale`'s gated parts, and the gated parts of its pages, that
+ * `summarised` holds, taken out of it: each is written again with the other,
+ * so a rule for workspaces without the part's feature has an ungated line to
+ * go on (ENG-25412), and a rule only the part states has a gated one
+ * (ENG-25434).
  */
-export function partPages(
+export function pagesAndParts(
   stale: readonly string[],
   summarised: Map<string, unknown>
 ): string[] {
-  const pages = [...new Set(stale.flatMap((slug) => partOf(slug)?.page ?? []))];
-  return pages.filter((page) => summarised.delete(page));
+  const pages = new Set(stale.map(pageOf));
+  return [...summarised.keys()].filter(
+    (slug) => pages.has(pageOf(slug)) && summarised.delete(slug)
+  );
 }
 
 /**
  * Added to a summary call whose articles include a gated part: the chat shows
- * a line citing only the part to workspaces with its feature alone (ENG-25412).
+ * a line citing only the part to workspaces with its feature alone, and a line
+ * citing its page to every workspace (ENG-25412, ENG-25434).
  */
 export const gatedPartNote = (batch: readonly string[]) =>
   batch.some((slug) => partOf(slug))
-    ? '\n\nGATED PARTS (not part of the guide): a slug with "@", such as {page@feature}, is a part of its page that only workspaces with that feature see, and so is every line citing only it. A fact about workspaces without the part\'s feature ("Without Agent mode, ...") goes on its own line citing the page\'s own slug, never on a line citing only the part.'
+    ? '\n\nGATED PARTS (not part of the guide): a slug with "@", such as {page@feature}, is a part of its page that only workspaces with that feature see, and so is every line citing only it. A fact about workspaces without the part\'s feature ("Without Agent mode, ...") goes on its own line citing the page\'s own slug, never on a line citing only the part. A fact only the part\'s section states goes on a line citing only the part, never joined to a line citing the page.'
     : "";
 
 /**

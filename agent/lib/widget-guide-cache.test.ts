@@ -12,6 +12,7 @@ import {
   guideLimitsCitations,
   joinGuideLimits,
   parseGuideCache,
+  partHolding,
   previousSummary,
   previousSummaryNote,
   reusedArticleSection,
@@ -458,6 +459,27 @@ test("a stale article's summary call carries its lines from main, with their exc
     ),
     ""
   );
+  const marked = previousSummaryNote(previous.limits, ["b"], (line) =>
+    line.includes("owners bill") ? "b@billing" : undefined
+  );
+  assert.ok(
+    marked.includes(
+      "- Only owners bill {slug: b}. (SPLIT THIS LINE: a sentence here is only {b@billing}'s"
+    ),
+    marked
+  );
+});
+
+test("a line goes to the gated part holding most of its words", () => {
+  const sections = new Map([
+    ["p", "### P {slug: p}\n- Nothing here."],
+    ["p@one", "### One {slug: p@one}\n- Alpha bravo charlie delta."],
+    ["p@two", "### Two {slug: p@two}\n- Alpha bravo charlie delta echo."],
+  ]);
+  const holding = partHolding(sections);
+  assert.equal(holding("Alpha bravo charlie delta echo", "p"), "p@two");
+  assert.equal(holding("Alpha bravo charlie delta", "p"), "p@one");
+  assert.equal(partHolding(sections), holding);
 });
 
 // Shaped like Foreman#713 at 0dd3cfc2: main's summary predates gated parts,
