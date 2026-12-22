@@ -26,13 +26,14 @@ export const FULL_ACCESS_OFF_PART = new RegExp(
   "imu"
 );
 
-const EVERY_RECORD = String.raw`\b(?:change|edit)\w*\b[^.;\n]*\b(?:every|all)\b[^.;\n]*\brecords?\b`;
+const EVERY_RECORD = String.raw`\b(?:see|view)\w*\b[^.;\n]*\b(?:change|edit)\w*\b[^.;\n]*\b(?:every|all)\b[^.;\n]*\brecords?\b`;
 const UNLIMITED = String.raw`(?:^|[.;])(?![^.;\n]*${LIMITED})`;
 
 /**
- * Owners and Admins changing every record, in a clause that neither negates
- * nor limits it, either together or as the Help Centre's role table puts it:
- * Owner changes every record, and Admin is the same as Owner. The table says
+ * Owners and Admins seeing and changing every record, in a clause that
+ * neither negates nor limits it, either together or as the Help Centre's role
+ * table puts it: Owner sees and changes every record, and Admin is the same as
+ * Owner. The table says
  * so on every workspace (ENG-21549).
  */
 export const OWNERS_ADMINS_EVERY_RECORD = new RegExp(

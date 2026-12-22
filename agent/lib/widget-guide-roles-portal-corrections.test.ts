@@ -321,6 +321,18 @@ test("the split lines pass the gated-part checks on the real sections, and the j
   );
 });
 
+test("an Owner and Admin line that only says they change every record doesn't count", () => {
+  assert.equal(
+    rolesSummary(
+      `- Owner and Admin can change every record. {${ROLES}}`,
+      `- Owners and Admins always have full access, whatever their roles say. {${RBAC}}`,
+      SHARED_RECORDINGS,
+      RBAC_RECORDINGS_LINE
+    ).length,
+    1
+  );
+});
+
 test("the recordings role rule is wanted on the Roles & Permissions part, not the page", () => {
   const owners = [
     `- Owner and Admin can see and change every record and every CRM setting. {${ROLES}}`,
