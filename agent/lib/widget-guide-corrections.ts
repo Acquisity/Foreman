@@ -18,6 +18,7 @@ import {
 } from "./widget-guide-correction-data.js";
 import { foldParts, partOf } from "./widget-guide-gates.js";
 import { OWNER_COUNT_NARROWED } from "./widget-guide-narrowed-corrections.js";
+import { leakedPartLabels } from "./widget-guide-part-labels.js";
 import { droppedRoles, withoutRoles } from "./widget-guide-validation.js";
 
 const bySlug = new Map(
@@ -179,9 +180,13 @@ const misplaced = (
  * Each page's section with its gated parts' sections after it, by the page's
  * slug, as failedChecks takes them.
  */
-export function pageSections(text: string): Map<string, string> {
+export const pageSections = (text: string): Map<string, string> =>
+  groupPages(splitGuideSections(text));
+
+/** Each page's section with its parts', from a batch split by section. */
+function groupPages(split: ReadonlyMap<string, string>): Map<string, string> {
   const pages = new Map<string, string[]>();
-  for (const [slug, section] of splitGuideSections(text)) {
+  for (const [slug, section] of split) {
     const part = partOf(slug);
     const page = part?.page ?? slug;
     const sections = pages.get(page) ?? [];
@@ -282,13 +287,21 @@ export const batchRefusals = (
     .filter((check) => !(last && check.kind === "missing"))
     .map(describeCheck);
 
-/** Each refused section's text, for the log of a refused distillation. */
+/**
+ * Each refused section's text, for the log of a refused distillation:
+ * those a check refuses, and those in `refused`.
+ */
 export const refusedSections = (
   slugs: readonly string[],
-  sections: Map<string, string>
+  sections: Map<string, string>,
+  refused: ReadonlySet<string> = new Set()
 ): string =>
   slugs
-    .filter((slug) => sectionProblems(slug, sections.get(slug) ?? "").length)
+    .filter(
+      (slug) =>
+        refused.has(slug) ||
+        sectionProblems(slug, sections.get(slug) ?? "").length
+    )
     .map(
       (slug) =>
         `  refused section ${slug}:\n${sections.get(slug) ?? "(missing)"}`
@@ -297,18 +310,30 @@ export const refusedSections = (
 
 /**
  * A distilled batch's check: throws, logging each refused page with its
- * parts, when batchRefusals refuses any of `articles`.
+ * parts, when batchRefusals refuses any of `articles`, or a page's own
+ * section quotes a label only its gated parts have (ENG-25512).
  */
 export function refuseBatch(
-  articles: readonly { slug: string }[],
+  articles: readonly { slug: string; text: string }[],
   text: string,
   last: boolean
 ): void {
   const slugs = articles.map((a) => a.slug);
-  const sections = pageSections(text);
-  const refuse = batchRefusals(slugs, sections, last);
+  const split = splitGuideSections(text);
+  const sections = groupPages(split);
+  const leaks = articles.flatMap((a) =>
+    leakedPartLabels(a, split.get(a.slug) ?? "").map(
+      (problem) => [a.slug, problem] as const
+    )
+  );
+  const refuse = [
+    ...batchRefusals(slugs, sections, last),
+    ...leaks.map(([, problem]) => problem),
+  ];
   if (refuse.length) {
-    console.log(refusedSections(slugs, sections));
+    console.log(
+      refusedSections(slugs, sections, new Set(leaks.map(([slug]) => slug)))
+    );
     throw new Error(`corrections refused: ${refuse.join("; ")}`);
   }
 }

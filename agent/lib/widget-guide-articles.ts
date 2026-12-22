@@ -10,6 +10,7 @@ import {
   pageIsOptIn,
   partOf,
 } from "./widget-guide-gates.js";
+import { partLabelsNote } from "./widget-guide-part-labels.js";
 import { frontmatterField } from "./widget-guide-validation.js";
 
 export interface GuideArticle {
@@ -95,12 +96,13 @@ export const sectionTitle = (a: GuideArticle, slug: string) =>
  * sections after the article's, so the chat can leave a part out for a
  * customer without its feature. Each part's heading gets its condition from
  * the generator (guideNotes), so the section never states it again
- * (ENG-25073). It goes into the article's cache key, so only articles with
- * parts are distilled again for it.
+ * (ENG-25073). It names the labels only a part has, which the article's own
+ * section must not quote (ENG-25512). It goes into the article's cache key,
+ * so only articles with parts are distilled again for it.
  */
 export const partsNote = (a: GuideArticle) =>
   a.parts.length
-    ? `\n\nGATED PARTS of ${a.slug} (not part of the article): each "[GATED PART <slug>]" block, up to its "[END GATED PART <slug>]" line, shows only on workspaces that have one feature. After this article's own section, write one section for each of these slugs, in this order, with exactly these headings: ${a.parts.map((part) => `"### ${sectionTitle(a, part)} {slug: ${part}}"`).join(", ")}. Give each its own "Get here:" line, and put in it every fact from its blocks. Those facts go only in their part's section, never in the article's own section, even when a previous section below has them there; the article's own section must read as complete without them. A fact the article also states outside the blocks stays in its own section too. A line saying which workspaces have the part is added under its heading for you, so never write that condition in the part's section ("only on workspaces where it is turned on", "for workspaces that have calling"); keep every other condition a fact has. Never write the block markers.`
+    ? `\n\nGATED PARTS of ${a.slug} (not part of the article): each "[GATED PART <slug>]" block, up to its "[END GATED PART <slug>]" line, shows only on workspaces that have one feature. After this article's own section, write one section for each of these slugs, in this order, with exactly these headings: ${a.parts.map((part) => `"### ${sectionTitle(a, part)} {slug: ${part}}"`).join(", ")}. Give each its own "Get here:" line, and put in it every fact from its blocks. Those facts go only in their part's section, never in the article's own section, even when a previous section below has them there; the article's own section must read as complete without them. A fact the article also states outside the blocks stays in its own section too. A line saying which workspaces have the part is added under its heading for you, so never write that condition in the part's section ("only on workspaces where it is turned on", "for workspaces that have calling"); keep every other condition a fact has. Never write the block markers.${partLabelsNote(a.text)}`
     : "";
 
 /** The note each opt-in page and each gated part carries under its heading. */
