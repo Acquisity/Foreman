@@ -343,3 +343,34 @@ test("a rule only a gated part states is asked again off a line every workspace 
     true
   );
 });
+
+// Main's crm/access-and-roles line at Acquisity b409d57d7818 carries the
+// Roles & Permissions recording rule to every workspace too (ENG-25434).
+test("a Roles & Permissions rule on the access page's every-workspace line is asked again", () => {
+  const page = "crm/access-and-roles";
+  const part = `${page}@workspace_rbac`;
+  const sections = new Map([
+    [
+      page,
+      `### Access and Roles {slug: ${page}}\n**Call recordings and transcripts**\n- While communication sharing is on, anyone who can see the linked person or deal can play its recordings, whatever their role says, but never Clients.`,
+    ],
+    [
+      part,
+      `### Access and Roles {slug: ${part}}\n**Recordings and transcripts**\n- Owners and Admins see them all. With Roles & Permissions on, others need a role that allows viewing recordings for that call's owner. The same reach applies to recordings and transcripts.`,
+    ],
+  ]);
+  assert.equal(
+    featureRuleOnPage(
+      `- Call recordings and transcripts always go together: a person sees both for a call or neither. Owners and Admins see them all; others need a role that allows it only with Roles & Permissions on. While communication sharing is on, anyone who can see the linked person or deal can play its recordings, whatever their role says, but never Clients. {${page}}`,
+      sections
+    ),
+    part
+  );
+  assert.equal(
+    featureRuleOnPage(
+      `- While communication sharing is on, anyone who can see the linked person or deal can play its recordings, whatever their role says, but never Clients. {${page}}`,
+      sections
+    ),
+    undefined
+  );
+});

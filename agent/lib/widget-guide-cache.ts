@@ -201,7 +201,7 @@ export const wordShare = (of: Set<string>, within: Set<string>) =>
   [...of].filter((word) => within.has(word)).length / of.size;
 
 /** A summary line's share of words a gated part's section must hold for it to cite the part. */
-export const PART_SHARE = 0.9;
+const PART_SHARE = 0.9;
 /** Words of four letters or more: shorter ones sit in every section and would hide the difference. */
 const LINE_WORD = /[a-z0-9']{4,}/gu;
 export const wordsOf = (text: string) =>
@@ -223,19 +223,25 @@ export const saysWithoutPart = (line: string, section: string) => {
   );
 };
 
+/** The gated part holding a text's words, by the page it cites, for one guide's sections. */
+export type PartHolding = (text: string, page: string) => string | undefined;
+
+const holdings = new WeakMap<ReadonlyMap<string, string>, PartHolding>();
+
 /**
- * Summary lines with each citation of a page that has gated parts moved to
- * the part whose section holds at least PART_SHARE of the line's words, when
- * the page's own section holds fewer, so the chat drops the line with the
- * part (ENG-25073). Main's summary predates the parts, and its lines for a
- * part's facts, kept as told, still cited the page. A line stating a rule for
- * workspaces without a part never moves to it, or they would lose the rule
- * (ENG-25412).
+ * The part of `page` whose section holds at least PART_SHARE of the text's
+ * words, the most if several do, when the page's own section holds fewer. A
+ * text stating a rule for workspaces without a part never matches it, or they
+ * would lose the rule (ENG-25412). Shared by citeParts and the summary check
+ * for a part's rule on a page line (ENG-25434).
  */
-export function citeParts(
-  text: string,
+export function partHolding(
   sections: ReadonlyMap<string, string>
-): string {
+): PartHolding {
+  const known = holdings.get(sections);
+  if (known) {
+    return known;
+  }
   const parts = new Map<string, string[]>();
   for (const slug of sections.keys()) {
     const page = partOf(slug)?.page;
@@ -246,29 +252,50 @@ export function citeParts(
   const sectionWords = new Map(
     [...sections].map(([slug, section]) => [slug, wordsOf(section)])
   );
+  const holding: PartHolding = (text, page) => {
+    const words = wordsOf(text);
+    if (!words.size) {
+      return;
+    }
+    const share = (slug: string) =>
+      wordShare(words, sectionWords.get(slug) ?? new Set());
+    const own = share(page);
+    const [best] = (parts.get(page) ?? [])
+      .map((part) => ({ part, share: share(part) }))
+      .filter(
+        (p) =>
+          p.share >= PART_SHARE &&
+          p.share > own &&
+          !saysWithoutPart(text, sections.get(p.part) ?? "")
+      )
+      .sort((a, b) => b.share - a.share);
+    return best?.part;
+  };
+  holdings.set(sections, holding);
+  return holding;
+}
+
+/**
+ * Summary lines with each citation of a page that has gated parts moved to
+ * the part holding the line's words (partHolding), so the chat drops the line
+ * with the part (ENG-25073). Main's summary predates the parts, and its lines
+ * for a part's facts, kept as told, still cited the page.
+ */
+export function citeParts(
+  text: string,
+  sections: ReadonlyMap<string, string>
+): string {
+  const holding = partHolding(sections);
   return text
     .split("\n")
-    .map((line) => {
-      const words = wordsOf(line);
-      if (!(line.startsWith("- ") && words.size)) {
-        return line;
-      }
-      const share = (slug: string) =>
-        wordShare(words, sectionWords.get(slug) ?? new Set());
-      return line.replace(GUIDE_CITATION, (citation, cited: string) => {
-        const own = share(cited.trim());
-        const [best] = (parts.get(cited.trim()) ?? [])
-          .map((part) => ({ part, share: share(part) }))
-          .filter(
-            (p) =>
-              p.share >= PART_SHARE &&
-              p.share > own &&
-              !saysWithoutPart(line, sections.get(p.part) ?? "")
-          )
-          .sort((a, b) => b.share - a.share);
-        return best ? citation.replace(cited, best.part) : citation;
-      });
-    })
+    .map((line) =>
+      line.startsWith("- ")
+        ? line.replace(GUIDE_CITATION, (citation, cited: string) => {
+            const part = holding(line, cited.trim());
+            return part ? citation.replace(cited, part) : citation;
+          })
+        : line
+    )
     .join("\n");
 }
 
@@ -363,16 +390,23 @@ export function previousSummary(
 /**
  * The summary lines main's guide has for the articles being summarised again,
  * so a rewrite keeps each fact, exception and condition they carried
- * (ENG-23810, ENG-25203).
+ * (ENG-23810, ENG-25203). A line `shownPart` names a gated part for is marked
+ * to be split, or the note to keep its facts would rejoin them (ENG-25434).
  * Empty when main has none for them.
  */
 export function previousSummaryNote(
   limits: ReadonlyMap<string, GuideLimits>,
-  stale: readonly string[]
+  stale: readonly string[],
+  shownPart: (line: string) => string | undefined = () => undefined
 ): string {
   const lines = stale.flatMap((slug) => {
     const was = limits.get(slug);
-    return was ? [...was.who, ...was.cannot] : [];
+    return (was ? [...was.who, ...was.cannot] : []).map((line) => {
+      const part = shownPart(line);
+      return part
+        ? `${line} (SPLIT THIS LINE: a sentence here is only {${part}}'s, so give it its own line citing only {${part}})`
+        : line;
+    });
   });
   return lines.length
     ? `\n\nPREVIOUS LINES for these articles (not part of the guide; the summary's last version): keep each line while the guide above still states it, with every fact it gives (what it allows, blocks or changes, and for which channels, steps or fields) as well as every exception and condition, and drop or correct one it no longer states. Never shorten a line to its exception alone.\n${lines.join("\n")}`

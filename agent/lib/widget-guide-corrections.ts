@@ -1,8 +1,8 @@
 import {
   GUIDE_CITATION,
   type GuideLimits,
-  PART_SHARE,
   type PreviousSummary,
+  partHolding,
   reusedArticleSection,
   saysWithoutPart,
   splitGuideLimits,
@@ -475,38 +475,27 @@ const BULLET = /^- /u;
 const RULE_WORDS = 3;
 
 /**
- * The gated part whose rule a line every workspace sees states: a sentence
- * whose words the part's section holds at least PART_SHARE of, and the page's
- * own section fewer, as citeParts weighs a whole line. Foreman#798 joined the
- * Agent mode 8% bounce rule to the page's "Without Agent mode" line, so
- * workspaces without Agent mode read it too (ENG-25434).
+ * The gated part whose rule a line every workspace sees states: a sentence of
+ * the line that a part of a page it cites holds (partHolding). Foreman#798
+ * joined the Agent mode 8% bounce rule to the page's "Without Agent mode"
+ * line, so workspaces without Agent mode read it too (ENG-25434).
  */
 export function featureRuleOnPage(
   line: string,
   sections: ReadonlyMap<string, string>
 ): string | undefined {
+  const holding = partHolding(sections);
   const pages = [...line.matchAll(GUIDE_CITATION)]
     .map(([, slug]) => slug.trim())
     .filter((slug) => !partOf(slug));
-  const share = (words: Set<string>, slug: string) =>
-    wordShare(words, wordsOf(sections.get(slug) ?? ""));
   for (const sentence of uncited(line)
     .replace(BULLET, "")
     .split(SENTENCE_END)) {
-    const words = wordsOf(sentence);
-    if (words.size < RULE_WORDS) {
+    if (wordsOf(sentence).size < RULE_WORDS) {
       continue;
     }
     for (const page of pages) {
-      const own = share(words, page);
-      const part = [...sections.keys()].find((slug) => {
-        const held = partOf(slug)?.page === page ? share(words, slug) : 0;
-        return (
-          held >= PART_SHARE &&
-          held > own &&
-          !saysWithoutPart(sentence, sections.get(slug) ?? "")
-        );
-      });
+      const part = holding(sentence, page);
       if (part) {
         return part;
       }
