@@ -46,22 +46,22 @@ test("every correction names an article the guide has", () => {
   }
 });
 
-// Foreman#803's guide moved three facts a correction required on the page's
-// summary lines into the Roles & Permissions part, so no summary could pass
-// and every regeneration kept a failed try until Foreman#805 (ENG-25475).
+// When the Help Centre put three facts that corrections required on the page
+// summary behind Roles & Permissions (Foreman#803's guide), no summary could
+// pass and every regeneration kept a failed try until Foreman#805 (ENG-25475).
 test("no correction requires on the page's summary a fact only a gated part holds", () => {
   const sections = splitGuideSections(PRODUCT_GUIDE);
   const holds = (text: string, pattern: RegExp) =>
     text.split("\n").some((line) => line.search(pattern) >= 0);
   const onlyInParts = GUIDE_CORRECTIONS.flatMap((c) =>
     c.slugs.flatMap((slug) =>
-      [...sections].flatMap(([part, text]) => {
-        const gated = partOf(part);
-        if (gated?.page !== slug) {
-          return [];
-        }
-        return Object.entries(c.requireSummary ?? {}).flatMap(
-          ([kind, patterns]) =>
+      [...sections]
+        .flatMap(([part, text]) => {
+          const gated = partOf(part);
+          return gated?.page === slug ? [{ ...gated, part, text }] : [];
+        })
+        .flatMap(({ feature, part, text }) =>
+          Object.entries(c.requireSummary ?? {}).flatMap(([kind, patterns]) =>
             patterns
               .filter(
                 (pattern) =>
@@ -70,10 +70,10 @@ test("no correction requires on the page's summary a fact only a gated part hold
               )
               .map(
                 (pattern) =>
-                  `${slug}: requireSummary.${kind} ${pattern} matches only its ${part} part; move it to requireSummaryInPart.${gated.feature}.${kind}`
+                  `${slug}: requireSummary.${kind} ${pattern} matches only its ${part} part; move it to requireSummaryInPart.${feature}.${kind}`
               )
-        );
-      })
+          )
+        )
     )
   );
   assert.deepEqual(onlyInParts, []);
