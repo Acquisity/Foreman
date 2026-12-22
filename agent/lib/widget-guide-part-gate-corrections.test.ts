@@ -18,6 +18,7 @@ import {
 const CALLING = "crm/calling-and-texting";
 const PERMISSIONS = "ai-consultant/acquisity-agent/permissions";
 const SETTINGS = "cold-email-agent/settings";
+const AI_AGENT = "cold-email-agent/campaigns/managing-campaigns/ai-agent";
 
 const REFUSED = /corrections refused/u;
 const SUMMARY_REFUSED = /summary refused/u;
@@ -111,6 +112,96 @@ test("Agent permissions on the Cold Email Agent's settings carries its Acquisity
     ),
     []
   );
+});
+
+// The wrong lines are main's at 11f889d1 and Foreman#807's at 0340685a
+// (ENG-25501); the Help Centre puts the Undo text in an acquisity_agent gate
+// at Acquisity fe8065e91530.
+test("Agent permissions on the AI Agent tab carries its Acquisity Agent condition", () => {
+  const part = `${AI_AGENT}@cold_email_engine`;
+  const undo =
+    'open "Settings" > "Agent permissions" and click "Undo" next to it in the activity list.';
+  for (const line of [
+    `- To undo a change the agent made without asking, ${undo}`,
+    '- Owners and admins also see an "Undo in Agent permissions" link on that page.',
+  ]) {
+    assert.notDeepEqual(wrongClaims(AI_AGENT, section(part, line)), [], line);
+  }
+  // Main's layout: the condition only on the bullet above the Undo lines.
+  assert.notDeepEqual(
+    wrongClaims(
+      AI_AGENT,
+      section(
+        part,
+        "- When the Acquisity Agent is turned on:",
+        `  - To undo a change the agent made without asking, ${undo} Only Owners and Admins can use "Undo".`
+      )
+    ),
+    []
+  );
+  assert.deepEqual(
+    wrongClaims(
+      AI_AGENT,
+      section(
+        part,
+        `- Only on workspaces where the Acquisity Agent has been turned on: to undo a change the agent made without asking, ${undo}`,
+        '- When the Acquisity Agent is turned on, Owners and admins also see an "Undo in Agent permissions" link on the "Agent activity" page.'
+      )
+    ),
+    []
+  );
+  const wrong = [
+    `- Only Owners and Admins can use "Undo" for agent actions in "Settings" > "Agent permissions". {${AI_AGENT}}`,
+    `- Owners and Admins also see an "Undo in Agent permissions" link on the "Agent activity" page. {${part}}`,
+  ];
+  const right = [
+    `- Only on workspaces where the Acquisity Agent has been turned on, only Owners and Admins can use "Undo" in "Settings" > "Agent permissions". {${AI_AGENT}}`,
+  ];
+  assert.deepEqual(refused(...wrong, ...right), wrong);
+});
+
+// The right lines are main's at 11f889d1; each page shows to workspaces
+// without the Acquisity Agent (ENG-25501).
+test("Agent permissions carries its Acquisity Agent condition on every page shown without it", () => {
+  const pages = [
+    {
+      right:
+        '- Where Acquisity Agent has been turned on, the permissions button in the message box sets how much the agent does before it checks with you. Set all your agents at once in "Settings" > "Agent permissions".',
+      slug: "ai-consultant",
+      wrong:
+        '- Set all your agents at once in "Settings" > "Agent permissions".',
+    },
+    {
+      right:
+        '- "Acquisity Agent guides" (only on workspaces where the Acquisity Agent has been turned on): start with Acquisity Agent, or go to Agent Permissions.',
+      slug: "ai-consultant/faq",
+      wrong:
+        '- "Acquisity Agent guides": start with Acquisity Agent, or go to Agent Permissions.',
+    },
+    {
+      right:
+        "- On workspaces where the Acquisity Agent is turned on, it replaces the modes. To choose how often it checks with you first, use Agent Permissions.",
+      slug: "ai-consultant/faq/what-are-the-ai-consultant-modes",
+      wrong:
+        "- To choose how often it checks with you first, use Agent Permissions.",
+    },
+    {
+      right:
+        '- "Agent permissions" (only where the Acquisity Agent is turned on): how much your agents do before they check with you.',
+      slug: "workspace-settings",
+      wrong:
+        '- "Agent permissions": how much your agents do before they check with you.',
+    },
+  ];
+  for (const { right, slug, wrong } of pages) {
+    assert.deepEqual(wrongClaims(slug, section(slug, right)), [], slug);
+    assert.notDeepEqual(wrongClaims(slug, section(slug, wrong)), [], slug);
+    assert.deepEqual(
+      refused(`${wrong} {${slug}}`, `${right} {${slug}}`),
+      [`${wrong} {${slug}}`],
+      slug
+    );
+  }
 });
 
 test("summary lines that drop their gate's condition are refused", () => {
