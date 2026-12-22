@@ -28,7 +28,7 @@ A bug with no `parentIssue` is a fresh bug. Give it the full investigation and a
 
 Jev confirms which one it is: for each in-scope bug, call `decide_prior_work` with its symptom as `report`, no candidates, and, when `parentIssue` is set, the parent master as `parent`. `known_issue` is a customer report of `knownIssue`; `fresh` is a fresh bug. A note that the report may not match its master goes in the brief note. On `decided: false`, key on `parentIssue` as above.
 
-To write the note, linear `RetrieveEntities` on the `parentIssue` for the master's title, `url` and `subIssues`, and count the reports hanging off that master. The note links both tickets and says briefly what this customer hit. The root cause lives on the master, so the note does not restate or re-verify it.
+To write the note, linear `RetrieveEntities` on the `parentIssue` for the master's title, `url` and `subIssues`, and count the reports hanging off that master: the count is `subIssues.page.totalCount`, since the `items` list stops at 100. The note links both tickets and says briefly what this customer hit. The root cause lives on the master, so the note does not restate or re-verify it.
 
 ## Feature to project mapping
 
@@ -203,7 +203,7 @@ The full block carries its three ideas under those bold headings: the symptom an
 
 ### Brief block: a customer report under a root cause
 
-A bug with a `parentIssue` is one more customer hitting an issue whose root cause already lives on the master ticket. Read the master with linear `RetrieveEntities` on the `parentIssue` for its title, `url` and `subIssues`, and count the reports hanging off that master from its `subIssues` total, so the note can say how many reports there are in total.
+A bug with a `parentIssue` is one more customer hitting an issue whose root cause already lives on the master ticket. Read the master with linear `RetrieveEntities` on the `parentIssue` for its title, `url` and `subIssues`, and take the count of reports hanging off that master from `subIssues.page.totalCount`, never by counting `items`, which stops at 100, so the note can say how many reports there are in total.
 
 Choose exactly one title line. When this is the message's first block, use `<the dispatch mentions> - **New customer report of <master summary>, bringing us to <count> reports in total** (<@assignee>)`. When a fresh-bug block precedes this one, use `**New customer report of <master summary>, bringing us to <count> reports in total** (<@assignee>)` without the mentions. Then continue:
 

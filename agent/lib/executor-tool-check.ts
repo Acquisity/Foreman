@@ -388,7 +388,7 @@ export const ticketDescription = (findings: Finding[], checkedAt: Date) =>
       "+++ For whoever builds it",
       "",
       "* A renamed tool: point its binding at the new name in Vercel's `EXECUTOR_OPERATION_BINDINGS` for Production (and `.github/executor/operation-bindings.json`), or update the path in `agent/lib/widget-catalog.ts`, `agent/lib/widget-policy.ts` and the manifests.",
-      "* A renamed tool the models find by search, or an app that offers none of Foreman's names: update the names in `.github/executor/toolkit-manifest.json` (or the support manifest), in the app's own allow rule in Executor when its copy allows only its own list, then the tool guides that name them. Publishing the app's rule is a `Needs ticket owner: ` step when the run can't publish it.",
+      "* A renamed tool the models find by search, or an app that offers none of Foreman's names: update the names in `.github/executor/toolkit-manifest.json` (or the support manifest); when the app's copy allows only its own list, also in its rule, which lives in `.github/executor/apps/<app>/policy.ts` when the repo keeps it (else in the app's source in Executor); then in the tool guides that name them. Publishing the app's rule to Executor is a `Needs ticket owner: ` step when the run can't publish it.",
       "* A lapsed sign-in: reconnect the account in the app's Accounts tab in Executor. Only a person can (a `Needs ticket owner: ` step).",
       "* Close this ticket once a run finds nothing; the next finding files a new one.",
       "",
