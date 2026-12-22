@@ -526,7 +526,11 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   {
     note: AGENT_PERMISSIONS_NOTE,
     reject: [AGENT_PERMISSIONS_UNSCOPED],
-    slugs: ["ai-consultant/faq", "workspace-settings"],
+    slugs: [
+      "ai-consultant/faq",
+      "ai-consultant/faq/what-are-the-ai-consultant-modes",
+      "workspace-settings",
+    ],
   },
   {
     keepWords: 100,

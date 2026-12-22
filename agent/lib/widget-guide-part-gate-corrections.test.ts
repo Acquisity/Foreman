@@ -180,6 +180,13 @@ test("Agent permissions carries its Acquisity Agent condition on every page show
     },
     {
       right:
+        "- On workspaces where the Acquisity Agent is turned on, it replaces the modes. To choose how often it checks with you first, use Agent Permissions.",
+      slug: "ai-consultant/faq/what-are-the-ai-consultant-modes",
+      wrong:
+        "- To choose how often it checks with you first, use Agent Permissions.",
+    },
+    {
+      right:
         '- "Agent permissions" (only where the Acquisity Agent is turned on): how much your agents do before they check with you.',
       slug: "workspace-settings",
       wrong:
