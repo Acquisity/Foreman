@@ -51,10 +51,16 @@ test("a Knowledge Base section naming the prompt's target and ceiling passes", (
   }
 });
 
-test("6,000 as a limit on the Knowledge Base itself is still refused", () => {
-  const line =
-    "- The knowledge base is limited to 6,000 characters. The prompt keeps it under about 3,500.";
-  assert.equal(wrongClaims(KB, kb(line)).length, 1);
+const LIMITS = [
+  "- The knowledge base is limited to 6,000 characters. The prompt keeps it under about 3,500.",
+  "- The prompt says the Knowledge Base is limited to 6,000 characters.",
+  "- The prompt itself should not exceed 6,000 characters.",
+];
+
+test("6,000 as a limit on the Knowledge Base or the prompt itself is still refused", () => {
+  for (const line of LIMITS) {
+    assert.equal(wrongClaims(KB, kb(line)).length, 1, line);
+  }
 });
 
 test("the Knowledge Base note asks for the prompt's 3,500 target with its 6,000 ceiling", () => {

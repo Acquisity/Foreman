@@ -23,12 +23,12 @@ const promptSays = (size: string) =>
 
 /**
  * 6,000 characters as a limit, not the recommended maximum (ENG-22976). The
- * page's AI-writing prompt does tell the AI not to exceed it, so a clause
- * naming the prompt may (ENG-25421).
+ * page's AI-writing prompt does tell the AI not to exceed it, so a clause on
+ * what the prompt writes may (ENG-25421).
  */
 const KB_SIX_THOUSAND_LIMIT = new RegExp(
   CLAUSE +
-    String.raw`(?![^.;\n]*\b(?:recommend\w*|suggest\w*|target|aim|ideal|best|keep|good|no (?:hard |strict |set )?(?:limit|cap|maximum)|not a (?:hard |strict )?(?:limit|cap)|isn[’']?t a (?:hard |strict )?(?:limit|cap)|${PROMPT})\b)` +
+    String.raw`(?![^.;\n]*\b(?:recommend\w*|suggest\w*|target|aim|ideal|best|keep|good|no (?:hard |strict |set )?(?:limit|cap|maximum)|not a (?:hard |strict )?(?:limit|cap)|isn[’']?t a (?:hard |strict )?(?:limit|cap)|(?:${PROMPT})\b[^.;\n]*\b(?:aims?|keeps?|writes?|stays?|tells?))\b)` +
     IN_CLAUSE(String.raw`\b(?:6,?000|6k)\b`) +
     IN_CLAUSE(
       String.raw`\b(?:max\w*|limit\w*|cap\w*|at most|up to|exceed\w*|no more than)\b`
