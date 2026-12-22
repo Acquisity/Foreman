@@ -1,0 +1,122 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { partsNote, stripGuideMdx } from "./widget-guide-articles.js";
+import { refuseBatch } from "./widget-guide-corrections.js";
+import { leakedPartLabels, partOnlyLabels } from "./widget-guide-part-labels.js";
+
+const SLUG = "cold-email-agent/settings";
+const PART = `${SLUG}@cold_email_engine`;
+
+// Shaped like cold-email-agent/settings/index.mdx at Acquisity 67e85972dd75.
+const SETTINGS = [
+  "---",
+  "title: Overview",
+  "---",
+  "",
+  "**Agent automation** holds the **AI campaign management** switch.",
+  "",
+  '<FeatureGate feature="cold_email_engine">',
+  "",
+  "## Agent mode",
+  "",
+  "Your page shows **Agent mode** instead of **Agent automation**.",
+  "",
+  "### What goes in your emails",
+  "",
+  "It sits under **What it knows about you**.",
+  "",
+  "- **Email sign-off**: how every email ends.",
+  "- **Guarantee and other customers**: **Your guarantee** and **Other customers you can name**.",
+  "",
+  "</FeatureGate>",
+  "",
+  "## If something's not right",
+  "",
+  "If you changed anything in **What goes in your emails**, click **Save changes**.",
+].join("\n");
+
+const page = stripGuideMdx(SETTINGS, SLUG, new Set(), {
+  optIn: new Set(),
+  titles: new Map([["cold_email_engine", "Agent mode"]]),
+  version: new Set(),
+});
+const article = {
+  file: `apps/web/content/docs/${SLUG}/index.mdx`,
+  optIn: page.optIn,
+  parts: page.parts,
+  partTitles: page.partTitles,
+  section: "cold-email-agent",
+  slug: SLUG,
+  text: page.body,
+  title: page.title,
+};
+
+/** Foreman#811's page section, which every workspace sees. */
+const LEAKED = `### Overview {slug: ${SLUG}}
+Get here: "Settings" > "Cold Email Agent"
+- "Agent automation": "AI campaign management" is the master switch.
+
+**"What goes in your emails"**
+- It sits under "What it knows about you".
+- "Email sign-off": how every email ends.
+- "Guarantee and other customers": "Your guarantee" and "Other customers you can name".
+
+### Agent mode {slug: ${PART}}
+Get here: "Settings" > "Cold Email Agent"
+- The page shows "Agent mode" instead of "Agent automation".`;
+
+/** The same facts with the part's labels in the part's section, as main's guide has them. */
+const KEPT = `### Overview {slug: ${SLUG}}
+Get here: "Settings" > "Cold Email Agent"
+- "Agent automation": "AI campaign management" is the master switch.
+- Without Agent mode, the page shows "Agent automation".
+- If you changed anything in "What goes in your emails", click "Save changes".
+
+### Agent mode {slug: ${PART}}
+Get here: "Settings" > "Cold Email Agent"
+- The page shows "Agent mode" instead of "Agent automation".
+- "What goes in your emails" sits under "What it knows about you".
+- "Email sign-off": how every email ends.
+- "Guarantee and other customers": "Your guarantee" and "Other customers you can name".`;
+
+test("a page's part-only labels are the bold ones it never names outside its parts", () => {
+  assert.deepEqual(
+    [...partOnlyLabels(article.text)],
+    [
+      ["Agent mode", PART],
+      ["What it knows about you", PART],
+      ["Email sign-off", PART],
+      ["Guarantee and other customers", PART],
+      ["Your guarantee", PART],
+      ["Other customers you can name", PART],
+    ]
+  );
+});
+
+test("a page section quoting a part-only label is refused, on every try", () => {
+  assert.deepEqual(leakedPartLabels(article, LEAKED), [
+    `${SLUG} quotes "What it knows about you", which only ${PART} has: put it in that part's section`,
+    `${SLUG} quotes "Email sign-off", which only ${PART} has: put it in that part's section`,
+    `${SLUG} quotes "Guarantee and other customers", which only ${PART} has: put it in that part's section`,
+    `${SLUG} quotes "Your guarantee", which only ${PART} has: put it in that part's section`,
+    `${SLUG} quotes "Other customers you can name", which only ${PART} has: put it in that part's section`,
+  ]);
+  assert.throws(
+    () => refuseBatch([article], LEAKED, true),
+    /quotes "Email sign-off", which only cold-email-agent\/settings@cold_email_engine has/u
+  );
+});
+
+test("the part-only labels in the part's own section, and a label the page names too, pass", () => {
+  assert.deepEqual(leakedPartLabels(article, KEPT), []);
+  // The last try keeps a section short of a fact the page's correction requires.
+  assert.doesNotThrow(() => refuseBatch([article], KEPT, true));
+});
+
+test("the parts note names each part's part-only labels", () => {
+  assert.ok(
+    partsNote(article).includes(
+      `These labels are only in ${PART}, so only its section may quote them: "Agent mode", "What it knows about you", "Email sign-off", "Guarantee and other customers", "Your guarantee", "Other customers you can name".`
+    )
+  );
+});
