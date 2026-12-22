@@ -4,7 +4,10 @@ import {
   DO_NOT_CONTACT_NOTE,
   DO_NOT_CONTACT_UNDER_SCHEDULED,
 } from "./widget-guide-label-checks.js";
-import { ZOOM_RECORDING_OFF_UNSCOPED } from "./widget-guide-part-gate-checks.js";
+import {
+  AGENT_PERMISSIONS_UNSCOPED,
+  ZOOM_RECORDING_OFF_UNSCOPED,
+} from "./widget-guide-part-gate-checks.js";
 import {
   CUSTOM_TEXT_CUT_IN_RUN,
   CUSTOM_TEXT_CUT_NOTE,
@@ -604,8 +607,9 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 60,
-    note: 'Keep: if nobody answers a question within 24 hours, the agent goes ahead with its plan only in "Autopilot" and only when that kind of change is set to "Run automatically", in one sentence. "Run actions when approvals expire" acts only when that switch is on. A new rule in "What you\'ve taught it" is followed by the Cold Email Agent only by default, until you change "Who follows it". Only Owners and Admins can use "Undo" in "Settings" > "Agent permissions".',
+    note: 'Keep: if nobody answers a question within 24 hours, the agent goes ahead with its plan only in "Autopilot" and only when that kind of change is set to "Run automatically", in one sentence. "Run actions when approvals expire" acts only when that switch is on. A new rule in "What you\'ve taught it" is followed by the Cold Email Agent only by default, until you change "Who follows it". "Settings" > "Agent permissions" and its "Undo in Agent permissions" link are only on workspaces where the Acquisity Agent has been turned on, and only Owners and Admins can use "Undo" there: say that condition on every line naming "Agent permissions", sub-points included, never only on a heading above them (ENG-25501).',
     reject: [
+      AGENT_PERMISSIONS_UNSCOPED,
       /^(?![^\n]*Run automatically)[^\n]*\bonly in "?Autopilot\b/imu,
       /^(?![^\n]*\b(?:until|by default|unless)\b)[^\n]*\bnew rules?\b[^.;\n]*\bonly\b[^.;\n]*\bCold Email Agent\b/imu,
     ],

@@ -125,11 +125,7 @@ test("Agent permissions on the AI Agent tab carries its Acquisity Agent conditio
     `- To undo a change the agent made without asking, ${undo}`,
     '- Owners and admins also see an "Undo in Agent permissions" link on that page.',
   ]) {
-    assert.notDeepEqual(
-      wrongClaims(AI_AGENT, section(part, line)),
-      [],
-      line
-    );
+    assert.notDeepEqual(wrongClaims(AI_AGENT, section(part, line)), [], line);
   }
   assert.deepEqual(
     wrongClaims(
