@@ -28,7 +28,7 @@ A bug with no `parentIssue` is a fresh bug. Give it the full investigation and a
 
 Jev confirms which one it is: for each in-scope bug, call `decide_prior_work` with its symptom as `report`, no candidates, and, when `parentIssue` is set, the parent master as `parent`. `known_issue` is a customer report of `knownIssue`; `fresh` is a fresh bug. A note that the report may not match its master goes in the brief note. On `decided: false`, key on `parentIssue` as above.
 
-To write the note, linear `RetrieveEntities` on the `parentIssue` for the master's title and `url`, and count the reports hanging off that master from its `subIssues` (select `subIssues: { limit: 50 }`; the answer's `page.totalCount` is the count). The note links both tickets and says briefly what this customer hit. The root cause lives on the master, so the note does not restate or re-verify it.
+To write the note, linear `RetrieveEntities` on the `parentIssue` for the master's title, `url` and `subIssues`, and count the reports hanging off that master. The note links both tickets and says briefly what this customer hit. The root cause lives on the master, so the note does not restate or re-verify it.
 
 ## Feature to project mapping
 
@@ -94,11 +94,9 @@ What it is: the source of truth for the ticket list and ticket details. Docs: <h
 What it's for: finding the new SLA bugs and reading their title, description, project, labels, priority, assignee, parent, and SLA fields.
 
 How to use it:
-- linear `ListIssues` with `view: { type: "Team", teamId: "8eaf95ab-56ac-4490-8253-f6a96793dc40", facet: "all" }` (the Engineering team's UUID; the view takes no team name or key), `filter: { labels: { $any: "Bug" }, priority: { $is: ["Urgent", "High"] } }`, `orderBy: "createdAt"`, `limit: 50` (the most it takes), and `select: { identifier: true, title: true, url: true, priority: true, project: true, labels: true, status: true, assignee: true, slaStartedAt: true, slaBreachesAt: true, parentIssue: true }`. Field names come from linear `DescribeEntityTypes` for `Issue`; an unknown name fails the call, and there is no `parentId`, `fields`, `team`, `label` or `includeArchived` input. The answer carries `totalCount`; call again with `skip` raised by 50 until you have read that many. `slaStartedAt` can't be filtered on, so filter locally to `slaStartedAt` at or after the `since` timestamp the dispatch provided, and to the feature's projects.
-- linear `RetrieveEntities` for every in-scope bug, always, with `entities: [{ type: "Issue", id: "ENG-XXXX" }]` (up to 10 per call) and `selectByType: { Issue: { identifier: true, title: true, url: true, description: true, priority: true, project: true, labels: true, status: true, assignee: true, slaStartedAt: true, slaBreachesAt: true, parentIssue: true } }`. linear `ListIssues` returns a summary; the investigation below needs the full ticket, so read it even when the summary looks complete. `parentIssue` tells you whether it is a fresh bug or a customer report of a master: `null` is a fresh bug; when it is set, read that parent too.
-- `id` is the issue's UUID and `identifier` holds `ENG-XXXX`, so always select `identifier`. `url` is the ticket link the report needs, so always select it; never write a bare `ENG-XXXX` with no link behind it.
-
-These inputs were checked against Linear's live tools on 22 Dec 2026 (ENG-25445). If a call is refused for its input, read the tool's own input with `describe` before trying again.
+- linear `ListIssues` with `view: { type: "Team", teamId: "8eaf95ab-56ac-4490-8253-f6a96793dc40", facet: "all" }` (the Engineering Team id; it takes the UUID, never the team's name), `filter: { labels: { $is: "Bug" }, priority: { $is: ["Urgent", "High"] } }` and `select: { identifier: true, title: true, url: true, priority: true, project: true, labels: true, status: true, assignee: true, slaStartedAt: true, slaBreachesAt: true, parentIssue: true }` (field names come from `DescribeEntityTypes`; an unknown one fails the call). It returns at most 50 issues a call with `totalCount`: page with `limit: 50` and `skip` until you have read `totalCount` issues. Then filter locally to `slaStartedAt` at or after the `since` timestamp the dispatch provided, and the feature's projects.
+- linear `RetrieveEntities` for every in-scope bug, always, with `entities: [{ type: "Issue", id: "<ENG-XXXX>" }]` and `selectByType: { Issue: { description: true, comments: true, parentIssue: true, subIssues: true, url: true } }`. `ListIssues` returns a summary; the investigation below needs the full ticket, so read it even when the summary looks complete. `parentIssue` on the issue tells you whether it is a fresh bug or a customer report of a master; when it is set, read that parent too.
+- `id` is the issue's UUID and `identifier` its `ENG-XXXX`. `url` is the ticket link the report needs, so always select it; never write a bare `ENG-XXXX` with no link behind it.
 
 Do not plan a comment or an update.
 
@@ -205,7 +203,7 @@ The full block carries its three ideas under those bold headings: the symptom an
 
 ### Brief block: a customer report under a root cause
 
-A bug with a `parentIssue` is one more customer hitting an issue whose root cause already lives on the master ticket. Read the master with linear `RetrieveEntities` on the `parentIssue` for its title and `url`, with `subIssues: { limit: 50 }` selected, and take the count of reports hanging off that master from its `subIssues` `page.totalCount`, so the note can say how many reports there are in total.
+A bug with a `parentIssue` is one more customer hitting an issue whose root cause already lives on the master ticket. Read the master with linear `RetrieveEntities` on the `parentIssue` for its title, `url` and `subIssues`, and count the reports hanging off that master from its `subIssues` total, so the note can say how many reports there are in total.
 
 Choose exactly one title line. When this is the message's first block, use `<the dispatch mentions> - **New customer report of <master summary>, bringing us to <count> reports in total** (<@assignee>)`. When a fresh-bug block precedes this one, use `**New customer report of <master summary>, bringing us to <count> reports in total** (<@assignee>)` without the mentions. Then continue:
 

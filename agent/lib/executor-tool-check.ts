@@ -17,7 +17,10 @@ import {
   toolsByApp,
   unboundOperations,
 } from "./executor/catalog-check.js";
-import { LINEAR_TICKET_PATH } from "./executor/dispatch.js";
+import {
+  LINEAR_ISSUE_UPDATE_PATH,
+  LINEAR_TICKET_PATH,
+} from "./executor/dispatch.js";
 import {
   type ExecutorToolkit,
   FOREMAN_TOOLKIT_SLUG,
@@ -141,6 +144,7 @@ const fixedPaths = (
       source: `binding \`${operation}\``,
     })),
     { path: LINEAR_TICKET_PATH, source: "ticket filing" },
+    { path: LINEAR_ISSUE_UPDATE_PATH, source: "duplicate ticket cancel" },
   ],
   [SUPPORT_TOOLKIT]: [
     ...WIDGET_PATHS.map((path) => ({ path, source: "the widget catalog" })),

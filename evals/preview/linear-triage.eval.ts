@@ -42,7 +42,7 @@ const description = [
 const LINEAR_WRITE =
   /^(?:save_comment|save_document|save_issue|save_investigation_document|route_ticket|reply_to_requester)$/;
 const EXECUTOR_LINEAR_WRITE =
-  /\b(?:save|create|update|delete|remove|archive|unarchive|attach|link|unlink)_[a-z_]+\b|\bexecuteForemanWrite\b|\bmutation\b/;
+  /\b(?:save|create|update|delete|remove|archive|unarchive|attach|link|unlink)_[a-z_]+\b|\b(?:Create|Update|BulkUpdate|Delete|Edit|Post|Resolve|Retire|Restore)[A-Z]\w*\b|\bexecuteForemanWrite\b|\bmutation\b/;
 const LINEAR_CODE = /linear/i;
 const EXECUTOR_CALL =
   /tools(?:\.(?!search\b|describe\b)[\w.]+|\[[^\]]+\])\s*\(/;

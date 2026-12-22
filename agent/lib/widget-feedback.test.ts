@@ -290,7 +290,7 @@ describe("widget-feedback skill", () => {
     assert.ok(allowed.includes("- Write: exactly one comment on this ticket"));
     assert.ok(
       allowed.includes(
-        "one `save_issue` on this ticket that sets its state to Done and changes nothing else"
+        "one `UpdateIssue` on this ticket that sets its state to Done and changes nothing else"
       )
     );
     assert.equal(allowed.match(/^- Write:/gmu)?.length, 1);

@@ -47,16 +47,14 @@ const RECONNECT_LINE =
   /`foreman` lane, `sentry-foreman`: its account's sign-in has lapsed and needs reconnecting in Executor \(same account, same method\)\. Foreman calls `sentry-foreman\.get_issue_details` \(binding `sentry\.issueDetails`\)\./u;
 const GROUPED_LINE =
   /^- `foreman-support` lane, a fixed caller: calls \d+ tools `planetscale-org` no longer has \(of its 2\): /u;
-const LINEAR_TICKET_LINE =
-  /^- `foreman` lane, ticket filing: calls `linear-foreman\.save_issue`, which `linear-foreman` no longer has\. Closest names it offers now: `CreateIssue`, `UpdateIssue`/u;
 const LINEAR_MANIFEST_LINE =
-  /^- `foreman` lane, the lane's toolkit manifest \(its models find these by search\): calls 4 tools `linear-foreman` no longer has \(of its 6\): `get_issue` \(closest: /u;
+  /^- `foreman` lane, the lane's toolkit manifest \(its models find these by search\): calls 5 tools `linear-foreman` no longer has \(of its 6\): `get_issue` \(closest: /u;
 const OLD_NAME = /`old_\d+`/gu;
 const NOT_CONFIRMED = /did not confirm the ticket's creation/u;
 const LABEL_UNSAVED = /ENG-1 was saved without its label\./u;
 const HEALTHY_ROOT = {
   "foreman-stripe-api": { tools: ["customers.readCustomer"] },
-  "linear-foreman": { tools: ["save_issue"] },
+  "linear-foreman": { tools: ["CreateIssue", "UpdateIssue"] },
   "planetscale-org": { tools: ["planetscale_execute_read_query"] },
   "sentry-foreman": { tools: ["get_issue_details"] },
 };
@@ -229,6 +227,19 @@ describe("laneFindings", () => {
     );
   });
 
+  it("reports the migration channels' duplicate cancel when Linear drops UpdateIssue", () => {
+    const findings = laneFindings(ROOT, root, {
+      ...HEALTHY_ROOT,
+      "linear-foreman": { tools: ["CreateIssue"] },
+    });
+    assert.deepEqual(
+      findings.map(
+        (finding) => finding.kind === "tool" && [finding.tool, finding.source]
+      ),
+      [["UpdateIssue", "duplicate ticket cancel"]]
+    );
+  });
+
   it("reports a fixed app the lane's bot no longer reaches", () => {
     const { "foreman-stripe-api": _gone, ...rest } = HEALTHY_ROOT;
     assert.deepEqual(
@@ -282,13 +293,13 @@ describe("laneFindings", () => {
         .filter(
           (finding) =>
             finding.kind === "tool" &&
-            (finding.tool === "list_runs" || finding.tool === "save_issue")
+            (finding.tool === "list_runs" || finding.tool === "CreateIssue")
         )
         .map(
           (finding) => finding.kind === "tool" && [finding.tool, finding.source]
         ),
       [
-        ["save_issue", "widget ticket filing"],
+        ["CreateIssue", "widget ticket filing"],
         ["list_runs", "the widget's bug report"],
       ]
     );
@@ -324,27 +335,34 @@ describe("manifest tools", () => {
   const linearManifest = LINEAR_OLD.map((tool) => `linear-foreman.${tool}`);
   const healthy = {
     "foreman-stripe-api": { tools: ["customers.readCustomer"] },
-    "linear-foreman": { tools: ["save_issue"] },
+    "linear-foreman": { tools: ["CreateIssue", "UpdateIssue"] },
     "sentry-foreman": { tools: ["get_issue_details", "search_issues"] },
   };
 
-  it("reports every manifest tool Linear renamed, not only the fixed ticket write", () => {
+  it("reports manifest tools left on Linear's old names once its ticket write moved", () => {
     const findings = manifestFindings(
       [...linearManifest, "sentry-foreman.search_issues"],
       { ...healthy, "linear-foreman": { tools: LINEAR_NOW } }
     );
-    const gone = findings.flatMap((finding) =>
-      finding.kind === "tool" ? [[finding.tool, finding.source]] : []
+    assert.deepEqual(
+      findings.map((finding) => finding.kind === "tool" && finding.tool),
+      LINEAR_OLD
     );
-    assert.deepEqual(gone.map(([tool]) => tool).sort(), [...LINEAR_OLD]);
     const rendered = lines(findings);
-    assert.equal(rendered.length, 3);
+    assert.equal(rendered.length, 1);
+    assert.match(rendered[0] ?? "", LINEAR_MANIFEST_LINE);
+  });
+
+  it("says an app offers none of Foreman's names when a rename took them all", () => {
     assert.equal(
-      rendered[0],
-      "- `foreman` lane, `linear-foreman`: none of the 6 tools it offers now is among the 5 Foreman names for it, so Foreman can use nothing on it: Foreman's copies of apps allow only the tools on their own list, which the manifest mirrors, and refuse the rest. The supplier has most likely renamed its tools."
+      lines(
+        manifestFindings(linearManifest, {
+          ...healthy,
+          "linear-foreman": { tools: ["ListIssues", "PostComment"] },
+        })
+      )[0],
+      "- `foreman` lane, `linear-foreman`: none of the 2 tools it offers now is among the 7 Foreman names for it, so Foreman can use nothing on it: Foreman's copies of apps allow only the tools on their own list, which the manifest mirrors, and refuse the rest. The supplier has most likely renamed its tools."
     );
-    assert.match(rendered[1] ?? "", LINEAR_TICKET_LINE);
-    assert.match(rendered[2] ?? "", LINEAR_MANIFEST_LINE);
   });
 
   it("names a manifest path that's also fixed once, under its fixed caller", () => {
@@ -380,7 +398,7 @@ describe("manifest tools", () => {
         ["sentry-foreman.search_issues", "linear-foreman.ListIssues"],
         {
           ...healthy,
-          "linear-foreman": { tools: [...LINEAR_NOW, "save_issue"] },
+          "linear-foreman": { tools: LINEAR_NOW },
         }
       ),
       []
@@ -549,7 +567,7 @@ describe("checkLanes", () => {
     );
     const findings = await checkLanes(() =>
       Promise.resolve({
-        "linear-foreman": { tools: ["save_issue"] },
+        "linear-foreman": { tools: ["CreateIssue", "UpdateIssue"] },
         "sentry-foreman": { tools: ["get_issue_details"] },
       })
     );

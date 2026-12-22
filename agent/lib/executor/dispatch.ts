@@ -38,7 +38,8 @@ export type ExecutorOutcome = Awaited<
   ReturnType<typeof executorTransport.call>
 >;
 
-export const LINEAR_TICKET_PATH = "linear-foreman.save_issue";
+export const LINEAR_TICKET_PATH = "linear-foreman.CreateIssue";
+export const LINEAR_ISSUE_UPDATE_PATH = "linear-foreman.UpdateIssue";
 const LINEAR_TICKET_MAX_BYTES = 64 * 1024;
 
 /** The Foreman Linear agent: delegating a ticket to it opens Foreman's triage session. */
@@ -55,9 +56,40 @@ export const FOREMAN_LINEAR_AGENT = "d5325c6f-fbc8-451e-9fed-358667e58ad3";
 const MEDIUM = 3;
 const HIGH = 2;
 /** The Support project, where a widget case waits until triage routes it to its area's project. */
-const SUPPORT_PROJECT = REFUND_TICKET.project;
+const SUPPORT_PROJECT = REFUND_TICKET.projectId;
 /** The CRM project, where the migration channels' tickets go. */
 const MIGRATION_PROJECT = "9c27321a-6027-499c-9235-7c3fcc3e0cd8";
+/** CreateIssue takes ids for people and projects and the team by key, never names. */
+const ENGINEERING_TEAM = { key: "ENG" } as const;
+const USER_ID = {
+  [FALLBACK_OWNER]: "a4bf50f4-be15-4ca7-86bf-a8bcaf3ad501",
+  [SUPPORT_OWNER]: "7525cd17-5535-4a97-8316-f960a070bd7d",
+} as const;
+const ref = (id: string) => ({ id }) as const;
+
+/** Linear's CreateIssue input for a ticket a lane files, from its names and ids. */
+const createIssueInput = (ticket: {
+  assignee: keyof typeof USER_ID;
+  delegate?: string;
+  description: string;
+  labels: readonly string[];
+  links: readonly { title: string; url: string }[];
+  priority: number;
+  project: string;
+  state: string;
+  title: string;
+}) => ({
+  assignee: ref(USER_ID[ticket.assignee]),
+  ...(ticket.delegate ? { delegate: ref(ticket.delegate) } : {}),
+  description: ticket.description,
+  labels: ticket.labels.map((name) => ({ name })),
+  links: [...ticket.links],
+  priority: ticket.priority,
+  project: ref(ticket.project),
+  state: { name: ticket.state },
+  team: ENGINEERING_TEAM,
+  title: ticket.title,
+});
 
 /** Every triaged widget ticket is Aaron's, with the work delegated to the Foreman Linear agent. A feature request is the exception (FEATURE_TICKET). */
 export const WIDGET_TICKET_OWNER = {
@@ -90,17 +122,21 @@ export const MIGRATION_TICKET_OWNER = {
   delegate: FOREMAN_LINEAR_AGENT,
 } as const;
 
+const idOf = (id: string) => z.strictObject({ id: z.literal(id) });
+const named = (name: string) => z.strictObject({ name: z.literal(name) });
+const labelled = (name: string) => z.tuple([named(name)]);
+
 /** What every ticket a lane files into Foreman's triage shares. */
 const triageTicketShape = {
-  delegate: z.literal(FOREMAN_LINEAR_AGENT),
+  delegate: idOf(FOREMAN_LINEAR_AGENT),
   description: z.string().min(1).max(16_000),
-  state: z.literal("Triage"),
-  team: z.literal("Engineering Team"),
+  state: named("Triage"),
+  team: z.strictObject({ key: z.literal(ENGINEERING_TEAM.key) }),
   title: z.string().min(1).max(160),
 };
 const widgetTicketShape = {
   ...triageTicketShape,
-  assignee: z.literal(WIDGET_TICKET_OWNER.assignee),
+  assignee: idOf(USER_ID[WIDGET_TICKET_OWNER.assignee]),
   links: z.tuple([
     z.strictObject({ title: z.literal(SUPPORT_CHAT_TITLE), url: z.string() }),
   ]),
@@ -109,8 +145,8 @@ const widgetTicketShape = {
 /** The migration lane's ticket: the shared shape, its owner, and the thread link. */
 const migrationLinearTicketInput = z.strictObject({
   ...triageTicketShape,
-  assignee: z.literal(MIGRATION_TICKET_OWNER.assignee),
-  labels: z.tuple([z.enum([BUG_LABEL, IMPROVEMENT_LABEL])]),
+  assignee: idOf(USER_ID[MIGRATION_TICKET_OWNER.assignee]),
+  labels: z.union([labelled(BUG_LABEL), labelled(IMPROVEMENT_LABEL)]),
   links: z.tuple([
     z.strictObject({
       title: z.string().regex(/^Ask from [^\n]{1,100}$/u),
@@ -118,12 +154,12 @@ const migrationLinearTicketInput = z.strictObject({
     }),
   ]),
   priority: z.literal(MEDIUM),
-  project: z.literal(MIGRATION_PROJECT),
+  project: idOf(MIGRATION_PROJECT),
 });
 /** The only other migration write: cancelling a newer duplicate of this thread the tool verified. */
 const migrationCancelInput = z.strictObject({
-  id: z.string().regex(/^ENG-\d{1,7}$/u),
-  state: z.literal("Canceled"),
+  issue: z.strictObject({ id: z.uuid() }),
+  state: named("Canceled"),
 });
 
 /** Whether the input is a migration ticket for this scope's own thread. */
@@ -153,46 +189,48 @@ const isMigrationLaneWrite = (
   input: Record<string, unknown>
 ): boolean => {
   const scope = filingScope(ctx.session);
-  if (!scope || path !== LINEAR_TICKET_PATH) {
+  if (!scope) {
     return false;
   }
-  const cancel = migrationCancelInput.safeParse(input);
-  return cancel.success
-    ? isCancellable(scope, cancel.data.id)
-    : isOwnMigrationTicket(scope, input);
+  if (path === LINEAR_ISSUE_UPDATE_PATH) {
+    const cancel = migrationCancelInput.safeParse(input);
+    return cancel.success && isCancellable(scope, cancel.data.issue.id);
+  }
+  return path === LINEAR_TICKET_PATH && isOwnMigrationTicket(scope, input);
 };
 
+const SUPPORT_PROJECT_REF = idOf(SUPPORT_PROJECT);
 const widgetLinearTicketInput = z.union([
   z.strictObject({
     ...widgetTicketShape,
-    labels: z.tuple([z.literal(IMPROVEMENT_LABEL)]),
-    project: z.literal(SUPPORT_PROJECT),
+    labels: labelled(IMPROVEMENT_LABEL),
+    project: SUPPORT_PROJECT_REF,
   }),
   z.strictObject({
     ...widgetTicketShape,
-    labels: z.tuple([z.literal(REFUND_TICKET.labels[0])]),
-    project: z.literal(REFUND_TICKET.project),
+    labels: labelled(REFUND_TICKET.labels[0]),
+    project: SUPPORT_PROJECT_REF,
   }),
   z.strictObject({
     ...widgetTicketShape,
-    labels: z.tuple([z.literal(BUG_LABEL)]),
+    labels: labelled(BUG_LABEL),
     priority: z.literal(HIGH),
-    project: z.literal(SUPPORT_PROJECT),
+    project: SUPPORT_PROJECT_REF,
   }),
   z.strictObject({
     ...widgetTicketShape,
-    labels: z.tuple([z.literal(IMPROVEMENT_LABEL)]),
-    project: z.literal(WIDGET_FEEDBACK_PROJECT_ID),
-    state: z.literal("Todo"),
+    labels: labelled(IMPROVEMENT_LABEL),
+    project: idOf(WIDGET_FEEDBACK_PROJECT_ID),
+    state: named("Todo"),
   }),
   z.strictObject({
-    assignee: z.literal(FEATURE_TICKET.assignee),
+    assignee: idOf(USER_ID[FEATURE_TICKET.assignee]),
     description: triageTicketShape.description,
-    labels: z.tuple([z.literal(FEATURE_TICKET.labels[0])]),
+    labels: labelled(FEATURE_TICKET.labels[0]),
     links: widgetTicketShape.links,
     priority: z.literal(FEATURE_TICKET.priority),
-    project: z.literal(FEATURE_TICKET.project),
-    state: z.literal(FEATURE_TICKET.state),
+    project: SUPPORT_PROJECT_REF,
+    state: named(FEATURE_TICKET.state),
     team: triageTicketShape.team,
     title: triageTicketShape.title,
   }),
@@ -212,8 +250,10 @@ async function connection(
 }
 
 // A Linear MCP tool that changes something, or the authored GraphQL write API.
+// The old connector's names were snake_case verbs; the new one's are PascalCase,
+// so anything not named as a read counts as a write.
 const LINEAR_WRITE_PATH =
-  /^(?:foreman-linear-write-api\.|linear-foreman\.(?:save|create|delete|update|archive|unarchive)_)/u;
+  /^(?:foreman-linear-write-api\.|linear-foreman\.(?:(?:save|create|delete|update|archive|unarchive)_|(?!(?:Aggregate|Check|Describe|Extract|Get|List|Query|Read|Retrieve|Search|Suggest|View)[A-Z])[A-Z]))/u;
 
 function assertLaneOperation(
   ctx: ProviderContext,
@@ -278,7 +318,13 @@ const TRIAGED = {
   priority: MEDIUM,
   state: "Triage",
 } as const;
-const KIND_FIELDS: Record<TicketKind | "bug", Record<string, unknown>> = {
+const KIND_FIELDS: Record<
+  TicketKind | "bug",
+  Omit<
+    Parameters<typeof createIssueInput>[0],
+    "description" | "links" | "title"
+  >
+> = {
   // A bug customers hit is High. A case never takes Bug here: on an intake
   // ticket Bug starts Fixy's bug flow, so only triage decides it.
   bug: {
@@ -300,7 +346,7 @@ const KIND_FIELDS: Record<TicketKind | "bug", Record<string, unknown>> = {
   refund: {
     ...TRIAGED,
     labels: [...REFUND_TICKET.labels],
-    project: REFUND_TICKET.project,
+    project: SUPPORT_PROJECT,
   },
 };
 
@@ -316,7 +362,7 @@ export async function createWidgetTicket(
   return await invokeProvider(
     ctx,
     LINEAR_TICKET_PATH,
-    {
+    createIssueInput({
       ...KIND_FIELDS[input.kind],
       description: [
         input.body,
@@ -329,9 +375,8 @@ export async function createWidgetTicket(
           url: supportChatUrl(scope.conversationId),
         },
       ],
-      team: "Engineering Team",
       title: input.title,
-    },
+    }),
     { maxBytes: LINEAR_TICKET_MAX_BYTES, timeoutMs: 15_000 }
   );
 }
@@ -354,7 +399,7 @@ export async function createMigrationTicket(
   return await invokeProvider(
     ctx,
     LINEAR_TICKET_PATH,
-    {
+    createIssueInput({
       ...MIGRATION_TICKET_OWNER,
       description: input.description,
       labels: [input.label],
@@ -362,22 +407,21 @@ export async function createMigrationTicket(
       priority: MEDIUM,
       project: MIGRATION_PROJECT,
       state: "Triage",
-      team: "Engineering Team",
       title: input.title,
-    },
+    }),
     { maxBytes: LINEAR_TICKET_MAX_BYTES, timeoutMs: 15_000 }
   );
 }
 
-/** Cancels a newer duplicate this process just filed for the same thread. */
+/** Cancels a newer duplicate this process just filed for the same thread, by the issue's UUID. */
 export async function cancelMigrationTicket(
   ctx: ProviderContext,
-  identifier: string
+  issueId: string
 ): Promise<ExecutorOutcome> {
   return await invokeProvider(
     ctx,
-    LINEAR_TICKET_PATH,
-    { id: identifier, state: "Canceled" },
+    LINEAR_ISSUE_UPDATE_PATH,
+    { issue: { id: issueId }, state: { name: "Canceled" } },
     { maxBytes: LINEAR_TICKET_MAX_BYTES, timeoutMs: 15_000 }
   );
 }

@@ -109,7 +109,7 @@ test("code filing then a tool call in one run reuses the confirmed receipt despi
       writes += 1;
       return Promise.resolve({
         data: {
-          id: "ENG-42",
+          identifier: "ENG-42",
           url: "https://linear.app/acquisity/issue/ENG-42/support",
         },
         ok: true as const,
@@ -163,7 +163,7 @@ test("a confirmed ticket stays confirmed when its receipt cannot be saved", asyn
       create: () =>
         Promise.resolve({
           data: {
-            id: "ENG-43",
+            identifier: "ENG-43",
             url: "https://linear.app/acquisity/issue/ENG-43/support",
           },
           ok: true as const,
@@ -195,7 +195,7 @@ test("an abort during the receipt save propagates instead of becoming a ticket e
         create: () =>
           Promise.resolve({
             data: {
-              id: "ENG-44",
+              identifier: "ENG-44",
               url: "https://linear.app/acquisity/issue/ENG-44/support",
             },
             ok: true as const,

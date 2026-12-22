@@ -22,6 +22,7 @@ import {
 } from "./lookup-customer.js";
 import {
   filingScope,
+  isCancellable,
   type MigrationTicketScope,
   migrationFiledReport,
   migrationScopeBlock,
@@ -339,8 +340,32 @@ export async function readThreadTickets(
     }));
 }
 
+/**
+ * Linear's UpdateIssue takes the issue's UUID, never its identifier, so the
+ * ticket is read first; the lane gate then allows the UUID only when this
+ * thread may cancel that identifier.
+ */
+export async function cancelThreadTicket(
+  ctx: ProviderContext,
+  identifier: string
+): Promise<ExecutorOutcome> {
+  const { issue } = await linearGraphql<LinearResponse<"RouteIssue">>(
+    "RouteIssue",
+    { id: identifier },
+    { client: executorClient(ctx), signal: ctx.abortSignal }
+  );
+  const scope = filingScope(ctx.session);
+  if (!(issue?.identifier === identifier && scope)) {
+    throw new Error(`Ticket ${identifier} could not be read.`);
+  }
+  if (isCancellable(scope, identifier)) {
+    rememberCancellable(scope, issue.id);
+  }
+  return await cancelMigrationTicket(ctx, issue.id);
+}
+
 const defaultDeps: MigrationTicketDeps = {
-  cancel: cancelMigrationTicket,
+  cancel: cancelThreadTicket,
   create: createMigrationTicket,
   async lookupMemberships(email, ctx) {
     const result = await lookupCustomer(email, runRead(ctx));
