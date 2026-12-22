@@ -22,6 +22,7 @@ import {
   receiveWidgetMessage,
   type WidgetDependencies,
 } from "./widget-investigation.js";
+import type { WidgetAsk, WidgetRoute } from "./widget-router.js";
 import type { WidgetOutcome, WidgetRun } from "./widget-run-store.js";
 import type { WidgetContext } from "./widget-scope.js";
 import { fileTicketFor } from "./widget-ticket.js";
@@ -115,7 +116,7 @@ const linear = (existing: boolean) => {
         calls.creates.push(created);
         return Promise.resolve({
           data: {
-            id: "ENG-901",
+            identifier: "ENG-901",
             url: "https://linear.app/acquisity/issue/ENG-901/new",
           },
           ok: true as const,
@@ -889,6 +890,7 @@ test("bug_report_addition comments once, and a retry with the same message_id ad
           }),
         now: fixed.now,
       }),
+    route: scored(0.1),
   });
   const send = () =>
     receiveWidgetMessage(
@@ -918,6 +920,155 @@ test("bug_report_addition comments once, and a retry with the same message_id ad
     },
   ]);
 });
+
+const existingTicket = () =>
+  Promise.resolve({ ...TICKET, kind: "case" as const, stateType: "triage" });
+
+const additionDeps = (
+  route: WidgetDependencies["route"],
+  comments: string[] = [],
+  ticket: Partial<Parameters<typeof addToBugReport>[4]> = {
+    file: () => assert.fail("the ticket exists"),
+    find: existingTicket,
+  }
+) =>
+  routeDeps({
+    bugReportAddition: (s, runId, input, signal) =>
+      addToBugReport(s, runId, input, signal, {
+        ...fixed,
+        comment: (_identifier, body) => {
+          comments.push(body);
+          return Promise.resolve();
+        },
+        ...ticket,
+      }),
+    route,
+  });
+
+const scored =
+  (asksForHuman: number, more: Partial<WidgetRoute> = {}) =>
+  () =>
+    Promise.resolve({ asksForHuman, source: "jev" as const, ...more });
+
+const sendAddition = (
+  deps: WidgetDependencies,
+  question: string,
+  extra: Record<string, unknown> = {},
+  scope: WidgetContext = verifiedWidgetContext
+) =>
+  receiveWidgetMessage(
+    request({ mode: "bug_report_addition", question, ...extra }),
+    handlers(),
+    30_000,
+    () => Promise.resolve(scope),
+    deps
+  ).then((response) => response.json());
+
+// Chats 188f653f (6 Dec 2026) and c200928f (17 Dec 2026) got "Thanks, I've added that to your report." for an ask for a person.
+for (const [question, route] of [
+  ["give me a human", scored(0.2, { personAsk: true })],
+  ["Have a real person review the question and get back to me.", scored(0.9)],
+] as const) {
+  test(`a bug_report_addition asking for a person hands the chat to Fixy with the ticket: ${question}`, async (t) => {
+    enabled(t);
+    const comments: string[] = [];
+    const asked: WidgetAsk[] = [];
+    const body = await sendAddition(
+      additionDeps((ask) => {
+        asked.push(ask as WidgetAsk);
+        return route();
+      }, comments),
+      question,
+      { screenshots: ["The page says Contact support."] }
+    );
+    assert.equal(asked.length, 1);
+    assert.equal(asked[0].latest, question);
+    assert.deepEqual(asked[0].screenshots, ["The page says Contact support."]);
+    assert.equal(body.message, null);
+    assert.equal(body.findings.escalate.reason, "asked_for_human");
+    assert.equal(body.findings.report, "The customer asked for a person.");
+    assert.equal(
+      body.findings.recommendation,
+      "The customer asked for a person."
+    );
+    assert.deepEqual(body.findings.ticket, {
+      id: TICKET.identifier,
+      url: TICKET.url,
+    });
+    assert.equal(comments.length, 1);
+    assert.ok(comments[0].includes(question));
+  });
+}
+
+test("a bug_report_addition asking for a person before any ticket files one and hands it to Fixy", async (t) => {
+  enabled(t);
+  const { calls, file } = linear(false);
+  const body = await sendAddition(
+    additionDeps(scored(0.9), [], {
+      comment: () => assert.fail("nothing to comment on"),
+      file,
+      find: () => Promise.resolve(undefined),
+    }),
+    "Have a real person look at this."
+  );
+  assert.equal(calls.creates.length, 1);
+  assert.equal(body.findings.escalate.reason, "asked_for_human");
+  assert.deepEqual(body.findings.ticket, {
+    id: "ENG-901",
+    url: "https://linear.app/acquisity/issue/ENG-901/new",
+  });
+});
+
+test("a bug_report_addition asking to cancel hands the chat to Fixy as a cancel, as the front door does", async (t) => {
+  enabled(t);
+  const body = await sendAddition(
+    additionDeps(scored(0.1, { cancel: true })),
+    "Just cancel my subscription, this is broken."
+  );
+  assert.equal(body.message, null);
+  assert.equal(body.findings.escalate.reason, "cancel");
+});
+
+for (const [name, route] of [
+  ["isn't an ask for a person", scored(0.1)],
+  ["can't be routed", () => Promise.reject(new Error("router down"))],
+] as const) {
+  test(`a bug_report_addition that ${name} still says it was added`, async (t) => {
+    enabled(t);
+    const body = await sendAddition(
+      additionDeps(route),
+      "It started after I changed the sending window."
+    );
+    assert.equal(body.message, BUG_REPORT_ADDED);
+    assert.equal(body.findings.escalate, undefined);
+  });
+}
+
+for (const [name, setup] of [
+  [
+    "with escalation off",
+    () => {
+      process.env.WIDGET_ESCALATE_TO_FIXY = "off";
+      return verifiedWidgetContext;
+    },
+  ],
+  [
+    "on a teammate's inbox turn",
+    () => ({ ...verifiedWidgetContext, source: "inbox" as const }),
+  ],
+] as const) {
+  test(`${name}, an ask for a person in a bug_report_addition is added to the report and nothing is routed`, async (t) => {
+    enabled(t);
+    const scope = setup();
+    const body = await sendAddition(
+      additionDeps(() => assert.fail("nothing to route")),
+      "give me a human",
+      {},
+      scope
+    );
+    assert.equal(body.message, BUG_REPORT_ADDED);
+  });
+}
 
 test("the addition's comment id is fixed per message", () => {
   assert.equal(additionCommentId(MESSAGE_ID), additionCommentId(MESSAGE_ID));

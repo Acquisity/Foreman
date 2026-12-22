@@ -192,7 +192,7 @@ const QUESTIONS = {
   // for Fixy's #feature-requests grouping (ENG-22153).
   asks_for_feature: {
     instructions:
-      "The customer asks for something Acquisity does not do today: a new feature, integration, setting or option they want added, or asks whether it could be built. Asking how to use or find something the product already has, reporting something that is broken, asking for a refund or a ticket, or asking about a feature that is turned off for their workspace or plan is NOT this.",
+      'The latest message asks for a new feature, integration, setting or option to be added to Acquisity, or asks whether one could be built or offered in future. A question about whether Acquisity has or can do something, or how or where to do it ("is there", "can we", "can I connect", "where do I find"), is NOT this, even when the answer may be no: only a message that says they want it added counts. Also NOT this: reporting something that is broken or complaining about how a feature behaves, asking for advice about their own business, deals or pricing, thanking for or commenting on a request already passed on, asking for a refund or a ticket, or asking about a feature that is turned off for their workspace or plan.',
     type: "noul",
   },
   asks_for_human: {

@@ -3,6 +3,8 @@ import { test } from "node:test";
 import { previousSummary, splitGuideSections } from "./widget-guide-cache.js";
 import {
   consecutiveBatches,
+  gatedPartNote,
+  pagesAndParts,
   SUMMARY_BATCH_WORDS,
   summariseInBatches,
   summaryBatches,
@@ -11,6 +13,8 @@ import { PRODUCT_GUIDE } from "./widget-product-guide.js";
 
 const PERMISSIONS = "ai-consultant/acquisity-agent/permissions";
 const WORDS = /\s+/u;
+const PAGE_SLUG_NOTE = /citing the page's own slug/u;
+const PART_SLUG_NOTE = /citing only the part/u;
 const OUT_OF_ROOM =
   /role and limit summary 2\/2 b: Error: distill call ended with length/u;
 const words = (text: string) => text.split(WORDS).filter(Boolean).length;
@@ -157,4 +161,45 @@ test("a summary call that still runs out of room stops the run, naming its batch
     ),
     OUT_OF_ROOM
   );
+});
+
+test("a page and its gated parts are summarised in one call", () => {
+  const section = (n: number) => Array.from({ length: n }, () => "w").join(" ");
+  const slugs = ["a", "p", "p@one", "p@two", "z"];
+  const previous = previousSummary(
+    "",
+    slugs,
+    new Map(slugs.map((slug) => [slug, section(SUMMARY_BATCH_WORDS * 1.2)]))
+  );
+  // Each article is 1,200 summary words: by budget alone p@two would start a call.
+  assert.deepEqual(summaryBatches(slugs, previous), [
+    ["a"],
+    ["p", "p@one", "p@two"],
+    ["z"],
+  ]);
+});
+
+test("a stale part's page is summarised again with it, and its call is told where rules without it go", () => {
+  const summarised = new Map<string, unknown>([
+    ["p", {}],
+    ["q", {}],
+  ]);
+  assert.deepEqual(pagesAndParts(["p@one", "p@two", "r@one"], summarised), [
+    "p",
+  ]);
+  assert.deepEqual([...summarised.keys()], ["q"]);
+  assert.match(gatedPartNote(["p", "p@one"]), PAGE_SLUG_NOTE);
+  assert.equal(gatedPartNote(["p", "q"]), "");
+});
+
+test("a stale page's gated parts are summarised again with it, and its call is told where their rules go", () => {
+  const summarised = new Map<string, unknown>([
+    ["p@one", {}],
+    ["p@two", {}],
+    ["q", {}],
+    ["q@one", {}],
+  ]);
+  assert.deepEqual(pagesAndParts(["p"], summarised), ["p@one", "p@two"]);
+  assert.deepEqual([...summarised.keys()], ["q", "q@one"]);
+  assert.match(gatedPartNote(["p", "p@one"]), PART_SLUG_NOTE);
 });

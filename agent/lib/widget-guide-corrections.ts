@@ -2,17 +2,23 @@ import {
   GUIDE_CITATION,
   type GuideLimits,
   type PreviousSummary,
+  partHolding,
   reusedArticleSection,
+  saysWithoutPart,
   splitGuideLimits,
   splitGuideSections,
   uncited,
   wordShare,
+  wordsOf,
 } from "./widget-guide-cache.js";
+import { NOT } from "./widget-guide-clause.js";
 import {
   GUIDE_CORRECTIONS,
   type GuideCorrection,
 } from "./widget-guide-correction-data.js";
 import { foldParts, partOf } from "./widget-guide-gates.js";
+import { OWNER_COUNT_NARROWED } from "./widget-guide-narrowed-corrections.js";
+import { leakedPartLabels } from "./widget-guide-part-labels.js";
 import { droppedRoles, withoutRoles } from "./widget-guide-validation.js";
 
 const bySlug = new Map(
@@ -31,11 +37,13 @@ const REFERENCE = String.raw`(?:(?:ENG|SAN)-\d[\d_]*|(?:Acquisity|Foreman)#\d+)`
 /**
  * Words no article's section or summary line may hold (ENG-25105): an
  * internal ticket or PR reference, which the model copied out of a review
- * note into a customer answer, and the company name misspelt "Acquisition".
+ * note into a customer answer, the company name misspelt "Acquisition", and
+ * a workspace limited to one Owner (ENG-25334).
  */
 const GUIDE_WIDE_REJECT = [
   new RegExp(String.raw`\b${REFERENCE}`, "u"),
   /\bAcquisition\b/u,
+  OWNER_COUNT_NARROWED,
 ];
 
 /**
@@ -172,9 +180,13 @@ const misplaced = (
  * Each page's section with its gated parts' sections after it, by the page's
  * slug, as failedChecks takes them.
  */
-export function pageSections(text: string): Map<string, string> {
+export const pageSections = (text: string): Map<string, string> =>
+  groupPages(splitGuideSections(text));
+
+/** Each page's section with its parts', from a batch split by section. */
+function groupPages(split: ReadonlyMap<string, string>): Map<string, string> {
   const pages = new Map<string, string[]>();
-  for (const [slug, section] of splitGuideSections(text)) {
+  for (const [slug, section] of split) {
     const part = partOf(slug);
     const page = part?.page ?? slug;
     const sections = pages.get(page) ?? [];
@@ -275,13 +287,21 @@ export const batchRefusals = (
     .filter((check) => !(last && check.kind === "missing"))
     .map(describeCheck);
 
-/** Each refused section's text, for the log of a refused distillation. */
+/**
+ * Each refused section's text, for the log of a refused distillation:
+ * those a check refuses, and those in `refused`.
+ */
 export const refusedSections = (
   slugs: readonly string[],
-  sections: Map<string, string>
+  sections: Map<string, string>,
+  refused: ReadonlySet<string> = new Set()
 ): string =>
   slugs
-    .filter((slug) => sectionProblems(slug, sections.get(slug) ?? "").length)
+    .filter(
+      (slug) =>
+        refused.has(slug) ||
+        sectionProblems(slug, sections.get(slug) ?? "").length
+    )
     .map(
       (slug) =>
         `  refused section ${slug}:\n${sections.get(slug) ?? "(missing)"}`
@@ -290,18 +310,30 @@ export const refusedSections = (
 
 /**
  * A distilled batch's check: throws, logging each refused page with its
- * parts, when batchRefusals refuses any of `articles`.
+ * parts, when batchRefusals refuses any of `articles`, or a page's own
+ * section quotes a label only its gated parts have (ENG-25512).
  */
 export function refuseBatch(
-  articles: readonly { slug: string }[],
+  articles: readonly { slug: string; text: string }[],
   text: string,
   last: boolean
 ): void {
   const slugs = articles.map((a) => a.slug);
-  const sections = pageSections(text);
-  const refuse = batchRefusals(slugs, sections, last);
+  const split = splitGuideSections(text);
+  const sections = groupPages(split);
+  const leaks = articles.flatMap((a) =>
+    leakedPartLabels(a, split.get(a.slug) ?? "").map(
+      (problem) => [a.slug, problem] as const
+    )
+  );
+  const refuse = [
+    ...batchRefusals(slugs, sections, last),
+    ...leaks.map(([, problem]) => problem),
+  ];
   if (refuse.length) {
-    console.log(refusedSections(slugs, sections));
+    console.log(
+      refusedSections(slugs, sections, new Set(leaks.map(([slug]) => slug)))
+    );
     throw new Error(`corrections refused: ${refuse.join("; ")}`);
   }
 }
@@ -320,6 +352,18 @@ const CITES_THE_GUIDE =
  * answer (ENG-21427). A "?" closing a quoted label or title is kept.
  */
 const ASKS_A_QUESTION = /\?(?!["'”’)])/u;
+
+/**
+ * A "What Acquisity cannot do" line that only says what a quoted label means,
+ * as Foreman#781 listed the Campaigns row notes as limits (ENG-25315). A line
+ * whose meaning limits something (a negation, "only", "until", "unless", "up
+ * to", a number) is a limit and stays. Role lines are left alone, since
+ * '"Pipelines": Owners, Admins and Members' is a role limit.
+ */
+const DESCRIBES_A_LABEL = new RegExp(
+  String.raw`^- "[^"\n]+"(?: (?:or|and|/) "[^"\n]+")*: (?![^\n{]*(?:${NOT}|\b(?:only|until|unless|up to|at most|max(?:imum)?|minimum|at least)\b|\d))`,
+  "iu"
+);
 
 const lineRefused = (line: string) =>
   CITES_THE_GUIDE.test(line) ||
@@ -343,7 +387,12 @@ export function refuseSummaryLines(limits: GuideLimits): {
   kept: GuideLimits;
   refused: string[];
 } {
-  const refused = [...limits.who, ...limits.cannot].filter(lineRefused);
+  const refused = [
+    ...limits.who.filter(lineRefused),
+    ...limits.cannot.filter(
+      (line) => lineRefused(line) || DESCRIBES_A_LABEL.test(line)
+    ),
+  ];
   const keep = (lines: string[]) => lines.filter((l) => !refused.includes(l));
   return {
     kept: { cannot: keep(limits.cannot), who: keep(limits.who) },
@@ -421,6 +470,91 @@ export function droppedSummaryRoles(
 }
 
 /**
+ * A line citing only gated parts that states a rule for workspaces without
+ * one of them: the chat shows that line only to workspaces with the feature,
+ * so the customers the rule is about never see it (ENG-25412).
+ */
+export function withoutRuleBehindGate(
+  line: string,
+  sections: ReadonlyMap<string, string>
+): boolean {
+  const cited = [...line.matchAll(GUIDE_CITATION)].map(([, slug]) =>
+    slug.trim()
+  );
+  return (
+    cited.length > 0 &&
+    cited.every((slug) => partOf(slug)) &&
+    cited.some((slug) => saysWithoutPart(line, sections.get(slug) ?? ""))
+  );
+}
+
+const gatedRules = (limits: GuideLimits, previous: PreviousSummary) =>
+  [...limits.who, ...limits.cannot].filter((line) =>
+    withoutRuleBehindGate(line, previous.sections)
+  );
+
+/** A sentence's end: ".", ";" or ":" before a capital or a quoted label. */
+const SENTENCE_END = /(?<=[.;:])\s+(?=[A-Z"])/u;
+const BULLET = /^- /u;
+/** Fewer words than this are a label or a fragment, which any section holds. */
+const RULE_WORDS = 3;
+
+/**
+ * The gated part whose rule a line every workspace sees states: a sentence of
+ * the line that a part of a page it cites holds (partHolding). Foreman#798
+ * joined the Agent mode 8% bounce rule to the page's "Without Agent mode"
+ * line, so workspaces without Agent mode read it too (ENG-25434).
+ */
+export function featureRuleOnPage(
+  line: string,
+  sections: ReadonlyMap<string, string>
+): string | undefined {
+  const holding = partHolding(sections);
+  const pages = [...line.matchAll(GUIDE_CITATION)]
+    .map(([, slug]) => slug.trim())
+    .filter((slug) => !partOf(slug));
+  for (const sentence of uncited(line)
+    .replace(BULLET, "")
+    .split(SENTENCE_END)) {
+    if (wordsOf(sentence).size < RULE_WORDS) {
+      continue;
+    }
+    for (const page of pages) {
+      const part = holding(sentence, page);
+      if (part) {
+        return part;
+      }
+    }
+  }
+}
+
+const shownRules = (limits: GuideLimits, previous: PreviousSummary) =>
+  [...limits.who, ...limits.cannot].flatMap((line) => {
+    const part = featureRuleOnPage(line, previous.sections);
+    return part ? [[line, part] as const] : [];
+  });
+
+/** What an article's kept lines lose from main's, hide behind a gate, or show past one. */
+const summaryLosses = (
+  slug: string,
+  kept: GuideLimits,
+  previous?: PreviousSummary
+): string[] =>
+  previous
+    ? [
+        ...droppedSummaryRoles(slug, kept, previous),
+        ...gatedRules(kept, previous).map(
+          (line) =>
+            `${slug} summary line puts a rule for workspaces without the feature behind its gate: ${line}`
+        ),
+        ...shownRules(kept, previous).map(
+          ([line, part]) =>
+            `${slug} summary line puts a rule only ${part} states on a line every workspace sees; give it its own line citing only {${part}}: ${line}`
+        ),
+      ]
+    : [];
+
+/**
  * An article's stored section, unless a guide-wide check refuses it: those
  * checks are in no article's cache key, so a section stored before one
  * existed is distilled again (ENG-25105).
@@ -437,7 +571,9 @@ export const reusableSection = (
 
 /**
  * Whether a stored summary can be reused: a newer check refuses none of its
- * lines, and it drops no role main's lines name.
+ * lines, it drops no role main's lines name, it puts no rule for workspaces
+ * without a feature behind that feature's gate, and no gated part's rule on a
+ * line every workspace sees.
  */
 export const reusableSummary = (
   slug: string,
@@ -446,7 +582,9 @@ export const reusableSummary = (
 ): boolean =>
   !(
     refuseSummaryLines(stored).refused.length ||
-    droppedSummaryRoles(slug, stored, previous).length
+    droppedSummaryRoles(slug, stored, previous).length ||
+    gatedRules(stored, previous).length ||
+    shownRules(stored, previous).length
   );
 
 /**
@@ -477,9 +615,9 @@ export function summaryOutcome(
         (line) => `  summary line refused by a correction: ${line}`
       )
     );
-    const lostRoles = previous ? droppedSummaryRoles(slug, kept, previous) : [];
-    outcome.missing.push(...lostRoles);
-    if (lostRoles.length) {
+    const losses = summaryLosses(slug, kept, previous);
+    outcome.missing.push(...losses);
+    if (losses.length) {
       outcome.short.add(slug);
     }
     const gated = partOf(slug);

@@ -2,6 +2,14 @@
 // tool, or an account's sign-in lapsing, broke those calls silently for days
 // (ENG-24457, ENG-24462), so once a day each lane's own bot lists the tools of
 // every app it reaches and anything gone files or updates one fixy ticket (ENG-24466).
+// The manifests' search-only tools count too: Foreman's copies of apps refuse
+// any name off their own list, so Linear's rename cut the models off (ENG-25445).
+import supportManifest from "../../.github/executor/support-toolkit-manifest.json" with {
+  type: "json",
+};
+import toolkitManifest from "../../.github/executor/toolkit-manifest.json" with {
+  type: "json",
+};
 import { operationBindings } from "./executor/bindings.js";
 import {
   missingTools,
@@ -9,7 +17,10 @@ import {
   toolsByApp,
   unboundOperations,
 } from "./executor/catalog-check.js";
-import { LINEAR_TICKET_PATH } from "./executor/dispatch.js";
+import {
+  LINEAR_ISSUE_UPDATE_PATH,
+  LINEAR_TICKET_PATH,
+} from "./executor/dispatch.js";
 import {
   type ExecutorToolkit,
   FOREMAN_TOOLKIT_SLUG,
@@ -43,6 +54,25 @@ const FOREMAN_PROJECT_ID = "81ad1d9c-7568-4479-9f9f-ee5fba106efc";
 const HIGH = 2;
 const SIMILAR_NAMES = 3;
 const OFFERED_NAMES = 10;
+const LISTED_TOOLS = 20;
+const MANIFEST_SOURCE =
+  "the lane's toolkit manifest (its models find these by search)";
+
+/** Every tool each lane means to use, the ones its models find by search included. */
+export const MANIFEST_PATHS: Record<ExecutorToolkit, string[]> = {
+  [FOREMAN_TOOLKIT_SLUG]: toolkitManifest.toolkit.paths,
+  [SUPPORT_TOOLKIT]: supportManifest.toolkit.paths,
+};
+
+/** Copies whose policy allows every tool but the ones it blocks, so a renamed tool still runs there. */
+const WILDCARD_APPS = new Set(
+  [
+    ...toolkitManifest.toolkit.connectionPolicies,
+    ...supportManifest.toolkit.connectionPolicies,
+  ].flatMap(({ pattern }) =>
+    pattern.endsWith(".*") ? [pattern.slice(0, -2)] : []
+  )
+);
 
 /** A fixed path Foreman calls, and what calls it, for the ticket's line. */
 export interface Expected {
@@ -54,6 +84,13 @@ export type Finding =
   | { kind: "lane"; lane: ExecutorToolkit; code: string }
   | { kind: "bindings"; code: string }
   | { kind: "unbound"; operation: string }
+  | {
+      kind: "none";
+      lane: ExecutorToolkit;
+      app: string;
+      named: number;
+      installed: number;
+    }
   | {
       kind: "app";
       lane: ExecutorToolkit;
@@ -75,10 +112,30 @@ export type Finding =
 /**
  * The paths each lane calls by fixed name: the root lane's deployed helper
  * bindings and its ticket write; the widget's catalog and its bug-report
- * reads, which stay off that catalog. Paths the model only finds by
- * search aren't fixed, so a rename there needs no ticket.
+ * reads, which stay off that catalog. Then each manifest path no fixed caller
+ * names, which the models find by search.
  */
 export const expectedPaths = (
+  bindings: Record<string, string>,
+  manifests: Record<ExecutorToolkit, string[]> = MANIFEST_PATHS
+): Record<ExecutorToolkit, Expected[]> => {
+  const fixed = fixedPaths(bindings);
+  const withManifest = (lane: ExecutorToolkit) => {
+    const named = new Set(fixed[lane].map(({ path }) => path));
+    return [
+      ...fixed[lane],
+      ...manifests[lane]
+        .filter((path) => !named.has(path))
+        .map((path) => ({ path, source: MANIFEST_SOURCE })),
+    ];
+  };
+  return {
+    [FOREMAN_TOOLKIT_SLUG]: withManifest(FOREMAN_TOOLKIT_SLUG),
+    [SUPPORT_TOOLKIT]: withManifest(SUPPORT_TOOLKIT),
+  };
+};
+
+const fixedPaths = (
   bindings: Record<string, string>
 ): Record<ExecutorToolkit, Expected[]> => ({
   [FOREMAN_TOOLKIT_SLUG]: [
@@ -87,6 +144,7 @@ export const expectedPaths = (
       source: `binding \`${operation}\``,
     })),
     { path: LINEAR_TICKET_PATH, source: "ticket filing" },
+    { path: LINEAR_ISSUE_UPDATE_PATH, source: "duplicate ticket cancel" },
   ],
   [SUPPORT_TOOLKIT]: [
     ...WIDGET_PATHS.map((path) => ({ path, source: "the widget catalog" })),
@@ -118,9 +176,10 @@ export const similarNames = (missing: string, installed: string[]) => {
 };
 
 /**
- * Each fixed path that's gone, each fixed app the lane's bot can't reach, and
- * every reached app whose tools won't list, fixed or not, since a lapsed
- * sign-in shows up that way.
+ * Each expected path that's gone, each expected app the lane's bot can't
+ * reach, every reached app whose tools won't list, expected or not, since a
+ * lapsed sign-in shows up that way, and each app that offers none of the
+ * several tools Foreman names for it, which its copy's list then refuses.
  */
 export const laneFindings = (
   lane: ExecutorToolkit,
@@ -159,6 +218,16 @@ export const laneFindings = (
       continue;
     }
     const gone = new Set(missingTools(tools, listed.tools));
+    // One named tool's rename is already its own line.
+    if (tools.size > 1 && gone.size === tools.size) {
+      findings.push({
+        app,
+        installed: listed.tools.length,
+        kind: "none",
+        lane,
+        named: tools.size,
+      });
+    }
     for (const { path, source } of pathsOf(app)) {
       const { tool } = splitPath(path);
       if (gone.has(tool)) {
@@ -201,13 +270,34 @@ const findingLine = (finding: Finding): string => {
   if (finding.kind === "lane") {
     return `- ${lane}: couldn't read its tools at all (${code(finding.code)}), so nothing in this lane was checked.`;
   }
+  if (finding.kind === "none") {
+    const app = `- ${lane}, ${code(finding.app)}:`;
+    if (!finding.installed) {
+      return `${app} it offers no tools now, though Foreman names ${finding.named} for it, so Foreman can use nothing on it.`;
+    }
+    const offered = `none of the ${finding.installed} tools it offers now is among the ${finding.named} Foreman names for it`;
+    return WILDCARD_APPS.has(finding.app)
+      ? `${app} ${offered}. Its copy allows every tool but the ones it blocks, so the models can still find and call the new names, but the manifest is out of date.`
+      : `${app} ${offered}, so Foreman can use nothing on it: Foreman's copies of apps allow only the tools on their own list, which the manifest mirrors, and refuse the rest. The supplier has most likely renamed its tools.`;
+  }
   if (finding.kind === "app") {
     const what = Object.hasOwn(APP_PROBLEMS, finding.code)
       ? APP_PROBLEMS[finding.code]
       : `its tools wouldn't list (${code(finding.code)})`;
-    const used = finding.paths.length
-      ? ` Foreman calls ${finding.paths.map(({ path, source }) => `${code(path)} (${source})`).join(", ")}.`
-      : " Foreman calls none of its tools by fixed name; its model finds them by search.";
+    const fixed = finding.paths.filter(
+      ({ source }) => source !== MANIFEST_SOURCE
+    );
+    const searched = finding.paths.length - fixed.length;
+    const calls = fixed
+      .map(({ path, source }) => `${code(path)} (${source})`)
+      .join(", ");
+    let used =
+      " Foreman calls none of its tools by fixed name; its model finds them by search.";
+    if (fixed.length) {
+      used = ` Foreman calls ${calls}.${searched ? ` Its models find ${searched} more of its tools by search.` : ""}`;
+    } else if (searched) {
+      used = ` Foreman calls none of its tools by fixed name; its models find ${searched} of them by search.`;
+    }
     return `- ${lane}, ${code(finding.app)}: ${what}.${used}`;
   }
   const now = finding.similar.length
@@ -224,17 +314,22 @@ const toolGroupLine = (group: ToolFinding[]): string => {
   if (group.length === 1) {
     return findingLine(first);
   }
-  const tools = group
+  const shown = group
+    .slice(0, LISTED_TOOLS)
     .map(({ similar, tool }) =>
       similar.length
         ? `${code(tool)} (closest: ${similar.map(code).join(", ")})`
         : `${code(tool)} (no similar name)`
     )
     .join(", ");
+  const more =
+    group.length > LISTED_TOOLS
+      ? `, and ${group.length - LISTED_TOOLS} more`
+      : "";
   const offered = group.some(({ similar }) => !similar.length)
     ? ` It offers ${first.offered.map(code).join(", ")}.`
     : "";
-  return `- ${code(first.lane)} lane, ${first.source}: calls ${group.length} tools ${code(first.app)} no longer has (of its ${first.installed}): ${tools}.${offered}`;
+  return `- ${code(first.lane)} lane, ${first.source}: calls ${group.length} tools ${code(first.app)} no longer has (of its ${first.installed}): ${shown}${more}.${offered}`;
 };
 
 const findingLines = (findings: Finding[]) => {
@@ -266,6 +361,13 @@ const impact = (findings: Finding[]) =>
       ["tool", "unbound", "bindings"].includes(kind)
     ) &&
       "A call to a missing or unbound tool fails every time, and the Foreman answer that needed it goes out without that data, in AIA triage, partner Slack channels or the support widget. PlanetScale's rename on 7 Dec 2026 went unnoticed for 7 days this way (ENG-24457).",
+    findings.some(
+      (finding) =>
+        (finding.kind === "none" ||
+          (finding.kind === "tool" && finding.source === MANIFEST_SOURCE)) &&
+        !WILDCARD_APPS.has(finding.app)
+    ) &&
+      "A model that finds a tool by search finds the new name, but Foreman's copies of apps refuse any name off their own list, so the model loses that data with no error anyone sees. Linear's rename in Dec 2026 left triage and critic with no Linear reads or writes this way (ENG-25443).",
     findings.some(({ kind }) => kind === "app") &&
       "An app whose tools won't list, or whose account needs reconnecting, is likely to refuse Foreman's calls the same way; that's inferred from the listing, not from a failed call.",
     findings.some(({ kind }) => kind === "lane") &&
@@ -276,9 +378,9 @@ const impact = (findings: Finding[]) =>
 
 export const ticketDescription = (findings: Finding[], checkedAt: Date) =>
   [
-    "**Background:** Foreman calls company tools through fixed Executor names: the deployed `EXECUTOR_OPERATION_BINDINGS`, its ticket write, and the support widget's catalog, ticket write and bug-report reads. Its daily `executor-tool-check` schedule lists, as each lane's own bot, the tools of every app that lane reaches, and compares (ENG-24466).",
+    "**Background:** Foreman calls company tools through fixed Executor names: the deployed `EXECUTOR_OPERATION_BINDINGS`, its ticket write, and the support widget's catalog, ticket write and bug-report reads. Its models find the rest by search, among the tools its toolkit manifests list, and Foreman's copies of apps allow only the tools on their own lists. Its daily `executor-tool-check` schedule lists, as each lane's own bot, the tools of every app that lane reaches, and compares (ENG-24466, ENG-25445).",
     `**What's happening:** on ${checkedAt.toISOString().slice(0, 10)} the check found:\n\n${findingLines(findings).join("\n")}`,
-    "**What should happen:** every name Foreman calls is installed and bound, and every app each lane's bot reaches lists its tools.",
+    "**What should happen:** every name Foreman calls or its manifests list is installed and bound, and every app each lane's bot reaches lists its tools.",
     `**Who it hits and how bad:** ${impact(findings)}`,
     "**How to see it:** open the app's Tools tab in Executor (a lapsed sign-in shows there as a reconnect prompt), or run `pnpm executor:readiness --live` on an operator machine. The schedule logs one line at 06:20 UTC in Foreman's Vercel logs.",
     "**What we know so far:** found by the daily check; this description is rewritten with each day's findings while the ticket is open.",
@@ -286,6 +388,7 @@ export const ticketDescription = (findings: Finding[], checkedAt: Date) =>
       "+++ For whoever builds it",
       "",
       "* A renamed tool: point its binding at the new name in Vercel's `EXECUTOR_OPERATION_BINDINGS` for Production (and `.github/executor/operation-bindings.json`), or update the path in `agent/lib/widget-catalog.ts`, `agent/lib/widget-policy.ts` and the manifests.",
+      "* A renamed tool the models find by search, or an app that offers none of Foreman's names: update the names in `.github/executor/toolkit-manifest.json` (or the support manifest); when the app's copy allows only its own list, also in its rule, which lives in `.github/executor/apps/<app>/policy.ts` when the repo keeps it (else in the app's source in Executor); then in the tool guides that name them. Publishing the app's rule to Executor is a `Needs ticket owner: ` step when the run can't publish it.",
       "* A lapsed sign-in: reconnect the account in the app's Accounts tab in Executor. Only a person can (a `Needs ticket owner: ` step).",
       "* Close this ticket once a run finds nothing; the next finding files a new one.",
       "",

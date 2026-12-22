@@ -6,6 +6,12 @@ import {
   MEMBERS_SEE_NOTE,
   NOT_FOR_SALE_LABEL,
 } from "./widget-guide-label-checks.js";
+import {
+  CHANGED_EMAIL_UNCONDITIONED,
+  HIGH_VOLUME_TAB,
+  LOGIN_EMAIL_NOT_SELF_SERVE,
+  OFFER_READERS_ONLY,
+} from "./widget-guide-narrowed-corrections.js";
 import { AGENT_PERMISSIONS_UNSCOPED } from "./widget-guide-part-gate-checks.js";
 import {
   BRIEF_TAB_CONDITION,
@@ -497,8 +503,12 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["ai-consultant/acquisity-agent/connect-claude-or-chatgpt"],
   },
   {
-    note: "Allowed Emails approval is no longer needed for normal signup: never say signup isn't supported.",
-    reject: [/\b(?:isn['’]t|is not|not|no longer) supported\b/iu],
+    note: "Allowed Emails approval is no longer needed for normal signup: never say signup isn't supported. Asking for a person with both addresses is a troubleshooting step, only for someone who changed their email recently and still can't get in: keep that condition on the step, and never write that changing a login email isn't self-service or needs support (ENG-25334).",
+    reject: [
+      /\b(?:isn['’]t|is not|not|no longer) supported\b/iu,
+      LOGIN_EMAIL_NOT_SELF_SERVE,
+      CHANGED_EMAIL_UNCONDITIONED,
+    ],
     slugs: [
       "workspace-settings/faq/members-roles/how-do-i-activate-my-main-business-email-for-login-allowed-emails",
     ],
@@ -545,8 +555,13 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 40,
-    note: 'Only owners and admins see High-volume calling and can add it, but every rep\'s new calls use it: say "see" and "add", never that only owners and admins can use it. "Before you can add it" lists whatever is missing from the "What You Need First" table, and the table has five rows: name each one ("The CRM is off", "Billed through a partner", "Shared billing account", "Numbers not on your own phone account", "Signed calls not approved"). The table has no row for the add-on not being for sale: never quote a label for it.',
-    reject: [new RegExp(ONLY_THEY_USE, "iu"), NOT_FOR_SALE_LABEL],
+    note: 'Only owners and admins see High-volume calling and can add it, but every rep\'s new calls use it: say "see" and "add", never that only owners and admins can use it. "Before you can add it" lists whatever is missing from the "What You Need First" table, and the table has five rows: name each one ("The CRM is off", "Billed through a partner", "Shared billing account", "Numbers not on your own phone account", "Signed calls not approved"). The table has no row for the add-on not being for sale: never quote a label for it. High-volume calling is a section at the bottom of the "Team calls" tab, in "Settings" > "Phone & dialling": never call it a tab, even where the page\'s troubleshooting says "the High-volume calling tab" (ENG-25337).',
+    path: '"Settings" > "Phone & dialling" > "Team calls" tab > "High-volume calling" section at the bottom',
+    reject: [
+      new RegExp(ONLY_THEY_USE, "iu"),
+      NOT_FOR_SALE_LABEL,
+      HIGH_VOLUME_TAB,
+    ],
     require: [
       new RegExp(String.raw`${OWNERS_ADMINS}[^.;\n]*\bsees?\b`, "iu"),
       new RegExp(
@@ -614,8 +629,9 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    note: "Nothing reads the Offer Creator results: not the Cold Email Agent, the AI SDR or Growth Plan Creator. Only the Cold Email Agent and the AI SDR read your offer from the Acquisity Brain: never write that Growth Plan Creator reads it (ENG-24397).",
+    note: "Nothing reads the Offer Creator results: not the Cold Email Agent, the AI SDR or Growth Plan Creator. The table names what the Cold Email Agent and the AI SDR read from the Acquisity Brain: never write that Growth Plan Creator reads it (ENG-24397), and never write that only those two read your offer or the Brain (ENG-25334).",
     reject: [
+      OFFER_READERS_ONLY,
       /\bGrowth Plan Creator\b[^.\n]*;\s*(?:they|all|each|these|both)\b[^.;\n]*\bBrain\b|\bGrowth Plan Creator\b[^.;\n]*?(?<!\b(?:not|never)\s|n['’]t\s)\bread\w*\b[^.;\n]*\bBrain\b/iu,
     ],
     slugs: [
@@ -668,5 +684,10 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     reject: [NOT_THE_ISSUE],
     rejectSummary: [ONE_BULK_SEND_UNSCOPED],
     slugs: ["crm/people"],
+  },
+  {
+    note: 'Say where a skill\'s shortcut is typed: in the chat box, such as /today. A past run cut it to "run via shortcut like /today" (ENG-25434).',
+    require: [/\bchat box\b/iu],
+    slugs: ["ai-consultant/acquisity-agent/skills"],
   },
 ];

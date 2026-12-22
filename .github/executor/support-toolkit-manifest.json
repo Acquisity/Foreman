@@ -15,7 +15,7 @@
       "jam-foreman.getNetworkRequests",
       "jam-foreman.getUserEvents",
       "jam-foreman.getVideoTranscript",
-      "linear-foreman.save_issue",
+      "linear-foreman.CreateIssue",
       "posthog-widget.execute-sql",
       "sentry-foreman.search_issues"
     ],

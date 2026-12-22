@@ -125,7 +125,7 @@ const fileForReal = () => {
       writes.push(body);
       return Promise.resolve({
         data: {
-          id: "ENG-1",
+          identifier: "ENG-1",
           url: "https://linear.app/acquisity/issue/ENG-1/ticket",
         },
         ok: true,

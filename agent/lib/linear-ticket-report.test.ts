@@ -5,18 +5,36 @@ import {
   formatCustomerReport,
 } from "./linear-ticket-report.js";
 
-test("ticket confirmation accepts only the provider's defined issue shape", () => {
+test("ticket confirmation reads Linear's created issue and its link", () => {
   const issue = {
-    id: "ENG-13902",
+    id: "0658fba6-7c02-45cd-88e0-03dce9045a3a",
+    identifier: "ENG-13902",
     url: "https://linear.app/acquisity/issue/ENG-13902/customer-report",
   };
   assert.deepEqual(
     confirmedIssue({
       content: [{ text: JSON.stringify(issue), type: "text" }],
     }),
-    { identifier: issue.id, url: issue.url }
+    { identifier: "ENG-13902", url: issue.url }
+  );
+  assert.deepEqual(confirmedIssue({ structuredContent: { issue } }), {
+    identifier: "ENG-13902",
+    url: issue.url,
+  });
+  // No link back: the issue's own link is built from its identifier.
+  assert.deepEqual(
+    confirmedIssue({
+      structuredContent: { id: issue.id, identifier: "ENG-13902" },
+    }),
+    {
+      identifier: "ENG-13902",
+      url: "https://linear.app/acquisity/issue/ENG-13902",
+    }
   );
   assert.throws(() => confirmedIssue({ nested: { issue } }));
+  assert.throws(() =>
+    confirmedIssue({ structuredContent: { id: issue.id, url: issue.url } })
+  );
   assert.throws(() =>
     confirmedIssue({
       structuredContent: {

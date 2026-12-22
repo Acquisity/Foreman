@@ -67,6 +67,7 @@ import {
   correctionPath,
   describeCheck,
   failedChecks,
+  featureRuleOnPage,
   refuseBatch,
   reusableSection,
   reusableSummary,
@@ -103,6 +104,8 @@ import {
 import { guideSourcePath } from "../agent/lib/widget-guide-source.js";
 import {
   consecutiveBatches,
+  gatedPartNote,
+  pagesAndParts,
   summariseInBatches,
   summaryBatches,
 } from "../agent/lib/widget-guide-summary.js";
@@ -392,7 +395,7 @@ Every role limit the guide states: which roles (Owner, Admin, Member, Client) ca
 ## What Acquisity cannot do
 Every explicit limit and unsupported thing the guide states, one line each with its slug in braces.
 
-Only what the guide states; never generalise one line to other features or roles. Each line restates one statement from one article: never combine two statements into one, and never turn an exception ("not for link payments") into a rule about everything else. Keep the condition and scope each line has in the guide ("only for CRM payments", "only where Acquisity bills directly", "except when no domain was provisioned", "support can sometimes"): a limit without its condition is wrong. Start with the line "## Who can do what". Plain markdown, no tables, no em dashes. About 2,000 words in total.`;
+Only what the guide states; never generalise one line to other features or roles. Each line restates one statement from one article: never combine two statements into one, and never turn an exception ("not for link payments") into a rule about everything else. Keep the condition and scope each line has in the guide ("only for CRM payments", "only where Acquisity bills directly", "except when no domain was provisioned", "support can sometimes"): a limit without its condition is wrong. Never narrow a line beyond its article: keep every "only" and "always" it says, but never add one it doesn't, never turn "at least one" into "one", and never read a list of what does something as the only things that do it. A troubleshooting step ("if you still can't get in, ask support") stays a step with its condition, never a rule that something can't be done yourself. A limit says what can't be done, isn't supported or only happens in some cases; a line that only says what a label, badge, row note or screen shows or means is not a limit, so leave it out. When the guide gives two labels or states side by side, each keeps its own meaning: never give one's rule to both. Start with the line "## Who can do what". Plain markdown, no tables, no em dashes. About 2,000 words in total.`;
 
 /** CLI Proxy calls report no cost, so the run counts them instead. */
 let unpriced = 0;
@@ -896,6 +899,7 @@ const stale = slugs.filter((slug) => {
   }
   return true;
 });
+stale.push(...pagesAndParts(stale, summarised));
 // A stored line that also cites a changed article is written again with it.
 const changedSlugs = new Set(stale);
 for (const [slug, summary] of summarised) {
@@ -915,7 +919,7 @@ const { fresh: limitsFresh, outcome } = await summariseInBatches(
         "About 2,000 words in total.",
         "Write nothing for an article that states no role limit or unsupported thing."
       ),
-      `${batch.map((slug) => finished.get(slug)).join("\n\n")}${batch.flatMap(reviewNote).join("")}${previousSummaryNote(onMain.limits, batch)}`,
+      `${batch.map((slug) => finished.get(slug)).join("\n\n")}${batch.flatMap(reviewNote).join("")}${gatedPartNote(batch)}${previousSummaryNote(onMain.limits, batch, (line) => featureRuleOnPage(line, finished))}`,
       LIMITS_MAX_TOKENS,
       LIMITS_MODEL,
       false

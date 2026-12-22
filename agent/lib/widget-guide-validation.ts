@@ -104,7 +104,7 @@ export function shortAnswers(
 export const SHRUNK_SHARE = 0.8;
 /** A quoted label, without punctuation written inside its closing quote. */
 const QUOTED = /"([^"\n]*?[^"\n.,;:!?])[.,;:!?]*"/gu;
-const quotedLabels = (text: string) =>
+export const quotedLabels = (text: string) =>
   new Set([...text.matchAll(QUOTED)].map((m) => m[1]));
 const ROLES = ["Owner", "Admin", "Member", "Client"] as const;
 /** A role as the docs name one, capitalised, so "deal owner" is not a role. */

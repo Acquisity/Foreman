@@ -28,8 +28,10 @@ const WRONG_SUMMARY = [
   `- Deleting the workspace cancels its plan, domains and inboxes. {${CANCEL}}`,
 ];
 
+// The reach line cites the Roles & Permissions part, where the Help Centre
+// has put it since Acquisity#9729 (ENG-21549).
 const RIGHT_SUMMARY = [
-  `- Access and roles, with Roles & Permissions on: reach is "Own records", "Their team" or "Workspace"; unowned records need "Workspace"; roles add up; Owners and Admins always have full access. {${ROLES}}`,
+  `- Access and roles, with Roles & Permissions on: reach is "Own records", "Their team" or "Workspace"; unowned records need "Workspace"; roles add up; Owners and Admins always have full access. {${ROLES}@workspace_rbac}`,
   `- Access and roles: communication sharing is never for Clients. {${ROLES}}`,
   `- Clients can't change others' deals, tasks or files, merge records, text, or use Sequences. {${ROLES}}`,
   `- Clients can't change or remove files someone else uploaded. {${ROLES}}`,

@@ -1,9 +1,15 @@
 import { AGENT_ACCESS_CORRECTIONS } from "./widget-guide-agent-access-corrections.js";
 import type { GuideLimits } from "./widget-guide-cache.js";
+import {
+  BADGES_NOTE,
+  CAMPAIGN_STATES_CORRECTIONS,
+  LAUNCHING_WAITS,
+} from "./widget-guide-campaign-states-corrections.js";
 import { CLAUSE, IN_CLAUSE, NOT } from "./widget-guide-clause.js";
 import { GAP_CORRECTIONS } from "./widget-guide-gap-corrections.js";
 import { KNOWLEDGE_BASE_CORRECTIONS } from "./widget-guide-knowledge-base-corrections.js";
 import { LEAD_TEST_SIZE_CORRECTIONS } from "./widget-guide-lead-test-size-corrections.js";
+import { NARROWED_CORRECTIONS } from "./widget-guide-narrowed-corrections.js";
 import {
   KEEP_GOING,
   PHONE_COSTS_NOTE,
@@ -21,9 +27,13 @@ import { RECORD_SUMMARY_CORRECTIONS } from "./widget-guide-record-summary-correc
 import { REVIEW_CORRECTIONS } from "./widget-guide-review-corrections.js";
 import {
   CLIENT_TASKS,
+  OWNERS_ADMINS_EVERY_RECORD,
   OWNERS_ADMINS_FULL_ACCESS,
+  onPageLine,
   RECORDINGS_ACCESS,
   RECORDINGS_ROLE_UNCONDITIONED,
+  RECORDINGS_ROLE_WITH_RBAC,
+  RECORDINGS_SHARING,
 } from "./widget-guide-roles-portal-checks.js";
 import { HELP_CENTRE_SLIP_CORRECTIONS } from "./widget-guide-slip-corrections.js";
 import {
@@ -879,7 +889,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   },
   {
     keepWords: 30,
-    note: `A Client can change a deal they own or one with no owner, and can't change who owns a deal. Whenever you say which deals a Client can't change, say "no owner" in the same sentence. Members see and change every record only without Roles & Permissions, which is the default; with it on, a member's role sets which records they reach. Say "by default" or "without Roles & Permissions" on any line that says Members change every record. Clients see files others uploaded; they only can't change or remove files someone else uploaded. Never say Clients can't see others' files. "Reach" exists only when Roles & Permissions is on: say so on the Reach line. Owners and Admins always keep full access, whatever their roles say: say so in the section and in a "Who can do what" line. A Client can change only tasks they created or that are assigned to them, and can't reassign a task they didn't create: keep both in the Clients line (ENG-24677). ${RECORDINGS_NOTE}`,
+    note: `A Client can change a deal they own or one with no owner, and can't change who owns a deal. Whenever you say which deals a Client can't change, say "no owner" in the same sentence. Members see and change every record only without Roles & Permissions, which is the default; with it on, a member's role sets which records they reach. Say "by default" or "without Roles & Permissions" on any line that says Members change every record. Clients see files others uploaded; they only can't change or remove files someone else uploaded. Never say Clients can't see others' files. "Reach" exists only when Roles & Permissions is on: say so on the Reach line. On every workspace, Owners and Admins see and change every record and every CRM setting: say so on one "Who can do what" line citing the page. Only the Roles & Permissions part says Owners and Admins always keep full access, whatever their roles say: say so in that part and on its own "Who can do what" line citing only the part, never joined to the every-workspace line (ENG-21549). A Client can change only tasks they created or that are assigned to them, and can't reassign a task they didn't create: keep both in the Clients line (ENG-24677). ${RECORDINGS_NOTE}`,
     partConditions: {
       workspace_rbac: {
         checks: [RECORDINGS_ROLE_UNCONDITIONED, ...RECORDINGS_ACCESS],
@@ -892,8 +902,14 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
       CLIENT_FILES_HIDDEN,
       RECORDINGS_ROLE_UNCONDITIONED,
     ],
+    rejectSummary: [onPageLine(OWNERS_ADMINS_FULL_ACCESS)],
     require: [OWNERS_ADMINS_FULL_ACCESS, ...CLIENT_TASKS, ...RECORDINGS_ACCESS],
-    requireSummary: { who: [OWNERS_ADMINS_FULL_ACCESS, ...RECORDINGS_ACCESS] },
+    requireSummary: { who: [OWNERS_ADMINS_EVERY_RECORD, RECORDINGS_SHARING] },
+    requireSummaryInPart: {
+      workspace_rbac: {
+        who: [OWNERS_ADMINS_FULL_ACCESS, RECORDINGS_ROLE_WITH_RBAC],
+      },
+    },
     slugs: ["crm/access-and-roles"],
   },
   {
@@ -943,8 +959,8 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   },
   {
     keepWords: 70,
-    note: "A past version dropped the article's list of short notes a campaign row can show, so customers asking what one means got a guess. Keep every note in that list, each with its label and the meaning the article gives it, one line per note.",
-    reject: ROW_NOTE_MISREAD,
+    note: `A past version dropped the article's list of short notes a campaign row can show, so customers asking what one means got a guess. Keep every note in that list in the article's section, each with its label and the meaning the article gives it, one line per note. They describe the row, so never write them as "What Acquisity cannot do" lines. ${BADGES_NOTE}`,
+    reject: [...ROW_NOTE_MISREAD, LAUNCHING_WAITS],
     require: ROW_NOTES,
     slugs: ["cold-email-agent/campaigns"],
   },
@@ -959,4 +975,6 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   ...VARIANT_SWITCH_CORRECTIONS,
   ...WHATS_NEW_CORRECTIONS,
   ...AGENT_ACCESS_CORRECTIONS,
+  ...CAMPAIGN_STATES_CORRECTIONS,
+  ...NARROWED_CORRECTIONS,
 ];

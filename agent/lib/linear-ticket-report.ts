@@ -4,17 +4,23 @@ import { providerData } from "./provider-data.js";
 const issueUrl =
   /^https:\/\/linear\.app\/acquisity\/issue\/(ENG-\d+)(?:\/[^\s?#]*)?(?:[?#][^\s]*)?$/u;
 const issueIdentifier = /^ENG-\d+$/u;
+const ISSUE_LINK = "https://linear.app/acquisity/issue/";
+/** Linear's new connector returns the identifier, and may leave the link out (ENG-25443). */
+const createdIssue = z.object({
+  identifier: z.string().regex(issueIdentifier),
+  url: z.string().regex(issueUrl).optional(),
+});
 const writtenIssue = z
-  .object({
-    id: z.string().regex(issueIdentifier),
-    url: z.string().regex(issueUrl),
-  })
-  .transform((issue, ctx) => {
-    if (issueUrl.exec(issue.url)?.[1] !== issue.id) {
+  .union([
+    createdIssue,
+    z.object({ issue: createdIssue }).transform(({ issue }) => issue),
+  ])
+  .transform(({ identifier, url = `${ISSUE_LINK}${identifier}` }, ctx) => {
+    if (issueUrl.exec(url)?.[1] !== identifier) {
       ctx.addIssue({ code: "custom", message: "Issue URL does not match." });
       return z.NEVER;
     }
-    return { identifier: issue.id, url: issue.url };
+    return { identifier, url };
   });
 
 export const confirmedIssue = (data: unknown) =>

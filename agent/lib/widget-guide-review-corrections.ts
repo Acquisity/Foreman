@@ -4,7 +4,10 @@ import {
   DO_NOT_CONTACT_NOTE,
   DO_NOT_CONTACT_UNDER_SCHEDULED,
 } from "./widget-guide-label-checks.js";
-import { ZOOM_RECORDING_OFF_UNSCOPED } from "./widget-guide-part-gate-checks.js";
+import {
+  AGENT_PERMISSIONS_UNSCOPED,
+  ZOOM_RECORDING_OFF_UNSCOPED,
+} from "./widget-guide-part-gate-checks.js";
 import {
   CUSTOM_TEXT_CUT_IN_RUN,
   CUSTOM_TEXT_CUT_NOTE,
@@ -499,18 +502,35 @@ const BOTH_AGENTS_TO_VIEW_CAMPAIGNS = new RegExp(
 );
 
 /**
+ * "Agent permissions" is in an acquisity_agent gate on every page that is
+ * shown without that feature (ENG-25501).
+ */
+const AGENT_PERMISSIONS_NOTE =
+  '"Agent permissions" is only on workspaces where the Acquisity Agent has been turned on: say that condition on every line naming it, sub-points included, never only on a heading above them (ENG-25501).';
+
+/**
  * Corrections for the Help Centre facts Foreman#518's reviews found dropped or
  * garbled and the guide on main still lacks (ENG-23227). Each has a note, and
  * a check only where one can catch the missing label or wrong claim alone.
  */
 export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   {
-    note: "Without the Acquisity Agent it can't read your campaigns, CRM or call recordings: say to paste the exact campaign numbers, email copy, call notes or lead-list context in. It reads who you sell to, what you sell and your website from Acquisity Brain only on workspaces with the Cold Email Agent: say with the Cold Email Agent on every line naming the Brain (ENG-24353).",
+    note: `Without the Acquisity Agent it can't read your campaigns, CRM or call recordings: say to paste the exact campaign numbers, email copy, call notes or lead-list context in. It reads who you sell to, what you sell and your website from Acquisity Brain only on workspaces with the Cold Email Agent: say with the Cold Email Agent on every line naming the Brain (ENG-24353). ${AGENT_PERMISSIONS_NOTE}`,
+    reject: [AGENT_PERMISSIONS_UNSCOPED],
     rejectSummary: [
       /^(?![^\n]*(?:\bCold Email Agent\b|\bwhere (?:it (?:is|has been) |it['’]s )?turned on\b))[^\n]*\bAcquisity Brain\b/iu,
     ],
     require: [/\bcall notes\b/iu],
     slugs: ["ai-consultant"],
+  },
+  {
+    note: AGENT_PERMISSIONS_NOTE,
+    reject: [AGENT_PERMISSIONS_UNSCOPED],
+    slugs: [
+      "ai-consultant/faq",
+      "ai-consultant/faq/what-are-the-ai-consultant-modes",
+      "workspace-settings",
+    ],
   },
   {
     keepWords: 100,
@@ -604,8 +624,9 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 60,
-    note: 'Keep: if nobody answers a question within 24 hours, the agent goes ahead with its plan only in "Autopilot" and only when that kind of change is set to "Run automatically", in one sentence. "Run actions when approvals expire" acts only when that switch is on. A new rule in "What you\'ve taught it" is followed by the Cold Email Agent only by default, until you change "Who follows it". Only Owners and Admins can use "Undo" in "Settings" > "Agent permissions".',
+    note: `Keep: if nobody answers a question within 24 hours, the agent goes ahead with its plan only in "Autopilot" and only when that kind of change is set to "Run automatically", in one sentence. "Run actions when approvals expire" acts only when that switch is on. A new rule in "What you've taught it" is followed by the Cold Email Agent only by default, until you change "Who follows it". ${AGENT_PERMISSIONS_NOTE} There, only Owners and Admins can use "Undo", and only they see the "Undo in Agent permissions" link on the "Agent activity" page.`,
     reject: [
+      AGENT_PERMISSIONS_UNSCOPED,
       /^(?![^\n]*Run automatically)[^\n]*\bonly in "?Autopilot\b/imu,
       /^(?![^\n]*\b(?:until|by default|unless)\b)[^\n]*\bnew rules?\b[^.;\n]*\bonly\b[^.;\n]*\bCold Email Agent\b/imu,
     ],

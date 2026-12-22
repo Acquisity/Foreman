@@ -7,6 +7,7 @@ import {
   checkSummary,
   type SummaryOutcome,
 } from "./widget-guide-corrections.js";
+import { partOf } from "./widget-guide-gates.js";
 
 /**
  * Main's summary words per summary call. One call rewriting main's 20,000-word
@@ -64,16 +65,54 @@ export const summaryCost = (slug: string, previous: PreviousSummary) => {
   );
 };
 
-/** The articles whose summary lines are written again, a call's worth each. */
+const pageOf = (slug: string) => partOf(slug)?.page ?? slug;
+
+/**
+ * The articles whose summary lines are written again, a call's worth each. A
+ * page and its gated parts share a call, so a fact the part's lines can't
+ * hold can go on the page's (ENG-25412).
+ */
 export const summaryBatches = (
   stale: readonly string[],
   previous: PreviousSummary
 ): string[][] =>
   consecutiveBatches(
-    stale,
-    (slug) => summaryCost(slug, previous),
+    consecutiveBatches(
+      stale,
+      () => 0,
+      0,
+      (first, slug) => pageOf(slug) === pageOf(first)
+    ),
+    (page) => page.reduce((sum, slug) => sum + summaryCost(slug, previous), 0),
     SUMMARY_BATCH_WORDS
+  ).map((batch) => batch.flat());
+
+/**
+ * The pages of `stale`'s gated parts, and the gated parts of its pages, that
+ * `summarised` holds, taken out of it: each is written again with the other,
+ * so a rule for workspaces without the part's feature has an ungated line to
+ * go on (ENG-25412), and a rule only the part states has a gated one
+ * (ENG-25434).
+ */
+export function pagesAndParts(
+  stale: readonly string[],
+  summarised: Map<string, unknown>
+): string[] {
+  const pages = new Set(stale.map(pageOf));
+  return [...summarised.keys()].filter(
+    (slug) => pages.has(pageOf(slug)) && summarised.delete(slug)
   );
+}
+
+/**
+ * Added to a summary call whose articles include a gated part: the chat shows
+ * a line citing only the part to workspaces with its feature alone, and a line
+ * citing its page to every workspace (ENG-25412, ENG-25434).
+ */
+export const gatedPartNote = (batch: readonly string[]) =>
+  batch.some((slug) => partOf(slug))
+    ? "\n\nGATED PARTS (not part of the guide): a slug with \"@\", such as {page@feature}, is a part of its page that only workspaces with that feature see, and so is every line citing only it. A fact about workspaces without the part's feature (\"Without Agent mode, ...\") goes on its own line citing the page's own slug, never on a line citing only the part. A fact only the part's section states goes on a line citing only the part, never joined to a line citing the page. A fact the page's own section states goes on a line citing the page, never on a line citing only the part, even when the part repeats it. When one statement holds both, split it into a page line and a part line."
+    : "";
 
 /**
  * Writes each batch's summary lines with `ask` on `pool`, checked as one call

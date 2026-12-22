@@ -16,6 +16,33 @@ export const OWNERS_ADMINS_FULL_ACCESS = new RegExp(
   "imu"
 );
 
+/**
+ * A summary line stating `rule` that cites a page, not only gated parts: the
+ * chat shows it to every workspace, so a rule the Help Centre gives only
+ * inside a feature gate reaches workspaces without the feature (ENG-21549).
+ */
+export const onPageLine = (rule: RegExp) =>
+  new RegExp(
+    String.raw`^(?=[^\n]*\{[^@{}\n]+\})(?=[^\n]*?(?:${rule.source}))`,
+    rule.flags
+  );
+
+const EVERY_RECORD = String.raw`\b(?:see|view)\w*\b[^.;\n]*\b(?:change|edit)\w*\b[^.;\n]*\b(?:every|all)\b[^.;\n]*\brecords?\b`;
+const UNLIMITED = String.raw`(?:^|[.;])(?![^.;\n]*${LIMITED})`;
+
+/**
+ * Owners and Admins seeing and changing every record, in a clause that
+ * neither negates nor limits it, either together or as the Help Centre's role
+ * table puts it: Owner sees and changes every record, and Admin is the same as
+ * Owner. The table says
+ * so on every workspace (ENG-21549).
+ */
+export const OWNERS_ADMINS_EVERY_RECORD = new RegExp(
+  String.raw`${UNLIMITED}(?=[^.;\n]*\b(?:Owners? and Admins?|Admins? and Owners?|Owners?\/Admins?)\b[^.;\n]*${EVERY_RECORD})` +
+    String.raw`|^(?=[\s\S]*?${UNLIMITED}(?=[^.;\n]*\bOwners?\b[^.;\n]*${EVERY_RECORD}))(?=[\s\S]*?\bAdmins?\b[^.;\n]*\bsame\b[^.;\n]*\bOwners?\b)`,
+  "imu"
+);
+
 const THEY = String.raw`\b(?:they|them|their|Clients?)\b`;
 const CANT = String.raw`\b(?:can[’']?t|cannot|can not|may not|never|unable to|not able to|not allowed to|aren[’']?t allowed to)\b`;
 const TASK = "(?:(?:a |any |the )?tasks?|ones?)";
@@ -94,19 +121,29 @@ export const RECORDINGS_ROLE_UNCONDITIONED = new RegExp(
 );
 
 /**
- * The recordings facts the Help Centre states: others need a role only with
- * Roles & Permissions on, and while communication sharing is on anyone who
- * can see the linked person or deal can play them (ENG-24687).
+ * Others needing a role to see recordings, with Roles & Permissions on: the
+ * Help Centre says it only inside the workspace_rbac gate (ENG-24687,
+ * ENG-21549).
  */
+export const RECORDINGS_ROLE_WITH_RBAC = new RegExp(
+  String.raw`${RECORDINGS_LINE}(?=[^\n]*${ROLES_ON})(?=[^\n]*\brole\b)`,
+  "imu"
+);
+
+/**
+ * While communication sharing is on, anyone who can see the linked person or
+ * deal can play its recordings: the Help Centre says it on every workspace
+ * (ENG-24687).
+ */
+export const RECORDINGS_SHARING = new RegExp(
+  String.raw`${RECORDINGS_LINE}[^\n]*?(?:^|\.\s)(?=[^.\n]*\bsharing\b)(?=[^.\n]*\b(?:anyone|everyone|whoever|teammates?|people)\b[^.\n]*\bsee\w*\b[^.\n]*\b(?:person|deal)\b[^.\n]*\b(?:play|listen)\w*\b)`,
+  "imu"
+);
+
+/** The recordings facts the Help Centre states, gated and not. */
 export const RECORDINGS_ACCESS = [
-  new RegExp(
-    String.raw`${RECORDINGS_LINE}(?=[^\n]*${ROLES_ON})(?=[^\n]*\brole\b)`,
-    "imu"
-  ),
-  new RegExp(
-    String.raw`${RECORDINGS_LINE}[^\n]*?(?:^|\.\s)(?=[^.\n]*\bsharing\b)(?=[^.\n]*\b(?:anyone|everyone|whoever|teammates?|people)\b[^.\n]*\bsee\w*\b[^.\n]*\b(?:person|deal)\b[^.\n]*\b(?:play|listen)\w*\b)`,
-    "imu"
-  ),
+  RECORDINGS_ROLE_WITH_RBAC,
+  RECORDINGS_SHARING,
 ];
 
 /** The portal preview at the workspace address followed by /client-portal. */
