@@ -38,7 +38,6 @@ export type ExecutorOutcome = Awaited<
   ReturnType<typeof executorTransport.call>
 >;
 
-/** Linear's new connector names these two; its old `save_issue` did both (ENG-25443). */
 export const LINEAR_TICKET_PATH = "linear-foreman.CreateIssue";
 export const LINEAR_ISSUE_UPDATE_PATH = "linear-foreman.UpdateIssue";
 const LINEAR_TICKET_MAX_BYTES = 64 * 1024;
@@ -57,7 +56,7 @@ export const FOREMAN_LINEAR_AGENT = "d5325c6f-fbc8-451e-9fed-358667e58ad3";
 const MEDIUM = 3;
 const HIGH = 2;
 /** The Support project, where a widget case waits until triage routes it to its area's project. */
-const SUPPORT_PROJECT = REFUND_TICKET.project;
+const SUPPORT_PROJECT = REFUND_TICKET.projectId;
 /** The CRM project, where the migration channels' tickets go. */
 const MIGRATION_PROJECT = "9c27321a-6027-499c-9235-7c3fcc3e0cd8";
 /** CreateIssue takes ids for people and projects and the team by key, never names. */
@@ -66,9 +65,6 @@ const USER_ID = {
   [FALLBACK_OWNER]: "a4bf50f4-be15-4ca7-86bf-a8bcaf3ad501",
   [SUPPORT_OWNER]: "7525cd17-5535-4a97-8316-f960a070bd7d",
 } as const;
-const PROJECT_ID: Record<string, string> = {
-  [SUPPORT_PROJECT]: REFUND_TICKET.projectId,
-};
 const ref = (id: string) => ({ id }) as const;
 
 /** Linear's CreateIssue input for a ticket a lane files, from its names and ids. */
@@ -87,9 +83,9 @@ const createIssueInput = (ticket: {
   ...(ticket.delegate ? { delegate: ref(ticket.delegate) } : {}),
   description: ticket.description,
   labels: ticket.labels.map((name) => ({ name })),
-  links: ticket.links.map((link) => ({ ...link })),
+  links: [...ticket.links],
   priority: ticket.priority,
-  project: ref(PROJECT_ID[ticket.project] ?? ticket.project),
+  project: ref(ticket.project),
   state: { name: ticket.state },
   team: ENGINEERING_TEAM,
   title: ticket.title,
@@ -203,7 +199,7 @@ const isMigrationLaneWrite = (
   return path === LINEAR_TICKET_PATH && isOwnMigrationTicket(scope, input);
 };
 
-const SUPPORT_PROJECT_REF = idOf(REFUND_TICKET.projectId);
+const SUPPORT_PROJECT_REF = idOf(SUPPORT_PROJECT);
 const widgetLinearTicketInput = z.union([
   z.strictObject({
     ...widgetTicketShape,
@@ -350,7 +346,7 @@ const KIND_FIELDS: Record<
   refund: {
     ...TRIAGED,
     labels: [...REFUND_TICKET.labels],
-    project: REFUND_TICKET.project,
+    project: SUPPORT_PROJECT,
   },
 };
 
