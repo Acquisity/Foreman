@@ -222,10 +222,47 @@ test("the full access line is wanted in the role summary", () => {
     ).length,
     1
   );
-  // Main's line before #641.
+});
+
+// The Help Centre's role table says on every workspace that Owner sees and
+// changes every record and Admin is the same; only "always have full access,
+// whatever their roles say" is inside the workspace_rbac gate (Acquisity
+// 0607ac0b4d18, ENG-21549).
+const RBAC = `${ROLES}@workspace_rbac`;
+const rolesSummary = (...who: string[]) =>
+  summaryOutcome(
+    joinGuideLimits([
+      { cannot: [], who: [...who, `${RECORDINGS} {${ROLES}}`] },
+    ]),
+    [ROLES, RBAC]
+  ).missing;
+
+test("Owner and Admin lines cited only to the Roles & Permissions part are refused", () => {
+  // Foreman#804's two lines: workspaces without Roles & Permissions lose
+  // them, and neither names Owners and Admins keeping full access together.
+  assert.equal(
+    rolesSummary(
+      `- Owner can see and change every record and every CRM setting, and always keeps full access whatever their roles say. {${RBAC}}`,
+      `- Admin has the same access as Owner in the CRM, and always keeps full access whatever their roles say. {${RBAC}}`
+    ).length,
+    2
+  );
+});
+
+test("the full access line is wanted on the Roles & Permissions part", () => {
+  assert.equal(
+    rolesSummary(
+      `- Owner and Admin can see and change every record and every CRM setting, and always keep full access whatever their roles say. {${ROLES}}`
+    ).length,
+    1
+  );
+});
+
+test("an every-workspace Owner and Admin line and a gated full access line pass", () => {
   assert.deepEqual(
-    summary(
-      `- "Reach" ("Own records", "Their team", "Workspace") exists only when Roles & Permissions is turned on; with it on, a member's role sets which records they reach, records with no owner need "Workspace" reach, roles add up, and Owners and Admins keep full access. {${ROLES}}`
+    rolesSummary(
+      `- Owner and Admin can see and change every record and every CRM setting. {${ROLES}}`,
+      `- Owners and Admins always have full access, whatever their roles say. {${RBAC}}`
     ),
     []
   );
