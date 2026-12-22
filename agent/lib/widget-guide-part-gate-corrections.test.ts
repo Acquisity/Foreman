@@ -212,7 +212,8 @@ test("asking in chat to change a Never action carries its Acquisity Agent condit
   const part = `${OPTIONS}@cold_email_engine`;
   for (const line of [
     '- In chat, an owner or admin asking to change a "Never" action is offered "Ask me first", changed after confirmation. Others are told to ask an owner or admin.',
-    '- Acquisity Agent chat: for an owner or admin asking to change a "Never" action, it offers "Ask me first" and changes it after confirmation. Others are told to ask an owner or admin.',
+    '- Acquisity Agent chat: for an owner or admin asking to change a "Never" action, it offers "Ask me first" and changes it after confirmation.',
+    '- In chat, an owner or admin asking to change a "Never" action is offered "Ask me first", changed after confirmation.',
     "- Other members are told to ask an owner or admin.",
   ]) {
     assert.notDeepEqual(wrongClaims(OPTIONS, section(part, line)), [], line);
@@ -229,7 +230,8 @@ test("asking in chat to change a Never action carries its Acquisity Agent condit
   );
   const wrong = [
     `- Only on workspaces where the Cold Email Agent settings are turned on, in the Acquisity Agent chat, an owner or admin who asks to change a "Never" action is offered "Ask me first", and it changes after confirmation; others are told to ask an owner or admin. {${part}}`,
-    `- In the Acquisity Agent chat, an owner or admin who asks to change a "Never" action is offered "Ask me first", and it changes after confirmation; others are told to ask an owner or admin. {${part}}`,
+    `- In the Acquisity Agent chat, an owner or admin who asks to change a "Never" action is offered "Ask me first", and it changes after confirmation. {${part}}`,
+    `- An owner or admin who asks to change a "Never" action in chat is offered "Ask me first". {${part}}`,
   ];
   const right = [
     `- Only on workspaces where the Acquisity Agent has been turned on, an owner or admin who asks it in chat to change a "Never" action is offered "Ask me first", and it changes after confirmation; others are told to ask an owner or admin. {${part}}`,
