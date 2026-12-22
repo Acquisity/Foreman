@@ -53,7 +53,7 @@ const SIMILAR_NAMES = 3;
 const OFFERED_NAMES = 10;
 const LISTED_TOOLS = 20;
 const MANIFEST_SOURCE =
-  "`.github/executor/toolkit-manifest.json` (its models find these by search)";
+  "the lane's toolkit manifest (its models find these by search)";
 
 /** Every tool each lane means to use, the ones its models find by search included. */
 export const MANIFEST_PATHS: Record<ExecutorToolkit, string[]> = {

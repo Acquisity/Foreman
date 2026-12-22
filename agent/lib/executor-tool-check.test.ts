@@ -49,7 +49,7 @@ const GROUPED_LINE =
 const LINEAR_TICKET_LINE =
   /^- `foreman` lane, ticket filing: calls `linear-foreman\.save_issue`, which `linear-foreman` no longer has\. Closest names it offers now: `CreateIssue`, `UpdateIssue`/u;
 const LINEAR_MANIFEST_LINE =
-  /^- `foreman` lane, `\.github\/executor\/toolkit-manifest\.json` \(its models find these by search\): calls 4 tools `linear-foreman` no longer has \(of its 6\): `get_issue` \(closest: /u;
+  /^- `foreman` lane, the lane's toolkit manifest \(its models find these by search\): calls 4 tools `linear-foreman` no longer has \(of its 6\): `get_issue` \(closest: /u;
 const OLD_NAME = /`old_\d+`/gu;
 const NOT_CONFIRMED = /did not confirm the ticket's creation/u;
 const LABEL_UNSAVED = /ENG-1 was saved without its label\./u;
@@ -75,7 +75,7 @@ const deploy = (bindings: Record<string, string>) => {
   );
 };
 const NO_MANIFESTS = { [ROOT]: [], [SUPPORT]: [] };
-// Five of the snake_case names main's toolkit manifest listed for
+// Five of the snake_case names the toolkit manifest listed for
 // linear-foreman, and some of the 183 names Linear's connector offered
 // instead on 22 Dec 2026 (ENG-25443).
 const LINEAR_OLD = [
@@ -363,7 +363,7 @@ describe("manifest tools", () => {
         ["sentry-foreman.get_issue_details", "binding `sentry.issueDetails`"],
         [
           "sentry-foreman.search_issues",
-          "`.github/executor/toolkit-manifest.json` (its models find these by search)",
+          "the lane's toolkit manifest (its models find these by search)",
         ],
       ]
     );
