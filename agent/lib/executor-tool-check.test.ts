@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, describe, it } from "node:test";
+import { LINEAR_TICKET_PATH } from "./executor/dispatch.js";
 import type { ExecutorToolkit } from "./executor/endpoint.js";
 import { REQUIRED_HELPER_OPERATIONS } from "./executor/operations.js";
 import { ExecutorError } from "./executor/transport.js";
@@ -429,6 +430,79 @@ describe("manifest tools", () => {
     assert.ok(description.includes("refuse any name off their own list"));
   });
 
+  it("counts a lapsed app's search-only tools instead of listing every one", () => {
+    const vercel = Array.from(
+      { length: 352 },
+      (_, at) => `foreman-vercel-api.op${at}`
+    );
+    assert.deepEqual(
+      lines(
+        manifestFindings(vercel, {
+          ...healthy,
+          "foreman-vercel-api": { error: "OAuthReconnectRequired" },
+        })
+      ),
+      [
+        "- `foreman` lane, `foreman-vercel-api`: its account's sign-in has lapsed and needs reconnecting in Executor (same account, same method). Foreman calls none of its tools by fixed name; its models find 352 of them by search.",
+      ]
+    );
+    const [sentry] = lines(
+      manifestFindings(
+        ["sentry-foreman.search_issues"],
+        {
+          ...healthy,
+          "sentry-foreman": {
+            account: "account_reconnect",
+            tools: ["get_issue_details", "search_issues"],
+          },
+        },
+        BINDINGS
+      )
+    );
+    assert.ok(
+      sentry?.endsWith(
+        "Foreman calls `sentry-foreman.get_issue_details` (binding `sentry.issueDetails`). Its models find 1 more of its tools by search."
+      )
+    );
+  });
+
+  it("calls a rename on a copy that allows every unblocked tool manifest drift, not refused calls", () => {
+    const findings = manifestFindings(
+      [
+        "foreman-vercel-api.projects.getProject",
+        "foreman-vercel-api.deployments.getDeployment",
+      ],
+      {
+        ...healthy,
+        "foreman-vercel-api": {
+          tools: ["projects.readProject", "deployments.readDeployment"],
+        },
+      }
+    );
+    assert.equal(
+      lines(findings)[0],
+      "- `foreman` lane, `foreman-vercel-api`: none of the 2 tools it offers now is among the 2 Foreman names for it. Its copy allows every tool but the ones it blocks, so the models can still find and call the new names, but the manifest is out of date."
+    );
+    assert.ok(
+      !ticketDescription(findings, NOW).includes(
+        "refuse any name off their own list"
+      )
+    );
+  });
+
+  it("says an app that lists no tools offers none, rather than counting 'of its 0'", () => {
+    const [first] = lines(
+      manifestFindings(["jam-foreman.getDetails", "jam-foreman.listJams"], {
+        ...healthy,
+        "jam-foreman": { tools: [] },
+      })
+    );
+    assert.equal(
+      first,
+      "- `foreman` lane, `jam-foreman`: it offers no tools now, though Foreman names 2 for it, so Foreman can use nothing on it."
+    );
+  });
+
   it("loads both lanes' manifests as deployed", () => {
     for (const [lane, file] of [
       [ROOT, "toolkit-manifest.json"],
@@ -488,23 +562,24 @@ describe("checkLanes", () => {
   it("still checks the support lane when root's bindings are missing", async () => {
     delete process.env.EXECUTOR_OPERATION_BINDINGS;
     const read: ExecutorToolkit[] = [];
+    // Root's bot lists every tool its manifest and ticket write name.
+    const rootTools: Record<string, { tools: string[] }> = {};
+    for (const path of [...MANIFEST_PATHS[ROOT], LINEAR_TICKET_PATH]) {
+      const [app = ""] = path.split(".");
+      rootTools[app] ??= { tools: [] };
+      rootTools[app].tools.push(path.slice(app.length + 1));
+    }
     const findings = await checkLanes((lane) => {
       read.push(lane);
       return lane === SUPPORT
         ? Promise.reject(new ExecutorError("OAuthReconnectRequired", 409))
-        : Promise.resolve({ "linear-foreman": { tools: ["save_issue"] } });
+        : Promise.resolve(rootTools);
     });
     assert.deepEqual(new Set(read), new Set([ROOT, SUPPORT]));
-    // Root's read has only Linear, so its manifest's other apps are findings too.
-    assert.deepEqual(
-      findings.filter(
-        (finding) => !("lane" in finding) || finding.lane !== ROOT
-      ),
-      [
-        { code: "operation_bindings_missing", kind: "bindings" },
-        { code: "OAuthReconnectRequired", kind: "lane", lane: SUPPORT },
-      ]
-    );
+    assert.deepEqual(findings, [
+      { code: "operation_bindings_missing", kind: "bindings" },
+      { code: "OAuthReconnectRequired", kind: "lane", lane: SUPPORT },
+    ]);
   });
 });
 

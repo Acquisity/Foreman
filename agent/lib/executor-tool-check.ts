@@ -61,6 +61,16 @@ export const MANIFEST_PATHS: Record<ExecutorToolkit, string[]> = {
   [SUPPORT_TOOLKIT]: supportManifest.toolkit.paths,
 };
 
+/** Copies whose policy allows every tool but the ones it blocks, so a renamed tool still runs there. */
+const WILDCARD_APPS = new Set(
+  [
+    ...toolkitManifest.toolkit.connectionPolicies,
+    ...supportManifest.toolkit.connectionPolicies,
+  ].flatMap(({ pattern }) =>
+    pattern.endsWith(".*") ? [pattern.slice(0, -2)] : []
+  )
+);
+
 /** A fixed path Foreman calls, and what calls it, for the ticket's line. */
 export interface Expected {
   path: string;
@@ -205,7 +215,7 @@ export const laneFindings = (
     }
     const gone = new Set(missingTools(tools, listed.tools));
     // One named tool's rename is already its own line.
-    if (tools.size > 1 && gone.size === tools.size && listed.tools.length) {
+    if (tools.size > 1 && gone.size === tools.size) {
       findings.push({
         app,
         installed: listed.tools.length,
@@ -257,15 +267,33 @@ const findingLine = (finding: Finding): string => {
     return `- ${lane}: couldn't read its tools at all (${code(finding.code)}), so nothing in this lane was checked.`;
   }
   if (finding.kind === "none") {
-    return `- ${lane}, ${code(finding.app)}: none of the ${finding.installed} tools it offers now is among the ${finding.named} Foreman names for it, so Foreman can use nothing on it: Foreman's copies of apps allow only the tools on their own list, which the manifest mirrors, and refuse the rest. The supplier has most likely renamed its tools.`;
+    const app = `- ${lane}, ${code(finding.app)}:`;
+    if (!finding.installed) {
+      return `${app} it offers no tools now, though Foreman names ${finding.named} for it, so Foreman can use nothing on it.`;
+    }
+    const offered = `none of the ${finding.installed} tools it offers now is among the ${finding.named} Foreman names for it`;
+    return WILDCARD_APPS.has(finding.app)
+      ? `${app} ${offered}. Its copy allows every tool but the ones it blocks, so the models can still find and call the new names, but the manifest is out of date.`
+      : `${app} ${offered}, so Foreman can use nothing on it: Foreman's copies of apps allow only the tools on their own list, which the manifest mirrors, and refuse the rest. The supplier has most likely renamed its tools.`;
   }
   if (finding.kind === "app") {
     const what = Object.hasOwn(APP_PROBLEMS, finding.code)
       ? APP_PROBLEMS[finding.code]
       : `its tools wouldn't list (${code(finding.code)})`;
-    const used = finding.paths.length
-      ? ` Foreman calls ${finding.paths.map(({ path, source }) => `${code(path)} (${source})`).join(", ")}.`
-      : " Foreman calls none of its tools by fixed name; its model finds them by search.";
+    const fixed = finding.paths.filter(
+      ({ source }) => source !== MANIFEST_SOURCE
+    );
+    const searched = finding.paths.length - fixed.length;
+    const calls = fixed
+      .map(({ path, source }) => `${code(path)} (${source})`)
+      .join(", ");
+    let used =
+      " Foreman calls none of its tools by fixed name; its model finds them by search.";
+    if (fixed.length) {
+      used = ` Foreman calls ${calls}.${searched ? ` Its models find ${searched} more of its tools by search.` : ""}`;
+    } else if (searched) {
+      used = ` Foreman calls none of its tools by fixed name; its models find ${searched} of them by search.`;
+    }
     return `- ${lane}, ${code(finding.app)}: ${what}.${used}`;
   }
   const now = finding.similar.length
@@ -331,8 +359,9 @@ const impact = (findings: Finding[]) =>
       "A call to a missing or unbound tool fails every time, and the Foreman answer that needed it goes out without that data, in AIA triage, partner Slack channels or the support widget. PlanetScale's rename on 7 Dec 2026 went unnoticed for 7 days this way (ENG-24457).",
     findings.some(
       (finding) =>
-        finding.kind === "none" ||
-        (finding.kind === "tool" && finding.source === MANIFEST_SOURCE)
+        (finding.kind === "none" ||
+          (finding.kind === "tool" && finding.source === MANIFEST_SOURCE)) &&
+        !WILDCARD_APPS.has(finding.app)
     ) &&
       "A model that finds a tool by search finds the new name, but Foreman's copies of apps refuse any name off their own list, so the model loses that data with no error anyone sees. Linear's rename in Dec 2026 left triage and critic with no Linear reads or writes this way (ENG-25443).",
     findings.some(({ kind }) => kind === "app") &&
@@ -355,7 +384,7 @@ export const ticketDescription = (findings: Finding[], checkedAt: Date) =>
       "+++ For whoever builds it",
       "",
       "* A renamed tool: point its binding at the new name in Vercel's `EXECUTOR_OPERATION_BINDINGS` for Production (and `.github/executor/operation-bindings.json`), or update the path in `agent/lib/widget-catalog.ts`, `agent/lib/widget-policy.ts` and the manifests.",
-      "* A renamed tool the models find by search, or an app that offers none of Foreman's names: update the names in `.github/executor/toolkit-manifest.json` (or the support manifest) and in the app's own allow rule in Executor, then the tool guides that name them. Publishing the app's rule is a `Needs ticket owner: ` step when the run can't publish it.",
+      "* A renamed tool the models find by search, or an app that offers none of Foreman's names: update the names in `.github/executor/toolkit-manifest.json` (or the support manifest), in the app's own allow rule in Executor when its copy allows only its own list, then the tool guides that name them. Publishing the app's rule is a `Needs ticket owner: ` step when the run can't publish it.",
       "* A lapsed sign-in: reconnect the account in the app's Accounts tab in Executor. Only a person can (a `Needs ticket owner: ` step).",
       "* Close this ticket once a run finds nothing; the next finding files a new one.",
       "",
