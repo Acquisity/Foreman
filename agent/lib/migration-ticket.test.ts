@@ -984,6 +984,8 @@ describe("the real ticket write passes the questions-only gate", () => {
   it("dispatches Linear's CreateIssue for its own thread, and cancels by UUID only what it filed", async () => {
     const original = executorTransport.call;
     const bindings = process.env.EXECUTOR_OPERATION_BINDINGS;
+    const connector = process.env.EXECUTOR_MCP_CONNECTOR_FOREMAN;
+    process.env.EXECUTOR_MCP_CONNECTOR_FOREMAN = "executor.test/foreman";
     process.env.EXECUTOR_OPERATION_BINDINGS = readFileSync(
       new URL(
         "../../.github/executor/operation-bindings.json",
@@ -1075,10 +1077,15 @@ describe("the real ticket write passes the questions-only gate", () => {
       );
     } finally {
       executorTransport.call = original;
-      if (bindings === undefined) {
-        delete process.env.EXECUTOR_OPERATION_BINDINGS;
-      } else {
-        process.env.EXECUTOR_OPERATION_BINDINGS = bindings;
+      for (const [name, value] of [
+        ["EXECUTOR_OPERATION_BINDINGS", bindings],
+        ["EXECUTOR_MCP_CONNECTOR_FOREMAN", connector],
+      ] as const) {
+        if (value === undefined) {
+          delete process.env[name];
+        } else {
+          process.env[name] = value;
+        }
       }
     }
   });
