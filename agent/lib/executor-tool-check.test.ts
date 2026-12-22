@@ -9,6 +9,7 @@ import {
   expectedPaths,
   type Finding,
   laneFindings,
+  MANIFEST_PATHS,
   reportFindings,
   similarNames,
   TICKET_TITLE,
@@ -68,13 +69,42 @@ const deploy = (bindings: Record<string, string>) => {
     )
   );
 };
+const NO_MANIFESTS = { [ROOT]: [], [SUPPORT]: [] };
+// Five of the snake_case names main's toolkit manifest listed for
+// linear-foreman, and some of the 183 names Linear's connector offered
+// instead on 22 Dec 2026 (ENG-25443).
+const LINEAR_OLD = [
+  "get_issue",
+  "list_issues",
+  "list_teams",
+  "save_comment",
+  "save_issue",
+];
+const LINEAR_NOW = [
+  "CreateIssue",
+  "ListIssues",
+  "ListTeams",
+  "PostComment",
+  "RetrieveEntities",
+  "UpdateIssue",
+];
+const manifestFindings = (
+  manifest: string[],
+  seen: Parameters<typeof laneFindings>[2],
+  bindings: Record<string, string> = {}
+) =>
+  laneFindings(
+    ROOT,
+    expectedPaths(bindings, { ...NO_MANIFESTS, [ROOT]: manifest })[ROOT],
+    seen
+  );
 const lines = (findings: Finding[]) =>
   ticketDescription(findings, NOW)
     .split("\n")
     .filter((line) => line.startsWith("- "));
 
 describe("laneFindings", () => {
-  const root = expectedPaths(BINDINGS)[ROOT];
+  const root = expectedPaths(BINDINGS, NO_MANIFESTS)[ROOT];
 
   it("names the binding, the old tool and PlanetScale's new name after its rename", () => {
     const findings = laneFindings(ROOT, root, {
@@ -214,12 +244,16 @@ describe("laneFindings", () => {
     ) as { toolkit: { paths: string[] } };
     assert.deepEqual(
       [...manifest.toolkit.paths].sort(),
-      [...new Set(expectedPaths({})[SUPPORT].map(({ path }) => path))].sort()
+      [
+        ...new Set(
+          expectedPaths({}, NO_MANIFESTS)[SUPPORT].map(({ path }) => path)
+        ),
+      ].sort()
     );
   });
 
   it("checks the support bot's own access to the widget's ticket write and Inngest read", () => {
-    const support = expectedPaths({})[SUPPORT];
+    const support = expectedPaths({}, NO_MANIFESTS)[SUPPORT];
     const findings = laneFindings(SUPPORT, support, {
       ...Object.fromEntries(
         [...new Set(support.map(({ path }) => path.split(".")[0] ?? ""))]
@@ -254,7 +288,7 @@ describe("laneFindings", () => {
   });
 
   it("checks the widget's PostHog read, which stays off the widget catalog", () => {
-    const support = expectedPaths({})[SUPPORT];
+    const support = expectedPaths({}, NO_MANIFESTS)[SUPPORT];
     const findings = laneFindings(SUPPORT, support, {
       ...Object.fromEntries(
         [...new Set(support.map(({ path }) => path.split(".")[0] ?? ""))].map(
@@ -276,6 +310,138 @@ describe("laneFindings", () => {
       ),
       [["execute-sql", "the widget's bug report"]]
     );
+  });
+});
+
+describe("manifest tools", () => {
+  const linearManifest = LINEAR_OLD.map((tool) => `linear-foreman.${tool}`);
+  const healthy = {
+    "foreman-stripe-api": { tools: ["customers.readCustomer"] },
+    "sentry-foreman": { tools: ["get_issue_details", "search_issues"] },
+  };
+
+  it("reports every manifest tool Linear renamed, not only the fixed ticket write", () => {
+    const findings = manifestFindings(
+      [...linearManifest, "sentry-foreman.search_issues"],
+      { ...healthy, "linear-foreman": { tools: LINEAR_NOW } }
+    );
+    const gone = findings.flatMap((finding) =>
+      finding.kind === "tool" ? [[finding.tool, finding.source]] : []
+    );
+    assert.deepEqual(gone.map(([tool]) => tool).sort(), [...LINEAR_OLD]);
+    const rendered = lines(findings);
+    assert.equal(rendered.length, 3);
+    assert.equal(
+      rendered[0],
+      "- `foreman` lane, `linear-foreman`: none of the 6 tools it offers now is among the 5 Foreman names for it, so Foreman can use nothing on it: Foreman's copies of apps allow only the tools on their own list, which the manifest mirrors, and refuse the rest. The supplier has most likely renamed its tools."
+    );
+    assert.match(
+      rendered[1] ?? "",
+      /^- `foreman` lane, ticket filing: calls `linear-foreman\.save_issue`, which `linear-foreman` no longer has\. Closest names it offers now: `CreateIssue`, `UpdateIssue`/u
+    );
+    assert.match(
+      rendered[2] ?? "",
+      /^- `foreman` lane, `\.github\/executor\/toolkit-manifest\.json` \(its models find these by search\): calls 4 tools `linear-foreman` no longer has \(of its 6\): `get_issue` \(closest: /u
+    );
+  });
+
+  it("names a manifest path that's also fixed once, under its fixed caller", () => {
+    const paths = expectedPaths(BINDINGS, {
+      ...NO_MANIFESTS,
+      [ROOT]: [
+        "sentry-foreman.get_issue_details",
+        "linear-foreman.save_issue",
+        "sentry-foreman.search_issues",
+      ],
+    })[ROOT];
+    assert.deepEqual(
+      paths
+        .filter(({ path }) => path.startsWith("sentry-foreman."))
+        .map(({ path, source }) => [path, source]),
+      [
+        ["sentry-foreman.get_issue_details", "binding `sentry.issueDetails`"],
+        [
+          "sentry-foreman.search_issues",
+          "`.github/executor/toolkit-manifest.json` (its models find these by search)",
+        ],
+      ]
+    );
+    assert.equal(
+      paths.filter(({ path }) => path === "linear-foreman.save_issue").length,
+      1
+    );
+  });
+
+  it("finds nothing when every manifest tool is still offered", () => {
+    assert.deepEqual(
+      manifestFindings(
+        ["sentry-foreman.search_issues", "linear-foreman.ListIssues"],
+        {
+          ...healthy,
+          "linear-foreman": { tools: [...LINEAR_NOW, "save_issue"] },
+        }
+      ),
+      []
+    );
+  });
+
+  it("reports an app only the manifest names when the lane's bot can't reach it", () => {
+    assert.deepEqual(
+      manifestFindings(["openrouter.list-models"], healthy).map(
+        (finding) => finding.kind === "app" && [finding.app, finding.code]
+      ),
+      [["openrouter", "app_missing"]]
+    );
+  });
+
+  it("doesn't call an app's one named tool both gone and the app unusable", () => {
+    const findings = manifestFindings(["exa.web_search_exa"], {
+      ...healthy,
+      exa: { tools: ["web_search"] },
+    });
+    assert.deepEqual(
+      findings.map(({ kind }) => kind),
+      ["tool"]
+    );
+  });
+
+  it("lists at most 20 of a big rename's tools on its line", () => {
+    const old = Array.from({ length: 30 }, (_, at) => `old_${at}`);
+    const line = lines(
+      manifestFindings(
+        old.map((tool) => `posthog-foreman.${tool}`),
+        { ...healthy, "posthog-foreman": { tools: ["NewTool"] } }
+      )
+    )[1];
+    assert.equal(line?.match(/`old_\d+`/gu)?.length, 20);
+    assert.ok(line?.endsWith(", and 10 more."));
+  });
+
+  it("says a renamed search-only tool cuts the models off, as Linear's rename did", () => {
+    const description = ticketDescription(
+      manifestFindings(linearManifest, {
+        ...healthy,
+        "linear-foreman": { tools: LINEAR_NOW },
+      }),
+      NOW
+    );
+    assert.ok(description.includes("refuse any name off their own list"));
+  });
+
+  it("loads both lanes' manifests as deployed", () => {
+    for (const [lane, file] of [
+      [ROOT, "toolkit-manifest.json"],
+      [SUPPORT, "support-toolkit-manifest.json"],
+    ] as const) {
+      const manifest = JSON.parse(
+        readFileSync(
+          new URL(`../../.github/executor/${file}`, import.meta.url),
+          "utf8"
+        )
+      ) as { toolkit: { paths: string[] } };
+      assert.deepEqual(MANIFEST_PATHS[lane], manifest.toolkit.paths);
+      assert.ok(manifest.toolkit.paths.length > 0);
+    }
   });
 });
 
