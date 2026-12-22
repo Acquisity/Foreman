@@ -18,6 +18,7 @@ import {
 const CALLING = "crm/calling-and-texting";
 const PERMISSIONS = "ai-consultant/acquisity-agent/permissions";
 const SETTINGS = "cold-email-agent/settings";
+const AI_AGENT = "cold-email-agent/campaigns/managing-campaigns/ai-agent";
 
 const REFUSED = /corrections refused/u;
 const SUMMARY_REFUSED = /summary refused/u;
@@ -111,6 +112,44 @@ test("Agent permissions on the Cold Email Agent's settings carries its Acquisity
     ),
     []
   );
+});
+
+// The wrong lines are main's at 11f889d1 and Foreman#807's at 0340685a
+// (ENG-25501); the Help Centre puts the Undo text in an acquisity_agent gate
+// at Acquisity fe8065e91530.
+test("Agent permissions on the AI Agent tab carries its Acquisity Agent condition", () => {
+  const part = `${AI_AGENT}@cold_email_engine`;
+  const undo =
+    'open "Settings" > "Agent permissions" and click "Undo" next to it in the activity list.';
+  for (const line of [
+    `- To undo a change the agent made without asking, ${undo}`,
+    '- Owners and admins also see an "Undo in Agent permissions" link on that page.',
+  ]) {
+    assert.notDeepEqual(
+      wrongClaims(AI_AGENT, section(part, line)),
+      [],
+      line
+    );
+  }
+  assert.deepEqual(
+    wrongClaims(
+      AI_AGENT,
+      section(
+        part,
+        `- Only on workspaces where the Acquisity Agent has been turned on: to undo a change the agent made without asking, ${undo}`,
+        '- When the Acquisity Agent is turned on, Owners and admins also see an "Undo in Agent permissions" link on the "Agent activity" page.'
+      )
+    ),
+    []
+  );
+  const wrong = [
+    `- Only Owners and Admins can use "Undo" for agent actions in "Settings" > "Agent permissions". {${AI_AGENT}}`,
+    `- Owners and Admins also see an "Undo in Agent permissions" link on the "Agent activity" page. {${part}}`,
+  ];
+  const right = [
+    `- Only on workspaces where the Acquisity Agent has been turned on, only Owners and Admins can use "Undo" in "Settings" > "Agent permissions". {${AI_AGENT}}`,
+  ];
+  assert.deepEqual(refused(...wrong, ...right), wrong);
 });
 
 test("summary lines that drop their gate's condition are refused", () => {
