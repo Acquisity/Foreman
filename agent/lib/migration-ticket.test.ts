@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import type { SessionAuthContext } from "eve/context";
 import {
@@ -18,6 +18,7 @@ import { ExecutorError, executorTransport } from "./executor/transport.js";
 import { isTriageIntakeAsk } from "./linear-context.js";
 import {
   type Candidate,
+  cancelThreadTicket,
   fileMigrationTicket,
   MAX_CANDIDATES,
   type MigrationTicketDeps,
@@ -183,7 +184,7 @@ const recorder = (
         url: urlOf(identifier),
       });
       return {
-        data: { id: identifier, url: urlOf(identifier) },
+        data: { identifier, url: urlOf(identifier) },
         ok: true,
       } as never;
     },
@@ -924,10 +925,10 @@ describe("file_migration_ticket channel gating", () => {
   it("refuses a hand-built Linear ticket write from a questions-only session before dispatch", async () => {
     const ctx = ctxFor(slackAuth(MIGRATION));
     await assert.rejects(
-      invokeProvider(ctx, "linear-foreman.save_issue", {
+      invokeProvider(ctx, "linear-foreman.CreateIssue", {
         description: "anything",
-        state: "Todo",
-        team: "Engineering Team",
+        state: { name: "Todo" },
+        team: { key: "ENG" },
         title: "Forged",
       }),
       (error: unknown) =>
@@ -937,9 +938,9 @@ describe("file_migration_ticket channel gating", () => {
     );
     // An update to an existing issue is refused the same way.
     await assert.rejects(
-      invokeProvider(ctx, "linear-foreman.save_issue", {
-        id: "ENG-1",
-        state: "Done",
+      invokeProvider(ctx, "linear-foreman.UpdateIssue", {
+        issue: { id: "0658fba6-7c02-45cd-88e0-03dce9045a3a" },
+        state: { name: "Done" },
       }),
       (error: unknown) =>
         error instanceof ExecutorError && error.code === "questions_only"
@@ -948,10 +949,10 @@ describe("file_migration_ticket channel gating", () => {
     await assert.rejects(
       invokeProvider(
         ctxFor(slackAuth(APP_PUBLISHING)),
-        "linear-foreman.save_comment",
+        "linear-foreman.PostComment",
         {
           body: "x",
-          issueId: "ENG-1",
+          target: { id: "0658fba6-7c02-45cd-88e0-03dce9045a3a", type: "Issue" },
         }
       ),
       (error: unknown) =>
@@ -961,13 +962,57 @@ describe("file_migration_ticket channel gating", () => {
 });
 
 describe("the real ticket write passes the questions-only gate", () => {
-  it("dispatches the shared-contract ticket, and only for its own thread", async () => {
+  const FILED = "11111111-1111-4111-8111-111111111111";
+  const OTHER = "22222222-2222-4222-8222-222222222222";
+  const routeIssue = (id: string, identifier: string) => ({
+    data: {
+      issue: {
+        assignee: null,
+        id,
+        identifier,
+        labels: { nodes: [] },
+        parent: null,
+        priority: 3,
+        project: null,
+        state: { name: "Triage" },
+        team: { id: "8eaf95ab-56ac-4490-8253-f6a96793dc40" },
+        url: urlOf(identifier),
+      },
+    },
+  });
+
+  it("dispatches Linear's CreateIssue for its own thread, and cancels by UUID only what it filed", async () => {
     const original = executorTransport.call;
+    const bindings = process.env.EXECUTOR_OPERATION_BINDINGS;
+    const connector = process.env.EXECUTOR_MCP_CONNECTOR_FOREMAN;
+    process.env.EXECUTOR_MCP_CONNECTOR_FOREMAN = "executor.test/foreman";
+    process.env.EXECUTOR_OPERATION_BINDINGS = readFileSync(
+      new URL(
+        "../../.github/executor/operation-bindings.json",
+        import.meta.url
+      ),
+      "utf8"
+    );
     const calls: unknown[][] = [];
     executorTransport.call = ((...args: unknown[]) => {
       calls.push(args);
+      const [, path, input] = args as [
+        unknown,
+        string,
+        { body?: { variables: { id: string } } },
+      ];
+      if (path === "foreman-linear-read-api.graphql.executeForemanRead") {
+        const identifier = input.body?.variables.id ?? "";
+        return Promise.resolve({
+          data: routeIssue(
+            identifier === "ENG-20001" ? FILED : OTHER,
+            identifier
+          ),
+          ok: true,
+        });
+      }
       return Promise.resolve({
-        data: { id: "ENG-20001", url: urlOf("ENG-20001") },
+        data: { id: FILED, identifier: "ENG-20001" },
         ok: true,
       });
     }) as typeof executorTransport.call;
@@ -977,16 +1022,23 @@ describe("the real ticket write passes the questions-only gate", () => {
       const ctx = ctxFor(slackAuth(MIGRATION));
       const result = await fileMigrationTicket(ctx, complete, deps);
       assert.ok("identifier" in result && result.existing === false);
+      assert.equal(result.identifier, "ENG-20001");
+      assert.equal(result.url, "https://linear.app/acquisity/issue/ENG-20001");
       assert.equal(calls.length, 1);
-      assert.equal(calls[0]?.[1], "linear-foreman.save_issue");
+      assert.equal(calls[0]?.[1], "linear-foreman.CreateIssue");
       const sent = calls[0]?.[2] as Record<string, unknown>;
-      assert.equal(sent.team, "Engineering Team");
-      assert.equal(sent.state, "Triage");
-      assert.equal(sent.assignee, MIGRATION_TICKET_OWNER.assignee);
-      assert.equal(sent.delegate, FOREMAN_LINEAR_AGENT);
-      assert.deepEqual(sent.labels, ["Bug"]);
+      assert.deepEqual(sent.team, { key: "ENG" });
+      assert.deepEqual(sent.state, { name: "Triage" });
+      assert.deepEqual(sent.assignee, {
+        id: "a4bf50f4-be15-4ca7-86bf-a8bcaf3ad501",
+      });
+      assert.equal(MIGRATION_TICKET_OWNER.assignee, "James Keeble");
+      assert.deepEqual(sent.delegate, { id: FOREMAN_LINEAR_AGENT });
+      assert.deepEqual(sent.labels, [{ name: "Bug" }]);
       assert.equal(sent.priority, 3);
-      assert.equal(sent.project, "9c27321a-6027-499c-9235-7c3fcc3e0cd8");
+      assert.deepEqual(sent.project, {
+        id: "9c27321a-6027-499c-9235-7c3fcc3e0cd8",
+      });
       const [link] = sent.links as { title: string; url: string }[];
       assert.ok(link);
       // The same ticket sent from another thread of the same channel is refused.
@@ -1003,17 +1055,38 @@ describe("the real ticket write passes the questions-only gate", () => {
         (error: unknown) =>
           error instanceof ExecutorError && error.code === "questions_only"
       );
-      // Cancelling is allowed only for a ticket this thread just filed here.
-      await cancelMigrationTicket(ctx, "ENG-20001");
-      assert.deepEqual(calls[1]?.[2], { id: "ENG-20001", state: "Canceled" });
+      // Cancelling reads the ticket's UUID and is allowed only for a ticket this thread filed here.
+      await cancelThreadTicket(ctx, "ENG-20001");
+      assert.equal(calls.at(-1)?.[1], "linear-foreman.UpdateIssue");
+      assert.deepEqual(calls.at(-1)?.[2], {
+        issue: { id: FILED },
+        state: { name: "Canceled" },
+      });
+      const sentBefore = calls.length;
       await assert.rejects(
-        cancelMigrationTicket(ctx, "ENG-1"),
+        cancelThreadTicket(ctx, "ENG-1"),
         (error: unknown) =>
           error instanceof ExecutorError && error.code === "questions_only"
       );
-      assert.equal(calls.length, 2);
+      // Only the read went out; the cancel was refused before dispatch.
+      assert.equal(calls.length, sentBefore + 1);
+      await assert.rejects(
+        cancelMigrationTicket(ctx, OTHER),
+        (error: unknown) =>
+          error instanceof ExecutorError && error.code === "questions_only"
+      );
     } finally {
       executorTransport.call = original;
+      for (const [name, value] of [
+        ["EXECUTOR_OPERATION_BINDINGS", bindings],
+        ["EXECUTOR_MCP_CONNECTOR_FOREMAN", connector],
+      ] as const) {
+        if (value === undefined) {
+          delete process.env[name];
+        } else {
+          process.env[name] = value;
+        }
+      }
     }
   });
 });

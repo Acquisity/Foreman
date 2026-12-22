@@ -116,7 +116,7 @@ const linear = (existing: boolean) => {
         calls.creates.push(created);
         return Promise.resolve({
           data: {
-            id: "ENG-901",
+            identifier: "ENG-901",
             url: "https://linear.app/acquisity/issue/ENG-901/new",
           },
           ok: true as const,

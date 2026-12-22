@@ -6,7 +6,7 @@ import { isWidgetSupport, widgetContext } from "./widget-scope.js";
 
 const paths: ReadonlySet<string> = new Set(WIDGET_PATHS);
 /** The lane's one write. dispatch.ts checks its input against the verified scope before this policy is reached. */
-export const WIDGET_TICKET_PATH = "linear-foreman.save_issue";
+export const WIDGET_TICKET_PATH = "linear-foreman.CreateIssue";
 
 export function assertWidgetPath(path: string) {
   if (!paths.has(path)) {

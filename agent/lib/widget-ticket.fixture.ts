@@ -24,7 +24,7 @@ export const linkedTicket = (
 export const created = (identifier: string) => () =>
   Promise.resolve({
     data: {
-      id: identifier,
+      identifier,
       url: `https://linear.app/acquisity/issue/${identifier}/x`,
     },
     ok: true as const,
