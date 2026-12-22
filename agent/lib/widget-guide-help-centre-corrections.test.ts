@@ -173,6 +173,8 @@ const RIGHT_SECTIONS: [string, string[]][] = [
     [
       "- About 1,500-3,500 characters; recommended maximum around 6,000.",
       "- If you are past the recommended maximum, trim repeated claims.",
+      // Main's prompt line at ddbe1829 with the page's ceiling added (ENG-25421).
+      "- It also gives a prompt to paste into Claude or ChatGPT that asks at most two rounds of questions and writes the Knowledge Base under about 3,500 characters, never exceeding about 6,000.",
       "- Replies from a Gmail or Outlook mailbox you connected yourself aren't read for suggestions.",
       '- "Teach it something new" saves one sentence to your Brain; the AI SDR follows it from its next reply.',
       "- If you changed that part in Brain yourself, Brain keeps your version and offers the new text for you to accept.",
