@@ -46,6 +46,11 @@ const RECONNECT_LINE =
   /`foreman` lane, `sentry-foreman`: its account's sign-in has lapsed and needs reconnecting in Executor \(same account, same method\)\. Foreman calls `sentry-foreman\.get_issue_details` \(binding `sentry\.issueDetails`\)\./u;
 const GROUPED_LINE =
   /^- `foreman-support` lane, a fixed caller: calls \d+ tools `planetscale-org` no longer has \(of its 2\): /u;
+const LINEAR_TICKET_LINE =
+  /^- `foreman` lane, ticket filing: calls `linear-foreman\.save_issue`, which `linear-foreman` no longer has\. Closest names it offers now: `CreateIssue`, `UpdateIssue`/u;
+const LINEAR_MANIFEST_LINE =
+  /^- `foreman` lane, `\.github\/executor\/toolkit-manifest\.json` \(its models find these by search\): calls 4 tools `linear-foreman` no longer has \(of its 6\): `get_issue` \(closest: /u;
+const OLD_NAME = /`old_\d+`/gu;
 const NOT_CONFIRMED = /did not confirm the ticket's creation/u;
 const LABEL_UNSAVED = /ENG-1 was saved without its label\./u;
 const HEALTHY_ROOT = {
@@ -142,10 +147,11 @@ describe("laneFindings", () => {
     const findings = laneFindings(SUPPORT, support, {
       "planetscale-org": { tools: ["execute_read_query", "get_branch"] },
     });
-    assert.equal(findings.length, support.length);
+    assert.equal(findings.length, support.length + 1);
     const rendered = lines(findings);
-    assert.equal(rendered.length, 1);
-    assert.match(rendered[0] ?? "", GROUPED_LINE);
+    assert.equal(rendered.length, 2);
+    assert.ok(rendered[0]?.includes("none of the 2 tools it offers now"));
+    assert.match(rendered[1] ?? "", GROUPED_LINE);
   });
 
   it("says plainly when an app timed out on its second read", () => {
@@ -317,6 +323,7 @@ describe("manifest tools", () => {
   const linearManifest = LINEAR_OLD.map((tool) => `linear-foreman.${tool}`);
   const healthy = {
     "foreman-stripe-api": { tools: ["customers.readCustomer"] },
+    "linear-foreman": { tools: ["save_issue"] },
     "sentry-foreman": { tools: ["get_issue_details", "search_issues"] },
   };
 
@@ -335,14 +342,8 @@ describe("manifest tools", () => {
       rendered[0],
       "- `foreman` lane, `linear-foreman`: none of the 6 tools it offers now is among the 5 Foreman names for it, so Foreman can use nothing on it: Foreman's copies of apps allow only the tools on their own list, which the manifest mirrors, and refuse the rest. The supplier has most likely renamed its tools."
     );
-    assert.match(
-      rendered[1] ?? "",
-      /^- `foreman` lane, ticket filing: calls `linear-foreman\.save_issue`, which `linear-foreman` no longer has\. Closest names it offers now: `CreateIssue`, `UpdateIssue`/u
-    );
-    assert.match(
-      rendered[2] ?? "",
-      /^- `foreman` lane, `\.github\/executor\/toolkit-manifest\.json` \(its models find these by search\): calls 4 tools `linear-foreman` no longer has \(of its 6\): `get_issue` \(closest: /u
-    );
+    assert.match(rendered[1] ?? "", LINEAR_TICKET_LINE);
+    assert.match(rendered[2] ?? "", LINEAR_MANIFEST_LINE);
   });
 
   it("names a manifest path that's also fixed once, under its fixed caller", () => {
@@ -407,13 +408,13 @@ describe("manifest tools", () => {
 
   it("lists at most 20 of a big rename's tools on its line", () => {
     const old = Array.from({ length: 30 }, (_, at) => `old_${at}`);
-    const line = lines(
+    const [, line] = lines(
       manifestFindings(
         old.map((tool) => `posthog-foreman.${tool}`),
-        { ...healthy, "posthog-foreman": { tools: ["NewTool"] } }
+        { ...healthy, "posthog-foreman": { tools: ["OldTool"] } }
       )
-    )[1];
-    assert.equal(line?.match(/`old_\d+`/gu)?.length, 20);
+    );
+    assert.equal(line?.match(OLD_NAME)?.length, 20);
     assert.ok(line?.endsWith(", and 10 more."));
   });
 
@@ -494,10 +495,16 @@ describe("checkLanes", () => {
         : Promise.resolve({ "linear-foreman": { tools: ["save_issue"] } });
     });
     assert.deepEqual(new Set(read), new Set([ROOT, SUPPORT]));
-    assert.deepEqual(findings, [
-      { code: "operation_bindings_missing", kind: "bindings" },
-      { code: "OAuthReconnectRequired", kind: "lane", lane: SUPPORT },
-    ]);
+    // Root's read has only Linear, so its manifest's other apps are findings too.
+    assert.deepEqual(
+      findings.filter(
+        (finding) => !("lane" in finding) || finding.lane !== ROOT
+      ),
+      [
+        { code: "operation_bindings_missing", kind: "bindings" },
+        { code: "OAuthReconnectRequired", kind: "lane", lane: SUPPORT },
+      ]
+    );
   });
 });
 
