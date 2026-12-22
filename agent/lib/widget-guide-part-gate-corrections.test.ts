@@ -275,7 +275,7 @@ test("a distilled batch is grouped by page, and an onlyInPart fact is refused on
   const pages = pageSections(right);
   assert.deepEqual([...pages.keys()], [CALLING, PERMISSIONS]);
   assert.ok(pages.get(CALLING)?.startsWith(`### Title {slug: ${CALLING}}`));
-  const batch = [{ slug: CALLING }];
+  const batch = [{ slug: CALLING, text: "" }];
   assert.doesNotThrow(() => refuseBatch(batch, right, true));
   assert.throws(() => refuseBatch(batch, text(rule), true), REFUSED);
 });

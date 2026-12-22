@@ -18,6 +18,7 @@ import {
 } from "./widget-guide-correction-data.js";
 import { foldParts, partOf } from "./widget-guide-gates.js";
 import { OWNER_COUNT_NARROWED } from "./widget-guide-narrowed-corrections.js";
+import { leakedPartLabels } from "./widget-guide-part-labels.js";
 import { droppedRoles, withoutRoles } from "./widget-guide-validation.js";
 
 const bySlug = new Map(
@@ -297,16 +298,20 @@ export const refusedSections = (
 
 /**
  * A distilled batch's check: throws, logging each refused page with its
- * parts, when batchRefusals refuses any of `articles`.
+ * parts, when batchRefusals refuses any of `articles`, or a page's own
+ * section quotes a label only its gated parts have (ENG-25512).
  */
 export function refuseBatch(
-  articles: readonly { slug: string }[],
+  articles: readonly { slug: string; text: string }[],
   text: string,
   last: boolean
 ): void {
   const slugs = articles.map((a) => a.slug);
   const sections = pageSections(text);
-  const refuse = batchRefusals(slugs, sections, last);
+  const refuse = [
+    ...batchRefusals(slugs, sections, last),
+    ...articles.flatMap((a) => leakedPartLabels(a, text)),
+  ];
   if (refuse.length) {
     console.log(refusedSections(slugs, sections));
     throw new Error(`corrections refused: ${refuse.join("; ")}`);

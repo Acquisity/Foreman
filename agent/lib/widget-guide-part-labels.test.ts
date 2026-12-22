@@ -2,10 +2,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { partsNote, stripGuideMdx } from "./widget-guide-articles.js";
 import { refuseBatch } from "./widget-guide-corrections.js";
-import { leakedPartLabels, partOnlyLabels } from "./widget-guide-part-labels.js";
+import {
+  leakedPartLabels,
+  partOnlyLabels,
+} from "./widget-guide-part-labels.js";
 
 const SLUG = "cold-email-agent/settings";
 const PART = `${SLUG}@cold_email_engine`;
+const REFUSED =
+  /quotes "Email sign-off", which only cold-email-agent\/settings@cold_email_engine has/u;
 
 // Shaped like cold-email-agent/settings/index.mdx at Acquisity 67e85972dd75.
 const SETTINGS = [
@@ -101,10 +106,7 @@ test("a page section quoting a part-only label is refused, on every try", () => 
     `${SLUG} quotes "Your guarantee", which only ${PART} has: put it in that part's section`,
     `${SLUG} quotes "Other customers you can name", which only ${PART} has: put it in that part's section`,
   ]);
-  assert.throws(
-    () => refuseBatch([article], LEAKED, true),
-    /quotes "Email sign-off", which only cold-email-agent\/settings@cold_email_engine has/u
-  );
+  assert.throws(() => refuseBatch([article], LEAKED, true), REFUSED);
 });
 
 test("the part-only labels in the part's own section, and a label the page names too, pass", () => {
