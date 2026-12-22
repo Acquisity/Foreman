@@ -498,19 +498,27 @@ export function featureRuleOnPage(
       continue;
     }
     for (const page of pages) {
-      const part = [...sections.keys()].find(
-        (slug) =>
-          partOf(slug)?.page === page &&
-          share(words, slug) >= PART_SHARE &&
-          share(words, slug) > share(words, page) &&
+      const own = share(words, page);
+      const part = [...sections.keys()].find((slug) => {
+        const held = partOf(slug)?.page === page ? share(words, slug) : 0;
+        return (
+          held >= PART_SHARE &&
+          held > own &&
           !saysWithoutPart(sentence, sections.get(slug) ?? "")
-      );
+        );
+      });
       if (part) {
         return part;
       }
     }
   }
 }
+
+const shownRules = (limits: GuideLimits, previous: PreviousSummary) =>
+  [...limits.who, ...limits.cannot].flatMap((line) => {
+    const part = featureRuleOnPage(line, previous.sections);
+    return part ? [[line, part] as const] : [];
+  });
 
 /** What an article's kept lines lose from main's, hide behind a gate, or show past one. */
 const summaryLosses = (
@@ -525,14 +533,10 @@ const summaryLosses = (
           (line) =>
             `${slug} summary line puts a rule for workspaces without the feature behind its gate: ${line}`
         ),
-        ...[...kept.who, ...kept.cannot].flatMap((line) => {
-          const part = featureRuleOnPage(line, previous.sections);
-          return part
-            ? [
-                `${slug} summary line puts a rule only ${part} states on a line every workspace sees; give it its own line citing only {${part}}: ${line}`,
-              ]
-            : [];
-        }),
+        ...shownRules(kept, previous).map(
+          ([line, part]) =>
+            `${slug} summary line puts a rule only ${part} states on a line every workspace sees; give it its own line citing only {${part}}: ${line}`
+        ),
       ]
     : [];
 
@@ -566,9 +570,7 @@ export const reusableSummary = (
     refuseSummaryLines(stored).refused.length ||
     droppedSummaryRoles(slug, stored, previous).length ||
     gatedRules(stored, previous).length ||
-    [...stored.who, ...stored.cannot].some((line) =>
-      featureRuleOnPage(line, previous.sections)
-    )
+    shownRules(stored, previous).length
   );
 
 /**
