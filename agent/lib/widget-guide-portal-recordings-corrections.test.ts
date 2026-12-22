@@ -175,3 +175,20 @@ test("the Client Portal's Get here names the workspace address", () => {
     'In the left sidebar, click "Client Portal" (Owners and Admins: your workspace address followed by /client-portal)'
   );
 });
+
+// The Help Centre says others need a role for recordings only inside the
+// workspace_rbac gate, and the sharing rule on every workspace (Acquisity
+// 0607ac0b4d18, ENG-21549).
+test("the recordings role rule goes on the Roles & Permissions part", () => {
+  const part = `${RECORDINGS}@workspace_rbac`;
+  const shared = `- While communication sharing is on, anyone who can see the linked person or deal can play its recordings, but never Clients. {${RECORDINGS}}`;
+  const role = `- With Roles & Permissions on, others need a role that lets them play that owner's recordings. {${part}}`;
+  assert.equal(
+    summaryOutcome(summaryOf(shared), [RECORDINGS, part]).missing.length,
+    1
+  );
+  assert.deepEqual(
+    summaryOutcome(summaryOf(shared, role), [RECORDINGS, part]).missing,
+    []
+  );
+});
