@@ -5,6 +5,7 @@ import { finishedSummary } from "./widget-guide-cache.js";
 import { section, wrongClaims } from "./widget-guide-corrections.fixture.js";
 import {
   checkSummary,
+  featureRuleOnPage,
   pageSections,
   refuseBatch,
   refuseSummaryLines,
@@ -278,3 +279,65 @@ test("a rule for workspaces without a part stays on its page through the finishe
   assert.ok(without.includes("Without Agent mode, the agent does not pause"));
   assert.ok(!without.includes("the agent pauses that campaign. {"));
 });
+
+// Foreman#798's settings line (ENG-25434): the without-Agent-mode rule stays
+// on the page, but the 8% bounce rule, which the Help Centre gives only
+// inside the cold_email_engine gate, came with it onto a line every
+// workspace sees. Section lines are main's guide at Acquisity b409d57d7818.
+test("a rule only a gated part states is asked again off a line every workspace sees", () => {
+  const part = `${SETTINGS}@cold_email_engine`;
+  const previous = {
+    limits: new Map(),
+    sections: new Map([
+      [
+        SETTINGS,
+        `### Overview {slug: ${SETTINGS}}\n- This page sets the defaults new campaigns start from.\n- Without Agent mode, the agent does not pause a campaign by itself: "Pause underperforming campaigns" applies only when the agent also has an enabled replacement-campaign action.`,
+      ],
+      [
+        part,
+        `### Agent mode {slug: ${part}}\n- Bounce alert: when 8% or more of a campaign's new leads bounce on their first email, the agent pauses that campaign without waiting for a replacement, or asks you first if that's how pausing is set, and shows an alert. Set to Never, it only shows the alert.`,
+      ],
+    ]),
+  };
+  const without = `Without Agent mode, the agent does not pause a campaign by itself: "Pause underperforming campaigns" applies only when the agent also has an enabled replacement-campaign action.`;
+  const bounce = `In Agent mode, when 8% or more of a campaign's new leads bounce on their first email, the agent pauses it, or asks first if that's how pausing is set; set to Never, it only shows the alert.`;
+  const wrong = [
+    `- ${without} ${bounce} {${SETTINGS}}`,
+    `- ${without} ${bounce} {${SETTINGS}} {${part}}`,
+  ];
+  const right = [
+    `- ${without} {${SETTINGS}}`,
+    `- With Agent mode, when 8% or more of a campaign's new leads bounce on their first email, the agent pauses that campaign, or asks first if pausing is set that way; set to Never, it only shows the alert. {${part}}`,
+  ];
+  assert.deepEqual(
+    wrong.map((line) => featureRuleOnPage(line, previous.sections)),
+    [part, part]
+  );
+  assert.deepEqual(
+    right.map((line) => featureRuleOnPage(line, previous.sections)),
+    [undefined, undefined]
+  );
+  const summary = (lines: string[]) =>
+    ["## Who can do what", "## What Acquisity cannot do", ...lines].join("\n");
+  const outcome = summaryOutcome(
+    summary([wrong[0], ...right]),
+    [SETTINGS, part],
+    previous
+  );
+  assert.equal(outcome.missing.length, 1);
+  assert.match(outcome.missing[0], /every workspace sees/u);
+  assert.ok(outcome.short.has(SETTINGS));
+  assert.throws(
+    () => checkSummary(summary(wrong), [SETTINGS, part], false, previous),
+    SUMMARY_REFUSED
+  );
+  assert.equal(
+    reusableSummary(SETTINGS, { cannot: [wrong[0]], who: [] }, previous),
+    false
+  );
+  assert.equal(
+    reusableSummary(SETTINGS, { cannot: [right[0]], who: [] }, previous),
+    true
+  );
+});
+
