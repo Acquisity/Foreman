@@ -103,15 +103,16 @@ export function shortAnswers(
 /** A regenerated section keeping less than this share of main's words has shrunk. */
 export const SHRUNK_SHARE = 0.8;
 const QUOTED = /"([^"\n]*)"/gu;
-const TRAILING_PUNCTUATION = /[.,;:!?]+$/u;
+const QUOTE_END_PUNCTUATION = /[.,;:!?]+$/u;
 /**
  * Quoted labels, without punctuation written inside the closing quote. A
- * `"..."` menu is no label, but still closes its own quote (ENG-25521).
+ * `"..."` menu is not a label; matching it keeps the quotes after it paired
+ * (ENG-25521).
  */
 export const quotedLabels = (text: string) =>
   new Set(
     [...text.matchAll(QUOTED)]
-      .map((m) => m[1].replace(TRAILING_PUNCTUATION, ""))
+      .map((m) => m[1].replace(QUOTE_END_PUNCTUATION, ""))
       .filter(Boolean)
   );
 const ROLES = ["Owner", "Admin", "Member", "Client"] as const;

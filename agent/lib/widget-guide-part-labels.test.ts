@@ -130,7 +130,7 @@ const CALLS = "crm/calls";
 const UK_REFUSED =
   /quotes "UK numbers", which only crm\/calls@phone_calling has/u;
 
-test("punctuation after a label, in the Help Centre or inside the guide's closing quote, doesn't hide it", () => {
+test("punctuation after a label, in the Help Centre or inside the guide's closing quote, or a \"...\" menu before it, doesn't hide it", () => {
   const calls = {
     slug: CALLS,
     text: `Calls.\n\n[GATED PART ${CALLS}@phone_calling]\n**UK numbers:** need an address.\n[END GATED PART ${CALLS}@phone_calling]`,
@@ -138,6 +138,7 @@ test("punctuation after a label, in the Help Centre or inside the guide's closin
   for (const line of [
     '- "UK numbers" need an address.',
     '- Add the address under "uk numbers."',
+    '- Open "..." and select "UK numbers".',
   ]) {
     assert.throws(
       () =>
