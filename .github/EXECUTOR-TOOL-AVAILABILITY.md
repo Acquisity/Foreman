@@ -8,6 +8,8 @@ On about 7 Dec 2026 PlanetScale's MCP server dropped the `planetscale_` prefix f
 
 By 14 Dec 2026 Resend's MCP server publishes kebab-case names (`list-emails`, not `list_emails`) for the same tools, and Raindrop no longer has `get_issue_timeseries`, `get_signal_group`, `list_signal_groups`, `list_feature_flag_keys` or `list_feature_flag_values`. Foreman no longer selects them (ENG-24492). `get_event_timeseries` is already selected. Raindrop's new `list_feature_flags` is not added: the `raindrop` app's Executor rule allows only a fixed list of tool names, which doesn't include it, so adding it needs that rule changed too. The tables below keep the names as audited.
 
+By 23 Dec 2026 Axiom no longer has `services-getChanges`, `services-getEdgeHistory` or `services-getMap`, Inngest no longer has `query_insights_prompt` (`query_insights` is already selected), and PostHog no longer has its seven `canvas-*` tools or `llma-evaluation-config-get`. The daily tool check found no replacement for any of them (its closest names are unrelated tools), so Foreman no longer selects them (ENG-25540). The tables below keep the names as audited.
+
 Audited the live installed catalog on 2026-09-07 against the shared `foreman` toolkit and the pre-migration connection definitions at `119bb01`. The earlier lists were snapshots of selected tools, not a complete inventory of provider reads. This audit adds 90 operations across 11 connections, bringing the shared toolkit to 720 selected operations at that audit, after the Autumn expansion. The later Vercel REST addition below brings the checked-in manifest to 1,072 selected operations. No provider credential, grant, or endpoint was changed.
 
 ## Restored operations
