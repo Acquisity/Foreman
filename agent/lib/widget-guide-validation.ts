@@ -102,10 +102,20 @@ export function shortAnswers(
 
 /** A regenerated section keeping less than this share of main's words has shrunk. */
 export const SHRUNK_SHARE = 0.8;
-/** A quoted label, without punctuation written inside its closing quote. */
-const QUOTED = /"([^"\n]*?[^"\n.,;:!?])[.,;:!?]*"/gu;
+/**
+ * Every quoted run, so a `"..."` menu still closes its own quote and the
+ * labels after it stay in step (ENG-25521).
+ */
+const QUOTED = /"([^"\n]*)"/gu;
+/** Punctuation written inside a label's closing quote. */
+const TRAILING_PUNCTUATION = /[.,;:!?]+$/u;
+/** Quoted labels, without trailing punctuation; a `"..."` menu is none. */
 export const quotedLabels = (text: string) =>
-  new Set([...text.matchAll(QUOTED)].map((m) => m[1]));
+  new Set(
+    [...text.matchAll(QUOTED)]
+      .map((m) => m[1].replace(TRAILING_PUNCTUATION, ""))
+      .filter(Boolean)
+  );
 const ROLES = ["Owner", "Admin", "Member", "Client"] as const;
 /** A role as the docs name one, capitalised, so "deal owner" is not a role. */
 const roleNamed = (text: string, role: string, flags = "u") =>
