@@ -104,8 +104,11 @@ jobs:
             # tsx directly, not pnpm exec, so only "true" or "false" is captured (ENG-25144).
             unchanged=$(node_modules/.bin/tsx --eval 'import { readFileSync } from "node:fs"; import { guideArtifactsEqual } from "./agent/lib/widget-guide-cache.ts"; const before = { guide: readFileSync(`${process.env.RUNNER_TEMP}/bot-guide.ts`, "utf8"), cache: readFileSync(`${process.env.RUNNER_TEMP}/bot-cache.json`, "utf8") }; const after = { guide: readFileSync("agent/lib/widget-product-guide.ts", "utf8"), cache: readFileSync("scripts/widget-product-guide.cache.json", "utf8") }; console.log(guideArtifactsEqual(before, after));')
             if [[ "$unchanged" == true ]]; then
-              echo "Pending guide and cache unchanged; no commit or push."
-              exit 0
+              current=$(scripts/generated-pr.sh contains-main bot/widget-guide)
+              if [[ "$current" == yes ]]; then
+                echo "Pending guide and cache match, and the branch includes main."
+                exit 0
+              fi
             fi
           fi
           if git diff --quiet -- agent/lib/widget-product-guide.ts scripts/widget-product-guide.cache.json; then
