@@ -102,14 +102,12 @@ export function shortAnswers(
 
 /** A regenerated section keeping less than this share of main's words has shrunk. */
 export const SHRUNK_SHARE = 0.8;
-/**
- * Every quoted run, so a `"..."` menu still closes its own quote and the
- * labels after it stay in step (ENG-25521).
- */
 const QUOTED = /"([^"\n]*)"/gu;
-/** Punctuation written inside a label's closing quote. */
 const TRAILING_PUNCTUATION = /[.,;:!?]+$/u;
-/** Quoted labels, without trailing punctuation; a `"..."` menu is none. */
+/**
+ * Quoted labels, without punctuation written inside the closing quote. A
+ * `"..."` menu is no label, but still closes its own quote (ENG-25521).
+ */
 export const quotedLabels = (text: string) =>
   new Set(
     [...text.matchAll(QUOTED)]
