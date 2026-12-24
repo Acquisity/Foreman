@@ -1,4 +1,5 @@
 import {
+  earlierCorrectionSection,
   GUIDE_CITATION,
   type GuideLimits,
   type PartNames,
@@ -621,6 +622,27 @@ export const reusableSection = (
   return stored === undefined ||
     GUIDE_WIDE_REJECT.some((pattern) => pattern.test(stored)) ||
     ungatedLines(args[1].article, stored).length
+    ? undefined
+    : stored;
+};
+
+/**
+ * The section an unchanged page had under its earlier correction, when it
+ * passes every check of the new one: a correction written to keep one fact
+ * otherwise redoes the whole section, and the rewrite drops others the page
+ * still states (Foreman#839, ENG-25707).
+ */
+export const sectionUnderNewCorrection = (
+  ...args: Parameters<typeof earlierCorrectionSection>
+): string | undefined => {
+  const stored = earlierCorrectionSection(...args);
+  const { article } = args[1];
+  return stored === undefined ||
+    articleChecks(article, stored).length ||
+    leakedPartLabels(
+      article,
+      splitGuideSections(stored).get(article.slug) ?? ""
+    ).length
     ? undefined
     : stored;
 };

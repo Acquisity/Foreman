@@ -47,6 +47,7 @@ import {
   guideArtifactsEqual,
   guideCallKey,
   guideLimitsCitations,
+  guidePageKey,
   parseGuideCache,
   previousSummary,
   previousSummaryNote,
@@ -63,6 +64,7 @@ import {
   refuseBatch,
   reusableSection,
   reusableSummary,
+  sectionUnderNewCorrection,
 } from "../agent/lib/widget-guide-corrections.js";
 import { droppedReport } from "../agent/lib/widget-guide-dropped-rules.js";
 import {
@@ -450,14 +452,30 @@ const MAIN_NAVIGATION =
   mainNavigationMarked && withFeaturesOff(mainNavigationMarked, new Set());
 const distilled = new Map<string, string>();
 const rewritten: string[] = [];
+/** Unchanged pages whose section passes its changed correction, kept as it was (ENG-25707). */
+const keptUnderNewCorrection: string[] = [];
 const pending = available.filter((a) => {
-  const text = reusableSection(
+  const full = values.full ?? false;
+  const reused = reusableSection(
     productGuideCache,
     articleCall(a),
     SIDEBAR,
-    values.full ?? false,
+    full,
     MAIN_NAVIGATION
   );
+  const kept =
+    reused === undefined
+      ? sectionUnderNewCorrection(
+          productGuideCache,
+          articleCall(a),
+          SIDEBAR,
+          full
+        )
+      : undefined;
+  if (kept !== undefined) {
+    keptUnderNewCorrection.push(a.slug);
+  }
+  const text = reused ?? kept;
   if (text !== undefined) {
     const section = bulletedFacts(text);
     for (const [slug, part] of splitGuideSections(section)) {
@@ -900,10 +918,9 @@ const droppedLines = droppedReport(summarised, available, mainPages);
 const thinnedLines = thinnedSummaryLines(summarised, onMain);
 for (const article of available) {
   if (!(retryFailed.has(article.slug) || unsettled.has(article.slug))) {
-    cache.set(
-      guideArticleKey(articleCall(article)),
-      storedSection(withParts(article), SIDEBAR)
-    );
+    const key = guideArticleKey(articleCall(article));
+    cache.set(key, storedSection(withParts(article), SIDEBAR));
+    cache.set(guidePageKey(articleCall(article)), key);
   }
 }
 // A summary kept short of a required fact is asked for again next run.
@@ -980,6 +997,7 @@ const tokens = Math.round(plain.length / 4);
 const getHere = (body.match(/^Get here:/gmu) ?? []).length;
 console.log(`regenerated=${regenerated.join(",") || "none"}`);
 console.log(`lost=${lostReport.join("; ")}`);
+console.log(`kept=${keptUnderNewCorrection.join(",")}`);
 console.log(droppedLines.join("\n"));
 if (thinnedLines.length) {
   console.log(thinnedLines.join("\n"));

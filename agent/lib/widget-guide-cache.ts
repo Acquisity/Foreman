@@ -80,6 +80,61 @@ export const guideArticleKey = (call: GuideArticleCall): string =>
   guideCallKey(call.model, call.prompt, ...articleInputs(call));
 
 /**
+ * An article's key without its correction. The run stores under it the key
+ * the article's section is stored under, so a new correction can find the
+ * section its page had before (ENG-25707).
+ */
+export const guidePageKey = ({
+  article,
+  model,
+  notes,
+  prompt,
+}: GuideArticleCall): string =>
+  guideCallKey(
+    "page",
+    model,
+    prompt,
+    article.title,
+    article.slug,
+    article.text,
+    ...(notes ?? [])
+  );
+
+/** The section stored under `key`, when the navigation its "Get here:" line cites is the same. */
+const storedAt = (
+  cache: Readonly<Record<string, string>>,
+  key: string,
+  navigation: string,
+  full: boolean
+): string | undefined => {
+  const stored = cachedGuideText(cache, key, full);
+  if (stored === undefined) {
+    return;
+  }
+  const entry = STORED_SECTION.parse(JSON.parse(stored));
+  return entry.navigation === navigationHash(entry.section, navigation)
+    ? entry.section
+    : undefined;
+};
+
+/**
+ * The section an unchanged article was stored with under an earlier
+ * correction: same page, prompt, model and notes. Undefined when the
+ * correction is the same, so a missing section isn't looked for twice.
+ */
+export function earlierCorrectionSection(
+  cache: Readonly<Record<string, string>>,
+  call: GuideArticleCall,
+  navigation: string,
+  full: boolean
+): string | undefined {
+  const key = cachedGuideText(cache, guidePageKey(call), full);
+  return key === undefined || key === guideArticleKey(call)
+    ? undefined
+    : storedAt(cache, key, navigation, full);
+}
+
+/**
  * An article's stored section, when the navigation its "Get here:" line cites
  * hasn't changed since it was written. `mainNavigation` is the navigation
  * main's guide shows: before ENG-22818 a section was keyed with the navigation
@@ -93,12 +148,9 @@ export function reusedArticleSection(
   full: boolean,
   mainNavigation?: string
 ): string | undefined {
-  const stored = cachedGuideText(cache, guideArticleKey(call), full);
-  if (stored !== undefined) {
-    const entry = STORED_SECTION.parse(JSON.parse(stored));
-    return entry.navigation === navigationHash(entry.section, navigation)
-      ? entry.section
-      : undefined;
+  const key = guideArticleKey(call);
+  if (cachedGuideText(cache, key, full) !== undefined) {
+    return storedAt(cache, key, navigation, full);
   }
   if (mainNavigation === undefined) {
     return;
