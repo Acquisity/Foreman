@@ -86,7 +86,8 @@ test("a page's nested gate notes name each feature the section must keep", () =>
     ]
   );
   assert.deepEqual(droppedGateNotes(article, KEPT), []);
-  assert.equal(articleChecks(article, DROPPED).length, 2);
+  // The two dropped features, and "Home" and "Chat" quoted without them (ENG-25702).
+  assert.equal(articleChecks(article, DROPPED).length, 4);
 });
 
 test("a section dropping a gate's feature is asked again, and kept on the last try", () => {

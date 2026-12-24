@@ -15,6 +15,10 @@ import {
 import { NOT } from "./widget-guide-clause.js";
 import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
 import type { GuideCorrection } from "./widget-guide-correction-type.js";
+import {
+  partShorthand,
+  unconditionedGateLabels,
+} from "./widget-guide-gate-labels.js";
 import { droppedGateNotes } from "./widget-guide-gate-notes.js";
 import { foldParts, partOf } from "./widget-guide-gates.js";
 import { OWNER_COUNT_NARROWED } from "./widget-guide-narrowed-corrections.js";
@@ -262,22 +266,36 @@ export function failedChecks(slug: string, section: string): SectionCheck[] {
   ];
 }
 
-/** The table prices (ENG-25633) and gate features (ENG-25686) a page's section drops. */
-const droppedFacts = (
+/** The gate conditions a page's section, with its parts', loses on a line (ENG-25702). */
+const ungatedLines = (
+  article: { slug: string; text: string },
+  section: string
+): SectionCheck[] => [
+  ...unconditionedGateLabels(article, section),
+  ...partShorthand(article, section),
+];
+
+/**
+ * The checks asked again before the last try and reported after it: the
+ * table prices (ENG-25633) and gate features (ENG-25686) a page's section
+ * drops, and the gate conditions its lines lose.
+ */
+const askedAgain = (
   article: { slug: string; text: string },
   section: string
 ): SectionCheck[] => [
   ...droppedPrices(article, section),
   ...droppedGateNotes(article, section),
+  ...ungatedLines(article, section),
 ];
 
-/** failedChecks, and the facts the section drops (droppedFacts). */
+/** failedChecks, and the checks asked again (askedAgain). */
 export const articleChecks = (
   article: { slug: string; text: string },
   section: string
 ): SectionCheck[] => [
   ...failedChecks(article.slug, section),
-  ...droppedFacts(article, section),
+  ...askedAgain(article, section),
 ];
 
 export const describeCheck = ({ kind, pattern, slug }: SectionCheck) =>
@@ -335,8 +353,7 @@ export const refusedSections = (
  * A distilled batch's check: throws, logging each refused page with its
  * parts, when batchRefusals refuses any of `articles`, a page's own
  * section quotes a label only its gated parts have (ENG-25512), or, before
- * the last try, a page drops a price its table gives (ENG-25633) or a
- * feature its gate notes name (ENG-25686).
+ * the last try, a page fails a check askedAgain makes.
  */
 export function refuseBatch(
   articles: readonly { slug: string; text: string }[],
@@ -353,7 +370,7 @@ export function refuseBatch(
   );
   const dropped = last
     ? []
-    : articles.flatMap((a) => droppedFacts(a, sections.get(a.slug) ?? ""));
+    : articles.flatMap((a) => askedAgain(a, sections.get(a.slug) ?? ""));
   const refuse = [
     ...batchRefusals(slugs, sections, last),
     ...dropped.map(describeCheck),
@@ -592,16 +609,18 @@ const summaryLosses = (
     : [];
 
 /**
- * An article's stored section, unless a guide-wide check refuses it: those
- * checks are in no article's cache key, so a section stored before one
- * existed is distilled again (ENG-25105).
+ * An article's stored section, unless a guide-wide check refuses it or a
+ * line loses a gate condition (ungatedLines, ENG-25702): those checks are in
+ * no article's cache key, so a section stored before one existed is
+ * distilled again (ENG-25105).
  */
 export const reusableSection = (
   ...args: Parameters<typeof reusedArticleSection>
 ): string | undefined => {
   const stored = reusedArticleSection(...args);
-  return stored !== undefined &&
-    GUIDE_WIDE_REJECT.some((pattern) => pattern.test(stored))
+  return stored === undefined ||
+    GUIDE_WIDE_REJECT.some((pattern) => pattern.test(stored)) ||
+    ungatedLines(args[1].article, stored).length
     ? undefined
     : stored;
 };

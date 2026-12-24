@@ -111,6 +111,10 @@ const titleOf = (key: string, gates: GuideGates) => {
   return title;
 };
 
+/** The line closing a spelled-out gate's text: its note, lowercased, without its full stop. */
+export const gateEndLine = (note: string) =>
+  `(End of the part that is ${note.charAt(0).toLowerCase()}${note.slice(1, -1)}.)`;
+
 /**
  * A gate's text, opened with its note and closed with an end marker, so the
  * condition stays with exactly that text. The note goes under every heading
@@ -122,7 +126,7 @@ const spelledOut = (inner: string, note: string) => {
     .trim()
     .replace(HEADINGS, (heading) => `${heading.trim()}\nNote: ${note}`);
   const opening = text.search(HEADING) === 0 ? "" : `Note: ${note}\n`;
-  return `\n${opening}${text}\n(End of the part that is ${note.charAt(0).toLowerCase()}${note.slice(1, -1)}.)\n`;
+  return `\n${opening}${text}\n${gateEndLine(note)}\n`;
 };
 
 /** Whether a page's front matter (`features:`) puts it behind an opt-in feature. */
