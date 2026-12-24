@@ -226,14 +226,13 @@ export const saysWithoutPart = (
   names: readonly string[] = []
 ) => {
   const text = uncited(line).toLowerCase();
-  return [PART_TITLE.exec(section)?.[1], ...names].some((name) => {
-    const named = name?.toLowerCase();
-    return (
-      named !== undefined &&
-      (text.includes(`without ${named}`) ||
-        text.includes(`without the ${named}`))
+  return [PART_TITLE.exec(section)?.[1] ?? [], ...names]
+    .flat()
+    .map((name) => name.toLowerCase())
+    .some(
+      (name) =>
+        text.includes(`without ${name}`) || text.includes(`without the ${name}`)
     );
-  });
 };
 
 /** The gated part holding a text's words, by the page it cites, for one guide's sections. */

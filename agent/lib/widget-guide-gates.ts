@@ -242,9 +242,12 @@ export function gatedParts(text: string): {
         ...(headings.get(slug) ?? []),
         PART_HEADING.exec(inner.trim().split("\n")[0])?.[1],
       ]);
-      for (const [, heading] of inner.matchAll(PART_HEADINGS)) {
-        names[slug] = [...new Set([...(names[slug] ?? []), heading])];
-      }
+      names[slug] = [
+        ...new Set([
+          ...(names[slug] ?? []),
+          ...[...inner.matchAll(PART_HEADINGS)].map(([, heading]) => heading),
+        ]),
+      ];
       return block;
     }
   );
