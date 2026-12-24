@@ -105,12 +105,16 @@ test("the Billing section says calls and texts wait for phone billing", () => {
   const wrong = section(
     BILLING,
     credits,
-    '- Phone costs (Owners, Admins, only where on): add funds on "Phone", click "Finish setup". "Phone billing is being set up." means wait.'
+    '- Phone costs (Owners, Admins, only where on): add funds on "Phone", click "Finish setup". "Phone billing is being set up." means wait.',
+    "- Notes above the row:",
+    '- "We couldn\'t take the payment": we try again the next day.'
   );
   const right = section(
     BILLING,
     credits,
-    '- When calling is first turned on, calls and texts stay off until phone billing is set up: add funds on "Phone", click "Finish setup", and they start on their own a few minutes later.'
+    '- When calling is first turned on, calls and texts stay off until phone billing is set up: add funds on "Phone", click "Finish setup", and they start on their own a few minutes later.',
+    "- Notes above the row:",
+    '- "We couldn\'t take the payment": we try again the next day.'
   );
   assert.equal(sectionProblems(BILLING, wrong).length, 2);
   assert.deepEqual(sectionProblems(BILLING, right), []);

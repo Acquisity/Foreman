@@ -598,9 +598,16 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    note: 'Name the screens "Get started" and "Ready". Keep: if activation fails, use the same activation button again, then ask in the support chat. Onboarding does not create a cold email campaign, CRM contacts or client workspace data; but connecting email with email access shows your last 90 days of emails with people already in your CRM on their records. Never say it creates no CRM data.',
+    keepWords: 25,
+    note: 'Name the screens "Get started" and "Ready", and keep every screen between them: the website screen ("I don\'t have one yet"), the workspace screen (workspace name, full name and job title), "What do you sell?", "Pick your plan" and the calendar and meeting link screen. On the paid plan\'s setup page, keep both "Check again" and "Try again" (ENG-25660). Keep: if activation fails, use the same activation button again, then ask in the support chat. Onboarding does not create a cold email campaign, CRM contacts or client workspace data; but connecting email with email access shows your last 90 days of emails with people already in your CRM on their records. Never say it creates no CRM data.',
     reject: [/\b(?:no|not?|doesn['’]t|does not|never)\b[^.;\n]*\bCRM data\b/iu],
-    require: [/\b(?:activation|button)\b[^\n]*\bagain\b[^\n]*\bsupport\b/iu],
+    require: [
+      /\b(?:activation|button)\b[^\n]*\bagain\b[^\n]*\bsupport\b/iu,
+      /\bI don['’]t have one yet\b/u,
+      /\bworkspace\b[^\n]*(?:\n[^\n]*)?\bjob title\b|\bjob title\b[^\n]*(?:\n[^\n]*)?\bworkspace\b/iu,
+      /\bcalendar\b[^\n]*(?:\n[^\n]*)?\bmeeting link\b|\bmeeting link\b[^\n]*(?:\n[^\n]*)?\bcalendar\b/iu,
+      /\bCheck again\b[^\n]*(?:\n[^\n]*)?\bTry again\b|\bTry again\b[^\n]*\bCheck again\b/u,
+    ],
     slugs: ["onboarding"],
   },
   {
@@ -689,12 +696,16 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: ["crm/contact-hours-and-calling-settings"],
   },
   {
-    note: 'Keep both banners whole: "Provisioning failed" means setup stopped and isn\'t being retried automatically, so click "Retry". "We\'ve refunded your order" says how the money came back where we can confirm it: to your card (banks usually take 5-10 business days to show it), as account credit, or as a new credit in place of a discount you used. Say the refund rule in full: "Domains aren\'t refundable once registered." A past run cut it to "domains aren\'t once registered", which says nothing. The Acquisity Agent, and your own tools through an API key, buy pre-warmed domains and inboxes only: say "pre-warmed" on the lines about buying from the agent or API (ENG-24353).',
+    note: 'Keep both banners whole: "Provisioning failed" means setup stopped and isn\'t being retried automatically, so click "Retry". "We\'ve refunded your order" says how the money came back where we can confirm it: to your card (banks usually take 5-10 business days to show it), as account credit, or as a new credit in place of a discount you used. Say the refund rule in full: "Domains aren\'t refundable once registered." A past run cut it to "domains aren\'t once registered", which says nothing. The Acquisity Agent, and your own tools through an API key, buy pre-warmed domains and inboxes only: say "pre-warmed" on the lines about buying from the agent or API (ENG-24353). Keep the "Provider" column\'s fact in full: it shows a Google icon, because pre-warmed inboxes all use Google (ENG-25660).',
     reject: [
       /\b(?:aren['’]?t|are not) once registered\b/iu,
       DOMAIN_18_NOT_PRE_WARMED,
     ],
-    require: [/\bretried automatically\b/iu, /\bbusiness days\b/iu],
+    require: [
+      /\bretried automatically\b/iu,
+      /\bbusiness days\b/iu,
+      /\bpre-warmed\b[^\n]*\bGoogle\b|\bGoogle\b[^\n]*\bpre-warmed\b/iu,
+    ],
     slugs: ["cold-email-agent/email-accounts/buying-inboxes"],
   },
   {
