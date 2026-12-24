@@ -3,27 +3,23 @@
 // nobody heard until someone read the Actions log by hand, five times in December 2026.
 // The ticket follows the linear-issue skill's Bug template: Todo, the Foreman project's lead, Bug and fixy, and a
 // priority in the create call, then read back.
-import type { LinearRequest } from "./generated-pr-ticket.js";
 import {
-  FIX_FIELDS,
-  type FixResult,
-  fieldNames,
-  fieldsToFix,
-  type IssueFields,
-  SAVED_FIELDS,
-  type SavedFields,
-  stillWrong,
-} from "./linear-issue-fields.js";
+  createIssue,
+  FIXY_LABEL,
+  fixDroppedFields,
+  type LinearRequest,
+  MEDIUM_PRIORITY,
+  TEAM_KEY,
+  teamLabel,
+} from "./generated-pr-ticket.js";
+import type { IssueFields } from "./linear-issue-fields.js";
 import { SUPPORT_OWNER } from "./owner-map.js";
 import type { PageRefusal } from "./widget-guide-corrections.js";
 
-const TEAM_KEY = "ENG";
-const FIXY_LABEL = "fixy";
 const TYPE_LABEL = "Bug";
 /** The Foreman project, whose code the fix goes in; its lead gets the ticket. */
 const FOREMAN_PROJECT_ID = "81ad1d9c-7568-4479-9f9f-ee5fba106efc";
 const HIGH_PRIORITY = 2;
-const MEDIUM_PRIORITY = 3;
 
 export const FAILING_WORKFLOWS = {
   guide: {
@@ -80,27 +76,38 @@ export const failedStep = (steps: string): string | undefined => {
 };
 
 const ERROR_LINE = /^Error: .+/mu;
-const BATCH_PAGE = /^Error: batch \d+\/\d+ (\S+):/u;
+const BATCH_ERROR = /^Error: batch \d+\/\d+ (\S+): (.*)$/u;
 const REFUSED_LINE = /^refused=(.+)$/gmu;
 const ERROR_LIMIT = 2000;
 
 /**
  * What a guide rebuild's log (stdout and stderr) says it failed on: the first
- * error line, the page of the batch that threw, and the refusals the
- * generator logged for the pages that error names (`refused=` lines from
- * refuseBatch's last try). Refusals from other batches that ran alongside are
- * left out.
+ * error line, the pages that error names, and each one's latest refusal
+ * record (refuseBatch logs one per refused try). Refusals from other batches
+ * that ran alongside are left out. Without a refusal, the batch's page counts
+ * only when the error's cause names it again, as an unexpected slug does; a
+ * transport error names the batch by its first page, which isn't at fault.
  */
 export const guideLogFailure = (
   log: string
 ): Pick<WorkflowFailure, "error" | "page" | "refusals"> => {
   const error = ERROR_LINE.exec(log)?.[0].slice(0, ERROR_LIMIT);
-  const refusals = [...log.matchAll(REFUSED_LINE)]
-    .flatMap(([, json]) => JSON.parse(json) as PageRefusal[])
-    .filter((refusal) => error?.includes(`${refusal.slug} `));
-  const pages = [...new Set(refusals.map((refusal) => refusal.slug))];
+  const latest = new Map<string, PageRefusal[]>();
+  for (const [, json] of log.matchAll(REFUSED_LINE)) {
+    const record = JSON.parse(json) as PageRefusal[];
+    for (const slug of new Set(record.map((refusal) => refusal.slug))) {
+      latest.set(
+        slug,
+        record.filter((refusal) => refusal.slug === slug)
+      );
+    }
+  }
+  const named = [...latest].filter(([slug]) => error?.includes(`${slug} `));
+  const refusals = named.flatMap(([, record]) => record);
+  const batch = error ? BATCH_ERROR.exec(error) : null;
   const page =
-    pages.join(" and ") || (error && BATCH_PAGE.exec(error)?.[1]) || undefined;
+    named.map(([slug]) => slug).join(" and ") ||
+    (batch?.[2].includes(batch[1]) ? batch[1] : undefined);
   return { error, page, refusals };
 };
 
@@ -221,12 +228,8 @@ export const fileOrCommentFailure = async (
   }
 
   const teamId = found.teams.nodes[0]?.id;
-  const label = (name: string) =>
-    found.issueLabels.nodes.find(
-      (node) => node.name === name && (!node.team || node.team.id === teamId)
-    )?.id;
-  const fixyId = label(FIXY_LABEL);
-  const bugId = label(TYPE_LABEL);
+  const fixyId = teamLabel(found.issueLabels.nodes, FIXY_LABEL, teamId);
+  const bugId = teamLabel(found.issueLabels.nodes, TYPE_LABEL, teamId);
   const assigneeId = found.project?.lead?.id ?? found.users.nodes[0]?.id;
   const stateId = found.workflowStates.nodes[0]?.id;
   if (!(teamId && fixyId && bugId && assigneeId && stateId)) {
@@ -241,37 +244,11 @@ export const fileOrCommentFailure = async (
     projectId: FOREMAN_PROJECT_ID,
     stateId,
   };
-  const created = await linear<{
-    issueCreate: {
-      issue: ({ id: string; identifier: string } & SavedFields) | null;
-    };
-  }>(
-    `mutation($input:IssueCreateInput!){issueCreate(input:$input){issue{id identifier ${SAVED_FIELDS}}}}`,
-    {
-      input: {
-        ...fields,
-        description: failureDescription(failure),
-        teamId,
-        title,
-      },
-    }
-  );
-  const { issue } = created.issueCreate;
-  if (!issue) {
-    throw new Error("Linear did not confirm issueCreate");
-  }
-  const fix = fieldsToFix(fields, issue);
-  const missing =
-    fix &&
-    stillWrong(
-      fields,
-      fix,
-      await linear<FixResult>(FIX_FIELDS, { id: issue.id, input: fix })
-    );
-  if (missing) {
-    throw new Error(
-      `${issue.identifier} was saved without its ${fieldNames(missing)}; set them in Linear`
-    );
-  }
+  const issue = await createIssue(linear, fields, {
+    description: failureDescription(failure),
+    teamId,
+    title,
+  });
+  await fixDroppedFields(linear, fields, issue);
   return { identifier: issue.identifier, reused: false };
 };

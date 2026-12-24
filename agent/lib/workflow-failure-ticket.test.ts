@@ -87,6 +87,35 @@ test("a rebuild that failed on something else still names its batch's page and e
   });
 });
 
+test("each page's latest refusal record counts, so a stored batch's first-try refusal is quoted", () => {
+  const log = [
+    `refused=${JSON.stringify([{ lines: ["- Old."], rule: "matches /old/u", slug: BILLING }])}`,
+    `refused=${JSON.stringify([{ lines: [NEVER_EXPIRE], rule: RULE, slug: BILLING }])}`,
+    String.raw`Error: batch 14/17 crm/leads: Error: corrections refused: workspace-settings/billing matches /\bnever expire\b/u`,
+  ].join("\n");
+  const { page, refusals } = guideLogFailure(log);
+  assert.equal(page, BILLING);
+  assert.deepEqual(refusals, [
+    { lines: [NEVER_EXPIRE], rule: RULE, slug: BILLING },
+  ]);
+});
+
+test("a transport error names no page, since the batch's first page isn't at fault", () => {
+  const failure = guideLogFailure(
+    "Error: batch 7/14 workspace-settings/team: Error: CLI Proxy request timed out after 120000 ms"
+  );
+  assert.equal(failure.page, undefined);
+  assert.equal(
+    failureTitle({
+      kind: "guide",
+      runUrl: RUN,
+      step: "regenerate the guide",
+      ...failure,
+    }),
+    'The support widget guide stopped updating: its rebuild fails at the "regenerate the guide" step'
+  );
+});
+
 test("the title names the page, or the step when there is no page", () => {
   assert.equal(
     failureTitle(refusedFailure),

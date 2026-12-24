@@ -45,7 +45,7 @@ test("matchedLines gives each line a match touches, once and in order", () => {
   assert.deepEqual(matchedLines(BILLING, SECTION), []);
 });
 
-test("a last-try refusal logs its page, rule and refused line for the failure ticket (ENG-25712)", () => {
+test("a refusal logs its page, rule and refused line for the failure ticket (ENG-25712)", () => {
   const lines = logged(() =>
     refuseBatch([{ slug: SLUG, text: "" }], SECTION, true)
   );
@@ -59,10 +59,15 @@ test("a last-try refusal logs its page, rule and refused line for the failure ti
   ]);
 });
 
-test("an earlier try's refusal logs no record, since the batch is tried again", () => {
+test("a first try's refusal logs its record too, since a stored batch's first refusal stops the run", () => {
   const lines = logged(() =>
     refuseBatch([{ slug: SLUG, text: "" }], SECTION, false)
   );
-  assert.ok(lines.length > 0);
-  assert.ok(!lines.some((line) => line.startsWith("refused=")));
+  const record = lines.find((line) => line.startsWith("refused="));
+  assert.deepEqual(
+    JSON.parse(record?.slice("refused=".length) ?? "null").map(
+      (refusal: { lines: string[] }) => refusal.lines
+    ),
+    [["- Acquisition AI reminds you when a task is due."]]
+  );
 });
