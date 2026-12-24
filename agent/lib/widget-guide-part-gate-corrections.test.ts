@@ -407,6 +407,49 @@ test("a rule for workspaces without a part stays on its page through the finishe
   assert.ok(!without.includes("the agent pauses that campaign. {"));
 });
 
+// Foreman#828's guide heads the cold_email_engine part "Overview", the page's
+// title, since the part is three blocks with no title of its own, so the
+// heading never named Agent mode and the rule moved behind the gate
+// (ENG-25667). The part's names come from the headings in its blocks.
+test("a rule for workspaces without a part whose heading is the page's title stays on the page", () => {
+  const part = `${SETTINGS}@cold_email_engine`;
+  const sections = new Map([
+    [
+      SETTINGS,
+      `### Overview {slug: ${SETTINGS}}\n- This page sets the defaults new campaigns start from.`,
+    ],
+    [
+      part,
+      `### Overview {slug: ${part}}\n- Bounce alert: when 8% or more of a campaign's new leads bounce on their first email, the agent pauses that campaign. (Without Agent mode, the agent does not pause a campaign by itself.)`,
+    ],
+  ]);
+  const names = new Map([[part, ["Agent mode", "Cold Email Engine"]]]);
+  const rule = `- Without Agent mode, the agent does not pause a campaign by itself. {${SETTINGS}}`;
+  const summary = finishedSummary(
+    [SETTINGS, part],
+    new Map([[SETTINGS, { cannot: [rule], who: [] }]]),
+    sections,
+    names
+  );
+  assert.ok(summary.includes(rule), summary);
+  assert.equal(featureRuleOnPage(rule, sections, names), undefined);
+  const previous = { limits: new Map(), names, sections };
+  const lines = (...cannot: string[]) =>
+    ["## Who can do what", "## What Acquisity cannot do", ...cannot].join("\n");
+  const gated = `- Without Agent mode, the agent does not pause a campaign by itself. {${part}}`;
+  assert.deepEqual(
+    summaryOutcome(lines(rule), [SETTINGS, part], previous).missing.filter(
+      (m) => m.includes("behind its gate") || m.includes("every workspace")
+    ),
+    []
+  );
+  assert.ok(
+    summaryOutcome(lines(gated), [SETTINGS, part], previous).missing.some(
+      (m) => m.startsWith(part) && m.includes("behind its gate")
+    )
+  );
+});
+
 // Foreman#798's settings line (ENG-25434): the without-Agent-mode rule stays
 // on the page, but the 8% bounce rule, which the Help Centre gives only
 // inside the cold_email_engine gate, came with it onto a line every

@@ -21,6 +21,8 @@ export interface GuideArticle {
   file: string;
   /** The whole page is behind an opt-in feature (front matter `features:`). */
   optIn: boolean;
+  /** Each gated part's names: the headings in its blocks and its feature's name (ENG-25667). */
+  partNames: Record<string, string[]>;
   /** Its gated parts' slugs, each distilled as its own section after the page's. */
   parts: string[];
   /** A part's own heading, for a part that is one headed block (gatedParts). */
@@ -43,7 +45,10 @@ export function stripGuideMdx(
   slug: string,
   optIn: ReadonlySet<string>,
   gates: GuideGates
-): Pick<GuideArticle, "optIn" | "parts" | "partTitles" | "title"> & {
+): Pick<
+  GuideArticle,
+  "optIn" | "partNames" | "parts" | "partTitles" | "title"
+> & {
   body: string;
 } {
   const front = source.match(FRONTMATTER);
@@ -68,12 +73,22 @@ export function stripGuideMdx(
     .replace(/<Callout(?:\s+[^>]*)?>/gu, "\nNote: ")
     .replace(/<\/?[A-Z][A-Za-z.]*[^>]*>/gu, "")
     .replace(/!\[[^\]]*\]\([^)]*\)/gu, "");
-  const { parts, text, titles } = gatedParts(stripped);
+  const { names, parts, text, titles } = gatedParts(stripped);
   const body = text.replace(/\n{3,}/gu, "\n\n").trim();
   const description = field("description");
   return {
     body: description ? `${description}\n\n${body}` : body,
     optIn: pageIsOptIn(front?.[1] ?? "", optIn),
+    partNames: Object.fromEntries(
+      parts.map((part) => {
+        const feature = gates.titles.get(partOf(part)?.feature ?? "");
+        const own = names[part] ?? [];
+        return [
+          part,
+          feature && !own.includes(feature) ? [...own, feature] : own,
+        ];
+      })
+    ),
     parts,
     partTitles: titles,
     title: field("title"),

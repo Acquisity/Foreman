@@ -17,15 +17,7 @@
 // Needs CLIPROXY_BASE_URL and CLIPROXY_API_KEY: every call is a Claude call
 // through the CLI Proxy (ENG-15082, ENG-20629).
 import { execFileSync } from "node:child_process";
-import {
-  existsSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -100,7 +92,7 @@ import {
   withoutRetiredStart,
   withRealGroups,
 } from "../agent/lib/widget-guide-sidebar.js";
-import { guideSourcePath } from "../agent/lib/widget-guide-source.js";
+import { guidePageOrder } from "../agent/lib/widget-guide-source.js";
 import {
   consecutiveBatches,
   gatedPartNote,
@@ -288,38 +280,7 @@ ${ENTRY_POINTS.map((entry) => `- ${entry.text.replace("SETTINGS_MENU", SETTINGS_
 const SIDEBAR = withFeaturesOff(NAVIGATION, new Set());
 console.log(NAVIGATION);
 
-/** The help-center sidebar order, from each folder's meta.json. */
-const order = (path: string): string[] => {
-  const directory = guideSourcePath(root, path);
-  const entries = readdirSync(directory).map((name) => {
-    guideSourcePath(root, join(directory, name));
-    return name;
-  });
-  const meta = join(directory, "meta.json");
-  const pages: string[] = existsSync(meta)
-    ? (JSON.parse(readFileSync(meta, "utf8")).pages ?? [])
-    : [];
-  const names = [
-    ...pages.filter((page) => !page.startsWith("---")),
-    ...entries
-      .map((name) => name.replace(MDX, ""))
-      .filter((name) => name !== "meta.json"),
-  ];
-  return [...new Set(names)].flatMap((name) => {
-    const full = join(directory, name);
-    if (
-      existsSync(full) &&
-      statSync(guideSourcePath(root, full)).isDirectory()
-    ) {
-      return order(full);
-    }
-    return existsSync(`${full}.mdx`)
-      ? [guideSourcePath(root, `${full}.mdx`)]
-      : [];
-  });
-};
-
-const pagePaths = order(root);
+const pagePaths = guidePageOrder(root, root);
 /**
  * Names, as the Help Centre gives them, for features whose FEATURE_DESCRIPTIONS
  * label a customer wouldn't know (ENG-25087) or that only docs gate (ENG-25107).
@@ -341,7 +302,7 @@ const GUIDE_GATES = {
 const articles: GuideArticle[] = pagePaths.map((path) => {
   const slug =
     relative(root, path).replace(MDX, "").replace(INDEX_PAGE, "") || "index";
-  const { body, optIn, parts, partTitles, title } = stripGuideMdx(
+  const { body, optIn, partNames, parts, partTitles, title } = stripGuideMdx(
     scrub(readFileSync(path, "utf8")),
     slug,
     GUIDE_SIDEBAR.optInFeatures,
@@ -350,6 +311,7 @@ const articles: GuideArticle[] = pagePaths.map((path) => {
   return {
     file: join(DOCS, relative(root, path)),
     optIn,
+    partNames,
     parts,
     partTitles,
     section: slug.split("/")[0],
@@ -360,6 +322,9 @@ const articles: GuideArticle[] = pagePaths.map((path) => {
 });
 
 const available = articles;
+const namesOfParts = new Map(
+  articles.flatMap((a) => Object.entries(a.partNames))
+);
 const articleBySlug = new Map(available.map((a) => [a.slug, a]));
 
 const DISTILL_PROMPT = `You turn Acquisity help-center articles into sections of a compact product guide. A support chatbot will answer customers from this guide alone, so it must keep every fact a customer could need and drop everything else.
@@ -882,7 +847,7 @@ const limitsKey = (slug: string) =>
     ...correctionKeyInputs(slug)
   );
 const summarised = new Map<string, GuideLimits>();
-const onMain = previousSummary(MAIN_GUIDE, slugs, finished);
+const onMain = previousSummary(MAIN_GUIDE, slugs, finished, namesOfParts);
 const stale = slugs.filter((slug) => {
   const text = cachedGuideText(
     productGuideCache,
@@ -916,7 +881,7 @@ const { fresh: limitsFresh, outcome } = await summariseInBatches(
         "About 2,000 words in total.",
         "Write nothing for an article that states no role limit or unsupported thing."
       ),
-      `${batch.map((slug) => finished.get(slug)).join("\n\n")}${batch.flatMap(reviewNote).join("")}${gatedPartNote(batch)}${previousSummaryNote(onMain.limits, batch, (line) => featureRuleOnPage(line, finished))}`,
+      `${batch.map((slug) => finished.get(slug)).join("\n\n")}${batch.flatMap(reviewNote).join("")}${gatedPartNote(batch)}${previousSummaryNote(onMain.limits, batch, (line) => featureRuleOnPage(line, finished, namesOfParts))}`,
       LIMITS_MAX_TOKENS,
       LIMITS_MODEL,
       false
@@ -930,7 +895,7 @@ lostReport.push(...outcome.missing);
 for (const [slug, kept] of outcome.kept) {
   summarised.set(slug, kept);
 }
-const limits = finishedSummary(slugs, summarised, finished);
+const limits = finishedSummary(slugs, summarised, finished, namesOfParts);
 const droppedLines = droppedReport(summarised, available, mainPages);
 const thinnedLines = thinnedSummaryLines(summarised, onMain);
 for (const article of available) {

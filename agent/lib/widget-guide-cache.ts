@@ -209,24 +209,39 @@ export const wordsOf = (text: string) =>
 
 const PART_TITLE = /^### (.+?) \{slug: /u;
 
+/** Each gated part's names besides its guide heading, by slug (GuideArticle.partNames). */
+export type PartNames = ReadonlyMap<string, readonly string[]>;
+
+const NO_NAMES: PartNames = new Map();
+
 /**
  * Whether `line` states a rule for workspaces without the gated part whose
- * section is `section`, named by the part's heading ("Without Agent mode,
- * ..."), the name the summary call sees (ENG-25412).
+ * section is `section` ("Without Agent mode, ..."), naming the part by its
+ * heading (ENG-25412) or one of `names`: a part of several blocks is headed
+ * with its page's title, such as "Overview", which names nothing (ENG-25667).
  */
-export const saysWithoutPart = (line: string, section: string) => {
-  const title = PART_TITLE.exec(section)?.[1]?.toLowerCase();
+export const saysWithoutPart = (
+  line: string,
+  section: string,
+  names: readonly string[] = []
+) => {
   const text = uncited(line).toLowerCase();
-  return (
-    title !== undefined &&
-    (text.includes(`without ${title}`) || text.includes(`without the ${title}`))
-  );
+  return [PART_TITLE.exec(section)?.[1] ?? [], ...names]
+    .flat()
+    .map((name) => name.toLowerCase())
+    .some(
+      (name) =>
+        text.includes(`without ${name}`) || text.includes(`without the ${name}`)
+    );
 };
 
 /** The gated part holding a text's words, by the page it cites, for one guide's sections. */
 export type PartHolding = (text: string, page: string) => string | undefined;
 
-const holdings = new WeakMap<ReadonlyMap<string, string>, PartHolding>();
+const holdings = new WeakMap<
+  ReadonlyMap<string, string>,
+  { holding: PartHolding; names: PartNames }
+>();
 
 /**
  * The part of `page` whose section holds at least PART_SHARE of the text's
@@ -236,11 +251,12 @@ const holdings = new WeakMap<ReadonlyMap<string, string>, PartHolding>();
  * for a part's rule on a page line (ENG-25434).
  */
 export function partHolding(
-  sections: ReadonlyMap<string, string>
+  sections: ReadonlyMap<string, string>,
+  names: PartNames = NO_NAMES
 ): PartHolding {
   const known = holdings.get(sections);
-  if (known) {
-    return known;
+  if (known?.names === names) {
+    return known.holding;
   }
   const parts = new Map<string, string[]>();
   for (const slug of sections.keys()) {
@@ -266,12 +282,12 @@ export function partHolding(
         (p) =>
           p.share >= PART_SHARE &&
           p.share > own &&
-          !saysWithoutPart(text, sections.get(p.part) ?? "")
+          !saysWithoutPart(text, sections.get(p.part) ?? "", names.get(p.part))
       )
       .sort((a, b) => b.share - a.share);
     return best?.part;
   };
-  holdings.set(sections, holding);
+  holdings.set(sections, { holding, names });
   return holding;
 }
 
@@ -283,9 +299,10 @@ export function partHolding(
  */
 export function citeParts(
   text: string,
-  sections: ReadonlyMap<string, string>
+  sections: ReadonlyMap<string, string>,
+  names: PartNames = NO_NAMES
 ): string {
-  const holding = partHolding(sections);
+  const holding = partHolding(sections, names);
   return text
     .split("\n")
     .map((line) =>
@@ -351,18 +368,21 @@ export const joinGuideLimits = (limits: readonly GuideLimits[]): string =>
 export const finishedSummary = (
   slugs: readonly string[],
   summarised: ReadonlyMap<string, GuideLimits>,
-  sections: ReadonlyMap<string, string>
+  sections: ReadonlyMap<string, string>,
+  names: PartNames = NO_NAMES
 ) =>
   citeParts(
     joinGuideLimits(
       slugs.map((slug) => summarised.get(slug) ?? { cannot: [], who: [] })
     ),
-    sections
+    sections,
+    names
   );
 
 /** Main's summary lines and this run's finished sections, by article. */
 export interface PreviousSummary {
   limits: ReadonlyMap<string, GuideLimits>;
+  names?: PartNames;
   sections: ReadonlyMap<string, string>;
 }
 
@@ -374,7 +394,8 @@ export interface PreviousSummary {
 export function previousSummary(
   mainGuide: string,
   slugs: readonly string[],
-  sections: ReadonlyMap<string, string>
+  sections: ReadonlyMap<string, string>,
+  names: PartNames = NO_NAMES
 ): PreviousSummary {
   const end = mainGuide.indexOf("\n## Articles\n");
   const summary = mainGuide.slice(
@@ -382,7 +403,8 @@ export function previousSummary(
     end < 0 ? undefined : end
   );
   return {
-    limits: splitGuideLimits(citeParts(summary, sections), slugs).limits,
+    limits: splitGuideLimits(citeParts(summary, sections, names), slugs).limits,
+    names,
     sections,
   };
 }
