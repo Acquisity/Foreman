@@ -525,3 +525,14 @@ test("a part that is one headed block is titled by its heading, any other by its
   assert.deepEqual(parts, [settings, dialer]);
   assert.deepEqual(titles, { [settings]: "Preview a new email template" });
 });
+
+// A part's names are matched against plain summary lines, so a heading's
+// markup and anchor go (ENG-25667).
+test("a part's names are its blocks' headings without markup", () => {
+  assert.deepEqual(
+    gatedParts(
+      "[GATED PART p@f]\n## **Agent mode** {#agent-mode}\nText.\n### `Credits` and room\n[END GATED PART p@f]"
+    ).names,
+    { "p@f": ["Agent mode", "Credits and room"] }
+  );
+});

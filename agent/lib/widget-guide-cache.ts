@@ -240,7 +240,7 @@ export type PartHolding = (text: string, page: string) => string | undefined;
 
 const holdings = new WeakMap<
   ReadonlyMap<string, string>,
-  WeakMap<PartNames, PartHolding>
+  { holding: PartHolding; names: PartNames }
 >();
 
 /**
@@ -254,11 +254,9 @@ export function partHolding(
   sections: ReadonlyMap<string, string>,
   names: PartNames = NO_NAMES
 ): PartHolding {
-  const byNames = holdings.get(sections) ?? new WeakMap();
-  holdings.set(sections, byNames);
-  const known = byNames.get(names);
-  if (known) {
-    return known;
+  const known = holdings.get(sections);
+  if (known?.names === names) {
+    return known.holding;
   }
   const parts = new Map<string, string[]>();
   for (const slug of sections.keys()) {
@@ -289,7 +287,7 @@ export function partHolding(
       .sort((a, b) => b.share - a.share);
     return best?.part;
   };
-  byNames.set(names, holding);
+  holdings.set(sections, { holding, names });
   return holding;
 }
 

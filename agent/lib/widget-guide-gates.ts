@@ -211,6 +211,8 @@ export const markGates = (mdx: string, page: string, gates: GuideGates) =>
 
 const PART_HEADING = /^#{1,6}[ \t]+(.+?)[ \t]*$/u;
 const PART_HEADINGS = new RegExp(PART_HEADING.source, "gmu");
+/** A heading's `{#id}` anchor and inline markup, which a summary line never writes. */
+const HEADING_MARKUP = /\s*\{#[^}]*\}|[*_`]/gu;
 
 /**
  * The parts still holding text once the MDX is stripped, in page order; the
@@ -245,7 +247,9 @@ export function gatedParts(text: string): {
       names[slug] = [
         ...new Set([
           ...(names[slug] ?? []),
-          ...[...inner.matchAll(PART_HEADINGS)].map(([, heading]) => heading),
+          ...[...inner.matchAll(PART_HEADINGS)].map(([, heading]) =>
+            heading.replace(HEADING_MARKUP, "")
+          ),
         ]),
       ];
       return block;
