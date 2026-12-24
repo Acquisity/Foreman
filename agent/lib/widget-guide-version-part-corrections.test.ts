@@ -268,3 +268,26 @@ test("Cold Email Agent settings keep which edits wait for Save changes", () => {
   assert.ok(!asks(SETTINGS, kept, SIGN_OFF_WAITS));
   assert.ok(!asks(SETTINGS, kept, WHAT_GOES_WAITS));
 });
+
+test("a line saying the opposite doesn't count as the required fact", () => {
+  for (const [fact, line] of [
+    [
+      CLEAR_OUT_EXCEPTION,
+      '- "Clear out old leads" never removes leads that replied.',
+    ],
+    [
+      DEFAULTS_NEW_CAMPAIGNS_ONLY,
+      "- Changes to the defaults never affect new campaigns.",
+    ],
+    [
+      SIGN_OFF_WAITS,
+      '- Edits to "How your emails sign off" don\'t wait for "Save changes".',
+    ],
+    [
+      WHAT_GOES_WAITS,
+      '- Changes in "What goes in your emails" do not need "Save changes".',
+    ],
+  ] as const) {
+    assert.doesNotMatch(line, fact, line);
+  }
+});

@@ -29,25 +29,38 @@ export const KEEP_GOING_OWNERS =
 export const OFFER_NEVER_MADE_UP =
   /\bwhat you sell\b[^\n]*\b(?:never|not|[a-z]+n['’]t)\b[^\n]*\b(?:mak\w*|invent\w*) (?:up )?(?:an |any )?offers?\b/iu;
 
+/** A negation right before what it negates: "never removes", "don't wait". */
+const NEGATED = "(?:never|not|no need to|[a-z]+n['’]t)";
+
 /**
  * On Cold Email Engine workspaces "Clear out old leads" is the exception to
  * Acquisity never deleting leads by itself; a line that only says what it
  * never removes doesn't state it (ENG-25714).
  */
-export const CLEAR_OUT_EXCEPTION =
-  /^(?=[^\n]*\bClear out old leads\b)[^\n]*\b(?:exception|except|can (?:also )?(?:remove|delete)|removes? (?:leads|people|bounced|them))\b/imu;
+export const CLEAR_OUT_EXCEPTION = new RegExp(
+  String.raw`^(?=[^\n]*\bClear out old leads\b)[^\n]*(?:\bexcept(?:ion)?\b|(?<!\b${NEGATED} )\b(?:can (?:also )?(?:remove|delete)|removes? (?:leads|people|bounced|them))\b)`,
+  "imu"
+);
 
+const AFTERWARD = String.raw`\b(?:created after(?:wards?)?|campaigns (?:you )?create (?:later|afterwards?)|new campaigns)\b`;
 /** Changes to the workspace defaults reach only campaigns created afterward (ENG-25714). */
-export const DEFAULTS_NEW_CAMPAIGNS_ONLY =
-  /\bdefaults?\b[^\n]*\b(?:created after(?:wards?)?|campaigns (?:you )?create (?:later|afterwards?)|new campaigns)\b/iu;
+export const DEFAULTS_NEW_CAMPAIGNS_ONLY = new RegExp(
+  String.raw`^(?![^\n]*\b${NEGATED}\b[^\n]*${AFTERWARD})[^\n]*\bdefaults?\b[^\n]*${AFTERWARD}`,
+  "imu"
+);
+
+/** `label`'s edits wait for "Save changes", said without "don't wait" or "no need". */
+const waitsForSave = (label: string) =>
+  new RegExp(
+    String.raw`^(?![^\n]*\b${NEGATED} (?:need|wait|click)\b)(?:[^\n]*${label}[^\n]*\bSave changes\b|[^\n]*\bSave changes\b[^\n]*${label})`,
+    "mu"
+  );
 
 /** Edits to "How your emails sign off" wait for "Save changes" (ENG-25714). */
-export const SIGN_OFF_WAITS =
-  /How your emails sign off[^\n]*\bSave changes\b|\bSave changes\b[^\n]*How your emails sign off/u;
+export const SIGN_OFF_WAITS = waitsForSave("How your emails sign off");
 
 /** Changes in "What goes in your emails" wait for "Save changes" (ENG-25714). */
-export const WHAT_GOES_WAITS =
-  /What goes in your emails[^\n]*\bSave changes\b|\bSave changes\b[^\n]*What goes in your emails/u;
+export const WHAT_GOES_WAITS = waitsForSave("What goes in your emails");
 
 /** Another agent named as sharing a setting, not excluded from it. */
 const OTHER_AGENT = String.raw`(?:(?<!\b(?:not|never) the )Cold Email Agent|neither|both)`;
