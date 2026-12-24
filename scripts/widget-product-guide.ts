@@ -67,7 +67,6 @@ import { droppedReport } from "../agent/lib/widget-guide-dropped-rules.js";
 import {
   foldParts,
   GATED_NOTE,
-  gateNote,
   OPT_IN_NOTE,
   partOf,
   versionFeatures,
@@ -854,17 +853,7 @@ const limitsKey = (slug: string) =>
     ...correctionKeyInputs(slug)
   );
 const summarised = new Map<string, GuideLimits>();
-const partCondition = (feature: string) => {
-  const title = GUIDE_GATES.titles.get(feature);
-  return title && gateNote(title, false, GUIDE_GATES.optIn.has(feature));
-};
-const onMain = previousSummary(
-  MAIN_GUIDE,
-  slugs,
-  finished,
-  namesOfParts,
-  partCondition
-);
+const onMain = previousSummary(MAIN_GUIDE, slugs, finished, namesOfParts);
 const stale = slugs.filter((slug) => {
   const text = cachedGuideText(
     productGuideCache,

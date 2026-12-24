@@ -19,8 +19,11 @@ import {
   NEVER_ACTION_CHAT_UNSCOPED,
 } from "./widget-guide-part-gate-checks.js";
 import {
+  DEFAULTS_NEW_CAMPAIGNS_ONLY,
   HIGH_VOLUME_FIRST_STEP,
   OFFER_NEVER_MADE_UP,
+  SIGN_OFF_WAITS,
+  WHAT_GOES_WAITS,
 } from "./widget-guide-thin-slips-checks.js";
 import {
   BRIEF_TAB_CONDITION,
@@ -351,7 +354,7 @@ const SETTINGS_ONBOARDING_PAGE =
  * Cold Email Engine "What goes in your emails" waits too (ENG-25660).
  */
 const ONLY_THESE_WAIT =
-  /\bonly\b[^\n]*\b(?:needs?|wait\w*)\b[^\n]*\bSave changes\b/iu;
+  /\bonly\b(?!\s+(?:on\s+)?(?:workspaces?|where)\b)[^\n]*\b(?:needs?|wait\w*)\b[^\n]*\bSave changes\b/iu;
 
 /**
  * "Never picks another teammate" without "automatically": the "Call host" is
@@ -431,6 +434,10 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     keepWords: 60,
     note: 'Only on workspaces where the Acquisity Agent has been turned on, "Agent mode" is also on "Settings" > "Agent permissions", on its "Cold Email Agent" tab; its "All agents" tab sets one preset for the Cold Email Agent and the Acquisity Agent together. Say that condition on every line naming "Agent permissions" or "All agents", and leave "Agent permissions" out of the "Get here:" line (ENG-25104). Keep these as "What Acquisity cannot do" lines: "Email sending" shows only for workspaces that send through, or can connect, their own sending account; custom speed thresholds and edits to "How your emails sign off" need "Save changes" on every workspace, and where "What goes in your emails" shows it needs "Save changes" too, so never say "only" those need it (ENG-25660); "Sending schedule" keeps at least one day and needs the end time after the start; with "Agent mode", "Kind of campaign" keeps one kind on. A workspace on the newer agent sees "Agent mode" instead of "Agent automation" and "Approvals". "How your emails sign off" (job title, company and extra lines under the inbox\'s name) shows only when some inboxes are new rather than pre-warmed, and applies only to new campaigns: emails already written keep their sign-off. "Kind of campaign", and an agent-built campaign starting only once the AI SDR knows it, are only on the Agent mode version of the page: say "Agent mode" on every line about either. Keep these labels by name: "Your guarantee", "Other customers you can name", "Blocked", "Original", "Keep edits and refresh version", "Discard edits" and "Waiting for you". "Ask first" is the recommended choice for each of the other three actions, "Add more leads", "Start new campaigns" and "Pause underperforming campaigns", not only the last: say "others Ask first". Custom thresholds save with "Save changes" or by pressing Enter in either box (ENG-24518). "The agent does not pause a campaign by itself" is only without Agent mode: say "without Agent mode" on every no-pause line. The 8% bounce pause, its bounce alert and every other bounce fact are only in Agent mode: write them only in the cold_email_engine part and on lines citing only that part, never in the page\'s own section or on a no-pause line (ENG-25686). "Show 7 actions" is "or however many a group has": say so. The name under the sign-off is always the name of the inbox that sends the email (ENG-22419).',
     onlyInPart: { cold_email_engine: [BOUNCES] },
+    partPaths: {
+      big_daddy_agent:
+        'open the Cold Email Agent\'s activity page, then select "Email templates"',
+    },
     // Every workspace has this page; "Agent mode" is only a section of it on
     // Cold Email Engine workspaces (ENG-25714).
     path: '"Settings" > "Cold Email Agent"',
@@ -446,8 +453,13 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
       /\b(?:press(?:ing)?|hit(?:ting)?) Enter\b[^.;\n]*\b(?:save|apply)|\b(?:save|apply)\w*\b[^.;\n]*\b(?:press(?:ing)?|hit(?:ting)?) Enter\b|\bEnter\b[^.;\n]*\b(?:saves|applies)\b/iu,
     ],
     requireSummary: {
-      cannot: [/\bEmail sending\b/iu, NO_PAUSE_WITHOUT_AGENT_MODE],
+      cannot: [
+        /\bEmail sending\b/iu,
+        NO_PAUSE_WITHOUT_AGENT_MODE,
+        SIGN_OFF_WAITS,
+      ],
     },
+    requireSummaryInPart: { cold_email_engine: { cannot: [WHAT_GOES_WAITS] } },
     slugs: ["cold-email-agent/settings"],
   },
   {
@@ -586,7 +598,7 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 40,
-    note: `Changing "Who takes the calls" only moves future bookings: a meeting already booked stays on the old salesperson's calendar, and you reassign it yourself in your calendar tool. Never say booked meetings can't be moved at all. With "Add a clickable unsubscribe link" on, each email the campaign sends ends with an "Unsubscribe" link: say so first, then that the "Sequence" preview shows it too and test emails leave it out. Never say it shows in the preview only. Keep both exceptions: an email that already has your own unsubscribe link gets no second one, and a campaign switched on before the line existed shows the switch on without it until you turn it off and on again (ENG-24706). ${AGENT_MODE_NOTE} ${NEVER_ACTION_CHAT_NOTE}`,
+    note: `Changing "Who takes the calls" only moves future bookings: a meeting already booked stays on the old salesperson's calendar, and you reassign it yourself in your calendar tool. Never say booked meetings can't be moved at all. With "Add a clickable unsubscribe link" on, each email the campaign sends ends with an "Unsubscribe" link: say so first, then that the "Sequence" preview shows it too and test emails leave it out. Never say it shows in the preview only. Keep both exceptions: an email that already has your own unsubscribe link gets no second one, and a campaign switched on before the line existed shows the switch on without it until you turn it off and on again (ENG-24706). Keep a "What Acquisity cannot do" line saying changes to the "Settings" > "Cold Email Agent" defaults affect only campaigns created afterward (ENG-25714). ${AGENT_MODE_NOTE} ${NEVER_ACTION_CHAT_NOTE}`,
     reject: [
       UNSUBSCRIBE_PREVIEW_ONLY,
       UNSUBSCRIBE_PREVIEW_WITHOUT_SENT,
@@ -594,6 +606,7 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
       NEVER_ACTION_CHAT_UNSCOPED,
     ],
     require: [/\bcalendar tool\b/iu, UNSUBSCRIBE_ON_SENT_EMAILS],
+    requireSummary: { cannot: [DEFAULTS_NEW_CAMPAIGNS_ONLY] },
     requireSummaryInPart: {
       cold_email_engine: { who: [MEMBERS_SEE_NOTE] },
     },

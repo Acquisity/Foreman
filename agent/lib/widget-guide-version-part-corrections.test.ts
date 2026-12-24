@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { previousSummary, previousSummaryNote } from "./widget-guide-cache.js";
+import { previousSummary } from "./widget-guide-cache.js";
 import { correctionPath, summaryOutcome } from "./widget-guide-corrections.js";
 import { refusedNote, summariseInBatches } from "./widget-guide-summary.js";
+import {
+  CLEAR_OUT_EXCEPTION,
+  DEFAULTS_NEW_CAMPAIGNS_ONLY,
+  SIGN_OFF_WAITS,
+  WHAT_GOES_WAITS,
+} from "./widget-guide-thin-slips-checks.js";
 
 // Foreman#839 (head a0c0d1a9, from Acquisity 452262e72c2b) is the first
 // rebuild since Acquisity#13174 made cold_email_engine a version feature: its
@@ -11,10 +17,7 @@ const PERMISSIONS = "ai-consultant/acquisity-agent/permissions";
 const BRAIN = "workspace-settings/acquisity-brain";
 const SETTINGS = "cold-email-agent/settings";
 const WATCH = "crm/watching-calls-live";
-const ENGINE = "Only on workspaces where Cold Email Engine has been turned on.";
 
-const FOLDED_KEEP_GOING =
-  /Cold Email Engine has been turned on: Owners and Admins can change "Keep going if I'm busy"/u;
 const KEEP_GOING = /Keep going/u;
 const BRAIN_OFFER =
   /^workspace-settings\/acquisity-brain summary \("cannot"\) lacks .*offer/u;
@@ -41,39 +44,6 @@ const missing = (
 
 test("Cold Email Agent settings gets the Get here every workspace has", () => {
   assert.equal(correctionPath(SETTINGS), '"Settings" > "Cold Email Agent"');
-});
-
-test("main's lines for a part this run no longer has reach the rewrite as their page's, with the part's condition", () => {
-  const main = `# Guide\n\n${summary(
-    [
-      `- Owners, Admins and Members can open "Agent permissions". {${PERMISSIONS}}`,
-      `- Owners and Admins can change "Keep going if I'm busy". {${PERMISSIONS}@cold_email_engine}`,
-    ],
-    [
-      `- Without what you sell saved, the cold email agent tops up and fixes your campaigns but never makes an offer up. {${BRAIN}@cold_email_engine}`,
-      `- "Book straight into my Calendly" needs your Calendly connected. {${BRAIN}@calendly_integration}`,
-    ]
-  )}\n## Articles\n`;
-  const slugs = [PERMISSIONS, BRAIN, `${BRAIN}@calendly_integration`];
-  const condition = (feature: string) =>
-    feature === "cold_email_engine" ? ENGINE : undefined;
-  const { limits } = previousSummary(
-    main,
-    slugs,
-    new Map(),
-    undefined,
-    condition
-  );
-  assert.deepEqual(limits.get(PERMISSIONS)?.who, [
-    `- Owners, Admins and Members can open "Agent permissions". {${PERMISSIONS}}`,
-    `- Only on workspaces where Cold Email Engine has been turned on: Owners and Admins can change "Keep going if I'm busy". {${PERMISSIONS}}`,
-  ]);
-  assert.deepEqual(limits.get(BRAIN)?.cannot, [
-    `- Only on workspaces where Cold Email Engine has been turned on: Without what you sell saved, the cold email agent tops up and fixes your campaigns but never makes an offer up. {${BRAIN}}`,
-  ]);
-  // A part this run still has keeps its lines.
-  assert.equal(limits.get(`${BRAIN}@calendly_integration`)?.cannot.length, 1);
-  assert.match(previousSummaryNote(limits, [PERMISSIONS]), FOLDED_KEEP_GOING);
 });
 
 // Foreman#839's "who" lines for Agent permissions.
@@ -212,4 +182,89 @@ test("a summary retry is told which article's section lacked a required fact", a
   assert.equal(asked[0], "");
   assert.match(asked[1], RETRY_NOTE);
   assert.doesNotMatch(asked[1], LOOKAHEAD);
+});
+
+test("the settings page's Big Daddy Agent part keeps its own Get here", () => {
+  assert.equal(
+    correctionPath(`${SETTINGS}@big_daddy_agent`),
+    'open the Cold Email Agent\'s activity page, then select "Email templates"'
+  );
+});
+
+const DELETE =
+  "cold-email-agent/faq/campaigns/does-acquisity-delete-my-leads-automatically";
+const LEAD_LIMIT =
+  "cold-email-agent/faq/lead-search/why-does-the-lead-limit-prompt-block-sending-when-i-have-leads-and-credits";
+const OPTIONS = "cold-email-agent/campaigns/managing-campaigns/options";
+const asks = (slug: string, cannot: string[], fact: RegExp) =>
+  missing(slug, [], cannot).includes(
+    `${slug} summary ("cannot") lacks ${fact}`
+  );
+
+test("both lead FAQs keep the Cold Email Engine Clear out old leads exception", () => {
+  for (const slug of [DELETE, LEAD_LIMIT]) {
+    // Foreman#839's lines name what it never removes, not that it removes any.
+    const thin = [
+      `- Acquisity never deletes campaign leads by itself to make room. {${slug}}`,
+      `- Only on workspaces where Cold Email Engine has been turned on, "Clear out old leads" never removes anyone who replied, anyone still mid-sequence, or anyone not yet emailed. {${slug}}`,
+      `- Only on workspaces where Cold Email Engine has been turned on, while the page says the agent is practicing, "Clear out old leads" removes nothing at all. {${slug}}`,
+    ];
+    assert.ok(asks(slug, thin, CLEAR_OUT_EXCEPTION), slug);
+    assert.ok(
+      asks(
+        slug,
+        [
+          ...thin,
+          `- "Clear out old leads" is the exception and can remove leads. {${slug}}`,
+        ],
+        CLEAR_OUT_EXCEPTION
+      ),
+      `${slug} unconditioned`
+    );
+    assert.ok(
+      !asks(
+        slug,
+        [
+          ...thin,
+          `- Acquisity never deletes old leads to make room, except that, only on workspaces where Cold Email Engine has been turned on, your Cold Email Agent can when it is allowed to "Clear out old leads". {${slug}}`,
+        ],
+        CLEAR_OUT_EXCEPTION
+      ),
+      `${slug} kept`
+    );
+  }
+});
+
+test("campaign settings keep that default changes reach only campaigns created afterward", () => {
+  const thin = [
+    `- Changing "Campaign type" after launch does not rewrite emails already created. {${OPTIONS}}`,
+  ];
+  assert.ok(asks(OPTIONS, thin, DEFAULTS_NEW_CAMPAIGNS_ONLY));
+  assert.ok(
+    !asks(
+      OPTIONS,
+      [
+        ...thin,
+        `- Saved campaign-specific settings win over the "Settings" > "Cold Email Agent" defaults, and changes to those defaults affect only campaigns created afterward. {${OPTIONS}}`,
+      ],
+      DEFAULTS_NEW_CAMPAIGNS_ONLY
+    )
+  );
+});
+
+test("Cold Email Agent settings keep which edits wait for Save changes", () => {
+  // Foreman#839's lines: only the custom thresholds' Save changes.
+  const thin = [
+    `- Custom thresholds don't save by themselves; they save with "Save changes" or by pressing Enter in either box. {${SETTINGS}}`,
+    `- Only on workspaces where Cold Email Engine has been turned on, in "What goes in your emails", changes go into new campaigns and any you rewrite, not emails already written. {${SETTINGS}}`,
+  ];
+  assert.ok(asks(SETTINGS, thin, SIGN_OFF_WAITS));
+  assert.ok(asks(SETTINGS, thin, WHAT_GOES_WAITS));
+  const kept = [
+    ...thin,
+    `- On every workspace, custom speed thresholds and edits to "How your emails sign off" wait until you click "Save changes". {${SETTINGS}}`,
+    `- Only on workspaces where Cold Email Engine has been turned on, changes in "What goes in your emails" wait for "Save changes" too. {${SETTINGS}}`,
+  ];
+  assert.ok(!asks(SETTINGS, kept, SIGN_OFF_WAITS));
+  assert.ok(!asks(SETTINGS, kept, WHAT_GOES_WAITS));
 });

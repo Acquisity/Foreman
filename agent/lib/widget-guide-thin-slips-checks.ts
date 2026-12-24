@@ -29,6 +29,26 @@ export const KEEP_GOING_OWNERS =
 export const OFFER_NEVER_MADE_UP =
   /\bwhat you sell\b[^\n]*\b(?:never|not|[a-z]+n['’]t)\b[^\n]*\b(?:mak\w*|invent\w*) (?:up )?(?:an |any )?offers?\b/iu;
 
+/**
+ * On Cold Email Engine workspaces "Clear out old leads" is the exception to
+ * Acquisity never deleting leads by itself; a line that only says what it
+ * never removes doesn't state it (ENG-25714).
+ */
+export const CLEAR_OUT_EXCEPTION =
+  /^(?=[^\n]*\bClear out old leads\b)[^\n]*\b(?:exception|except|can (?:also )?(?:remove|delete)|removes? (?:leads|people|bounced|them))\b/imu;
+
+/** Changes to the workspace defaults reach only campaigns created afterward (ENG-25714). */
+export const DEFAULTS_NEW_CAMPAIGNS_ONLY =
+  /\bdefaults?\b[^\n]*\b(?:created after(?:wards?)?|campaigns (?:you )?create (?:later|afterwards?)|new campaigns)\b/iu;
+
+/** Edits to "How your emails sign off" wait for "Save changes" (ENG-25714). */
+export const SIGN_OFF_WAITS =
+  /How your emails sign off[^\n]*\bSave changes\b|\bSave changes\b[^\n]*How your emails sign off/u;
+
+/** Changes in "What goes in your emails" wait for "Save changes" (ENG-25714). */
+export const WHAT_GOES_WAITS =
+  /What goes in your emails[^\n]*\bSave changes\b|\bSave changes\b[^\n]*What goes in your emails/u;
+
 /** Another agent named as sharing a setting, not excluded from it. */
 const OTHER_AGENT = String.raw`(?:(?<!\b(?:not|never) the )Cold Email Agent|neither|both)`;
 const SEVEN_DAYS = String.raw`\b(?:7|seven) days\b`;

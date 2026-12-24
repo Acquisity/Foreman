@@ -176,6 +176,10 @@ export interface SectionCheck {
   slug: string;
 }
 
+/** A line saying a gated part's condition, its feature key read as words. */
+const saysPartCondition = (feature: string) =>
+  new RegExp(SCOPED_TO(`(?:both )?"?${feature.replaceAll("_", " ")}`), "iu");
+
 /**
  * The onlyInPart patterns `text` matches, written under the page or part
  * `slug`, on lines whose group doesn't say the part's condition: a version
@@ -190,10 +194,7 @@ const misplaced = (
   Object.entries(c?.onlyInPart ?? {})
     .filter(([part]) => partOf(slug)?.feature !== part)
     .flatMap(([part, patterns]) => {
-      const scoped = new RegExp(
-        SCOPED_TO(`(?:both )?"?${part.replaceAll("_", " ")}`),
-        "iu"
-      );
+      const scoped = saysPartCondition(part);
       const unnamed = lineContexts(text)
         .filter(({ context }) => !scoped.test(context))
         .map(({ line }) => line)
@@ -780,10 +781,7 @@ const goneParts = (
       ([feature]) => sections.has(page) && !sections.has(`${page}@${feature}`)
     )
     .map(([feature, wanted]) => {
-      const scoped = new RegExp(
-        SCOPED_TO(`(?:both )?"?${feature.replaceAll("_", " ")}`),
-        "iu"
-      );
+      const scoped = saysPartCondition(feature);
       const said = (lines: string[]) => lines.filter((l) => scoped.test(l));
       return {
         lines: { cannot: said(kept.cannot), who: said(kept.who) },
