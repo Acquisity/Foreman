@@ -1,5 +1,5 @@
 import { CLAUSE, IN_CLAUSE } from "./widget-guide-clause.js";
-import type { GuideCorrection } from "./widget-guide-correction-data.js";
+import type { GuideCorrection } from "./widget-guide-correction-type.js";
 import {
   AGENT_MODE_HEADING_AS_LABEL,
   AGENT_MODE_NOTE,

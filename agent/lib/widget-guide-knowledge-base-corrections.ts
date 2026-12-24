@@ -1,5 +1,5 @@
 import { CLAUSE, IN_CLAUSE } from "./widget-guide-clause.js";
-import type { GuideCorrection } from "./widget-guide-correction-data.js";
+import type { GuideCorrection } from "./widget-guide-correction-type.js";
 import { BRAIN_OFFERS_NEW_TEXT } from "./widget-guide-gap-corrections.js";
 import {
   BRAIN_FACTS_NOTE,

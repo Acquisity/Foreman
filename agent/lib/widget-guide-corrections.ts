@@ -13,10 +13,8 @@ import {
   wordsOf,
 } from "./widget-guide-cache.js";
 import { NOT } from "./widget-guide-clause.js";
-import {
-  GUIDE_CORRECTIONS,
-  type GuideCorrection,
-} from "./widget-guide-correction-data.js";
+import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
+import type { GuideCorrection } from "./widget-guide-correction-type.js";
 import { droppedGateNotes } from "./widget-guide-gate-notes.js";
 import { foldParts, partOf } from "./widget-guide-gates.js";
 import { OWNER_COUNT_NARROWED } from "./widget-guide-narrowed-corrections.js";

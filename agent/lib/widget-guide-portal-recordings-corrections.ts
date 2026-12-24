@@ -1,4 +1,4 @@
-import type { GuideCorrection } from "./widget-guide-correction-data.js";
+import type { GuideCorrection } from "./widget-guide-correction-type.js";
 import {
   BARE_PORTAL_URL,
   PORTAL_CHAT_SHARED,

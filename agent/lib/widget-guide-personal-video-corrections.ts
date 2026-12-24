@@ -1,5 +1,5 @@
 import { CLAUSE, IN_CLAUSE, NOT } from "./widget-guide-clause.js";
-import type { GuideCorrection } from "./widget-guide-correction-data.js";
+import type { GuideCorrection } from "./widget-guide-correction-type.js";
 
 /** Credits said to be charged or used, not negated, as a pattern fragment. */
 const CREDITS_SPENT = String.raw`(?<!(?:\bnot|\bnever|n[’']t)\s)\b(?:charges?|deducts?|takes|uses|spends?|costs?)\s+(?:\d+\s+|your\s+|its\s+)?credits?\b|\bcredits?\s+(?:are\s+|is\s+)?(?:charged|deducted|used|spent)\b`;

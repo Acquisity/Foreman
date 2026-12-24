@@ -1,4 +1,4 @@
-import type { GuideCorrection } from "./widget-guide-correction-data.js";
+import type { GuideCorrection } from "./widget-guide-correction-type.js";
 
 const DFY = String.raw`\b(?:done-for-you|DFY)\b`;
 const PRE_WARMED = String.raw`\bpre-warmed\b`;
