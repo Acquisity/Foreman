@@ -240,6 +240,39 @@ test("asking in chat to change a Never action carries its Acquisity Agent condit
   assert.deepEqual(refused(...wrong, ...right), wrong);
 });
 
+// The right lines are the widget-guide runs' on 24 Dec 2026 (51677836427,
+// 51679555963), refused on main at 5dfa2405 (ENG-25711): the Help Centre's
+// acquisity_agent gate sits inside the cold_email_engine one, so the model
+// names both features.
+test("a line naming Cold Email Engine and the Acquisity Agent together carries the condition", () => {
+  const part = `${OPTIONS}@cold_email_engine`;
+  const never =
+    'the Acquisity Agent follows these settings too. If a workspace owner or admin asks it in chat to change an action set to "Never", it asks whether to set that action to "Ask me first". Other members are told to ask an owner or admin.';
+  const undo =
+    'Owners and Admins also see an "Undo in Agent permissions" link on the "Agent activity" page.';
+  const right = [
+    `- Only on workspaces where both "Cold Email Engine" and "Acquisity Agent" have been turned on: ${never}`,
+    `- Only on workspaces where both Cold Email Engine and Acquisity Agent have been turned on: ${never}`,
+    `- Only on workspaces with Cold Email Engine and Acquisity Agent both turned on: ${never}`,
+    `- Only where Cold Email Engine and the Acquisity Agent have both been turned on: ${never}`,
+    `- Only where Cold Email Engine and the Acquisity Agent are both turned on: ${undo}`,
+    `- Only where Cold Email Engine and the Acquisity Agent have been turned on: ${undo}`,
+    `- ${undo} This applies only where Cold Email Engine and Acquisity Agent are both turned on.`,
+  ];
+  for (const line of right) {
+    assert.deepEqual(wrongClaims(OPTIONS, section(part, line)), [], line);
+  }
+  const wrong = [
+    `- Follows each campaign's settings: when a campaign's Cold Email Agent setting for an action is "Never", the agent doesn't make that change. In chat it asks a workspace owner or admin whether to set the action to "Ask me first". Other members are told to ask an owner or admin. {${part}}`,
+    `- Only where Cold Email Engine and the Acquisity Agent have not been turned on: ${never} {${part}}`,
+    `- Only where Cold Email Engine and the Acquisity Agent are not both turned on: ${undo} {${part}}`,
+  ];
+  assert.deepEqual(
+    refused(...wrong, ...right.map((line) => `${line} {${part}}`)),
+    wrong
+  );
+});
+
 test("summary lines that drop their gate's condition are refused", () => {
   const wrong = [
     '- "Write it for me" is limited to 20 drafts an hour. {crm/sequences}',
