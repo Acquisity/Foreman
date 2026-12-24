@@ -37,13 +37,13 @@ import {
   stripGuideMdx,
 } from "../agent/lib/widget-guide-articles.js";
 import {
+  articleCacheEntries,
   assertGuideCallStopped,
   cachedGuideText,
   checkedGuideCall,
   countedGuideAttempt,
   finishedSummary,
   type GuideLimits,
-  guideArticleKey,
   guideArtifactsEqual,
   guideCallKey,
   guideLimitsCitations,
@@ -51,7 +51,6 @@ import {
   previousSummary,
   previousSummaryNote,
   splitGuideSections,
-  storedSection,
 } from "../agent/lib/widget-guide-cache.js";
 import {
   articleChecks,
@@ -61,8 +60,8 @@ import {
   describeCheck,
   featureRuleOnPage,
   refuseBatch,
-  reusableSection,
   reusableSummary,
+  storedArticleSection,
 } from "../agent/lib/widget-guide-corrections.js";
 import { droppedReport } from "../agent/lib/widget-guide-dropped-rules.js";
 import {
@@ -450,14 +449,20 @@ const MAIN_NAVIGATION =
   mainNavigationMarked && withFeaturesOff(mainNavigationMarked, new Set());
 const distilled = new Map<string, string>();
 const rewritten: string[] = [];
+/** Unchanged pages whose section passes its changed correction, reused as it was (ENG-25707). */
+const reusedUnderNewCorrection: string[] = [];
 const pending = available.filter((a) => {
-  const text = reusableSection(
+  const stored = storedArticleSection(
     productGuideCache,
     articleCall(a),
     SIDEBAR,
     values.full ?? false,
     MAIN_NAVIGATION
   );
+  if (stored?.underNewCorrection) {
+    reusedUnderNewCorrection.push(a.slug);
+  }
+  const text = stored?.text;
   if (text !== undefined) {
     const section = bulletedFacts(text);
     for (const [slug, part] of splitGuideSections(section)) {
@@ -900,10 +905,13 @@ const droppedLines = droppedReport(summarised, available, mainPages);
 const thinnedLines = thinnedSummaryLines(summarised, onMain);
 for (const article of available) {
   if (!(retryFailed.has(article.slug) || unsettled.has(article.slug))) {
-    cache.set(
-      guideArticleKey(articleCall(article)),
-      storedSection(withParts(article), SIDEBAR)
-    );
+    for (const [key, value] of articleCacheEntries(
+      articleCall(article),
+      withParts(article),
+      SIDEBAR
+    )) {
+      cache.set(key, value);
+    }
   }
 }
 // A summary kept short of a required fact is asked for again next run.
@@ -980,6 +988,7 @@ const tokens = Math.round(plain.length / 4);
 const getHere = (body.match(/^Get here:/gmu) ?? []).length;
 console.log(`regenerated=${regenerated.join(",") || "none"}`);
 console.log(`lost=${lostReport.join("; ")}`);
+console.log(`reused=${reusedUnderNewCorrection.join(",")}`);
 console.log(droppedLines.join("\n"));
 if (thinnedLines.length) {
   console.log(thinnedLines.join("\n"));
