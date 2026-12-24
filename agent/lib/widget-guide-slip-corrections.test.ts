@@ -146,6 +146,7 @@ test("the High-volume Calling section says who sees and adds it, and every block
   const full = section(
     HIGH_VOLUME,
     'Get here: "Settings" > "Phone & dialling" > "Team calls" > "High-volume calling" (owners/admins only).',
+    '1. Click your workspace name, then "Settings". Click "Phone & dialling", open the "Team calls" tab, then scroll to "High-volume calling".',
     "- Only owners and admins see it and can add it; reps' new calls spread across their numbers.",
     '- "Before you can add it" lists what is missing: "The CRM is off", "Billed through a partner", "Shared billing account", "Numbers not on your own phone account", "Signed calls not approved".'
   );
@@ -161,8 +162,8 @@ test("the High-volume Calling section says who sees and adds it, and every block
     '- Only owners and admins can use "High-volume calling" switch to add it.',
     "- Owners and admins use High-volume calling; reps use it too.",
   ];
-  assert.equal(sectionProblems(HIGH_VOLUME, main).length, 6);
-  assert.equal(sectionProblems(HIGH_VOLUME, otherAdd).length, 2);
+  assert.equal(sectionProblems(HIGH_VOLUME, main).length, 7);
+  assert.equal(sectionProblems(HIGH_VOLUME, otherAdd).length, 3);
   assert.deepEqual(sectionProblems(HIGH_VOLUME, full), []);
   assert.deepEqual(
     sectionProblems(HIGH_VOLUME, [full, ...buttons].join("\n")),

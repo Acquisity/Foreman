@@ -41,6 +41,10 @@ import {
 } from "./widget-guide-roles-portal-checks.js";
 import { HELP_CENTRE_SLIP_CORRECTIONS } from "./widget-guide-slip-corrections.js";
 import {
+  HOME_FACTS,
+  NEVER_ACTS_NOT_ACQUISITY_AGENT,
+} from "./widget-guide-thin-slips-checks.js";
+import {
   AUTO_TOP_UP_NOTES_LEAD_IN,
   MULTI_START_GATED,
   PHONE_BILLING_FIRST,
@@ -770,7 +774,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   },
   {
     keepWords: 96,
-    note: `No preset skips everything: on every setting, "Ask me first", "Co-pilot" and "Autopilot" alike, the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a question a lead asked the AI SDR, and a new webhook waits for "Create webhook". Never write that Autopilot never asks. Keep that list, in the section and as a "What Acquisity cannot do" line. "Keep going if I'm busy" (Owners and Admins change it): the Acquisity Agent goes ahead after a day only when a background job asked to pause a campaign, switch off one email in a campaign, or lower a campaign's daily sending limits, all three in one sentence, and every other ask still waits, such as raising limits set by hand; never say pausing is the only one, and never say only hand-set limits are lowered: any lowering goes ahead; the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait; it never acts on an ask older than 7 days, when you're set to "Ask every time", while the Cold Email Agent asks before every change, isn't making changes yet or is switched off, or when the campaign's agent settings say "Never" for that change: list every one of these on the line saying when it never acts (ENG-24397). Say these exceptions on any line about "Keep going if I'm busy" going ahead. Also keep what each Acquisity Agent preset does ("Ask me first" asks before any change; "Co-pilot" asks before spending credits or deleting for good; "Autopilot" does everything else straight away), the page's tabs, one for each agent the workspace has ("All agents"; "Acquisity Agent", whose setting is yours alone, as its "Only you" row on "All agents" says, though everyone who opens the page sees the tab; "Cold Email Agent", only Owners and Admins see it; "AI SDR"), and that Client users don't see "Agent permissions". "Agent is on" is the Cold Email Agent's switch; the Acquisity Agent has none. In "Who can do what", say the Acquisity Agent preset is each person's own, and the Cold Email Agent setting is one setting shared with your team that only Owners and Admins change; never say the Acquisity Agent's setting is shared (ENG-24404). List every case "All agents" leaves the Cold Email Agent alone (it isn't set up yet, is off or paused, isn't in your plan, or you're a Member) on one "Who can do what" line and on one "What Acquisity cannot do" line (ENG-24548). Every "Keep going if I'm busy" fact, who changes it included, goes only in the cold_email_engine part, never in the page's own section or lines (ENG-25104). ${SUMMARY_HEADING_NOTE}`,
+    note: `No preset skips everything: on every setting, "Ask me first", "Co-pilot" and "Autopilot" alike, the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a question a lead asked the AI SDR, and a new webhook waits for "Create webhook". Never write that Autopilot never asks. Keep that list, in the section and as a "What Acquisity cannot do" line. "Keep going if I'm busy" (Owners and Admins change it): the Acquisity Agent goes ahead after a day only when a background job asked to pause a campaign, switch off one email in a campaign, or lower a campaign's daily sending limits, all three in one sentence, and every other ask still waits, such as raising limits set by hand; never say pausing is the only one, and never say only hand-set limits are lowered: any lowering goes ahead; the Cold Email Agent goes ahead after a day, but asks to clear out old leads and locked actions still wait; the Acquisity Agent, never the Cold Email Agent, never acts on an ask older than 7 days, when you're set to "Ask every time", while the Cold Email Agent asks before every change, isn't making changes yet or is switched off, or when the campaign's agent settings say "Never" for that change: list every one of these on the line saying when it never acts (ENG-24397), and name the Acquisity Agent on that line before "never acts", never only "it" after a Cold Email Agent sentence (ENG-25705). Say these exceptions on any line about "Keep going if I'm busy" going ahead. Also keep what each Acquisity Agent preset does ("Ask me first" asks before any change; "Co-pilot" asks before spending credits or deleting for good; "Autopilot" does everything else straight away), the page's tabs, one for each agent the workspace has ("All agents"; "Acquisity Agent", whose setting is yours alone, as its "Only you" row on "All agents" says, though everyone who opens the page sees the tab; "Cold Email Agent", only Owners and Admins see it; "AI SDR"), and that Client users don't see "Agent permissions". "Agent is on" is the Cold Email Agent's switch; the Acquisity Agent has none. In "Who can do what", say the Acquisity Agent preset is each person's own, and the Cold Email Agent setting is one setting shared with your team that only Owners and Admins change; never say the Acquisity Agent's setting is shared (ENG-24404). List every case "All agents" leaves the Cold Email Agent alone (it isn't set up yet, is off or paused, isn't in your plan, or you're a Member) on one "Who can do what" line and on one "What Acquisity cannot do" line (ENG-24548). Every "Keep going if I'm busy" fact, who changes it included, goes only in the cold_email_engine part, never in the page's own section or lines (ENG-25104). ${SUMMARY_HEADING_NOTE}`,
     onlyInPart: { cold_email_engine: [KEEP_GOING] },
     reject: [
       SUMMARY_HEADING_IN_SECTION,
@@ -778,6 +782,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
       KEEP_GOING_UNSCOPED,
       ONLY_BACKGROUND_PAUSE,
       LOWER_HAND_SET,
+      NEVER_ACTS_NOT_ACQUISITY_AGENT,
     ],
     rejectSummary: [ACQUISITY_TAB_ONLY_YOU, ACQUISITY_AGENT_SHARED],
     require: [
@@ -833,8 +838,10 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     ],
   },
   {
-    note: '"Cash collected" says "Not available" until Whop is connected or a payment is recorded only in a workspace with CRM payments; without CRM payments it shows the value of CRM deals won. Any line about "Not available" says "with CRM payments" in the same sentence.',
+    keepWords: 30,
+    note: '"Cash collected" says "Not available" until Whop is connected or a payment is recorded only in a workspace with CRM payments; without CRM payments it shows the value of CRM deals won. Any line about "Not available" says "with CRM payments" in the same sentence. Keep that "Open pipeline" ignores the period, that a "Custom" period\'s end can\'t be after today and it is two years at most, and the getting started card\'s four steps by name: "Get inboxes", "Launch a campaign", "Turn on the AI SDR" and "Connect your calendar" (ENG-25705).',
     rejectSummary: [CASH_NOT_AVAILABLE_UNSCOPED],
+    require: HOME_FACTS,
     slugs: ["dashboard"],
   },
   {

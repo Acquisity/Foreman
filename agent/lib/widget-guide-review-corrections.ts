@@ -19,6 +19,12 @@ import {
   RECORDS_FIELDS_NOTE,
   RECORDS_FIELDS_SHAPE_NOTE,
 } from "./widget-guide-records-fields-checks.js";
+import {
+  FLOOR_COMMAND_SET_UP,
+  LIVE_CALLS_GATED,
+  NEEDS_CALENDAR_UNSCOPED,
+  ON_YOUR_CALENDAR,
+} from "./widget-guide-thin-slips-checks.js";
 import { CANT_CALL_NOW_SKIPPED } from "./widget-guide-ticket-checks.js";
 
 /**
@@ -620,7 +626,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 25,
-    note: 'Name the screens "Get started" and "Ready", and keep every screen between them: the website screen ("I don\'t have one yet"), the workspace screen (workspace name, full name and job title), "What do you sell?", "Pick your plan" and the calendar and meeting link screen. On the paid plan\'s setup page, keep both "Check again" and "Try again" (ENG-25660). Keep: if activation fails, use the same activation button again, then ask in the support chat. Onboarding does not create a cold email campaign, CRM contacts or client workspace data; but connecting email with email access shows your last 90 days of emails with people already in your CRM on their records. Never say it creates no CRM data. "I don\'t know yet" means your AI SDR asks when you create your first campaign: say that on its line, never that "I don\'t know yet" sends anything to the "Acquisity Brain". Answers you give are saved to "Settings" > "Acquisity Brain" on Cold Email Agent workspaces, for everyone except Clients, in a sentence of their own. In the Calendly part, say "If you use Calendly" on the line about booking without a calendar or meeting link (ENG-25703).',
+    note: 'Name the screens "Get started" and "Ready", and keep every screen between them: the website screen ("I don\'t have one yet"), the workspace screen (workspace name, full name and job title), "What do you sell?", "Pick your plan" and the calendar and meeting link screen. On the paid plan\'s setup page, keep both "Check again" and "Try again" (ENG-25660). Keep: if activation fails, use the same activation button again, then ask in the support chat. Onboarding does not create a cold email campaign, CRM contacts or client workspace data; but connecting email with email access shows your last 90 days of emails with people already in your CRM on their records. Never say it creates no CRM data. "I don\'t know yet" means your AI SDR asks when you create your first campaign: say that on its line, never that "I don\'t know yet" sends anything to the "Acquisity Brain". Answers you give are saved to "Settings" > "Acquisity Brain" on Cold Email Agent workspaces, for everyone except Clients, in a sentence of their own. In the Calendly part, say "If you use Calendly" on the line about booking without a calendar or meeting link (ENG-25703). The page\'s own limit is about booking on your calendar: on any line saying meetings can\'t be booked without a calendar and a meeting link, say "on your calendar" (ENG-25705).',
     partPaths: {
       calendly_integration:
         '"Campaigns" > the campaign\'s "Settings" tab > "Booking and replies" > "Who takes the calls"',
@@ -630,6 +636,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
       DONT_KNOW_TO_BRAIN,
       BOOKS_WITHOUT_CALENDAR_UNSCOPED,
     ],
+    rejectSummary: [NEEDS_CALENDAR_UNSCOPED],
     require: [
       /\b(?:activation|button)\b[^\n]*\bagain\b[^\n]*\bsupport\b/iu,
       /\bI don['’]t have one yet\b/u,
@@ -637,6 +644,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
       /\bcalendar\b[^\n]*(?:\n[^\n]*)?\bmeeting link\b|\bmeeting link\b[^\n]*(?:\n[^\n]*)?\bcalendar\b/iu,
       /\bCheck again\b[^\n]*(?:\n[^\n]*)?\bTry again\b|\bTry again\b[^\n]*\bCheck again\b/u,
     ],
+    requireSummary: { cannot: [ON_YOUR_CALENDAR] },
     slugs: ["onboarding"],
   },
   {
@@ -812,7 +820,11 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 60,
-    note: 'Keep the "What Each Status Means" labels with what each means: "Talking", "Ringing" (with how many people when more than one), "Writing notes", "Paused" and "Between calls". Keep the "If something goes wrong" rows: a dash where the numbers should be means Floor Command isn\'t set up for that person, so ask an owner or admin to set it up; a rep shows on the board only while they have the Power Dialer open (ENG-24348).',
+    note: 'Keep the "What Each Status Means" labels with what each means: "Talking", "Ringing" (with how many people when more than one), "Writing notes", "Paused" and "Between calls". Keep the "If something goes wrong" rows: a dash where the numbers should be means Floor Command isn\'t set up for that person, so ask an owner or admin to set it up; a rep shows on the board only while they have the Power Dialer open (ENG-24348). In the summary, say on a "What Acquisity cannot do" line that watching live calls is only on workspaces where it has been turned on, and on a "Who can do what" line that an owner or admin sets up Floor Command for a person whose numbers show a dash (ENG-25705).',
+    requireSummary: {
+      cannot: [LIVE_CALLS_GATED],
+      who: [FLOOR_COMMAND_SET_UP],
+    },
     slugs: ["crm/watching-calls-live"],
   },
   {

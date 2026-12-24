@@ -18,6 +18,7 @@ import {
   NEVER_ACTION_CHAT_NOTE,
   NEVER_ACTION_CHAT_UNSCOPED,
 } from "./widget-guide-part-gate-checks.js";
+import { HIGH_VOLUME_FIRST_STEP } from "./widget-guide-thin-slips-checks.js";
 import {
   BRIEF_TAB_CONDITION,
   DO_NOT_CONTACT_TO_SUPPORT,
@@ -616,8 +617,8 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["crm/phone-numbers"],
   },
   {
-    keepWords: 40,
-    note: 'Only owners and admins see High-volume calling and can add it, but every rep\'s new calls use it: say "see" and "add", never that only owners and admins can use it. "Before you can add it" lists whatever is missing from the "What You Need First" table, and the table has five rows: name each one ("The CRM is off", "Billed through a partner", "Shared billing account", "Numbers not on your own phone account", "Signed calls not approved"). The table has no row for the add-on not being for sale: never quote a label for it. High-volume calling is a section at the bottom of the "Team calls" tab, in "Settings" > "Phone & dialling": never call it a tab, even where the page\'s troubleshooting says "the High-volume calling tab" (ENG-25337).',
+    keepWords: 70,
+    note: 'Only owners and admins see High-volume calling and can add it, but every rep\'s new calls use it: say "see" and "add", never that only owners and admins can use it. "Before you can add it" lists whatever is missing from the "What You Need First" table, and the table has five rows: name each one ("The CRM is off", "Billed through a partner", "Shared billing account", "Numbers not on your own phone account", "Signed calls not approved"). The table has no row for the add-on not being for sale: never quote a label for it. High-volume calling is a section at the bottom of the "Team calls" tab, in "Settings" > "Phone & dialling": never call it a tab, even where the page\'s troubleshooting says "the High-volume calling tab" (ENG-25337). Step 1 of turning it on gives the whole click path, as the page does: click the workspace name in the top-left corner, then "Settings", "Phone & dialling" under "CRM", the "Team calls" tab, then scroll to "High-volume calling" at the bottom. Never write "as above" for it (ENG-25705).',
     path: '"Settings" > "Phone & dialling" > "Team calls" tab > "High-volume calling" section at the bottom',
     reject: [
       new RegExp(ONLY_THEY_USE, "iu"),
@@ -635,6 +636,7 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
       /\bshared billing\b/iu,
       /\bown phone account\b/iu,
       /\bSigned calls\b/iu,
+      HIGH_VOLUME_FIRST_STEP,
     ],
     slugs: ["crm/high-volume-calling"],
   },
