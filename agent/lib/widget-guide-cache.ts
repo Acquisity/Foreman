@@ -455,21 +455,51 @@ export interface PreviousSummary {
 }
 
 /**
+ * A summary line citing a gated part this run doesn't have, cited to its page
+ * instead and opened with the part's condition, which its page now spells out
+ * (a version feature's gates stay in their page): splitGuideLimits would
+ * drop it otherwise, and the rewrite would never see its facts (ENG-25714).
+ */
+const foldGonePart = (
+  line: string,
+  known: ReadonlySet<string>,
+  condition: (feature: string) => string | undefined
+): string => {
+  let said: string | undefined;
+  const cited = line.replace(GUIDE_CITATION, (citation, slug: string) => {
+    const part = partOf(slug.trim());
+    if (!part || known.has(slug.trim()) || !known.has(part.page)) {
+      return citation;
+    }
+    said ??= condition(part.feature);
+    return `{${part.page}}`;
+  });
+  return said ? `- ${said.slice(0, -1)}: ${cited.slice(2)}` : cited;
+};
+
+/**
  * Main's summary lines by article (only its summary, since article bullets
  * below it can cite a slug too), each filed under the gated part that holds
- * its facts (citeParts), with this run's finished sections.
+ * its facts (citeParts), with this run's finished sections. A line citing a
+ * part this run doesn't have goes to its page, opened with `condition` of
+ * the part's feature (foldGonePart).
  */
 export function previousSummary(
   mainGuide: string,
   slugs: readonly string[],
   sections: ReadonlyMap<string, string>,
-  names: PartNames = NO_NAMES
+  names: PartNames = NO_NAMES,
+  condition: (feature: string) => string | undefined = () => undefined
 ): PreviousSummary {
   const end = mainGuide.indexOf("\n## Articles\n");
-  const summary = mainGuide.slice(
-    Math.max(0, mainGuide.indexOf(WHO)),
-    end < 0 ? undefined : end
-  );
+  const known = new Set(slugs);
+  const summary = mainGuide
+    .slice(Math.max(0, mainGuide.indexOf(WHO)), end < 0 ? undefined : end)
+    .split("\n")
+    .map((line) =>
+      line.startsWith("- ") ? foldGonePart(line, known, condition) : line
+    )
+    .join("\n");
   return {
     limits: splitGuideLimits(citeParts(summary, sections, names), slugs).limits,
     names,

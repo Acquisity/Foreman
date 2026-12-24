@@ -67,6 +67,7 @@ import { droppedReport } from "../agent/lib/widget-guide-dropped-rules.js";
 import {
   foldParts,
   GATED_NOTE,
+  gateNote,
   OPT_IN_NOTE,
   partOf,
   versionFeatures,
@@ -96,6 +97,7 @@ import {
   consecutiveBatches,
   gatedPartNote,
   pagesAndParts,
+  refusedNote,
   summariseInBatches,
   summaryBatches,
 } from "../agent/lib/widget-guide-summary.js";
@@ -852,7 +854,18 @@ const limitsKey = (slug: string) =>
     ...correctionKeyInputs(slug)
   );
 const summarised = new Map<string, GuideLimits>();
-const onMain = previousSummary(MAIN_GUIDE, slugs, finished, namesOfParts);
+// Main's lines for a part this run doesn't have carry its condition (ENG-25714).
+const partCondition = (feature: string) => {
+  const title = GUIDE_GATES.titles.get(feature);
+  return title && gateNote(title, false, GUIDE_GATES.optIn.has(feature));
+};
+const onMain = previousSummary(
+  MAIN_GUIDE,
+  slugs,
+  finished,
+  namesOfParts,
+  partCondition
+);
 const stale = slugs.filter((slug) => {
   const text = cachedGuideText(
     productGuideCache,
@@ -880,13 +893,13 @@ const { fresh: limitsFresh, outcome } = await summariseInBatches(
   summaryBatches(stale, onMain),
   onMain,
   BATCH_TRIES,
-  (batch) =>
+  (batch, lacked) =>
     call(
       LIMITS_PROMPT.replace(
         "About 2,000 words in total.",
         "Write nothing for an article that states no role limit or unsupported thing."
       ),
-      `${batch.map((slug) => finished.get(slug)).join("\n\n")}${batch.flatMap(reviewNote).join("")}${gatedPartNote(batch)}${previousSummaryNote(onMain.limits, batch, (line) => featureRuleOnPage(line, finished, namesOfParts))}`,
+      `${batch.map((slug) => finished.get(slug)).join("\n\n")}${batch.flatMap(reviewNote).join("")}${gatedPartNote(batch)}${previousSummaryNote(onMain.limits, batch, (line) => featureRuleOnPage(line, finished, namesOfParts))}${refusedNote(lacked)}`,
       LIMITS_MAX_TOKENS,
       LIMITS_MODEL,
       false

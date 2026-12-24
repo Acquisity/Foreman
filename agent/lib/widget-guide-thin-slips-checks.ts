@@ -12,7 +12,22 @@ export const LIVE_CALLS_GATED =
 
 /** A dash where a person's numbers should be: an owner or admin sets up Floor Command. */
 export const FLOOR_COMMAND_SET_UP =
-  /^(?=[^\n]*\b(?:owners?|admins?)\b)(?=[^\n]*\bFloor Command\b)(?=[^\n]*\bset (?:it |them )?up\b)(?=[^\n]*\bdash\b)/imu;
+  /^(?=[^\n]*\b(?:owners?|admins?)\b)(?=[^\n]*\bFloor Command\b)(?=[^\n]*\bsets? (?:it |them )?up\b)(?=[^\n]*\bdash\b)/imu;
+
+/**
+ * Owners and Admins change "Keep going if I'm busy", a fact main's guide gave
+ * the cold_email_engine part's summary and Foreman#839's dropped (ENG-25714).
+ */
+export const KEEP_GOING_OWNERS =
+  /\bKeep going if I['’]m busy\b[^\n]*\b(?:Owners?|Admins?)\b|\b(?:Owners?|Admins?)\b[^\n]*\bKeep going if I['’]m busy\b/iu;
+
+/**
+ * Without what you sell saved, the cold email agent never makes an offer up:
+ * Acquisity Brain's cold_email_engine fact Foreman#839's summary dropped
+ * (ENG-25714).
+ */
+export const OFFER_NEVER_MADE_UP =
+  /\bwhat you sell\b[^\n]*\b(?:never|not|[a-z]+n['’]t)\b[^\n]*\b(?:mak\w*|invent\w*) (?:up )?(?:an |any )?offers?\b/iu;
 
 /** Another agent named as sharing a setting, not excluded from it. */
 const OTHER_AGENT = String.raw`(?:(?<!\b(?:not|never) the )Cold Email Agent|neither|both)`;

@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { previousSummary, previousSummaryNote } from "./widget-guide-cache.js";
-import {
-  correctionPath,
-  summaryOutcome,
-} from "./widget-guide-corrections.js";
+import { correctionPath, summaryOutcome } from "./widget-guide-corrections.js";
+import { refusedNote, summariseInBatches } from "./widget-guide-summary.js";
 
 // Foreman#839 (head a0c0d1a9, from Acquisity 452262e72c2b) is the first
 // rebuild since Acquisity#13174 made cold_email_engine a version feature: its
@@ -15,6 +13,16 @@ const SETTINGS = "cold-email-agent/settings";
 const WATCH = "crm/watching-calls-live";
 const ENGINE = "Only on workspaces where Cold Email Engine has been turned on.";
 
+const FOLDED_KEEP_GOING =
+  /Cold Email Engine has been turned on: Owners and Admins can change "Keep going if I'm busy"/u;
+const KEEP_GOING = /Keep going/u;
+const BRAIN_OFFER =
+  /^workspace-settings\/acquisity-brain summary \("cannot"\) lacks .*offer/u;
+const RETRY_NOTE =
+  /^\n\nLAST TRY REFUSED[^\n]*\n- The "Who can do what" lines for \{crm\/watching-calls-live\} lacked a fact its REVIEW NOTE asks for there[^\n]*\n- The "What Acquisity cannot do" lines for \{crm\/watching-calls-live\} lacked/u;
+/** A regex's lookahead, which means nothing to the model. */
+const LOOKAHEAD = /\(\?=/u;
+
 const summary = (who: string[], cannot: string[]) =>
   `## Who can do what\n\n${who.join("\n")}\n\n## What Acquisity cannot do\n\n${cannot.join("\n")}\n`;
 
@@ -24,9 +32,12 @@ const missing = (
   cannot: string[],
   slugs = [slug]
 ) =>
-  summaryOutcome(summary(who, cannot), slugs).missing.filter((m) =>
-    m.startsWith(`${slug} `)
-  );
+  summaryOutcome(
+    summary(who, cannot),
+    slugs,
+    // This run's finished sections: the slugs it has.
+    previousSummary("", slugs, new Map(slugs.map((s) => [s, ""])))
+  ).missing.filter((m) => m.startsWith(`${slug} `));
 
 test("Cold Email Agent settings gets the Get here every workspace has", () => {
   assert.equal(correctionPath(SETTINGS), '"Settings" > "Cold Email Agent"');
@@ -46,20 +57,23 @@ test("main's lines for a part this run no longer has reach the rewrite as their 
   const slugs = [PERMISSIONS, BRAIN, `${BRAIN}@calendly_integration`];
   const condition = (feature: string) =>
     feature === "cold_email_engine" ? ENGINE : undefined;
-  const { limits } = previousSummary(main, slugs, new Map(), undefined, condition);
+  const { limits } = previousSummary(
+    main,
+    slugs,
+    new Map(),
+    undefined,
+    condition
+  );
   assert.deepEqual(limits.get(PERMISSIONS)?.who, [
     `- Owners, Admins and Members can open "Agent permissions". {${PERMISSIONS}}`,
     `- Only on workspaces where Cold Email Engine has been turned on: Owners and Admins can change "Keep going if I'm busy". {${PERMISSIONS}}`,
   ]);
   assert.deepEqual(limits.get(BRAIN)?.cannot, [
-    `- Only on workspaces where Cold Email Engine has been turned on: without what you sell saved, the cold email agent tops up and fixes your campaigns but never makes an offer up. {${BRAIN}}`,
+    `- Only on workspaces where Cold Email Engine has been turned on: Without what you sell saved, the cold email agent tops up and fixes your campaigns but never makes an offer up. {${BRAIN}}`,
   ]);
   // A part this run still has keeps its lines.
   assert.equal(limits.get(`${BRAIN}@calendly_integration`)?.cannot.length, 1);
-  assert.match(
-    previousSummaryNote(limits, [PERMISSIONS]),
-    /Cold Email Engine has been turned on: Owners and Admins can change "Keep going if I'm busy"/u
-  );
+  assert.match(previousSummaryNote(limits, [PERMISSIONS]), FOLDED_KEEP_GOING);
 });
 
 // Foreman#839's "who" lines for Agent permissions.
@@ -105,7 +119,7 @@ test("a part's facts are still asked of the part's own lines when the run has th
     [],
     [PERMISSIONS, part]
   );
-  assert.ok(!partLines.some((m) => /Keep going/u.test(m)));
+  assert.ok(!partLines.some((m) => KEEP_GOING.test(m)));
   // The page isn't asked for it while the part holds it.
   assert.ok(
     !missing(PERMISSIONS, PERMISSIONS_WHO, [], [PERMISSIONS, part]).some((m) =>
@@ -115,22 +129,29 @@ test("a part's facts are still asked of the part's own lines when the run has th
 });
 
 test("with no Cold Email Engine part, Acquisity Brain keeps the never-makes-an-offer-up line under that condition", () => {
-  const offer = /^workspace-settings\/acquisity-brain summary \("cannot"\) lacks .*offer/u;
   const others = [
     `- Where turned on, drafts never include bank, card, tax or registration numbers, passwords or keys. {${BRAIN}}`,
   ];
-  assert.ok(missing(BRAIN, [], others).some((m) => offer.test(m)));
+  assert.ok(missing(BRAIN, [], others).some((m) => BRAIN_OFFER.test(m)));
   assert.ok(
-    missing(BRAIN, [], [
-      ...others,
-      `- Without what you sell saved, the cold email agent never makes an offer up. {${BRAIN}}`,
-    ]).some((m) => offer.test(m))
+    missing(
+      BRAIN,
+      [],
+      [
+        ...others,
+        `- Without what you sell saved, the cold email agent never makes an offer up. {${BRAIN}}`,
+      ]
+    ).some((m) => BRAIN_OFFER.test(m))
   );
   assert.ok(
-    !missing(BRAIN, [], [
-      ...others,
-      `- Only on workspaces where Cold Email Engine has been turned on, without what you sell saved, the cold email agent tops up and fixes your campaigns but never makes an offer up. {${BRAIN}}`,
-    ]).some((m) => offer.test(m))
+    !missing(
+      BRAIN,
+      [],
+      [
+        ...others,
+        `- Only on workspaces where Cold Email Engine has been turned on, without what you sell saved, the cold email agent tops up and fixes your campaigns but never makes an offer up. {${BRAIN}}`,
+      ]
+    ).some((m) => BRAIN_OFFER.test(m))
   );
 });
 
@@ -169,4 +190,26 @@ test("Watch Calls Live's gate line names Power Dialer, with My Day or without it
     ),
     []
   );
+});
+
+test("a summary retry is told which article's section lacked a required fact", async () => {
+  const asked: string[] = [];
+  await summariseInBatches(
+    [[WATCH]],
+    previousSummary("", [WATCH], new Map([[WATCH, ""]])),
+    2,
+    (_batch, refused) => {
+      asked.push(refusedNote(refused));
+      return Promise.resolve({
+        fresh: true,
+        text: summary(WATCH_WHO.slice(0, 1), [WATCH_CANNOT]),
+      });
+    },
+    async (items, work) => {
+      await work(items[0], 0);
+    }
+  );
+  assert.equal(asked[0], "");
+  assert.match(asked[1], RETRY_NOTE);
+  assert.doesNotMatch(asked[1], LOOKAHEAD);
 });
