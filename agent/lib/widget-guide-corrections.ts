@@ -258,6 +258,15 @@ export function failedChecks(slug: string, section: string): SectionCheck[] {
   ];
 }
 
+/** failedChecks, and the table prices the section drops (ENG-25633). */
+export const articleChecks = (
+  article: { slug: string; text: string },
+  section: string
+): SectionCheck[] => [
+  ...failedChecks(article.slug, section),
+  ...droppedPrices(article, section),
+];
+
 export const describeCheck = ({ kind, pattern, slug }: SectionCheck) =>
   `${slug} ${kind === "claim" ? "matches" : "lacks"} ${pattern}`;
 
