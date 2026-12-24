@@ -453,15 +453,18 @@ test("a rule for workspaces without a part whose heading is the page's title sta
 // Foreman#798's settings line (ENG-25434): the without-Agent-mode rule stays
 // on the page, but the 8% bounce rule, which the Help Centre gives only
 // inside the cold_email_engine gate, came with it onto a line every
-// workspace sees. Section lines are main's guide at Acquisity b409d57d7818.
+// workspace sees. Section lines are main's guide at Acquisity b409d57d7818,
+// under a made-up page slug: the real page's correction refuses this line
+// outright (ENG-25686), and this test is for the check every page gets.
 test("a rule only a gated part states is asked again off a line every workspace sees", () => {
-  const part = `${SETTINGS}@cold_email_engine`;
+  const page = "help/agent-settings";
+  const part = `${page}@cold_email_engine`;
   const previous = {
     limits: new Map(),
     sections: new Map([
       [
-        SETTINGS,
-        `### Overview {slug: ${SETTINGS}}\n- This page sets the defaults new campaigns start from.\n- Without Agent mode, the agent does not pause a campaign by itself: "Pause underperforming campaigns" applies only when the agent also has an enabled replacement-campaign action.`,
+        page,
+        `### Overview {slug: ${page}}\n- This page sets the defaults new campaigns start from.\n- Without Agent mode, the agent does not pause a campaign by itself: "Pause underperforming campaigns" applies only when the agent also has an enabled replacement-campaign action.`,
       ],
       [
         part,
@@ -472,11 +475,11 @@ test("a rule only a gated part states is asked again off a line every workspace 
   const without = `Without Agent mode, the agent does not pause a campaign by itself: "Pause underperforming campaigns" applies only when the agent also has an enabled replacement-campaign action.`;
   const bounce = `In Agent mode, when 8% or more of a campaign's new leads bounce on their first email, the agent pauses it, or asks first if that's how pausing is set; set to Never, it only shows the alert.`;
   const wrong = [
-    `- ${without} ${bounce} {${SETTINGS}}`,
-    `- ${without} ${bounce} {${SETTINGS}} {${part}}`,
+    `- ${without} ${bounce} {${page}}`,
+    `- ${without} ${bounce} {${page}} {${part}}`,
   ];
   const right = [
-    `- ${without} {${SETTINGS}}`,
+    `- ${without} {${page}}`,
     `- With Agent mode, when 8% or more of a campaign's new leads bounce on their first email, the agent pauses that campaign, or asks first if pausing is set that way; set to Never, it only shows the alert. {${part}}`,
   ];
   assert.deepEqual(
@@ -491,26 +494,25 @@ test("a rule only a gated part states is asked again off a line every workspace 
     ["## Who can do what", "## What Acquisity cannot do", ...lines].join("\n");
   const outcome = summaryOutcome(
     summary([wrong[0], ...right]),
-    [SETTINGS, part],
+    [page, part],
     previous
   );
-  // The page's correction refuses a bounce line citing the page outright
-  // (ENG-25686), so this page's wrong line never reaches the ask.
-  assert.deepEqual(outcome.log, [
-    `  summary line refused by a correction: ${wrong[0]}`,
-  ]);
+  const shown = outcome.missing.filter((m) => m.includes("every workspace"));
+  assert.equal(shown.length, 1);
+  assert.ok(shown[0].endsWith(wrong[0]));
+  assert.ok(outcome.short.has(page));
   assert.deepEqual(
-    summaryOutcome(summary(right), [SETTINGS, part], previous).missing.filter(
+    summaryOutcome(summary(right), [page, part], previous).missing.filter(
       (m) => m.includes("every workspace")
     ),
     []
   );
   assert.equal(
-    reusableSummary(SETTINGS, { cannot: [wrong[0]], who: [] }, previous),
+    reusableSummary(page, { cannot: [wrong[0]], who: [] }, previous),
     false
   );
   assert.equal(
-    reusableSummary(SETTINGS, { cannot: [right[0]], who: [] }, previous),
+    reusableSummary(page, { cannot: [right[0]], who: [] }, previous),
     true
   );
 });

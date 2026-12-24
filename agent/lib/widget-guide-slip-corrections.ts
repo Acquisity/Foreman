@@ -165,13 +165,9 @@ const PUBLIC_API = String.raw`[^\n]*\bpublic API\b`;
 const MEMBERS_STILL_SAVE_UNNAMED =
   /^(?!(?=[^\n]*\bDetails\b)(?=[^\n]*\bJust you\b))(?=[^\n]*\b(?:only|limited)\b[^\n]*\bOwners\b)[^\n]*\bMembers\b[^.;\n]*\bstill\b[^.;\n]*\bsaves? changes\b/imu;
 
-/**
- * The agent said never to pause a campaign itself, without saying that is
- * only without Agent mode (ENG-22419). Agent mode's bounce pause goes on its
- * own line in the part (ENG-25686).
- */
+/** The agent said never to pause a campaign itself, without Agent mode's bounce pause (ENG-22419). */
 const NEVER_PAUSES_ITSELF =
-  /^(?![^\n]*\bAgent mode\b)[^\n]*\b(?:doesn['’]?t|does not|never|won['’]?t|will not) pauses?\b[^.;\n]*\b(?:by itself|on its own)\b/iu;
+  /^(?![^\n]*\b(?:Agent mode|bounce)\b)[^\n]*\b(?:doesn['’]?t|does not|never|won['’]?t|will not) pauses?\b[^.;\n]*\b(?:by itself|on its own)\b/iu;
 
 /**
  * The page's no-pause rule for workspaces without Agent mode, which a line
