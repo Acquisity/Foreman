@@ -234,7 +234,7 @@ test("the facts the review found still dropped are asked for", () => {
     [
       "cold-email-agent/email-accounts/buying-inboxes",
       '- "Provisioning failed": click "Retry". "We\'ve refunded your order": click "Got it".',
-      '- "Provisioning failed": setup stopped and isn\'t retried automatically; click "Retry". "We\'ve refunded your order": to your card (5-10 business days), as credit, or as a new credit for a discount.',
+      '- "Provisioning failed": setup stopped and isn\'t retried automatically; click "Retry". "We\'ve refunded your order": to your card (5-10 business days), as credit, or as a new credit for a discount. Pre-warmed inboxes all use Google.',
     ],
     [
       "crm/contact-hours-and-calling-settings",
@@ -328,7 +328,7 @@ test("the onboarding section keeps the activation fallback", () => {
   );
   assert.deepEqual(
     missing(
-      '- "Exit onboarding" deletes answers. If activation fails, press its button again, else support chat.'
+      '- "Exit onboarding" deletes answers. If activation fails, press its button again, else support chat.\n- Website ("I don\'t have one yet"), workspace name and job title, calendar. Setup page: "Check again" or "Try again".'
     ),
     []
   );

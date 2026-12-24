@@ -623,9 +623,16 @@ const ROW_NOTE_MISREAD = [
   /\bwrit(?:e|ing) (?:your|their) own emails?\b/iu,
 ];
 
+/**
+ * The line leading billing's auto top-up notes, saying they show above the
+ * row, ending with a colon just before the first note (ENG-25660).
+ */
+const AUTO_TOP_UP_NOTES_LEAD_IN =
+  /\babove the row\b[^\n]*:[ \t]*(?:\n[ \t]*(?:[-*][ \t]+)?)?"?We couldn['’]t take the payment\b/iu;
+
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   {
-    note: `${CREDITS_NOTE} Domains are $18/year only when pre-warmed, so keep "Pre-warmed" on that price. Say in its own "What Acquisity cannot do" line that an invoice marked "Open" is unpaid and nothing was collected for it, and that "Void" or "Uncollectible" invoices weren't charged ("Open does not mean charged"). When calling is first turned on, calls and texts stay off until phone billing is set up, and they start on their own a few minutes after "Finish setup": say both. Keep "(Owners, Admins)" on "Phone costs". ${PHONE_COSTS_NOTE} Keep that in workspaces billed through a partner the plan row links to the partner's billing ("Manage subscription") and plan changes go through the partner, and what an invoice marked "Refunded" means: the payment went through, then the whole amount was returned to the card (ENG-24353). ${SUMMARY_HEADING_NOTE}`,
+    note: `${CREDITS_NOTE} Domains are $18/year only when pre-warmed, so keep "Pre-warmed" on that price. Say in its own "What Acquisity cannot do" line that an invoice marked "Open" is unpaid and nothing was collected for it, and that "Void" or "Uncollectible" invoices weren't charged ("Open does not mean charged"). When calling is first turned on, calls and texts stay off until phone billing is set up, and they start on their own a few minutes after "Finish setup": say both. Keep "(Owners, Admins)" on "Phone costs". ${PHONE_COSTS_NOTE} Keep that in workspaces billed through a partner the plan row links to the partner's billing ("Manage subscription") and plan changes go through the partner, and what an invoice marked "Refunded" means: the payment went through, then the whole amount was returned to the card (ENG-24353). ${SUMMARY_HEADING_NOTE} Lead the auto top-up notes ("We couldn't take the payment", "Monthly limit reached", "Auto top-up is paused") with a line saying a note appears above the row when something stops it, so each note reads in context (ENG-25660).`,
     reject: [
       ...CREDITS_CHECKS.reject,
       SUMMARY_HEADING_IN_SECTION,
@@ -636,6 +643,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
       ...CREDITS_CHECKS.require,
       PHONE_BILLING_FIRST,
       /\bfew minutes\b/iu,
+      AUTO_TOP_UP_NOTES_LEAD_IN,
     ],
     requireSummary: {
       cannot: [

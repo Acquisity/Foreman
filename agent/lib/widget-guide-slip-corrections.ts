@@ -311,6 +311,22 @@ const NOT_THE_ISSUE = /\b(?:is|are)(?:n['’]t| not) the (?:issue|problem)\b/iu;
 const BRAIN_NOT_TURNED_ON =
   /\b(?:isn['’]?t|is not|not)(?: yet)? turned on for (?:your|the|this) (?:account|workspace)\b/iu;
 
+/**
+ * A People summary line naming the Acquisity Agent without where it's turned
+ * on: the page gates its territory request in acquisity_agent, a version
+ * feature, so the fact stays in the page and the line reaches every workspace
+ * (ENG-25660).
+ */
+const AGENT_WITHOUT_CONDITION =
+  /^(?![^\n]*\bturned on\b)[^\n]*\bAcquisity Agent\b/iu;
+
+/**
+ * "Settings" > "Onboarding" or "Settings" > "Reset onboarding": the Onboarding
+ * section is on "Settings" > "General" (ENG-25660).
+ */
+const SETTINGS_ONBOARDING_PAGE =
+  /"?Settings"?\s*(?:>|→)\s*"?(?:Onboarding|Reset onboarding)\b/iu;
+
 export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   {
     path: '"Chat" in the "Home" / "Chat" toggle at the top of the left sidebar',
@@ -685,14 +701,20 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["dashboard/faq/where-are-my-campaigns"],
   },
   {
-    note: `When the list runs to more than one page, "Select all" picks everyone who matches, and only "Start a sequence", "Send email" and "Send text" work on that wider selection, up to 5,000 people. The page says nothing about phones here: state the rule as the page does, never as what "is not the issue" (ENG-25114). ${ONE_BULK_SEND_NOTE}`,
+    note: `When the list runs to more than one page, "Select all" picks everyone who matches, and only "Start a sequence", "Send email" and "Send text" work on that wider selection, up to 5,000 people. The page says nothing about phones here: state the rule as the page does, never as what "is not the issue" (ENG-25114). ${ONE_BULK_SEND_NOTE} Asking the Acquisity Agent to send leads by territory is only on workspaces where the Acquisity Agent has been turned on: every summary line about it, its limits included, starts "Only on workspaces where Acquisity Agent has been turned on" (ENG-25660).`,
     reject: [NOT_THE_ISSUE],
-    rejectSummary: [ONE_BULK_SEND_UNSCOPED],
+    rejectSummary: [ONE_BULK_SEND_UNSCOPED, AGENT_WITHOUT_CONDITION],
     slugs: ["crm/people"],
   },
   {
-    note: 'Say where a skill\'s shortcut is typed: in the chat box, such as /today. A past run cut it to "run via shortcut like /today" (ENG-25434).',
-    require: [/\bchat box\b/iu],
+    note: 'An "Inactive" workspace is set up again from its settings\' "General" page: Owners and Admins open "Settings" > "General", find the "Onboarding" section and click "Reset onboarding". Say "General": the "Onboarding" section is on that page, never a page of its own (ENG-25660).',
+    reject: [SETTINGS_ONBOARDING_PAGE],
+    require: [/\bGeneral\b/u],
+    slugs: ["workspace-switcher"],
+  },
+  {
+    note: 'Say where a skill\'s shortcut is typed: in the chat box, such as /today. A past run cut it to "run via shortcut like /today" (ENG-25434). Name all three starter skills the page names: "Today", "Meeting prep" and "Deal summary" (ENG-25660).',
+    require: [/\bchat box\b/iu, /\bDeal summary\b/u],
     slugs: ["ai-consultant/acquisity-agent/skills"],
   },
 ];

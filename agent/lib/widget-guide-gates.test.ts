@@ -533,14 +533,24 @@ test("a part whose only headed block sits among unheaded notes is titled by that
   // Shaped like cold-email-agent/settings/index.mdx at Acquisity 66af67b58989,
   // where Foreman#827 headed its Agent mode part "Overview".
   const engine = "cold-email-agent/settings@cold_email_engine";
-  const block = (...lines: string[]) =>
-    [`[GATED PART ${engine}]`, ...lines, `[END GATED PART ${engine}]`];
+  const block = (...lines: string[]) => [
+    `[GATED PART ${engine}]`,
+    ...lines,
+    `[END GATED PART ${engine}]`,
+  ];
   const twoHeadings = "crm/calling-and-texting@power_dialer";
   const { titles } = gatedParts(
     [
-      ...block("Changes in **What goes in your emails** wait for **Save changes** too."),
-      ...block("## Agent mode", "Use **Agent mode** to pick how much the agent does."),
-      ...block("Changes in **What goes in your emails** also wait for **Save changes**."),
+      ...block(
+        "Changes in **What goes in your emails** wait for **Save changes** too."
+      ),
+      ...block(
+        "## Agent mode",
+        "Use **Agent mode** to pick how much the agent does."
+      ),
+      ...block(
+        "Changes in **What goes in your emails** also wait for **Save changes**."
+      ),
       `[GATED PART ${twoHeadings}]`,
       "## Power Dialer",
       `[END GATED PART ${twoHeadings}]`,
