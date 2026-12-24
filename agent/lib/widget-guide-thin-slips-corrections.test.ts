@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { section } from "./widget-guide-corrections.fixture.js";
-import { failedChecks, summaryOutcome } from "./widget-guide-corrections.js";
+import {
+  failedChecks,
+  refuseSummaryLines,
+  summaryOutcome,
+} from "./widget-guide-corrections.js";
 import { HIGH_VOLUME_FIRST_STEP } from "./widget-guide-thin-slips-checks.js";
 
 const claims = (slug: string, text: string) =>
@@ -145,4 +149,31 @@ test("Home keeps the Custom limits, the getting started buttons and Open pipelin
     ),
     []
   );
+});
+
+const refusedSummary = (cannot: string[]) =>
+  refuseSummaryLines({ cannot, who: [] }).refused;
+
+test("onboarding's no-calendar summary line says on your calendar", () => {
+  const wrong = [
+    '- Without both a calendar and a meeting link or Zoom set, meetings can\'t be booked after "Skip for now". {onboarding}',
+    "- Your AI SDR can't book meetings without a connected calendar and a meeting link. {onboarding}",
+  ];
+  const right = [
+    '- To book meetings on your calendar, your AI SDR needs both a connected calendar and a meeting link; "Skip for now" leaves them for later. {onboarding}',
+    "- Without both a calendar and a meeting link, the AI SDR can't book meetings into your calendar. {onboarding}",
+    '- If you use Calendly, your AI SDR can book without a connected calendar or meeting link only on campaigns with someone picked under "Who takes the calls". A campaign with no one picked still needs a teammate with a connected calendar. {onboarding@calendly_integration}',
+  ];
+  assert.deepEqual(refusedSummary([...wrong, ...right]), wrong);
+});
+
+test("the Knowledge Base's booking summary line keeps the one-link line", () => {
+  const wrong = [
+    '- Whether the AI books the call itself or sends a link can\'t be changed from the Knowledge Base. It is set per meeting type in "Settings" > "AI SDR Agent" > "Booking calls". {ai-sdr/knowledge-base}',
+  ];
+  const right = [
+    '- Whether the AI books the call itself or sends a link can\'t be changed from the Knowledge Base, except that a line such as "Never offer times, send this link instead" with exactly one link is followed. {ai-sdr/knowledge-base}',
+    "- Most hand-offs are decided by steps that don't read the Knowledge Base, unless you write a clear hand-off instruction. {ai-sdr/knowledge-base}",
+  ];
+  assert.deepEqual(refusedSummary([...wrong, ...right]), wrong);
 });

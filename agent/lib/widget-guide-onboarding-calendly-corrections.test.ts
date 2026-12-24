@@ -75,9 +75,11 @@ test("a summary line keeps onboarding's own no-calendar limit", () => {
     "- AI SDR can book without a connected calendar and meeting link on picked campaigns. {onboarding}",
     '- "I don\'t know yet" saves your answers to "Settings" > "Acquisity Brain". {onboarding}',
   ];
+  // Its limit is about booking on your calendar: Calendly books without
+  // them (ENG-25705).
   const right = [
-    "- Your AI SDR can't book meetings without a connected calendar and a meeting link. {onboarding}",
-    '- Without both a calendar and a meeting link, meetings can\'t be booked after "Skip for now". {onboarding}',
+    "- Your AI SDR can't book meetings on your calendar without a connected calendar and a meeting link. {onboarding}",
+    '- Without both a calendar and a meeting link, meetings can\'t be booked on your calendar after "Skip for now". {onboarding}',
   ];
   assert.deepEqual(
     refuseSummaryLines({ cannot: [...wrong, ...right], who: [] }).refused,

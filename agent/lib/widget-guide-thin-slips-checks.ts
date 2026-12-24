@@ -34,3 +34,20 @@ export const HOME_FACTS = [
   /"Turn on the AI SDR"/u,
   /"Connect your calendar"/u,
 ];
+
+/**
+ * A summary line saying meetings can't be booked without a calendar and a
+ * meeting link, without "on your calendar" or Calendly: onboarding/index.mdx:81
+ * limits only booking on your calendar, and with Calendly the AI SDR books
+ * without them.
+ */
+export const NEEDS_CALENDAR_UNSCOPED =
+  /^(?![^\n]*\b(?:on|into|in) (?:your|the) calendar\b)(?![^\n]*\bCalendly\b)(?=[^\n]*(?:\b(?:cannot|not|never|needs?)\b|n['’]t\b))(?=[^\n]*\bbook)(?=[^\n]*\bcalendar\b)(?=[^\n]*\bmeeting link\b)/imu;
+
+/**
+ * A summary line saying the Knowledge Base can't change whether the AI books
+ * or sends a link, without the line it does follow: "Never offer times, send
+ * this link instead" with exactly one link (ai-sdr/knowledge-base.mdx:100).
+ */
+export const KB_BOOKING_NO_EXCEPTION =
+  /^(?![^\n]*\b(?:Never offer times|one link)\b)(?=[^\n]*\bbooks?\b[^\n]*\blink\b)(?=[^\n]*(?:\b(?:cannot|not)\b|n['’]t\b)[^\n]*\bchang)(?=[^\n]*\bKnowledge Base\b)/imu;
