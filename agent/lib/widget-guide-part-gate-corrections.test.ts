@@ -271,6 +271,17 @@ test("a line naming Cold Email Engine and the Acquisity Agent together carries t
     refused(...wrong, ...right.map((line) => `${line} {${part}}`)),
     wrong
   );
+  const lessons =
+    "the cold email agent and Acquisity Agent read only all-campaign lessons. {ai-sdr/knowledge-base}";
+  assert.deepEqual(
+    refused(
+      `- Only where Cold Email Engine and the Acquisity Agent have not been turned on: ${lessons}`,
+      `- Only on workspaces with Cold Email Engine and Acquisity Agent both turned on: ${lessons}`
+    ),
+    [
+      `- Only where Cold Email Engine and the Acquisity Agent have not been turned on: ${lessons}`,
+    ]
+  );
 });
 
 test("summary lines that drop their gate's condition are refused", () => {
