@@ -501,7 +501,7 @@ test("dropping the last of adjacent marked entries leaves no dangling comma", ()
   );
 });
 
-test("a part with one headed block is titled by its heading, any other by its page", () => {
+test("a part with one headed block is titled by that heading, even with unheaded blocks", () => {
   // Shaped like cold-email-agent/settings/index.mdx and crm/calling-and-texting.mdx
   // at Acquisity 1e3ba1bff20b (ENG-25073).
   const settings = "cold-email-agent/settings@big_daddy_agent";

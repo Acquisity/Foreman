@@ -41,6 +41,7 @@ import {
 } from "./widget-guide-roles-portal-checks.js";
 import { HELP_CENTRE_SLIP_CORRECTIONS } from "./widget-guide-slip-corrections.js";
 import {
+  AUTO_TOP_UP_NOTES_LEAD_IN,
   MULTI_START_GATED,
   PHONE_BILLING_FIRST,
   REMINDER_EXCEPTION,
@@ -622,13 +623,6 @@ const ROW_NOTE_MISREAD = [
   ),
   /\bwrit(?:e|ing) (?:your|their) own emails?\b/iu,
 ];
-
-/**
- * The line leading billing's auto top-up notes, saying they show above the
- * row, ending with a colon just before the first note (ENG-25660).
- */
-const AUTO_TOP_UP_NOTES_LEAD_IN =
-  /\babove the row\b[^\n]*:[ \t]*(?:\n[ \t]*(?:[-*][ \t]+)?)?"?We couldn['’]t take the payment\b/iu;
 
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   {
