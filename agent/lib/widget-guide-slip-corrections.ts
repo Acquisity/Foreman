@@ -14,6 +14,7 @@ import {
 } from "./widget-guide-narrowed-corrections.js";
 import {
   AGENT_PERMISSIONS_UNSCOPED,
+  BOUNCES,
   NEVER_ACTION_CHAT_NOTE,
   NEVER_ACTION_CHAT_UNSCOPED,
 } from "./widget-guide-part-gate-checks.js";
@@ -167,6 +168,13 @@ const MEMBERS_STILL_SAVE_UNNAMED =
 /** The agent said never to pause a campaign itself, without Agent mode's bounce pause (ENG-22419). */
 const NEVER_PAUSES_ITSELF =
   /^(?![^\n]*\b(?:Agent mode|bounce)\b)[^\n]*\b(?:doesn['’]?t|does not|never|won['’]?t|will not) pauses?\b[^.;\n]*\b(?:by itself|on its own)\b/iu;
+
+/**
+ * The page's no-pause rule for workspaces without Agent mode, which a line
+ * refused for joining Agent mode's bounce pause to it would drop (ENG-25686).
+ */
+const NO_PAUSE_WITHOUT_AGENT_MODE =
+  /\bwithout Agent mode\b[^\n]*\b(?:doesn['’]?t|does not|never|won['’]?t|will not) pauses?\b/iu;
 
 /** "Show 7 actions" said with its count varying by group (ENG-22419). */
 const SHOW_GROUP_ACTIONS =
@@ -398,7 +406,8 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 60,
-    note: 'Only on workspaces where the Acquisity Agent has been turned on, "Agent mode" is also on "Settings" > "Agent permissions", on its "Cold Email Agent" tab; its "All agents" tab sets one preset for the Cold Email Agent and the Acquisity Agent together. Say that condition on every line naming "Agent permissions" or "All agents", and leave "Agent permissions" out of the "Get here:" line (ENG-25104). Keep these as "What Acquisity cannot do" lines: "Email sending" shows only for workspaces that send through, or can connect, their own sending account; custom speed thresholds and edits to "How your emails sign off" need "Save changes" on every workspace, and where "What goes in your emails" shows it needs "Save changes" too, so never say "only" those need it (ENG-25660); "Sending schedule" keeps at least one day and needs the end time after the start; with "Agent mode", "Kind of campaign" keeps one kind on. A workspace on the newer agent sees "Agent mode" instead of "Agent automation" and "Approvals". "How your emails sign off" (job title, company and extra lines under the inbox\'s name) shows only when some inboxes are new rather than pre-warmed, and applies only to new campaigns: emails already written keep their sign-off. "Kind of campaign", and an agent-built campaign starting only once the AI SDR knows it, are only on the Agent mode version of the page: say "Agent mode" on every line about either. Keep these labels by name: "Your guarantee", "Other customers you can name", "Blocked", "Original", "Keep edits and refresh version", "Discard edits" and "Waiting for you". "Ask first" is the recommended choice for each of the other three actions, "Add more leads", "Start new campaigns" and "Pause underperforming campaigns", not only the last: say "others Ask first". Custom thresholds save with "Save changes" or by pressing Enter in either box (ENG-24518). "The agent does not pause a campaign by itself" is only without Agent mode: in Agent mode, when 8% or more of a campaign\'s new leads bounce on their first email, the agent pauses it, or asks first if that\'s how pausing is set, and set to Never it only shows the alert. Say that exception, with its condition, on every no-pause line. "Show 7 actions" is "or however many a group has": say so. The name under the sign-off is always the name of the inbox that sends the email (ENG-22419).',
+    note: 'Only on workspaces where the Acquisity Agent has been turned on, "Agent mode" is also on "Settings" > "Agent permissions", on its "Cold Email Agent" tab; its "All agents" tab sets one preset for the Cold Email Agent and the Acquisity Agent together. Say that condition on every line naming "Agent permissions" or "All agents", and leave "Agent permissions" out of the "Get here:" line (ENG-25104). Keep these as "What Acquisity cannot do" lines: "Email sending" shows only for workspaces that send through, or can connect, their own sending account; custom speed thresholds and edits to "How your emails sign off" need "Save changes" on every workspace, and where "What goes in your emails" shows it needs "Save changes" too, so never say "only" those need it (ENG-25660); "Sending schedule" keeps at least one day and needs the end time after the start; with "Agent mode", "Kind of campaign" keeps one kind on. A workspace on the newer agent sees "Agent mode" instead of "Agent automation" and "Approvals". "How your emails sign off" (job title, company and extra lines under the inbox\'s name) shows only when some inboxes are new rather than pre-warmed, and applies only to new campaigns: emails already written keep their sign-off. "Kind of campaign", and an agent-built campaign starting only once the AI SDR knows it, are only on the Agent mode version of the page: say "Agent mode" on every line about either. Keep these labels by name: "Your guarantee", "Other customers you can name", "Blocked", "Original", "Keep edits and refresh version", "Discard edits" and "Waiting for you". "Ask first" is the recommended choice for each of the other three actions, "Add more leads", "Start new campaigns" and "Pause underperforming campaigns", not only the last: say "others Ask first". Custom thresholds save with "Save changes" or by pressing Enter in either box (ENG-24518). "The agent does not pause a campaign by itself" is only without Agent mode: say "without Agent mode" on every no-pause line. The 8% bounce pause, its bounce alert and every other bounce fact are only in Agent mode: write them only in the cold_email_engine part and on lines citing only that part, never in the page\'s own section or on a no-pause line (ENG-25686). "Show 7 actions" is "or however many a group has": say so. The name under the sign-off is always the name of the inbox that sends the email (ENG-22419).',
+    onlyInPart: { cold_email_engine: [BOUNCES] },
     reject: [AGENT_PERMISSIONS_UNSCOPED],
     rejectSummary: [AGENT_MODE_ONLY, NEVER_PAUSES_ITSELF, ONLY_THESE_WAIT],
     require: [
@@ -410,7 +419,9 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
       SHOW_GROUP_ACTIONS,
       /\b(?:press(?:ing)?|hit(?:ting)?) Enter\b[^.;\n]*\b(?:save|apply)|\b(?:save|apply)\w*\b[^.;\n]*\b(?:press(?:ing)?|hit(?:ting)?) Enter\b|\bEnter\b[^.;\n]*\b(?:saves|applies)\b/iu,
     ],
-    requireSummary: { cannot: [/\bEmail sending\b/iu] },
+    requireSummary: {
+      cannot: [/\bEmail sending\b/iu, NO_PAUSE_WITHOUT_AGENT_MODE],
+    },
     slugs: ["cold-email-agent/settings"],
   },
   {
