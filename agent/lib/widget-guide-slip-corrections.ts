@@ -144,7 +144,7 @@ const SO_ASK_FOR_PERSON = /\banswers?,? so ask for a person\b/iu;
  * its condition, since elsewhere every role opens the Brain and saves changes.
  * Case-sensitive, so the tab names don't match "your business" in a sentence.
  */
-const BRAIN_AGENT_LAYOUT = String.raw`\b(?:Your business|Just you|Just for you|Waiting for you|Let your own AI|Details|(?:three )?[Tt]abs?|connected AI|couldn['’]?t answer|older (?:cold email )?setup|(?:business )?mailbox|Teach Acquisity|Custom memories)\b`;
+const BRAIN_AGENT_LAYOUT = String.raw`\b(?:Your business|(?<!How you write"?,? on "?)Just you|Just for you|Waiting for you|Let your own AI|Details|(?:three )?[Tt]abs?|connected AI|couldn['’]?t answer|older (?:cold email )?setup|(?:business )?mailbox|Teach Acquisity|Custom memories)\b`;
 const BRAIN_CONDITION = String.raw`[^\n]*(?:\b[Ww]here\b[^\n]{0,60}?\bturned on\b|\bAcquisity Agent layout\b|\b[Ww]ith(?:out)? the Acquisity Agent,)`;
 /**
  * Other Brain parts in the acquisity_agent gate that a limit names: "Generate
@@ -158,11 +158,12 @@ const BRAIN_GATED_LIMIT = String.raw`\b(?:Generate with Acquisity|[Dd]raft(?:s|e
 /** The one draft outside the gate: a draft campaign made through the public API. */
 const PUBLIC_API = String.raw`[^\n]*\bpublic API\b`;
 /**
- * "How you write", which sits on "Just you" but has its own gate, the
- * brain_sent_mail_style part, so it never needs the Agent layout's condition
- * (ENG-25702).
+ * "How you write" said to come with the Acquisity Agent layout: it sits on
+ * "Just you" but has its own gate, the brain_sent_mail_style part
+ * (ENG-25702), so the "Just you" it is on needs no Agent condition either.
  */
-const HOW_YOU_WRITE = String.raw`[^\n]*\bHow you write\b`;
+const HOW_YOU_WRITE_AGENT_GATED =
+  /^(?=[^\n]*\bHow you write\b)[^\n]*\b(?:[Ww]here\b[^\n]{0,60}?\bturned on|Acquisity Agent)\b/u;
 
 /**
  * Members said to "still" save changes beside an Owners and Admins limit,
@@ -384,8 +385,9 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
       /^(?![^\n]*\bknowledge[- ]base\b)[^\n]*\bmemor(?:y|ies)\b[^\n]*\bknowledge,? not rules\b/iu,
       /^(?![^\n]*\b(?:past(?:e|ed|ing)|connected)\b)[^\n]*\bown AI\b[^\n]*\bnever\b[^\n]*\bstraight into use\b/iu,
       BRAIN_NOT_TURNED_ON,
+      HOW_YOU_WRITE_AGENT_GATED,
       new RegExp(
-        String.raw`^(?!${BRAIN_CONDITION})(?!${PUBLIC_API})(?!${HOW_YOU_WRITE})[^\n]*(?:${BRAIN_AGENT_LAYOUT}|${BRAIN_GATED_LIMIT})`,
+        String.raw`^(?!${BRAIN_CONDITION})(?!${PUBLIC_API})[^\n]*(?:${BRAIN_AGENT_LAYOUT}|${BRAIN_GATED_LIMIT})`,
         "u"
       ),
     ],

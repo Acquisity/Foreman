@@ -14,7 +14,7 @@ import { gateOnlyLabels } from "./widget-guide-gate-labels.js";
 // up, so no correction reads them.
 const SEQUENCES = "help/sequences";
 const PAYMENT_START_UNGATED =
-  /"When a payment link is sent" without CRM Payments/u;
+  /"When a payment link is sent" needs with CRM Payments/u;
 const PART_SHORTHAND =
   /help\/brain@brain_sent_mail_style matches \/\\bwhere turned on\\b\/iu/u;
 const BRAIN = "help/brain";
@@ -80,6 +80,8 @@ const WIDENED =
   '- A sequence can also start on its own from an event picked under "What starts this sequence", such as "When someone books a meeting", "When someone misses their meeting" or "When a payment link is sent".';
 const KEPT =
   '- A sequence can also start on its own from an event picked under "What starts this sequence", such as "When someone books a meeting" or "When someone misses their meeting".';
+const OPPOSITE_CONDITION =
+  '- Without CRM Payments, a sequence can also start on its own, such as "When a payment link is sent".';
 const KEPT_WITH_CONDITION =
   '- A sequence can also start on its own, such as "When someone books a meeting", or, where CRM Payments has been turned on, "When a payment link is sent".';
 
@@ -143,8 +145,11 @@ test("a label only a gate shows needs its feature, with and without notes in com
   assert.deepEqual(
     [...gateOnlyLabels(sequences.text)],
     [
-      ["when a payment link is sent", ["CRM Payments"]],
-      ["when a payment fails", ["CRM Payments"]],
+      [
+        "when a payment link is sent",
+        [{ feature: "CRM Payments", not: false }],
+      ],
+      ["when a payment fails", [{ feature: "CRM Payments", not: false }]],
     ]
   );
   const both = article(
@@ -167,6 +172,10 @@ test("a label only a gate shows needs its feature, with and without notes in com
 test("Foreman#833's example start every workspace reads is asked again", () => {
   assert.match(
     refused(sequences, sequencesSection(WIDENED)),
+    PAYMENT_START_UNGATED
+  );
+  assert.match(
+    refused(sequences, sequencesSection(OPPOSITE_CONDITION)),
     PAYMENT_START_UNGATED
   );
   assert.equal(refused(sequences, sequencesSection(KEPT)), "");
@@ -226,14 +235,20 @@ test("a stored section offering a gated label without its feature is distilled a
 
 test("a Brain summary line about How you write needs no Agent layout condition", () => {
   const PART = "workspace-settings/acquisity-brain@brain_sent_mail_style";
+  const PAGE = "workspace-settings/acquisity-brain";
   const kept = [
     `- "How you write", on "Just you", skips personal emails and anything that looks like private information. {${PART}}`,
-    '- Where turned on, "Generate with Acquisity" skips "Show and episode links". {workspace-settings/acquisity-brain}',
+    `- Where turned on, "Generate with Acquisity" skips "Show and episode links". {${PAGE}}`,
   ];
-  const wrong =
-    '- "Generate with Acquisity" skips "Show and episode links". {workspace-settings/acquisity-brain}';
-  assert.deepEqual(refuseSummaryLines({ cannot: [...kept, wrong], who: [] }), {
-    kept: { cannot: kept, who: [] },
-    refused: [wrong],
-  });
+  const wrong = [
+    `- "Generate with Acquisity" skips "Show and episode links". {${PAGE}}`,
+    // Main's line at Acquisity 26959bb8cfda.
+    `- Where turned on, "How you write" skips personal emails and anything that looks like private information. {${PART}}`,
+    `- "How you write" comes with the Acquisity Agent. {${PART}}`,
+    `- "How you write" and "Generate with Acquisity" skip personal emails. {${PAGE}}`,
+  ];
+  assert.deepEqual(
+    refuseSummaryLines({ cannot: [...kept, ...wrong], who: [] }),
+    { kept: { cannot: kept, who: [] }, refused: wrong }
+  );
 });

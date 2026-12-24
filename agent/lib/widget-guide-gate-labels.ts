@@ -9,18 +9,13 @@
 import { splitGuideSections } from "./widget-guide-cache.js";
 import type { SectionCheck } from "./widget-guide-corrections.js";
 import { gateNoteFeatures } from "./widget-guide-gate-notes.js";
-import { GATED_PART, partOf } from "./widget-guide-gates.js";
+import { GATED_PART, gateEndLine, partOf } from "./widget-guide-gates.js";
 import { escapeRegExp } from "./widget-guide-sidebar.js";
 import { quotedLabels } from "./widget-guide-validation.js";
 
 const NOTE_LINE = /^Note: (.+)$/u;
-const END_LINE = /^\(End of the part that is (.+)\.\)$/u;
 const BOLD = /\*\*([^*\n]+?)\*\*/gu;
 const TRAILING_PUNCTUATION = /[\s.,;:!?]+$/u;
-
-/** A spelled-out note's end line names it lowercased, without its full stop. */
-const endOf = (note: string) =>
-  `${note.charAt(0).toLowerCase()}${note.slice(1, -1)}`;
 
 /**
  * Opens or closes `open`'s note when `line` is a spelled-out gate's note or
@@ -35,14 +30,11 @@ function markerLine(open: string[], line: string): boolean {
     }
     return true;
   }
-  const ended = END_LINE.exec(line)?.[1];
-  if (ended) {
-    const at = open.findIndex((n) => endOf(n) === ended);
-    if (at >= 0) {
-      open.splice(at, 1);
-    }
+  const at = open.findIndex((n) => gateEndLine(n) === line);
+  if (at >= 0) {
+    open.splice(at, 1);
   }
-  return Boolean(ended);
+  return at >= 0;
 }
 
 /** A line's bold labels, lowercased, as the guide quotes them. */
@@ -53,13 +45,22 @@ const boldLabels = (line: string) =>
     )
     .filter(Boolean);
 
+/** A feature a gate-only label needs on, or off for a `not` gate. */
+export interface GateNeed {
+  feature: string;
+  not: boolean;
+}
+
+/** A note for text shown only without its feature (gateNote). */
+const NOT_NOTE = /\bwithout\b|\bhas not been\b/u;
+
 /**
  * Each bold label an article shows only inside spelled-out gates (markGates),
- * with the features every one of its places needs. A label the article also
+ * with the features every one of its places needs, on or off. A label the article also
  * shows outside them, or under different notes with no feature in common
  * (with and without a feature), needs none and is left out.
  */
-export function gateOnlyLabels(text: string): Map<string, string[]> {
+export function gateOnlyLabels(text: string): Map<string, GateNeed[]> {
   const notes = new Map<string, Set<string>>();
   const outside = new Set<string>();
   const open: string[] = [];
@@ -79,13 +80,16 @@ export function gateOnlyLabels(text: string): Map<string, string[]> {
       }
     }
   }
-  const labels = new Map<string, string[]>();
+  const labels = new Map<string, GateNeed[]>();
   for (const [label, held] of notes) {
-    const features = gateNoteFeatures(
-      [...held].map((note) => `Note: ${note}`).join("\n")
+    const needs = [...held].flatMap((note) =>
+      gateNoteFeatures(`Note: ${note}`).map((feature) => ({
+        feature,
+        not: NOT_NOTE.test(note),
+      }))
     );
-    if (!outside.has(label) && features.length) {
-      labels.set(label, features);
+    if (!outside.has(label) && needs.length) {
+      labels.set(label, needs);
     }
   }
   return labels;
@@ -114,8 +118,25 @@ export const WHERE_TURNED_ON = /\bwhere turned on\b/iu;
 /** The line defining the shorthand, which a line using it is read with. */
 const SHORTHAND = /^[-*\s]*"Where turned on"[^\n]*\bmeans\b[^\n]*$/imu;
 
-const names = (text: string, feature: string) =>
-  new RegExp(`(?<![\\w-])${escapeRegExp(feature)}(?![\\w-])`, "iu").test(text);
+/**
+ * Whether `text` states the need: the feature named, and for a feature the
+ * label needs on, not only as "without it" or "it has not been turned on". A
+ * label a `not` gate shows passes on any mention of its feature: a line such
+ * as "Acquisity Brain, with Cold Email Agent, takes the place of "Your Niche
+ * & Offer"" names its condition by contrast.
+ */
+const states = (text: string, { feature, not }: GateNeed) => {
+  const name = `(?<![\\w-])${escapeRegExp(feature)}(?![\\w-])`;
+  return new RegExp(
+    not
+      ? name
+      : String.raw`(?<!\b(?:without|no) (?:the )?)${name}(?! (?:has|is) not\b)`,
+    "iu"
+  ).test(text);
+};
+
+const describeNeed = ({ feature, not }: GateNeed) =>
+  `${not ? "without" : "with"} ${feature}`;
 
 /**
  * Each gate-only label a page's section, with its parts', quotes on a line
@@ -141,12 +162,12 @@ export const unconditionedGateLabels = (
       : context;
     for (const quoted of quotedLabels(line)) {
       const label = quoted.toLowerCase();
-      const features = labels.get(label);
-      if (features?.some((feature) => !names(read, feature))) {
+      const needs = labels.get(label);
+      if (needs?.some((need) => !states(read, need))) {
         found.set(
           label,
           new RegExp(
-            `"${escapeRegExp(quoted)}" without ${features.map(escapeRegExp).join(" and ")}`,
+            `"${escapeRegExp(quoted)}" needs ${escapeRegExp(needs.map(describeNeed).join(" and "))}`,
             "iu"
           )
         );
