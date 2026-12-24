@@ -49,6 +49,7 @@ const page = stripGuideMdx(SETTINGS, SLUG, new Set(), {
 const article = {
   file: `apps/web/content/docs/${SLUG}/index.mdx`,
   optIn: page.optIn,
+  partNames: page.partNames,
   parts: page.parts,
   partTitles: page.partTitles,
   section: "cold-email-agent",
