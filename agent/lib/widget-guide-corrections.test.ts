@@ -437,6 +437,42 @@ test("credits never expiring is said only of plan credits and one-time packs", (
   });
 });
 
+// Lines the widget-guide run of 24 Dec 2026 refused (ENG-25656), each true by
+// Acquisity's billing page: Pro's 10,000 credits are plan credits, credits
+// don't reset on the billing date, and pre-warmed domains are $18 a year.
+test("a pronoun carries its sentence's subject into the credits checks", () => {
+  const exception = "- If the pack ends, its credits end with it.";
+  const right = [
+    "- Pro's 10,000 credits are added once. They don't refill each month, but they never expire.",
+    "- Pro's 10,000 credits are added once. They don't refill monthly but never expire.",
+    "- My credits did not reset on my billing date. They aren't meant to reset.",
+    '- "Pre-warmed" domains cost $18 per year each, and their inboxes $8 per month each.',
+    "- “Pre-warmed” domains cost $18 per year each.",
+  ];
+  for (const line of right) {
+    assert.deepEqual(
+      wrongClaims(BILLING, section(BILLING, line, exception)),
+      [],
+      line
+    );
+  }
+  const wrong = [
+    "- Monthly-pack credits are added each month. They never expire.",
+    "- Pro's 10,000 credits are added once. Credits never expire or reset.",
+    "- Pro's 10,000 credits are added once. Monthly packs never expire.",
+    "- Pack credits are added monthly. They aren't meant to reset.",
+    "- Your billing date is the 1st. Monthly-pack credits never expire.",
+    '- "Done-for-you" domains cost $18 per year each.',
+  ];
+  for (const line of wrong) {
+    assert.notDeepEqual(
+      wrongClaims(BILLING, section(BILLING, line, exception)),
+      [],
+      line
+    );
+  }
+});
+
 test("summary lines Foreman#370 kept from main's guide are dropped", () => {
   const lines = [
     `- Only the Owner can split or manage invoice payment actions here; Admins lack the "Invoices" and "Payment method" permissions. {${SPLIT}}`,
