@@ -138,6 +138,9 @@ const RIGHT_SECTIONS: [string, string[]][] = [
     HOME,
     [
       '- Cards, every view: "Cash collected": with CRM payments, Whop or hand-recorded payments minus refunds (USD); else won CRM deal value. "Not available" until Whop connected or payment recorded.',
+      '- "Open pipeline": open deals now, ignores period.',
+      '- Periods: "7d", "30d" (default), "90d", "All time", "Custom" > "Apply" (end not after today, max two years).',
+      '- No email sent: getting started card ("Get inboxes", "Launch a campaign", "Turn on the AI SDR", "Connect your calendar").',
     ],
   ],
   [

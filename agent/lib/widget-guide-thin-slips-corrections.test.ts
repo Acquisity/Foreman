@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  failedChecks,
-  summaryOutcome,
-} from "./widget-guide-corrections.js";
 import { section } from "./widget-guide-corrections.fixture.js";
+import { failedChecks, summaryOutcome } from "./widget-guide-corrections.js";
+import { HIGH_VOLUME_FIRST_STEP } from "./widget-guide-thin-slips-checks.js";
 
 const claims = (slug: string, text: string) =>
   failedChecks(slug, text).filter((c) => c.kind === "claim");
@@ -13,9 +11,12 @@ const missing = (slug: string, text: string) =>
 
 const summaryGaps = (slug: string, who: string[], cannot: string[]) =>
   summaryOutcome(
-    ["## Who can do what", ...who, "## What Acquisity cannot do", ...cannot].join(
-      "\n"
-    ),
+    [
+      "## Who can do what",
+      ...who,
+      "## What Acquisity cannot do",
+      ...cannot,
+    ].join("\n"),
     [slug]
   ).missing;
 
@@ -28,7 +29,7 @@ test("Watch Calls Live's summary keeps its gate and who sets up Floor Command", 
     '- Owners and admins turn on "Live coaching" in "Settings" > "Phone & dialling", on the "Team calls" tab, under "Call recording". {crm/watching-calls-live}',
   ];
   const cannot833 = [
-    "- Conversation and meeting counts on the \"Calling now\" card come from Floor Command and can be about 10 minutes behind; a dash means Floor Command is not set up for that person. {crm/watching-calls-live}",
+    '- Conversation and meeting counts on the "Calling now" card come from Floor Command and can be about 10 minutes behind; a dash means Floor Command is not set up for that person. {crm/watching-calls-live}',
   ];
   assert.equal(summaryGaps(LIVE, who833, cannot833).length, 2);
   // Main's guide at 94f9e4fd.
@@ -89,7 +90,9 @@ test("High-volume calling's first step gives the whole click path", () => {
   const get =
     'Get here: "Settings" > "Phone & dialling" > "Team calls" tab > "High-volume calling" section at the bottom';
   const pathCheck = (text: string) =>
-    missing(HIGH_VOLUME, text).filter((c) => /Team calls/u.test(String(c.pattern)));
+    missing(HIGH_VOLUME, text).filter(
+      (c) => c.pattern === HIGH_VOLUME_FIRST_STEP
+    );
   assert.notDeepEqual(
     pathCheck(
       section(

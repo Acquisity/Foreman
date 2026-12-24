@@ -18,6 +18,7 @@ import {
   NEVER_ACTION_CHAT_NOTE,
   NEVER_ACTION_CHAT_UNSCOPED,
 } from "./widget-guide-part-gate-checks.js";
+import { HIGH_VOLUME_FIRST_STEP } from "./widget-guide-thin-slips-checks.js";
 import {
   BRIEF_TAB_CONDITION,
   DO_NOT_CONTACT_TO_SUPPORT,
@@ -27,7 +28,6 @@ import {
   SUMMARY_HEADING_IN_SECTION,
   SUMMARY_HEADING_NOTE,
 } from "./widget-guide-ticket-checks.js";
-import { HIGH_VOLUME_FIRST_STEP } from "./widget-guide-thin-slips-checks.js";
 
 const CHAT_OWNER_ONLY =
   /\bOwners?(?: and | or |\/)Admins?\b[^.;\n]*\b(?:can['’]?t|cannot|don['’]?t|do not)\b[^.;\n]*\bopen\b/iu;

@@ -12,12 +12,14 @@ export const FLOOR_COMMAND_SET_UP =
   /^(?=[^\n]*\b(?:owners?|admins?)\b)(?=[^\n]*\bFloor Command\b)(?=[^\n]*\bset (?:it |them )?up\b)(?=[^\n]*\bdash\b)/imu;
 
 /**
- * The 7-day limit and the exceptions after it, said of an agent other than
- * the Acquisity Agent: Acquisity's agent-jobs gate applies them only to the
- * Acquisity Agent's background-job asks.
+ * The 7-day limit and the exceptions after it, on a line about the Cold Email
+ * Agent that never names the Acquisity Agent before them: Acquisity's
+ * agent-jobs gate applies them only to the Acquisity Agent's background-job
+ * asks. The page's own bullet, "It never acts on an ask older than 7 days",
+ * names neither and passes.
  */
 export const NEVER_ACTS_NOT_ACQUISITY_AGENT =
-  /^(?![^\n]*\bAcquisity Agent\b[^\n]*\bnever acts\b)[^\n]*\bnever acts on an? (?:ask|request)\b[^\n]*\b(?:7|seven) days\b/imu;
+  /^(?![^\n]*\bAcquisity Agent\b[^\n]*\bnever acts\b)(?=[^\n]*\bCold Email Agent\b[^\n]*\bnever acts on an? (?:ask|request)\b[^\n]*\b(?:7|seven) days\b)/imu;
 
 /** High-volume calling's first step names the whole click path. */
 export const HIGH_VOLUME_FIRST_STEP =
