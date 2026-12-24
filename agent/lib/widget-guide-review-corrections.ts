@@ -692,7 +692,6 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     note: 'Keep both banners whole: "Provisioning failed" means setup stopped and isn\'t being retried automatically, so click "Retry". "We\'ve refunded your order" says how the money came back where we can confirm it: to your card (banks usually take 5-10 business days to show it), as account credit, or as a new credit in place of a discount you used. Say the refund rule in full: "Domains aren\'t refundable once registered." A past run cut it to "domains aren\'t once registered", which says nothing. The Acquisity Agent, and your own tools through an API key, buy pre-warmed domains and inboxes only: say "pre-warmed" on the lines about buying from the agent or API (ENG-24353).',
     reject: [
       /\b(?:aren['’]?t|are not) once registered\b/iu,
-      // Done-for-you domains cost their registration price (ENG-25633).
       DOMAIN_18_NOT_PRE_WARMED,
     ],
     require: [/\bretried automatically\b/iu, /\bbusiness days\b/iu],
