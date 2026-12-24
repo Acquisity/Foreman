@@ -17,12 +17,14 @@ import { NOT } from "./widget-guide-clause.js";
 import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
 import type { GuideCorrection } from "./widget-guide-correction-type.js";
 import {
+  lineContexts,
   partShorthand,
   unconditionedGateLabels,
 } from "./widget-guide-gate-labels.js";
 import { droppedGateNotes } from "./widget-guide-gate-notes.js";
 import { foldParts, partOf } from "./widget-guide-gates.js";
 import { OWNER_COUNT_NARROWED } from "./widget-guide-narrowed-corrections.js";
+import { SCOPED_TO } from "./widget-guide-part-gate-checks.js";
 import { leakedPartLabels } from "./widget-guide-part-labels.js";
 import { droppedPrices } from "./widget-guide-prices.js";
 import { droppedRoles, withoutRoles } from "./widget-guide-validation.js";
@@ -174,7 +176,12 @@ export interface SectionCheck {
   slug: string;
 }
 
-/** The onlyInPart patterns `text` matches, written under the page or part `slug`. */
+/**
+ * The onlyInPart patterns `text` matches, written under the page or part
+ * `slug`, on lines whose group doesn't say the part's condition: a version
+ * feature's gate stays in its page with its condition, so it has no part
+ * (ENG-25711).
+ */
 const misplaced = (
   c: GuideCorrection | undefined,
   slug: string,
@@ -182,9 +189,17 @@ const misplaced = (
 ): RegExp[] =>
   Object.entries(c?.onlyInPart ?? {})
     .filter(([part]) => partOf(slug)?.feature !== part)
-    .flatMap(([, patterns]) =>
-      patterns.filter((pattern) => pattern.test(text))
-    );
+    .flatMap(([part, patterns]) => {
+      const scoped = new RegExp(
+        SCOPED_TO(`(?:both )?"?${part.replaceAll("_", " ")}`),
+        "iu"
+      );
+      const unnamed = lineContexts(text)
+        .filter(({ context }) => !scoped.test(context))
+        .map(({ line }) => line)
+        .join("\n");
+      return patterns.filter((pattern) => pattern.test(unnamed));
+    });
 
 /**
  * Each page's section with its gated parts' sections after it, by the page's

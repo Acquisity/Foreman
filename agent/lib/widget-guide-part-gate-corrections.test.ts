@@ -95,11 +95,15 @@ test("Keep going is refused on the Agent Permissions page and kept in its cold_e
 // cold_email_engine part; the lines are runs 51680659931's and 51679555963's
 // (ENG-25711).
 test("an onlyInPart fact passes on a line whose group names its feature", () => {
-  const keepGoing = '"Keep going if I\'m busy" sits on the "All agents" tab. Owners and Admins can change it.';
+  const keepGoing =
+    '"Keep going if I\'m busy" sits on the "All agents" tab. Owners and Admins can change it.';
   const bounce =
     "Bounce alert: when 8% or more of a campaign's new leads bounce on their first email, the agent pauses that campaign.";
   const right = [
-    [PERMISSIONS, `- Only on workspaces where Cold Email Engine has been turned on: ${keepGoing}`],
+    [
+      PERMISSIONS,
+      `- Only on workspaces where Cold Email Engine has been turned on: ${keepGoing}`,
+    ],
     [
       PERMISSIONS,
       '**"Keep going if I\'m busy" (only on workspaces where Cold Email Engine has been turned on)**',
@@ -108,12 +112,19 @@ test("an onlyInPart fact passes on a line whose group names its feature", () => 
     [SETTINGS, `- Only on workspaces with Cold Email Engine: ${bounce}`],
   ];
   for (const [slug, ...lines] of right) {
-    assert.deepEqual(wrongClaims(slug, section(slug, ...lines)), [], lines.join("\n"));
+    assert.deepEqual(
+      wrongClaims(slug, section(slug, ...lines)),
+      [],
+      lines.join("\n")
+    );
   }
   const wrong = [
     [PERMISSIONS, `- ${keepGoing}`],
     [PERMISSIONS, `Get here: "Settings" > "Agent permissions". ${keepGoing}`],
-    [PERMISSIONS, `- Only on workspaces where Cold Email Engine has not been turned on: ${keepGoing}`],
+    [
+      PERMISSIONS,
+      `- Only on workspaces where Cold Email Engine has not been turned on: ${keepGoing}`,
+    ],
     [SETTINGS, `- Only on workspaces without Cold Email Engine: ${bounce}`],
     [
       SETTINGS,
@@ -124,12 +135,21 @@ test("an onlyInPart fact passes on a line whose group names its feature", () => 
     ],
   ];
   for (const [slug, ...lines] of wrong) {
-    assert.notDeepEqual(wrongClaims(slug, section(slug, ...lines)), [], lines.join("\n"));
+    assert.notDeepEqual(
+      wrongClaims(slug, section(slug, ...lines)),
+      [],
+      lines.join("\n")
+    );
   }
   const summary = `- Only on workspaces where Cold Email Engine has been turned on: Owners and Admins can change "Keep going if I'm busy". {${PERMISSIONS}}`;
   assert.deepEqual(
-    refused(`- Owners and Admins can change "Keep going if I'm busy". {${PERMISSIONS}}`, summary),
-    [`- Owners and Admins can change "Keep going if I'm busy". {${PERMISSIONS}}`]
+    refused(
+      `- Owners and Admins can change "Keep going if I'm busy". {${PERMISSIONS}}`,
+      summary
+    ),
+    [
+      `- Owners and Admins can change "Keep going if I'm busy". {${PERMISSIONS}}`,
+    ]
   );
 });
 
