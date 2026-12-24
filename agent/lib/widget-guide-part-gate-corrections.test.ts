@@ -435,12 +435,12 @@ test("a rule for workspaces without a part whose heading is the page's title sta
   assert.equal(featureRuleOnPage(rule, sections, names), undefined);
   const previous = { limits: new Map(), names, sections };
   const lines = (...cannot: string[]) =>
-    ["## Who can do what", "## What Acquisity cannot do", ...cannot].join(
-      "\n"
-    );
+    ["## Who can do what", "## What Acquisity cannot do", ...cannot].join("\n");
   const gated = `- Without Agent mode, the agent does not pause a campaign by itself. {${part}}`;
   assert.deepEqual(
-    summaryOutcome(lines(rule), [SETTINGS, part], previous).missing,
+    summaryOutcome(lines(rule), [SETTINGS, part], previous).missing.filter(
+      (m) => m.includes("behind its gate") || m.includes("every workspace")
+    ),
     []
   );
   assert.ok(

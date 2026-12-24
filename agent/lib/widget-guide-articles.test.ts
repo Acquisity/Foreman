@@ -71,6 +71,7 @@ test("only an article with parts is told how to write them, and each part gets i
   const article = {
     file: "apps/web/content/docs/crm/deals.mdx",
     optIn: false,
+    partNames: {},
     parts: ["crm/deals@crm_payments", "crm/deals@phone_calling"],
     partTitles: { "crm/deals@phone_calling": "From a Call" },
     section: "crm",

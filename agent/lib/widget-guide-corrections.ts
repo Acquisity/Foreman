@@ -1,6 +1,7 @@
 import {
   GUIDE_CITATION,
   type GuideLimits,
+  type PartNames,
   type PreviousSummary,
   partHolding,
   reusedArticleSection,
@@ -495,7 +496,8 @@ export function droppedSummaryRoles(
  */
 export function withoutRuleBehindGate(
   line: string,
-  sections: ReadonlyMap<string, string>
+  sections: ReadonlyMap<string, string>,
+  names?: PartNames
 ): boolean {
   const cited = [...line.matchAll(GUIDE_CITATION)].map(([, slug]) =>
     slug.trim()
@@ -503,13 +505,15 @@ export function withoutRuleBehindGate(
   return (
     cited.length > 0 &&
     cited.every((slug) => partOf(slug)) &&
-    cited.some((slug) => saysWithoutPart(line, sections.get(slug) ?? ""))
+    cited.some((slug) =>
+      saysWithoutPart(line, sections.get(slug) ?? "", names?.get(slug))
+    )
   );
 }
 
 const gatedRules = (limits: GuideLimits, previous: PreviousSummary) =>
   [...limits.who, ...limits.cannot].filter((line) =>
-    withoutRuleBehindGate(line, previous.sections)
+    withoutRuleBehindGate(line, previous.sections, previous.names)
   );
 
 /** A sentence's end: ".", ";" or ":" before a capital or a quoted label. */
@@ -526,9 +530,10 @@ const RULE_WORDS = 3;
  */
 export function featureRuleOnPage(
   line: string,
-  sections: ReadonlyMap<string, string>
+  sections: ReadonlyMap<string, string>,
+  names?: PartNames
 ): string | undefined {
-  const holding = partHolding(sections);
+  const holding = partHolding(sections, names);
   const pages = [...line.matchAll(GUIDE_CITATION)]
     .map(([, slug]) => slug.trim())
     .filter((slug) => !partOf(slug));
@@ -549,7 +554,7 @@ export function featureRuleOnPage(
 
 const shownRules = (limits: GuideLimits, previous: PreviousSummary) =>
   [...limits.who, ...limits.cannot].flatMap((line) => {
-    const part = featureRuleOnPage(line, previous.sections);
+    const part = featureRuleOnPage(line, previous.sections, previous.names);
     return part ? [[line, part] as const] : [];
   });
 

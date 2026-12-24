@@ -210,20 +210,25 @@ export const markGates = (mdx: string, page: string, gates: GuideGates) =>
   writeGates(mdx, page, gates, false);
 
 const PART_HEADING = /^#{1,6}[ \t]+(.+?)[ \t]*$/u;
+const PART_HEADINGS = new RegExp(PART_HEADING.source, "gmu");
 
 /**
  * The parts still holding text once the MDX is stripped, in page order; the
  * markers of a part left empty go, as does a marker whose pair was stripped.
  * A part that is one block opening with a heading gets that heading as its
  * title (sectionTitle heads it with that on an "Overview" page, ENG-25073).
+ * Every heading in a part's blocks is one of its names, which a rule for
+ * workspaces without it uses (ENG-25667).
  */
 export function gatedParts(text: string): {
+  names: Record<string, string[]>;
   parts: string[];
   text: string;
   titles: Record<string, string>;
 } {
   const parts: string[] = [];
   const headings = new Map<string, (string | undefined)[]>();
+  const names: Record<string, string[]> = {};
   const kept = text.replace(
     PART_OR_STRAY,
     (block, slug: string | undefined, inner: string | undefined) => {
@@ -237,6 +242,9 @@ export function gatedParts(text: string): {
         ...(headings.get(slug) ?? []),
         PART_HEADING.exec(inner.trim().split("\n")[0])?.[1],
       ]);
+      for (const [, heading] of inner.matchAll(PART_HEADINGS)) {
+        names[slug] = [...new Set([...(names[slug] ?? []), heading])];
+      }
       return block;
     }
   );
@@ -246,7 +254,7 @@ export function gatedParts(text: string): {
       titles[slug] = heading;
     }
   }
-  return { parts, text: kept, titles };
+  return { names, parts, text: kept, titles };
 }
 
 const PART_HEAD = new RegExp(

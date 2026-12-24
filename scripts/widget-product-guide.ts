@@ -341,7 +341,7 @@ const GUIDE_GATES = {
 const articles: GuideArticle[] = pagePaths.map((path) => {
   const slug =
     relative(root, path).replace(MDX, "").replace(INDEX_PAGE, "") || "index";
-  const { body, optIn, parts, partTitles, title } = stripGuideMdx(
+  const { body, optIn, partNames, parts, partTitles, title } = stripGuideMdx(
     scrub(readFileSync(path, "utf8")),
     slug,
     GUIDE_SIDEBAR.optInFeatures,
@@ -350,6 +350,7 @@ const articles: GuideArticle[] = pagePaths.map((path) => {
   return {
     file: join(DOCS, relative(root, path)),
     optIn,
+    partNames,
     parts,
     partTitles,
     section: slug.split("/")[0],
@@ -360,6 +361,7 @@ const articles: GuideArticle[] = pagePaths.map((path) => {
 });
 
 const available = articles;
+const partNames = new Map(articles.flatMap((a) => Object.entries(a.partNames)));
 const articleBySlug = new Map(available.map((a) => [a.slug, a]));
 
 const DISTILL_PROMPT = `You turn Acquisity help-center articles into sections of a compact product guide. A support chatbot will answer customers from this guide alone, so it must keep every fact a customer could need and drop everything else.
@@ -882,7 +884,7 @@ const limitsKey = (slug: string) =>
     ...correctionKeyInputs(slug)
   );
 const summarised = new Map<string, GuideLimits>();
-const onMain = previousSummary(MAIN_GUIDE, slugs, finished);
+const onMain = previousSummary(MAIN_GUIDE, slugs, finished, partNames);
 const stale = slugs.filter((slug) => {
   const text = cachedGuideText(
     productGuideCache,
@@ -916,7 +918,7 @@ const { fresh: limitsFresh, outcome } = await summariseInBatches(
         "About 2,000 words in total.",
         "Write nothing for an article that states no role limit or unsupported thing."
       ),
-      `${batch.map((slug) => finished.get(slug)).join("\n\n")}${batch.flatMap(reviewNote).join("")}${gatedPartNote(batch)}${previousSummaryNote(onMain.limits, batch, (line) => featureRuleOnPage(line, finished))}`,
+      `${batch.map((slug) => finished.get(slug)).join("\n\n")}${batch.flatMap(reviewNote).join("")}${gatedPartNote(batch)}${previousSummaryNote(onMain.limits, batch, (line) => featureRuleOnPage(line, finished, partNames))}`,
       LIMITS_MAX_TOKENS,
       LIMITS_MODEL,
       false
@@ -930,7 +932,7 @@ lostReport.push(...outcome.missing);
 for (const [slug, kept] of outcome.kept) {
   summarised.set(slug, kept);
 }
-const limits = finishedSummary(slugs, summarised, finished);
+const limits = finishedSummary(slugs, summarised, finished, partNames);
 const droppedLines = droppedReport(summarised, available, mainPages);
 const thinnedLines = thinnedSummaryLines(summarised, onMain);
 for (const article of available) {

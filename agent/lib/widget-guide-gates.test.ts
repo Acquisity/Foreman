@@ -402,11 +402,11 @@ test("a part the MDX strip emptied, or broke, leaves no marker behind", () => {
     gatedParts(
       "Questions:\n[GATED PART crm/faq@power_dialer]\n\n[END GATED PART crm/faq@power_dialer]\nMore."
     ),
-    { parts: [], text: "Questions:\n\nMore.", titles: {} }
+    { names: {}, parts: [], text: "Questions:\n\nMore.", titles: {} }
   );
   assert.deepEqual(
     gatedParts("Intro.\n[GATED PART crm/faq@power_dialer]\nKept text."),
-    { parts: [], text: "Intro.\nKept text.", titles: {} }
+    { names: {}, parts: [], text: "Intro.\nKept text.", titles: {} }
   );
 });
 
