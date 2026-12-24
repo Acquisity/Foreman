@@ -23,12 +23,6 @@ const endOf = (note: string) =>
   `${note.charAt(0).toLowerCase()}${note.slice(1, -1)}`;
 
 /**
- * Each bold label an article shows only inside spelled-out gates (markGates),
- * with the features every one of its places needs. A label the article also
- * shows outside them, or under different notes with no feature in common
- * (with and without a feature), needs none and is left out.
- */
-/**
  * Opens or closes `open`'s note when `line` is a spelled-out gate's note or
  * end line; whether it was one. A note repeated under a heading inside its
  * gate stays open once.
