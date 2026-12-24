@@ -20,7 +20,7 @@ import type { PageRefusal } from "./widget-guide-corrections.js";
 const TEAM_KEY = "ENG";
 const FIXY_LABEL = "fixy";
 const TYPE_LABEL = "Bug";
-/** The Foreman project, whose code the fix goes in; Aaron leads it. */
+/** The Foreman project, whose code the fix goes in; its lead gets the ticket. */
 const FOREMAN_PROJECT_ID = "81ad1d9c-7568-4479-9f9f-ee5fba106efc";
 const HIGH_PRIORITY = 2;
 const MEDIUM_PRIORITY = 3;
@@ -65,7 +65,6 @@ export interface WorkflowFailure {
   /** The first error line of the failed step's log. */
   error?: string;
   kind: FailingWorkflow;
-  /** The guide page the run failed on. */
   page?: string;
   refusals: PageRefusal[];
   runUrl: string;
