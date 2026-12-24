@@ -594,6 +594,7 @@ test("the Skills section says the shortcut is typed in the chat box", () => {
 });
 
 // Foreman#833's AI SDR summary line at Acquisity b007a6c3cab5 (ENG-25694).
+const SENDING_ACCOUNT = /sending account/u;
 test("an AI SDR plan line keeps the plan on the workspace's own sending account", () => {
   const wrong = [
     "- Free plans have no API access, and reply syncing needs a higher plan. {ai-sdr}",
@@ -606,5 +607,5 @@ test("an AI SDR plan line keeps the plan on the workspace's own sending account"
     "- AI SDR needs a Pro plan, and reply syncing can take a few minutes. {ai-sdr}",
   ];
   assert.deepEqual(refusedLines([...wrong, ...right]), wrong);
-  assert.match(correctionKeyInputs("ai-sdr").join("\n"), /sending account/u);
+  assert.match(correctionKeyInputs("ai-sdr").join("\n"), SENDING_ACCOUNT);
 });
