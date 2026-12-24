@@ -1,0 +1,145 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  failedChecks,
+  summaryOutcome,
+} from "./widget-guide-corrections.js";
+import { section } from "./widget-guide-corrections.fixture.js";
+
+const claims = (slug: string, text: string) =>
+  failedChecks(slug, text).filter((c) => c.kind === "claim");
+const missing = (slug: string, text: string) =>
+  failedChecks(slug, text).filter((c) => c.kind === "missing");
+
+const summaryGaps = (slug: string, who: string[], cannot: string[]) =>
+  summaryOutcome(
+    ["## Who can do what", ...who, "## What Acquisity cannot do", ...cannot].join(
+      "\n"
+    ),
+    [slug]
+  ).missing;
+
+// Foreman#833's lines at 413df445, from Acquisity c0658e3028c0 (ENG-25705).
+const LIVE = "crm/watching-calls-live";
+
+test("Watch Calls Live's summary keeps its gate and who sets up Floor Command", () => {
+  const who833 = [
+    '- "Calling now" and "Listen" are for owners and admins only; reps do not see these screens and are not told when you listen from "Calling now". Anyone else asks an owner or admin to change their role. {crm/watching-calls-live}',
+    '- Owners and admins turn on "Live coaching" in "Settings" > "Phone & dialling", on the "Team calls" tab, under "Call recording". {crm/watching-calls-live}',
+  ];
+  const cannot833 = [
+    "- Conversation and meeting counts on the \"Calling now\" card come from Floor Command and can be about 10 minutes behind; a dash means Floor Command is not set up for that person. {crm/watching-calls-live}",
+  ];
+  assert.equal(summaryGaps(LIVE, who833, cannot833).length, 2);
+  // Main's guide at 94f9e4fd.
+  assert.deepEqual(
+    summaryGaps(
+      LIVE,
+      [
+        ...who833,
+        "- An owner or admin must set up Floor Command for a person whose numbers show a dash. {crm/watching-calls-live}",
+      ],
+      [
+        ...cannot833,
+        "- Watching live calls is only available on workspaces where it has been turned on. {crm/watching-calls-live}",
+      ]
+    ),
+    []
+  );
+  assert.deepEqual(
+    summaryGaps(
+      LIVE,
+      [
+        "- A dash where a person's numbers should be means Floor Command isn't set up for them; ask an owner or admin to set it up. {crm/watching-calls-live}",
+      ],
+      [
+        "- Watch Calls Live is only on workspaces where it has been turned on. {crm/watching-calls-live}",
+      ]
+    ),
+    []
+  );
+});
+
+const PERMISSIONS = "ai-consultant/acquisity-agent/permissions";
+const COLD_EMAIL_PART = `${PERMISSIONS}@cold_email_engine`;
+
+test("only the Acquisity Agent never acts on an ask older than 7 days", () => {
+  const wrong = [
+    `- Cold Email Agent: when on, an ask you don't answer within a day goes ahead on any preset, launches included. Asks to clear out old leads and locked actions still wait for you. It never acts on an ask older than 7 days, when you're set to "Ask every time", while the Cold Email Agent asks before every change, isn't making changes yet or is switched off, or when the campaign's agent settings say "Never" for that change.`,
+    "- The Cold Email Agent never acts on an ask older than 7 days.",
+  ];
+  const right = [
+    `- Acquisity Agent: when on, it goes ahead after a day with no reply only when a background job asked to pause a campaign, switch off one email in a campaign, or lower a campaign's daily sending limits. Any lowering goes ahead, not only hand-set limits. The same exceptions apply: it never acts on an ask older than 7 days, when you're set to "Ask every time", while the Cold Email Agent asks before every change, isn't making changes yet or is switched off, or when the campaign's agent settings say "Never" for that change.`,
+    `- The Acquisity Agent never acts on an ask older than 7 days, when you're set to "Ask every time", while the Cold Email Agent asks before every change, isn't making changes yet or is switched off, or when the campaign's agent settings say "Never" for that change.`,
+    "- Cold Email Agent: an ask you don't answer within a day goes ahead on any preset, launches included. Asks to clear out old leads and locked actions still wait for you.",
+  ];
+  const page = (line: string) =>
+    `${section(PERMISSIONS, "- Presets.")}\n\n${section(COLD_EMAIL_PART, line)}`;
+  for (const line of wrong) {
+    assert.notDeepEqual(claims(PERMISSIONS, page(line)), [], line);
+  }
+  for (const line of right) {
+    assert.deepEqual(claims(PERMISSIONS, page(line)), [], line);
+  }
+});
+
+const HIGH_VOLUME = "crm/high-volume-calling";
+
+test("High-volume calling's first step gives the whole click path", () => {
+  const get =
+    'Get here: "Settings" > "Phone & dialling" > "Team calls" tab > "High-volume calling" section at the bottom';
+  const pathCheck = (text: string) =>
+    missing(HIGH_VOLUME, text).filter((c) => /Team calls/u.test(String(c.pattern)));
+  assert.notDeepEqual(
+    pathCheck(
+      section(
+        HIGH_VOLUME,
+        get,
+        "1. Open the section as above.",
+        '- I don\'t see High-volume calling: only owners and admins see it. It is a section at the bottom of the "Team calls" tab in "Settings" > "Phone & dialling", not a tab of its own.'
+      )
+    ),
+    []
+  );
+  assert.deepEqual(
+    pathCheck(
+      section(
+        HIGH_VOLUME,
+        get,
+        '1. Open the section: click the workspace name in the top-left corner, then "Settings". Click "Phone & dialling" under "CRM", open the "Team calls" tab, then scroll to "High-volume calling" at the bottom.'
+      )
+    ),
+    []
+  );
+});
+
+const DASHBOARD = "dashboard";
+
+test("Home keeps the Custom limits, the getting started buttons and Open pipeline's period", () => {
+  const pr833 = section(
+    DASHBOARD,
+    '- "Open pipeline": open deals now. With My Day, your own (Owners/Admins seeing all get workspace\'s); without My Day, deals your role sees.',
+    '- Periods: "7d", "30d" (default), "90d", "All time", "Custom" > "Apply".',
+    "- Getting started card until first email."
+  );
+  assert.equal(missing(DASHBOARD, pr833).length, 6);
+  const main = section(
+    DASHBOARD,
+    '- "Open pipeline": open deals now, ignores period.',
+    '- Periods: "7d", "30d" (default), "90d", "All time", "Custom" > "Apply" (end not after today, max two years); first three match "Analytics".',
+    '- No email sent: getting started card ("Get inboxes", "Launch a campaign", "Turn on the AI SDR", "Connect your calendar"), gone after first email.'
+  );
+  assert.deepEqual(missing(DASHBOARD, main), []);
+  assert.deepEqual(
+    missing(
+      DASHBOARD,
+      section(
+        DASHBOARD,
+        '- "Open pipeline": open deals right now, whatever period you pick.',
+        '- "Custom": the end can\'t be after today, and the period can be two years at most.',
+        '- Getting started card: "Get inboxes", "Launch a campaign", "Turn on the AI SDR", "Connect your calendar".'
+      )
+    ),
+    []
+  );
+});
