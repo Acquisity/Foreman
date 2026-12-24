@@ -90,7 +90,15 @@ export interface GuideCorrection {
    * and the checks that read the part's lines as stating it (ENG-25107).
    */
   partConditions?: Record<string, { checks: RegExp[]; says: string }>;
-  /** The "Get here:" path these articles always get. */
+  /**
+   * A gated part's own "Get here:" path, by feature key, for a part reached
+   * from somewhere its page's text doesn't name (ENG-25703).
+   */
+  partPaths?: Record<string, string>;
+  /**
+   * The "Get here:" path these articles always get. Their gated parts get it
+   * too, unless partPaths gives one.
+   */
   path?: string;
   /** Neither the article's section nor a summary line citing it may match these. */
   reject?: RegExp[];
