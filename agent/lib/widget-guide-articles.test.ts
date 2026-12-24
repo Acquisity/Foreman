@@ -123,8 +123,8 @@ test("only an article with parts is told how to write them, and each part gets i
 });
 
 // Shaped like cold-email-agent/settings/index.mdx at Acquisity 66af67b58989:
-// the cold_email_engine part is three blocks, so it has no title of its own
-// and its guide heading stays the page's "Overview" (ENG-25667).
+// the cold_email_engine part is three blocks, and a rule for workspaces
+// without it names it by a heading in them (ENG-25667).
 test("a part is named by every heading in its blocks and its feature's name", () => {
   const settings = [
     "---",
@@ -160,7 +160,7 @@ test("a part is named by every heading in its blocks and its feature's name", ()
   });
   const part = "cold-email-agent/settings@cold_email_engine";
   assert.deepEqual(page.parts, [part]);
-  assert.deepEqual(page.partTitles, {});
+  assert.deepEqual(page.partTitles, { [part]: "Agent mode" });
   assert.deepEqual(page.partNames, {
     [part]: ["Agent mode", "What goes in your emails", "Cold Email Engine"],
   });

@@ -366,13 +366,18 @@ export const plainDashes = (text: string): string =>
 /** A list item, a heading, a "Get here:" line or a bold subheading such as "**Overview**". */
 const MARKED = /^\s*(?:[-*] |\d+\. |#|Get here:|\*\*[^*]+\*\*:?\s*$)/u;
 
+/** A markdown horizontal rule, bulleted or not: "---", "- ---", "* * *". */
+const RULE = /^\s*(?:[-*]\s+)?(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,})$/u;
+
 /**
  * Every fact line made a bullet, so the widget reads each fact as its own
- * point: the model sometimes writes a section as plain lines (ENG-24702).
+ * point: the model sometimes writes a section as plain lines (ENG-24702). A
+ * horizontal rule says nothing and goes: Foreman#827 bulleted one (ENG-25660).
  */
 export const bulletedFacts = (text: string): string =>
   text
     .split("\n")
+    .filter((line) => !RULE.test(line))
     .map((line) =>
       line.trim() && !MARKED.test(line) ? `- ${line.trim()}` : line
     )

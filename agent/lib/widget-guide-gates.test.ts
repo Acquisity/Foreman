@@ -501,7 +501,7 @@ test("dropping the last of adjacent marked entries leaves no dangling comma", ()
   );
 });
 
-test("a part that is one headed block is titled by its heading, any other by its page", () => {
+test("a part with one headed block is titled by that heading, even with unheaded blocks", () => {
   // Shaped like cold-email-agent/settings/index.mdx and crm/calling-and-texting.mdx
   // at Acquisity 1e3ba1bff20b (ENG-25073).
   const settings = "cold-email-agent/settings@big_daddy_agent";
@@ -523,7 +523,43 @@ test("a part that is one headed block is titled by its heading, any other by its
     ].join("\n")
   );
   assert.deepEqual(parts, [settings, dialer]);
-  assert.deepEqual(titles, { [settings]: "Preview a new email template" });
+  assert.deepEqual(titles, {
+    [dialer]: "Power Dialer",
+    [settings]: "Preview a new email template",
+  });
+});
+
+test("a part whose only headed block sits among unheaded notes is titled by that heading (ENG-25660)", () => {
+  // Shaped like cold-email-agent/settings/index.mdx at Acquisity 66af67b58989,
+  // where Foreman#827 headed its Agent mode part "Overview".
+  const engine = "cold-email-agent/settings@cold_email_engine";
+  const block = (...lines: string[]) => [
+    `[GATED PART ${engine}]`,
+    ...lines,
+    `[END GATED PART ${engine}]`,
+  ];
+  const twoHeadings = "crm/calling-and-texting@power_dialer";
+  const { titles } = gatedParts(
+    [
+      ...block(
+        "Changes in **What goes in your emails** wait for **Save changes** too."
+      ),
+      ...block(
+        "## Agent mode",
+        "Use **Agent mode** to pick how much the agent does."
+      ),
+      ...block(
+        "Changes in **What goes in your emails** also wait for **Save changes**."
+      ),
+      `[GATED PART ${twoHeadings}]`,
+      "## Power Dialer",
+      `[END GATED PART ${twoHeadings}]`,
+      `[GATED PART ${twoHeadings}]`,
+      "## Parallel dialing",
+      `[END GATED PART ${twoHeadings}]`,
+    ].join("\n")
+  );
+  assert.deepEqual(titles, { [engine]: "Agent mode" });
 });
 
 // A part's names are matched against plain summary lines, so a heading's

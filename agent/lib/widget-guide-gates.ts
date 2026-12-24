@@ -217,9 +217,10 @@ const HEADING_MARKUP = /\s*\{#[^}]*\}|[*_`]/gu;
 /**
  * The parts still holding text once the MDX is stripped, in page order; the
  * markers of a part left empty go, as does a marker whose pair was stripped.
- * A part that is one block opening with a heading gets that heading as its
- * title (sectionTitle heads it with that on an "Overview" page, ENG-25073).
- * Every heading in a part's blocks is one of its names, which a rule for
+ * A part with one block opening with a heading gets that heading as its
+ * title, whatever unheaded notes it has elsewhere on the page (sectionTitle
+ * heads it with that on an "Overview" page, ENG-25073, ENG-25660). Every
+ * heading in a part's blocks is one of its names, which a rule for
  * workspaces without it uses (ENG-25667).
  */
 export function gatedParts(text: string): {
@@ -256,7 +257,8 @@ export function gatedParts(text: string): {
     }
   );
   const titles: Record<string, string> = {};
-  for (const [slug, [heading, ...more]] of headings) {
+  for (const [slug, opening] of headings) {
+    const [heading, ...more] = opening.filter(Boolean);
     if (heading && more.length === 0) {
       titles[slug] = heading;
     }

@@ -311,6 +311,36 @@ const NOT_THE_ISSUE = /\b(?:is|are)(?:n['’]t| not) the (?:issue|problem)\b/iu;
 const BRAIN_NOT_TURNED_ON =
   /\b(?:isn['’]?t|is not|not)(?: yet)? turned on for (?:your|the|this) (?:account|workspace)\b/iu;
 
+/**
+ * A People summary line naming the Acquisity Agent without where it's turned
+ * on: the page gates its territory request in acquisity_agent, a version
+ * feature, so the fact stays in the page and the line reaches every workspace
+ * (ENG-25660).
+ */
+const AGENT_WITHOUT_CONDITION =
+  /^(?![^\n]*\bAcquisity Agent (?:has been |is )?turned on\b)[^\n]*\bAcquisity Agent\b/iu;
+
+/**
+ * "Settings" > "Onboarding" or "Settings" > "Reset onboarding": the Onboarding
+ * section is on "Settings" > "General" (ENG-25660).
+ */
+const SETTINGS_ONBOARDING_PAGE =
+  /"?Settings"?\s*(?:>|→)\s*"?(?:Onboarding|Reset onboarding)\b/iu;
+
+/**
+ * "Only" the listed changes wait for "Save changes": on workspaces with the
+ * Cold Email Engine "What goes in your emails" waits too (ENG-25660).
+ */
+const ONLY_THESE_WAIT =
+  /\bonly\b[^\n]*\b(?:needs?|wait\w*)\b[^\n]*\bSave changes\b/iu;
+
+/**
+ * "Never picks another teammate" without "automatically": the "Call host" is
+ * tried when the salesperson can't take bookings (ENG-25660).
+ */
+const NEVER_PICKS_TEAMMATE =
+  /\bnever picks? another teammate\b(?! automatically)/iu;
+
 export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   {
     path: '"Chat" in the "Home" / "Chat" toggle at the top of the left sidebar',
@@ -368,9 +398,9 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 60,
-    note: 'Only on workspaces where the Acquisity Agent has been turned on, "Agent mode" is also on "Settings" > "Agent permissions", on its "Cold Email Agent" tab; its "All agents" tab sets one preset for the Cold Email Agent and the Acquisity Agent together. Say that condition on every line naming "Agent permissions" or "All agents", and leave "Agent permissions" out of the "Get here:" line (ENG-25104). Keep these as "What Acquisity cannot do" lines: "Email sending" shows only for workspaces that send through, or can connect, their own sending account; only custom thresholds and "What goes in your emails" need "Save changes"; "Sending schedule" keeps at least one day and needs the end time after the start; with "Agent mode", "Kind of campaign" keeps one kind on. A workspace on the newer agent sees "Agent mode" instead of "Agent automation" and "Approvals". "How your emails sign off" (job title, company and extra lines under the inbox\'s name) shows only when some inboxes are new rather than pre-warmed, and applies only to new campaigns: emails already written keep their sign-off. "Kind of campaign", and an agent-built campaign starting only once the AI SDR knows it, are only on the Agent mode version of the page: say "Agent mode" on every line about either. Keep these labels by name: "Your guarantee", "Other customers you can name", "Blocked", "Original", "Keep edits and refresh version", "Discard edits" and "Waiting for you". "Ask first" is the recommended choice for each of the other three actions, "Add more leads", "Start new campaigns" and "Pause underperforming campaigns", not only the last: say "others Ask first". Custom thresholds save with "Save changes" or by pressing Enter in either box (ENG-24518). "The agent does not pause a campaign by itself" is only without Agent mode: in Agent mode, when 8% or more of a campaign\'s new leads bounce on their first email, the agent pauses it, or asks first if that\'s how pausing is set, and set to Never it only shows the alert. Say that exception, with its condition, on every no-pause line. "Show 7 actions" is "or however many a group has": say so. The name under the sign-off is always the name of the inbox that sends the email (ENG-22419).',
+    note: 'Only on workspaces where the Acquisity Agent has been turned on, "Agent mode" is also on "Settings" > "Agent permissions", on its "Cold Email Agent" tab; its "All agents" tab sets one preset for the Cold Email Agent and the Acquisity Agent together. Say that condition on every line naming "Agent permissions" or "All agents", and leave "Agent permissions" out of the "Get here:" line (ENG-25104). Keep these as "What Acquisity cannot do" lines: "Email sending" shows only for workspaces that send through, or can connect, their own sending account; custom speed thresholds and edits to "How your emails sign off" need "Save changes" on every workspace, and where "What goes in your emails" shows it needs "Save changes" too, so never say "only" those need it (ENG-25660); "Sending schedule" keeps at least one day and needs the end time after the start; with "Agent mode", "Kind of campaign" keeps one kind on. A workspace on the newer agent sees "Agent mode" instead of "Agent automation" and "Approvals". "How your emails sign off" (job title, company and extra lines under the inbox\'s name) shows only when some inboxes are new rather than pre-warmed, and applies only to new campaigns: emails already written keep their sign-off. "Kind of campaign", and an agent-built campaign starting only once the AI SDR knows it, are only on the Agent mode version of the page: say "Agent mode" on every line about either. Keep these labels by name: "Your guarantee", "Other customers you can name", "Blocked", "Original", "Keep edits and refresh version", "Discard edits" and "Waiting for you". "Ask first" is the recommended choice for each of the other three actions, "Add more leads", "Start new campaigns" and "Pause underperforming campaigns", not only the last: say "others Ask first". Custom thresholds save with "Save changes" or by pressing Enter in either box (ENG-24518). "The agent does not pause a campaign by itself" is only without Agent mode: in Agent mode, when 8% or more of a campaign\'s new leads bounce on their first email, the agent pauses it, or asks first if that\'s how pausing is set, and set to Never it only shows the alert. Say that exception, with its condition, on every no-pause line. "Show 7 actions" is "or however many a group has": say so. The name under the sign-off is always the name of the inbox that sends the email (ENG-22419).',
     reject: [AGENT_PERMISSIONS_UNSCOPED],
-    rejectSummary: [AGENT_MODE_ONLY, NEVER_PAUSES_ITSELF],
+    rejectSummary: [AGENT_MODE_ONLY, NEVER_PAUSES_ITSELF, ONLY_THESE_WAIT],
     require: [
       /\bCold Email Agent[*"' ]{0,4}tab\b/iu,
       /\bAll agents\b/iu,
@@ -685,14 +715,26 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["dashboard/faq/where-are-my-campaigns"],
   },
   {
-    note: `When the list runs to more than one page, "Select all" picks everyone who matches, and only "Start a sequence", "Send email" and "Send text" work on that wider selection, up to 5,000 people. The page says nothing about phones here: state the rule as the page does, never as what "is not the issue" (ENG-25114). ${ONE_BULK_SEND_NOTE}`,
+    note: `When the list runs to more than one page, "Select all" picks everyone who matches, and only "Start a sequence", "Send email" and "Send text" work on that wider selection, up to 5,000 people. The page says nothing about phones here: state the rule as the page does, never as what "is not the issue" (ENG-25114). ${ONE_BULK_SEND_NOTE} Asking the Acquisity Agent to send leads by territory is only on workspaces where the Acquisity Agent has been turned on: every summary line about it, its limits included, starts "Only on workspaces where Acquisity Agent has been turned on" (ENG-25660).`,
     reject: [NOT_THE_ISSUE],
-    rejectSummary: [ONE_BULK_SEND_UNSCOPED],
+    rejectSummary: [ONE_BULK_SEND_UNSCOPED, AGENT_WITHOUT_CONDITION],
     slugs: ["crm/people"],
   },
   {
-    note: 'Say where a skill\'s shortcut is typed: in the chat box, such as /today. A past run cut it to "run via shortcut like /today" (ENG-25434).',
-    require: [/\bchat box\b/iu],
+    note: 'An "Inactive" workspace is set up again from its settings\' "General" page: Owners and Admins open "Settings" > "General", find the "Onboarding" section and click "Reset onboarding". Say "General": the "Onboarding" section is on that page, never a page of its own (ENG-25660).',
+    reject: [SETTINGS_ONBOARDING_PAGE],
+    require: [/\bGeneral\b[^\n]*\bReset onboarding\b/u],
+    slugs: ["workspace-switcher"],
+  },
+  {
+    note: 'Say where a skill\'s shortcut is typed: in the chat box, such as /today. A past run cut it to "run via shortcut like /today" (ENG-25434). Name all three starter skills the page names: "Today", "Meeting prep" and "Deal summary" (ENG-25660).',
+    require: [/\bchat box\b/iu, /\bDeal summary\b/u],
     slugs: ["ai-consultant/acquisity-agent/skills"],
+  },
+  {
+    note: 'Say it as the page does: for a campaign with a salesperson, the AI SDR never picks another teammate automatically, apart from your default host when "Backup call host" is on. Keep "automatically": when the salesperson can\'t take bookings it books with the "Call host" first (ENG-25660).',
+    rejectSummary: [NEVER_PICKS_TEAMMATE],
+    require: [/\banother teammate automatically\b/iu],
+    slugs: ["ai-sdr"],
   },
 ];
