@@ -1,4 +1,4 @@
-import type { GuideCorrection } from "./widget-guide-correction-data.js";
+import type { GuideCorrection } from "./widget-guide-correction-type.js";
 
 /** The page's rule: the weekly issue never shows in a partner workspace. */
 const PARTNER_RULE = String.raw`(?:\bweekly issue\b[^.;\n]*\b(?:never|not|doesn['’]t|isn['’]t|no)\b[^.;\n]*\bpartner workspaces?\b|\bpartner workspaces?\b[^.;\n]*\b(?:never|no|not|don['’]t|doesn['’]t)\b[^.;\n]*\bweekly issue\b|\bno weekly issue (?:in|on|for) (?:any )?partner\b)`;

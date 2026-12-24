@@ -1,5 +1,5 @@
 import { CLAUSE, IN_CLAUSE, NOT } from "./widget-guide-clause.js";
-import type { GuideCorrection } from "./widget-guide-correction-data.js";
+import type { GuideCorrection } from "./widget-guide-correction-type.js";
 
 /**
  * A workspace said to have one Owner, where the Help Centre says at least

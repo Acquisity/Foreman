@@ -1,4 +1,4 @@
-import type { GuideCorrection } from "./widget-guide-correction-data.js";
+import type { GuideCorrection } from "./widget-guide-correction-type.js";
 import { PHONE_NUMBERS_GATED } from "./widget-guide-part-gate-checks.js";
 import {
   A2P_BLOCKS_TEXTS,

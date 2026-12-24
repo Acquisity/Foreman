@@ -1,4 +1,4 @@
-import type { GuideCorrection } from "./widget-guide-correction-data.js";
+import type { GuideCorrection } from "./widget-guide-correction-type.js";
 
 /** Any character of one sentence. */
 const S = "[^.;\\n]";

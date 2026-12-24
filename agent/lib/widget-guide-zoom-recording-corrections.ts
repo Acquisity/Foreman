@@ -1,4 +1,4 @@
-import type { GuideCorrection } from "./widget-guide-correction-data.js";
+import type { GuideCorrection } from "./widget-guide-correction-type.js";
 
 /** The setting's label, case and all, so "record Zoom meetings" in prose isn't it. */
 const SETTING = String.raw`(?-i:\bRecord Zoom meetings\b)`;

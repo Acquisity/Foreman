@@ -13,10 +13,8 @@ import {
   wordsOf,
 } from "./widget-guide-cache.js";
 import { NOT } from "./widget-guide-clause.js";
-import {
-  GUIDE_CORRECTIONS,
-  type GuideCorrection,
-} from "./widget-guide-correction-data.js";
+import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
+import type { GuideCorrection } from "./widget-guide-correction-type.js";
 import {
   partShorthand,
   unconditionedGateLabels,
@@ -141,10 +139,14 @@ export const correctionWords = (slug: string): number =>
 /**
  * The "Get here:" path a correction sets for the article, or for the page a
  * gated part is on, if any: a part is reached the same way as its page, and
- * the model garbled the Numbers path on a part (ENG-25111).
+ * the model garbled the Numbers path on a part (ENG-25111), unless the
+ * page's correction gives the part its own (ENG-25703).
  */
-export const correctionPath = (slug: string): string | undefined =>
-  pageCorrection(slug)?.path;
+export const correctionPath = (slug: string): string | undefined => {
+  const c = pageCorrection(slug);
+  const feature = partOf(slug)?.feature;
+  return (feature && c?.partPaths?.[feature]) || c?.path;
+};
 
 const DOCS_PAGE = /^apps\/web\/content\/docs\/(.+)\.mdx$/u;
 const INDEX_PAGE = /(^|\/)index$/u;
