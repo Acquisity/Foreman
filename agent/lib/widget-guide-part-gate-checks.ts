@@ -5,10 +5,17 @@ import { WITHOUT_IT } from "./widget-guide-zoom-recording-corrections.js";
 // one of Foreman#725's wrong lines, checked against the right line too.
 
 /**
+ * The Acquisity Agent named with the feature its gate sits inside, such as
+ * "where both Cold Email Engine and Acquisity Agent have been turned on" or
+ * "with Cold Email Engine and Acquisity Agent both turned on" (ENG-25711).
+ */
+const WITH_ANOTHER_FEATURE = String.raw`\b(?:with|where) (?:both )?"?[^"\n:;,.]{1,40}?"? and (?:the |your )?"?Acquisity Agent"? (?:(?:have|are) (?:both )?(?:been )?|both )(?:turned|switched) on\b`;
+
+/**
  * A line that says which workspaces have the Acquisity Agent, not which lack
  * it. "Start with Acquisity Agent" names its guide, not a condition (ENG-25501).
  */
-const WITH_ACQUISITY_AGENT = String.raw`(?:\b(?:(?<!\bstart(?:s|ed|ing)? )with|where|that have|has) (?:the |your )?Acquisity Agent\b(?! (?:has not|hasn['’]t|is not|isn['’]t|was not|wasn['’]t)\b)|\bAcquisity Agent (?:is |has been )?(?:turned|switched) on\b)`;
+const WITH_ACQUISITY_AGENT = String.raw`(?:\b(?:(?<!\bstart(?:s|ed|ing)? )with|where|that have|has) (?:the |your )?Acquisity Agent\b(?! (?:has not|hasn['’]t|is not|isn['’]t|was not|wasn['’]t)\b)|\bAcquisity Agent (?:is |has been )?(?:turned|switched) on\b|${WITH_ANOTHER_FEATURE})`;
 
 /**
  * "Agent permissions" or its "All agents" tab with no Acquisity Agent

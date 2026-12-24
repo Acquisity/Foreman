@@ -265,7 +265,7 @@ test("a line naming Cold Email Engine and the Acquisity Agent together carries t
   const wrong = [
     `- Follows each campaign's settings: when a campaign's Cold Email Agent setting for an action is "Never", the agent doesn't make that change. In chat it asks a workspace owner or admin whether to set the action to "Ask me first". Other members are told to ask an owner or admin. {${part}}`,
     `- Only where Cold Email Engine and the Acquisity Agent have not been turned on: ${never} {${part}}`,
-    `- Only where Cold Email Engine and the Acquisity Agent are not both turned on: ${undo} {${part}}`,
+    `- Only where Cold Email Engine and the Acquisity Agent are not both turned on: ${never} {${part}}`,
   ];
   assert.deepEqual(
     refused(...wrong, ...right.map((line) => `${line} {${part}}`)),
