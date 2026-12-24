@@ -19,6 +19,7 @@ import {
 import { foldParts, partOf } from "./widget-guide-gates.js";
 import { OWNER_COUNT_NARROWED } from "./widget-guide-narrowed-corrections.js";
 import { leakedPartLabels } from "./widget-guide-part-labels.js";
+import { droppedPrices } from "./widget-guide-prices.js";
 import { droppedRoles, withoutRoles } from "./widget-guide-validation.js";
 
 const bySlug = new Map(
@@ -310,8 +311,9 @@ export const refusedSections = (
 
 /**
  * A distilled batch's check: throws, logging each refused page with its
- * parts, when batchRefusals refuses any of `articles`, or a page's own
- * section quotes a label only its gated parts have (ENG-25512).
+ * parts, when batchRefusals refuses any of `articles`, a page's own
+ * section quotes a label only its gated parts have (ENG-25512), or, before
+ * the last try, a page drops a price its table gives (ENG-25633).
  */
 export function refuseBatch(
   articles: readonly { slug: string; text: string }[],
@@ -326,13 +328,21 @@ export function refuseBatch(
       (problem) => [a.slug, problem] as const
     )
   );
+  const dropped = last
+    ? []
+    : articles.flatMap((a) => droppedPrices(a, sections.get(a.slug) ?? ""));
   const refuse = [
     ...batchRefusals(slugs, sections, last),
+    ...dropped.map(describeCheck),
     ...leaks.map(([, problem]) => problem),
   ];
   if (refuse.length) {
     console.log(
-      refusedSections(slugs, sections, new Set(leaks.map(([slug]) => slug)))
+      refusedSections(
+        slugs,
+        sections,
+        new Set([...dropped.map((d) => d.slug), ...leaks.map(([slug]) => slug)])
+      )
     );
     throw new Error(`corrections refused: ${refuse.join("; ")}`);
   }

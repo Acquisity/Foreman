@@ -81,6 +81,7 @@ import {
   versionFeatures,
   withFeaturesOff,
 } from "../agent/lib/widget-guide-gates.js";
+import { droppedPrices, pricesNote } from "../agent/lib/widget-guide-prices.js";
 import {
   type MainReference,
   previousNote,
@@ -474,7 +475,7 @@ const articleCall = (a: GuideArticle) => ({
   article: a,
   corrections: correctionKeyInputs(a.slug),
   model: MODEL,
-  notes: a.parts.length ? [partsNote(a)] : [],
+  notes: [partsNote(a), pricesNote(a.text)].filter(Boolean),
   prompt: DISTILL_PROMPT,
 });
 /** The navigation main's guide was distilled under, as its guide shows it. */
@@ -582,7 +583,7 @@ const distillPrompts = (batch: GuideArticle[], retry?: MainReference) => {
     prompt: batch
       .map((a) => {
         const main = references.get(a.slug);
-        return `ARTICLE title: ${a.title}\nslug: ${a.slug}\nwords: ${articleWords(a, main?.words)}\n\n${a.text}${reviewNote(a.slug).join("")}${main ? previousNote(a.slug, main, Boolean(retry)) : ""}${partsNote(a)}`;
+        return `ARTICLE title: ${a.title}\nslug: ${a.slug}\nwords: ${articleWords(a, main?.words)}\n\n${a.text}${reviewNote(a.slug).join("")}${main ? previousNote(a.slug, main, Boolean(retry)) : ""}${partsNote(a)}${pricesNote(a.text)}`;
       })
       .join("\n\n=====\n\n"),
     system: DISTILL_PROMPT.replace(
@@ -769,9 +770,10 @@ const lostReport = stillBehind.map(
     `${loss.slug} (${loss.now} words, ${loss.was} on main${loss.dropped.length ? `; dropped "${loss.dropped.join('", "')}"` : ""})`
 );
 // Kept on a last try short of a required fact: reported, and asked again next run.
-const shortOfFacts = available.flatMap((a) =>
-  failedChecks(a.slug, withParts(a))
-);
+const shortOfFacts = available.flatMap((a) => [
+  ...failedChecks(a.slug, withParts(a)),
+  ...droppedPrices(a, withParts(a)),
+]);
 lostReport.push(...shortOfFacts.map(describeCheck));
 const unsettled = new Set(shortOfFacts.map((check) => check.slug));
 

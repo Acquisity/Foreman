@@ -7,6 +7,7 @@ import {
 } from "./widget-guide-campaign-states-corrections.js";
 import { CLAUSE, IN_CLAUSE, NOT } from "./widget-guide-clause.js";
 import { GAP_CORRECTIONS } from "./widget-guide-gap-corrections.js";
+import { INBOX_PRICES_CORRECTIONS } from "./widget-guide-inbox-prices-corrections.js";
 import { KNOWLEDGE_BASE_CORRECTIONS } from "./widget-guide-knowledge-base-corrections.js";
 import { LEAD_TEST_SIZE_CORRECTIONS } from "./widget-guide-lead-test-size-corrections.js";
 import { NARROWED_CORRECTIONS } from "./widget-guide-narrowed-corrections.js";
@@ -977,4 +978,5 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   ...AGENT_ACCESS_CORRECTIONS,
   ...CAMPAIGN_STATES_CORRECTIONS,
   ...NARROWED_CORRECTIONS,
+  ...INBOX_PRICES_CORRECTIONS,
 ];
