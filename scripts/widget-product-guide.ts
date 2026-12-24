@@ -854,7 +854,6 @@ const limitsKey = (slug: string) =>
     ...correctionKeyInputs(slug)
   );
 const summarised = new Map<string, GuideLimits>();
-// Main's lines for a part this run doesn't have carry its condition (ENG-25714).
 const partCondition = (feature: string) => {
   const title = GUIDE_GATES.titles.get(feature);
   return title && gateNote(title, false, GUIDE_GATES.optIn.has(feature));

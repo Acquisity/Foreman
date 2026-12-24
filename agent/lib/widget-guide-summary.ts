@@ -116,7 +116,6 @@ export const gatedPartNote = (batch: readonly string[]) =>
     : "";
 
 const LACKS = /^(\S+) summary \("(who|cannot)"\) lacks /u;
-const HEADINGS = { cannot: "What Acquisity cannot do", who: "Who can do what" };
 
 /**
  * Added to a summary call's retry: what the last try's lines lacked, so the
@@ -129,7 +128,7 @@ export const refusedNote = (missing: readonly string[]): string => {
       missing.map((m) => {
         const lack = LACKS.exec(m);
         return lack
-          ? `- The "${HEADINGS[lack[2] as keyof typeof HEADINGS]}" lines for {${lack[1]}} lacked a fact its REVIEW NOTE asks for there: write every fact the note asks that section to say.`
+          ? `- The "${lack[2] === "who" ? "Who can do what" : "What Acquisity cannot do"}" lines for {${lack[1]}} lacked a fact its REVIEW NOTE asks for there: write every fact the note asks that section to say.`
           : `- ${m}`;
       })
     ),
