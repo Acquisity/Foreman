@@ -455,22 +455,18 @@ const rewritten: string[] = [];
 /** Unchanged pages whose section passes its changed correction, kept as it was (ENG-25707). */
 const keptUnderNewCorrection: string[] = [];
 const pending = available.filter((a) => {
+  const call = articleCall(a);
   const full = values.full ?? false;
   const reused = reusableSection(
     productGuideCache,
-    articleCall(a),
+    call,
     SIDEBAR,
     full,
     MAIN_NAVIGATION
   );
   const kept =
     reused === undefined
-      ? sectionUnderNewCorrection(
-          productGuideCache,
-          articleCall(a),
-          SIDEBAR,
-          full
-        )
+      ? sectionUnderNewCorrection(productGuideCache, call, SIDEBAR, full)
       : undefined;
   if (kept !== undefined) {
     keptUnderNewCorrection.push(a.slug);
@@ -918,9 +914,10 @@ const droppedLines = droppedReport(summarised, available, mainPages);
 const thinnedLines = thinnedSummaryLines(summarised, onMain);
 for (const article of available) {
   if (!(retryFailed.has(article.slug) || unsettled.has(article.slug))) {
-    const key = guideArticleKey(articleCall(article));
+    const call = articleCall(article);
+    const key = guideArticleKey(call);
     cache.set(key, storedSection(withParts(article), SIDEBAR));
-    cache.set(guidePageKey(articleCall(article)), key);
+    cache.set(guidePageKey(call), key);
   }
 }
 // A summary kept short of a required fact is asked for again next run.
