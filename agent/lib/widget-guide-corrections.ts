@@ -350,6 +350,34 @@ export const refusedSections = (
     )
     .join("\n");
 
+/** Each line of `text` a match of `pattern` touches, trimmed, in order. */
+export const matchedLines = (pattern: RegExp, text: string): string[] => {
+  const lines = text.split("\n");
+  const lineAt = (index: number) => text.slice(0, index).split("\n").length - 1;
+  const flags = pattern.flags.includes("g")
+    ? pattern.flags
+    : `${pattern.flags}g`;
+  const touched = new Set<number>();
+  for (const match of text.matchAll(new RegExp(pattern.source, flags))) {
+    const last = lineAt(match.index + Math.max(match[0].length - 1, 0));
+    for (let line = lineAt(match.index); line <= last; line += 1) {
+      touched.add(line);
+    }
+  }
+  return [...touched]
+    .sort((a, b) => a - b)
+    .map((line) => lines[line].trim())
+    .filter(Boolean);
+};
+
+/** One rule that refused a page on its batch's last try, for the failure ticket (ENG-25712). */
+export interface PageRefusal {
+  /** The lines the rule matched; empty when it reads the page as a whole. */
+  lines: string[];
+  rule: string;
+  slug: string;
+}
+
 /**
  * A distilled batch's check: throws, logging each refused page with its
  * parts, when batchRefusals refuses any of `articles`, a page's own
@@ -378,6 +406,23 @@ export function refuseBatch(
     ...leaks.map(([, problem]) => problem),
   ];
   if (refuse.length) {
+    if (last) {
+      const refusals: PageRefusal[] = [
+        ...articles.flatMap((a) => {
+          const section = sections.get(a.slug) ?? "";
+          return failedChecks(a.slug, section)
+            .filter((check) => check.kind === "claim")
+            .map((check) => ({
+              lines: matchedLines(check.pattern, section),
+              rule: `matches ${check.pattern}`,
+              slug: a.slug,
+            }));
+        }),
+        ...leaks.map(([slug, rule]) => ({ lines: [], rule, slug })),
+      ];
+      // One line per refused batch, read by the workflow's failure step.
+      console.log(`refused=${JSON.stringify(refusals)}`);
+    }
     console.log(
       refusedSections(
         slugs,

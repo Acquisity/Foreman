@@ -66,6 +66,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Install scripts stay off: the manifest needs only Acquisity's sources and their packages.
       - name: Read the manifest at that commit
+        id: read-the-manifest
         working-directory: acquisity
         env:
           HUSKY: '0'
@@ -76,6 +77,7 @@ jobs:
       # with the same manifest pushes nothing, and one that matches main again
       # closes the PR it made.
       - name: Regenerate the tools and open, update or close the PR
+        id: regenerate-the-tools
         env:
           GH_TOKEN: ${{ secrets.WIDGET_GUIDE_TOKEN }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -116,7 +118,19 @@ jobs:
           scripts/generated-pr.sh publish bot/widget-tools foreman-widget-tools "chore(widget): regenerate the support endpoint tools from Acquisity ${commit:0:12}" "$RUNNER_TEMP/body.md" "$file"
       # Runs on every pass, unchanged ones too, so an open tools PR always has its Fixy ticket.
       - name: File or reuse the Fixy ticket
+        id: file-the-review-ticket
         env:
           GH_TOKEN: ${{ secrets.WIDGET_GUIDE_TOKEN }}
           LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
         run: scripts/generated-pr.sh ticket bot/widget-tools tools
+      # A failed run files a fixy ticket naming the page or step, the rule and
+      # the refused lines, or comments on the open one, so it isn't silent (ENG-25712).
+      - name: File or update the failure ticket
+        if: failure()
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          STEPS: ${{ toJSON(steps) }}
+        run: |
+          commit=$(git -C acquisity rev-parse HEAD 2>/dev/null || true)
+          node_modules/.bin/tsx scripts/workflow-failure-ticket.ts --kind tools --steps "$STEPS" --run "$RUN_URL" --commit "$commit"
