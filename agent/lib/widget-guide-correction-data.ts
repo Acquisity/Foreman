@@ -137,7 +137,10 @@ const NEVER_ENDS = String.raw`(?:\b${NEVER} (?:reset (?:or|and) )?expire|(?<!${R
 /** Pro's included credits are plan credits. */
 const ONLY_PLAN_AND_ONE_TIME = String.raw`\b(?:plan(?:-included)? credits|Pro['’]s (?:[\d,]+ )?credits|plan and one-time|one-time|one-off|top-?ups?)\b`;
 
-/** Each claim is judged by its own clause, never by another on the line. */
+/**
+ * Each claim is judged by its own clause, or by the clause whose subject its
+ * "they" carries, never by another on the line.
+ */
 const CREDITS_CHECKS = {
   reject: [
     new RegExp(
