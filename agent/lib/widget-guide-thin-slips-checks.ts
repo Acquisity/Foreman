@@ -15,13 +15,20 @@ export const FLOOR_COMMAND_SET_UP =
   /^(?=[^\n]*\b(?:owners?|admins?)\b)(?=[^\n]*\bFloor Command\b)(?=[^\n]*\bset (?:it |them )?up\b)(?=[^\n]*\bdash\b)/imu;
 
 /**
- * The 7-day limit and the exceptions after it given to the Cold Email Agent:
- * Acquisity's agent-jobs gate applies them only to the Acquisity Agent's
- * background-job asks. The page's own bullet, "It never acts on an ask older
- * than 7 days", names neither agent and passes.
+ * The 7-day limit said to be the Acquisity Agent's alone: Acquisity's
+ * engineMayAct drops a Cold Email Agent ask nobody answered for 7 days too
+ * (ENG-25710).
  */
-export const NEVER_ACTS_NOT_ACQUISITY_AGENT =
-  /\bCold Email Agent\b(?:(?!\bAcquisity Agent\b)[^\n;])*\bnever acts on (?:an? (?:ask|request)|asks|requests)\b[^\n]*\b(?:7|seven) days\b/iu;
+export const SEVEN_DAYS_ACQUISITY_AGENT_ONLY =
+  /^(?=[^\n]*\b(?:7|seven) days\b)(?=[^\n]*\b(?:only the Acquisity Agent|Acquisity Agent,? (?:but )?(?:not|never) the Cold Email Agent)\b)/imu;
+
+/**
+ * "Ask every time" given to the Cold Email Agent or to both agents, with no
+ * Acquisity Agent named before it: it is only the Acquisity Agent's setting
+ * (Acquisity#13174, ENG-25710).
+ */
+export const ASK_EVERY_TIME_NOT_ACQUISITY_AGENT =
+  /^(?:(?!\bAcquisity Agent\b)[^\n])*\b(?:Cold Email Agent|neither agent|both agents)\b(?:(?!\bAcquisity Agent\b)[^\n])*\bAsk every time\b/imu;
 
 /** High-volume calling's first step names the whole click path. */
 export const HIGH_VOLUME_FIRST_STEP =
