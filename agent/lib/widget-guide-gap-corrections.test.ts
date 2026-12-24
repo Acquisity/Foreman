@@ -113,7 +113,7 @@ test("Cold Email Agent settings drops a no-pause line without Agent mode and ask
   }
   assert.equal(
     kept(
-      "- The agent doesn't pause a campaign by itself, except in Agent mode: when 8% or more of its new leads bounce it pauses the campaign, or asks first if pausing is set that way; set to Never, it only alerts."
+      '- Without Agent mode, the agent does not pause a campaign by itself; the setting for "Pause underperforming campaigns" applies only when the agent also has an enabled replacement-campaign action.'
     ),
     1
   );
@@ -223,4 +223,55 @@ test("Calling and texting refuses the Transcripts default said twice", () => {
   ]) {
     assert.deepEqual(claims(CALLING, line), [], line);
   }
+});
+
+// Foreman#833's page line and page section (Acquisity 2e06c08b688d): the
+// Agent mode 8% bounce pause, which the Help Centre gives only inside the
+// cold_email_engine gate, joined to lines every workspace sees, the summary's
+// without its condition (ENG-25686). Main's lines keep it in the part.
+test("Cold Email Agent settings keeps the 8% bounce pause off the page's lines", () => {
+  const part = `${SETTINGS}@cold_email_engine`;
+  const bounce =
+    "when 8% or more of a campaign's new leads bounce on their first email, the agent pauses that campaign, or asks first if that's how pausing is set; set to Never, it only shows the alert.";
+  const noPause =
+    '- Without Agent mode, the agent does not pause a campaign by itself; the setting for "Pause underperforming campaigns" applies only when the agent also has an enabled replacement-campaign action.';
+  const kept = (line: string) =>
+    summaryOutcome(
+      ["## Who can do what", "## What Acquisity cannot do", line].join("\n"),
+      [SETTINGS, part]
+    ).kept;
+  const cannot = (line: string) =>
+    [...kept(line).values()].flatMap((limits) => limits.cannot);
+  for (const line of [
+    `${noPause} Exception: ${bounce} {${SETTINGS}}`,
+    `${noPause} In Agent mode, ${bounce} {${SETTINGS}} {${part}}`,
+  ]) {
+    assert.deepEqual(cannot(line), [], line);
+  }
+  for (const line of [`${noPause} {${SETTINGS}}`, `- In Agent mode, ${bounce} {${part}}`]) {
+    assert.deepEqual(cannot(line), [line], line);
+  }
+  const page = (pause: string) =>
+    failedChecks(
+      SETTINGS,
+      [
+        `### Overview {slug: ${SETTINGS}}`,
+        pause,
+        "",
+        `### Agent mode {slug: ${part}}`,
+        `- Bounce alert: ${bounce}`,
+      ].join("\n")
+    ).filter((c) => c.kind === "claim" && String(c.pattern).includes("bounc"));
+  assert.equal(
+    page(
+      `- "Pause underperforming campaigns": pauses campaigns unlikely to improve without changes. On this "Agent automation" and "Approvals" version of the page, the agent does not pause a campaign by itself. Exception, only on the newer agent version of the page: ${bounce}`
+    ).length,
+    1
+  );
+  assert.deepEqual(
+    page(
+      '- "Pause underperforming campaigns": pauses campaigns unlikely to improve without changes. On this "Agent automation" and "Approvals" version of the page, the agent does not pause a campaign by itself.'
+    ),
+    []
+  );
 });
