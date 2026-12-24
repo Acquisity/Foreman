@@ -451,7 +451,7 @@ test("a rule only a gated part states is asked again off a line every workspace 
     [SETTINGS, part],
     previous
   );
-  // The page's correction now refuses a bounce line citing the page outright
+  // The page's correction refuses a bounce line citing the page outright
   // (ENG-25686), so this page's wrong line never reaches the ask.
   assert.deepEqual(outcome.log, [
     `  summary line refused by a correction: ${wrong[0]}`,
