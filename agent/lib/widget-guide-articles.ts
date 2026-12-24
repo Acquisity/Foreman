@@ -11,6 +11,7 @@ import {
   partOf,
 } from "./widget-guide-gates.js";
 import { partLabelsNote } from "./widget-guide-part-labels.js";
+import { pricesNote } from "./widget-guide-prices.js";
 import { frontmatterField } from "./widget-guide-validation.js";
 
 export interface GuideArticle {
@@ -104,6 +105,10 @@ export const partsNote = (a: GuideArticle) =>
   a.parts.length
     ? `\n\nGATED PARTS of ${a.slug} (not part of the article): each "[GATED PART <slug>]" block, up to its "[END GATED PART <slug>]" line, shows only on workspaces that have one feature. After this article's own section, write one section for each of these slugs, in this order, with exactly these headings: ${a.parts.map((part) => `"### ${sectionTitle(a, part)} {slug: ${part}}"`).join(", ")}. Give each its own "Get here:" line, and put in it every fact from its blocks. Those facts go only in their part's section, never in the article's own section, even when a previous section below has them there; the article's own section must read as complete without them. A fact the article also states outside the blocks stays in its own section too. A line saying which workspaces have the part is added under its heading for you, so never write that condition in the part's section ("only on workspaces where it is turned on", "for workspaces that have calling"); keep every other condition a fact has. Never write the block markers.${partLabelsNote(a.text)}`
     : "";
+
+/** The notes an article's distill prompt and cache key carry: its parts' and its table prices'. */
+export const articleNotes = (a: GuideArticle): string[] =>
+  [partsNote(a), pricesNote(a.text)].filter(Boolean);
 
 /** The note each opt-in page and each gated part carries under its heading. */
 export const guideNotes = (
