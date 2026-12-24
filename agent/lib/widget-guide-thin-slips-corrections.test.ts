@@ -88,6 +88,11 @@ test("both agents drop an ask older than 7 days, and only the Acquisity Agent ha
     `- Neither agent goes ahead with an ask older than 7 days, while the Cold Email Agent asks before every change, isn't making changes yet or is switched off, or when you're set to "Ask every time".`,
     "- The Acquisity Agent, never the Cold Email Agent, never acts on an ask older than 7 days.",
     "- Only the Acquisity Agent drops an ask older than 7 days.",
+    `- The Acquisity Agent never acts on an ask older than 7 days, when you're set to "Ask every time", while the Cold Email Agent asks before every change, isn't making changes yet or is switched off, or when the campaign's agent settings say "Never" for that change.`,
+    `- With "Keep going if I'm busy", the Acquisity Agent never acts on an ask older than 7 days, when you're set to "Ask every time", while the Cold Email Agent asks before every change, isn't making changes yet or is switched off, or when the campaign's agent settings say "Never" for that change.`,
+    `- The Acquisity Agent uses its own settings. The Cold Email Agent waits when you're set to "Ask every time".`,
+    `- The Acquisity Agent is separate from the Cold Email Agent. Both agents wait when you're set to "Ask every time".`,
+    `- Neither the Acquisity Agent nor the Cold Email Agent goes ahead with an ask older than 7 days, or when you're set to "Ask every time".`,
   ];
   const right = [
     "- The Cold Email Agent never acts on an ask older than 7 days.",
@@ -96,8 +101,11 @@ test("both agents drop an ask older than 7 days, and only the Acquisity Agent ha
     `- Neither agent goes ahead with an ask older than 7 days, while the Cold Email Agent asks before every change, isn't making changes yet or is switched off, or when the campaign's agent settings say "Never" for that change. The Acquisity Agent also waits when you're set to "Ask every time".`,
     `- With "Keep going if I'm busy", neither agent goes ahead with an ask older than 7 days, while the Cold Email Agent asks before every change, isn't making changes yet or is switched off, or when the campaign's agent settings say "Never" for that change. The Acquisity Agent also waits when you're set to "Ask every time".`,
     `- Acquisity Agent: when on, it goes ahead after a day with no reply only when a background job asked to pause a campaign, switch off one email in a campaign, or lower a campaign's daily sending limits. Any lowering goes ahead, not only hand-set limits. The same exceptions apply: it never acts on an ask older than 7 days, when you're set to "Ask every time", while the Cold Email Agent asks before every change, isn't making changes yet or is switched off, or when the campaign's agent settings say "Never" for that change.`,
-    `- The Acquisity Agent never acts on an ask older than 7 days, when you're set to "Ask every time", while the Cold Email Agent asks before every change, isn't making changes yet or is switched off, or when the campaign's agent settings say "Never" for that change.`,
     "- Cold Email Agent: an ask you don't answer within a day goes ahead on any preset, launches included. Asks to clear out old leads and locked actions still wait for you.",
+    `- Neither agent goes ahead with an ask older than 7 days. Only the Acquisity Agent waits when you're set to "Ask every time".`,
+    `- Neither agent goes ahead with an ask older than 7 days, and only the Acquisity Agent waits when you're set to "Ask every time".`,
+    "- Neither the Acquisity Agent nor the Cold Email Agent goes ahead with an ask older than 7 days.",
+    `- The Acquisity Agent, not the Cold Email Agent, waits when you're set to "Ask every time".`,
   ];
   const page = (line: string) =>
     `${section(PERMISSIONS, "- Presets.")}\n\n${section(COLD_EMAIL_PART, line)}`;

@@ -14,21 +14,33 @@ export const LIVE_CALLS_GATED =
 export const FLOOR_COMMAND_SET_UP =
   /^(?=[^\n]*\b(?:owners?|admins?)\b)(?=[^\n]*\bFloor Command\b)(?=[^\n]*\bset (?:it |them )?up\b)(?=[^\n]*\bdash\b)/imu;
 
-/**
- * The 7-day limit said to be the Acquisity Agent's alone: Acquisity's
- * engineMayAct drops a Cold Email Agent ask nobody answered for 7 days too
- * (ENG-25710).
- */
-export const SEVEN_DAYS_ACQUISITY_AGENT_ONLY =
-  /^(?=[^\n]*\b(?:7|seven) days\b)(?=[^\n]*\b(?:only the Acquisity Agent|Acquisity Agent,? (?:but )?(?:not|never) the Cold Email Agent)\b)/imu;
+/** Another agent named as sharing a setting, not excluded from it. */
+const OTHER_AGENT = String.raw`(?:(?<!\b(?:not|never) the )Cold Email Agent|neither|both)`;
+const SEVEN_DAYS = String.raw`\b(?:7|seven) days\b`;
 
 /**
- * "Ask every time" given to the Cold Email Agent or to both agents, with no
- * Acquisity Agent named before it: it is only the Acquisity Agent's setting
- * (Acquisity#13174, ENG-25710).
+ * A sentence giving the 7-day limit to the Acquisity Agent and no other agent:
+ * Acquisity's engineMayAct drops a Cold Email Agent ask nobody answered for
+ * 7 days too (ENG-25710).
  */
-export const ASK_EVERY_TIME_NOT_ACQUISITY_AGENT =
-  /^(?:(?!\bAcquisity Agent\b)[^\n])*\b(?:Cold Email Agent|neither agent|both agents)\b(?:(?!\bAcquisity Agent\b)[^\n])*\bAsk every time\b/imu;
+export const SEVEN_DAYS_ACQUISITY_AGENT_ALONE = new RegExp(
+  String.raw`(?:^|[.;])(?=[^.;\n]*\bAcquisity Agent\b[^.;\n]*${SEVEN_DAYS})(?![^.;\n]*\b${OTHER_AGENT}\b[^.;\n]*${SEVEN_DAYS})`,
+  "imu"
+);
+
+/**
+ * "Ask every time" given to the Cold Email Agent or to both agents: it is only
+ * the Acquisity Agent's setting (Acquisity#13174, ENG-25710). Within one
+ * sentence, or on a line whose subject is the Cold Email Agent and which names
+ * the Acquisity Agent nowhere before it.
+ */
+export const ASK_EVERY_TIME_NOT_ACQUISITY_AGENT = [
+  new RegExp(
+    String.raw`(?:^|[.;])[^.;\n]*\b${OTHER_AGENT}\b(?:(?!\bAcquisity Agent\b)[^.;\n])*\bAsk every time\b`,
+    "imu"
+  ),
+  /^(?:(?!\bAcquisity Agent\b)[^\n])*\bCold Email Agent\b(?:(?!\bAcquisity Agent\b)[^\n])*\bAsk every time\b/imu,
+];
 
 /** High-volume calling's first step names the whole click path. */
 export const HIGH_VOLUME_FIRST_STEP =
