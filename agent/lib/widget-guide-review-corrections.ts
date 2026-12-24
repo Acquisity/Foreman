@@ -23,6 +23,7 @@ import {
   FLOOR_COMMAND_SET_UP,
   LIVE_CALLS_GATED,
   NEEDS_CALENDAR_UNSCOPED,
+  ON_YOUR_CALENDAR,
 } from "./widget-guide-thin-slips-checks.js";
 import { CANT_CALL_NOW_SKIPPED } from "./widget-guide-ticket-checks.js";
 
@@ -643,6 +644,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
       /\bcalendar\b[^\n]*(?:\n[^\n]*)?\bmeeting link\b|\bmeeting link\b[^\n]*(?:\n[^\n]*)?\bcalendar\b/iu,
       /\bCheck again\b[^\n]*(?:\n[^\n]*)?\bTry again\b|\bTry again\b[^\n]*\bCheck again\b/u,
     ],
+    requireSummary: { cannot: [ON_YOUR_CALENDAR] },
     slugs: ["onboarding"],
   },
   {

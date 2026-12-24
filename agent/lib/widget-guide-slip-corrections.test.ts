@@ -146,7 +146,7 @@ test("the High-volume Calling section says who sees and adds it, and every block
   const full = section(
     HIGH_VOLUME,
     'Get here: "Settings" > "Phone & dialling" > "Team calls" > "High-volume calling" (owners/admins only).',
-    '1. Open "Settings", click "Phone & dialling", open the "Team calls" tab, then scroll to "High-volume calling".',
+    '1. Click your workspace name, then "Settings". Click "Phone & dialling", open the "Team calls" tab, then scroll to "High-volume calling".',
     "- Only owners and admins see it and can add it; reps' new calls spread across their numbers.",
     '- "Before you can add it" lists what is missing: "The CRM is off", "Billed through a partner", "Shared billing account", "Numbers not on your own phone account", "Signed calls not approved".'
   );

@@ -6,7 +6,10 @@ import {
   BRAIN_FACTS_UNSCOPED,
   LESSON_UNSCOPED,
 } from "./widget-guide-part-gate-checks.js";
-import { KB_BOOKING_NO_EXCEPTION } from "./widget-guide-thin-slips-checks.js";
+import {
+  KB_BOOKING_NO_EXCEPTION,
+  KB_ONE_LINK,
+} from "./widget-guide-thin-slips-checks.js";
 import { SUGGESTED_RULES_ROLLING_OUT } from "./widget-guide-ticket-checks.js";
 
 const PROMPT = "prompt|Claude|ChatGPT";
@@ -55,6 +58,7 @@ export const KNOWLEDGE_BASE_CORRECTIONS: GuideCorrection[] = [
       /Teach it something new/u,
       /\bGmail\b[^\n]*\bOutlook\b|\bOutlook\b[^\n]*\bGmail\b/iu,
     ],
+    requireSummary: { cannot: [KB_ONE_LINK] },
     slugs: ["ai-sdr/knowledge-base"],
   },
 ];
