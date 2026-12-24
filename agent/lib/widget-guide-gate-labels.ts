@@ -102,7 +102,9 @@ const GROUP = /^(?:#{1,6} |\*\*[^*\n]+\*\*$)/u;
  * title above it down to the line. The guide writes a condition once for the
  * facts after it, on a parent line or a line leading numbered steps.
  */
-function lineContexts(section: string): { context: string; line: string }[] {
+export function lineContexts(
+  section: string
+): { context: string; line: string }[] {
   let group: string[] = [];
   return section.split("\n").map((line) => {
     group = GROUP.test(line) ? [line] : [...group, line];

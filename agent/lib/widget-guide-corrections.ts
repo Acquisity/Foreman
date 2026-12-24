@@ -17,12 +17,14 @@ import { NOT } from "./widget-guide-clause.js";
 import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
 import type { GuideCorrection } from "./widget-guide-correction-type.js";
 import {
+  lineContexts,
   partShorthand,
   unconditionedGateLabels,
 } from "./widget-guide-gate-labels.js";
 import { droppedGateNotes } from "./widget-guide-gate-notes.js";
 import { foldParts, partOf } from "./widget-guide-gates.js";
 import { OWNER_COUNT_NARROWED } from "./widget-guide-narrowed-corrections.js";
+import { SCOPED_TO } from "./widget-guide-part-gate-checks.js";
 import {
   leakedLabels,
   leakedPartLabels,
@@ -179,7 +181,12 @@ export interface SectionCheck {
   slug: string;
 }
 
-/** The onlyInPart patterns `text` matches, written under the page or part `slug`. */
+/**
+ * The onlyInPart patterns `text` matches, written under the page or part
+ * `slug`, on lines whose group doesn't say the part's condition: a version
+ * feature's gate stays in its page with its condition, so it has no part
+ * (ENG-25711).
+ */
 const misplaced = (
   c: GuideCorrection | undefined,
   slug: string,
@@ -187,9 +194,22 @@ const misplaced = (
 ): RegExp[] =>
   Object.entries(c?.onlyInPart ?? {})
     .filter(([part]) => partOf(slug)?.feature !== part)
-    .flatMap(([, patterns]) =>
-      patterns.filter((pattern) => pattern.test(text))
-    );
+    .flatMap(([part, patterns]) => {
+      const unnamed = unscopedLines(part, text);
+      return patterns.filter((pattern) => pattern.test(unnamed));
+    });
+
+/** The lines of `text` that don't name `part`'s feature as their condition, as misplaced reads them. */
+const unscopedLines = (part: string, text: string) => {
+  const scoped = new RegExp(
+    SCOPED_TO(`(?:both )?"?${part.replaceAll("_", " ")}`),
+    "iu"
+  );
+  return lineContexts(text)
+    .filter(({ context }) => !scoped.test(context))
+    .map(({ line }) => line)
+    .join("\n");
+};
 
 /**
  * Each page's section with its gated parts' sections after it, by the page's
@@ -396,11 +416,16 @@ export const matchedLines = (pattern: RegExp, text: string): string[] => {
 const claimLines = (slug: string, section: string, pattern: RegExp) => {
   const c = bySlug.get(slug);
   const sections = ownSections(slug, section);
+  const part = Object.entries(c?.onlyInPart ?? {}).find(([, patterns]) =>
+    patterns.includes(pattern)
+  )?.[0];
   const leaked = [...sections].filter(([s, text]) =>
     misplaced(c, s, text).includes(pattern)
   );
-  return leaked.length
-    ? leaked.flatMap(([, text]) => matchedLines(pattern, text))
+  return part && leaked.length
+    ? leaked.flatMap(([, text]) =>
+        matchedLines(pattern, unscopedLines(part, text))
+      )
     : matchedLines(pattern, checkedPage(c, section, sections, pattern));
 };
 

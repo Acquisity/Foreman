@@ -71,3 +71,29 @@ test("a first try's refusal logs its record too, since a stored batch's first re
     [["- Acquisition AI reminds you when a task is due."]]
   );
 });
+
+test("an onlyInPart refusal quotes only the lines that don't name the part's feature", () => {
+  const permissions = "ai-consultant/acquisity-agent/permissions";
+  const unscoped = `- Owners and Admins can change "Keep going if I'm busy".`;
+  const lines = logged(() =>
+    refuseBatch(
+      [{ slug: permissions, text: "" }],
+      [
+        `### Agent permissions {slug: ${permissions}}`,
+        'Get here: "Settings" > "Agent permissions"',
+        unscoped,
+        `- Only on workspaces where Cold Email Engine has been turned on: Owners and Admins can change "Keep going if I'm busy".`,
+      ].join("\n"),
+      true
+    )
+  );
+  const record = lines.find((line) => line.startsWith("refused="));
+  const refusals = JSON.parse(record?.slice("refused=".length) ?? "[]") as {
+    lines: string[];
+    rule: string;
+  }[];
+  assert.deepEqual(
+    refusals.find((refusal) => refusal.rule.includes("Keep going"))?.lines,
+    [unscoped]
+  );
+});
