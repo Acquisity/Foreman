@@ -16,6 +16,7 @@ import {
   GUIDE_CORRECTIONS,
   type GuideCorrection,
 } from "./widget-guide-correction-data.js";
+import { droppedGateNotes } from "./widget-guide-gate-notes.js";
 import { foldParts, partOf } from "./widget-guide-gates.js";
 import { OWNER_COUNT_NARROWED } from "./widget-guide-narrowed-corrections.js";
 import { leakedPartLabels } from "./widget-guide-part-labels.js";
@@ -258,13 +259,22 @@ export function failedChecks(slug: string, section: string): SectionCheck[] {
   ];
 }
 
-/** failedChecks, and the table prices the section drops (ENG-25633). */
+/** The table prices (ENG-25633) and gate features (ENG-25686) a page's section drops. */
+const droppedFacts = (
+  article: { slug: string; text: string },
+  section: string
+): SectionCheck[] => [
+  ...droppedPrices(article, section),
+  ...droppedGateNotes(article, section),
+];
+
+/** failedChecks, and the facts the section drops (droppedFacts). */
 export const articleChecks = (
   article: { slug: string; text: string },
   section: string
 ): SectionCheck[] => [
   ...failedChecks(article.slug, section),
-  ...droppedPrices(article, section),
+  ...droppedFacts(article, section),
 ];
 
 export const describeCheck = ({ kind, pattern, slug }: SectionCheck) =>
@@ -322,7 +332,8 @@ export const refusedSections = (
  * A distilled batch's check: throws, logging each refused page with its
  * parts, when batchRefusals refuses any of `articles`, a page's own
  * section quotes a label only its gated parts have (ENG-25512), or, before
- * the last try, a page drops a price its table gives (ENG-25633).
+ * the last try, a page drops a price its table gives (ENG-25633) or a
+ * feature its gate notes name (ENG-25686).
  */
 export function refuseBatch(
   articles: readonly { slug: string; text: string }[],
@@ -339,7 +350,7 @@ export function refuseBatch(
   );
   const dropped = last
     ? []
-    : articles.flatMap((a) => droppedPrices(a, sections.get(a.slug) ?? ""));
+    : articles.flatMap((a) => droppedFacts(a, sections.get(a.slug) ?? ""));
   const refuse = [
     ...batchRefusals(slugs, sections, last),
     ...dropped.map(describeCheck),
