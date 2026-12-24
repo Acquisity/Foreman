@@ -502,8 +502,8 @@ test("a rule only a gated part states is asked again off a line every workspace 
   assert.ok(shown[0].endsWith(wrong[0]));
   assert.ok(outcome.short.has(page));
   assert.deepEqual(
-    summaryOutcome(summary(right), [page, part], previous).missing.filter(
-      (m) => m.includes("every workspace")
+    summaryOutcome(summary(right), [page, part], previous).missing.filter((m) =>
+      m.includes("every workspace")
     ),
     []
   );

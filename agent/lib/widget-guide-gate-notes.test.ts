@@ -45,6 +45,7 @@ const page = stripGuideMdx(ONBOARDING, SLUG, new Set(), GATES);
 const article = {
   file: "apps/web/content/docs/onboarding/index.mdx",
   optIn: false,
+  partNames: page.partNames,
   parts: page.parts,
   partTitles: page.partTitles,
   section: "help",
