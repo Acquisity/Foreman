@@ -120,3 +120,47 @@ test("only an article with parts is told how to write them, and each part gets i
     ]
   );
 });
+
+// Shaped like cold-email-agent/settings/index.mdx at Acquisity 66af67b58989:
+// the cold_email_engine part is three blocks, so it has no title of its own
+// and its guide heading stays the page's "Overview" (ENG-25667).
+test("a part is named by every heading in its blocks and its feature's name", () => {
+  const settings = [
+    "---",
+    "title: Overview",
+    "---",
+    "",
+    '<FeatureGate feature="cold_email_engine">',
+    "Changes in What goes in your emails wait for **Save changes** too.",
+    "</FeatureGate>",
+    "",
+    "## Approvals",
+    "",
+    "On this version, the agent does not pause a campaign by itself.",
+    "",
+    '<FeatureGate feature="cold_email_engine">',
+    "## Agent mode",
+    "",
+    "Pick how much the agent does by itself.",
+    "",
+    "### What goes in your emails",
+    "",
+    "How every email ends.",
+    "</FeatureGate>",
+    "",
+    '<FeatureGate feature="cold_email_engine">',
+    "Changes in **What goes in your emails** also wait for **Save changes**.",
+    "</FeatureGate>",
+  ].join("\n");
+  const page = stripGuideMdx(settings, "cold-email-agent/settings", new Set(), {
+    optIn: new Set(),
+    titles: new Map([["cold_email_engine", "Cold Email Engine"]]),
+    version: new Set(),
+  });
+  const part = "cold-email-agent/settings@cold_email_engine";
+  assert.deepEqual(page.parts, [part]);
+  assert.deepEqual(page.partTitles, {});
+  assert.deepEqual(page.partNames, {
+    [part]: ["Agent mode", "What goes in your emails", "Cold Email Engine"],
+  });
+});
