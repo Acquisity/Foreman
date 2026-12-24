@@ -3,9 +3,12 @@ import type { GuideCorrection } from "./widget-guide-correction-data.js";
 const DFY = String.raw`\b(?:done-for-you|DFY)\b`;
 const PRE_WARMED = String.raw`\bpre-warmed\b`;
 
-/** Domains at $18 a year without "pre-warmed": done-for-you domains cost their registration price. */
+/**
+ * Domains at $18 a year without "pre-warmed": done-for-you domains cost their
+ * registration price. "Pre-warmed" may be quoted (ENG-25656).
+ */
 export const DOMAIN_18_NOT_PRE_WARMED =
-  /(?<!pre-warmed )\bdomains? (?:cost |are )?\$18/iu;
+  /(?<!pre-warmed["”']? )\bdomains? (?:cost |are )?\$18/iu;
 
 /** `a` and `b` on one line, in either order. */
 const sameLine = (a: string, b: string) =>
