@@ -8,8 +8,8 @@
 
 import { splitGuideSections } from "./widget-guide-cache.js";
 import type { SectionCheck } from "./widget-guide-corrections.js";
-import { GATED_PART, partOf } from "./widget-guide-gates.js";
 import { gateNoteFeatures } from "./widget-guide-gate-notes.js";
+import { GATED_PART, partOf } from "./widget-guide-gates.js";
 import { escapeRegExp } from "./widget-guide-sidebar.js";
 import { quotedLabels } from "./widget-guide-validation.js";
 
@@ -28,40 +28,61 @@ const endOf = (note: string) =>
  * shows outside them, or under different notes with no feature in common
  * (with and without a feature), needs none and is left out.
  */
+/**
+ * Opens or closes `open`'s note when `line` is a spelled-out gate's note or
+ * end line; whether it was one. A note repeated under a heading inside its
+ * gate stays open once.
+ */
+function markerLine(open: string[], line: string): boolean {
+  const note = NOTE_LINE.exec(line)?.[1];
+  if (note) {
+    if (!open.includes(note)) {
+      open.push(note);
+    }
+    return true;
+  }
+  const ended = END_LINE.exec(line)?.[1];
+  if (ended) {
+    const at = open.findIndex((n) => endOf(n) === ended);
+    if (at >= 0) {
+      open.splice(at, 1);
+    }
+  }
+  return Boolean(ended);
+}
+
+/** A line's bold labels, lowercased, as the guide quotes them. */
+const boldLabels = (line: string) =>
+  [...line.matchAll(BOLD)]
+    .map(([, bold]) =>
+      bold.replace(TRAILING_PUNCTUATION, "").trim().toLowerCase()
+    )
+    .filter(Boolean);
+
+/**
+ * Each bold label an article shows only inside spelled-out gates (markGates),
+ * with the features every one of its places needs. A label the article also
+ * shows outside them, or under different notes with no feature in common
+ * (with and without a feature), needs none and is left out.
+ */
 export function gateOnlyLabels(text: string): Map<string, string[]> {
   const notes = new Map<string, Set<string>>();
   const outside = new Set<string>();
   const open: string[] = [];
   for (const line of text.replace(GATED_PART, "$2").split("\n")) {
-    const note = NOTE_LINE.exec(line)?.[1];
-    if (note) {
-      if (!open.includes(note)) {
-        open.push(note);
-      }
+    if (markerLine(open, line)) {
       continue;
     }
-    const ended = END_LINE.exec(line)?.[1];
-    if (ended) {
-      const at = open.findIndex((n) => endOf(n) === ended);
-      if (at >= 0) {
-        open.splice(at, 1);
-      }
-      continue;
-    }
-    for (const [, bold] of line.matchAll(BOLD)) {
-      const label = bold.replace(TRAILING_PUNCTUATION, "").trim().toLowerCase();
-      if (!label) {
-        continue;
-      }
+    for (const label of boldLabels(line)) {
+      const seen = notes.get(label);
       if (open.length === 0) {
         outside.add(label);
-        continue;
+      } else {
+        notes.set(
+          label,
+          new Set(seen ? open.filter((n) => seen.has(n)) : open)
+        );
       }
-      const seen = notes.get(label);
-      notes.set(
-        label,
-        seen ? new Set(open.filter((n) => seen.has(n))) : new Set(open)
-      );
     }
   }
   const labels = new Map<string, string[]>();

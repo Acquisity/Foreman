@@ -13,6 +13,10 @@ import { gateOnlyLabels } from "./widget-guide-gate-labels.js";
 // Foreman#833 at ea6eb3b1, from Acquisity c0658e3028c0. The slugs are made
 // up, so no correction reads them.
 const SEQUENCES = "help/sequences";
+const PAYMENT_START_UNGATED =
+  /"When a payment link is sent" without CRM Payments/u;
+const PART_SHORTHAND =
+  /help\/brain@brain_sent_mail_style matches \/\\bwhere turned on\\b\/iu/u;
 const BRAIN = "help/brain";
 const GATES = {
   optIn: new Set(["brain_sent_mail_style", "crm_payments", "acquisity_agent"]),
@@ -163,7 +167,7 @@ test("a label only a gate shows needs its feature, with and without notes in com
 test("Foreman#833's example start every workspace reads is asked again", () => {
   assert.match(
     refused(sequences, sequencesSection(WIDENED)),
-    /"When a payment link is sent" without CRM Payments/u
+    PAYMENT_START_UNGATED
   );
   assert.equal(refused(sequences, sequencesSection(KEPT)), "");
   assert.equal(refused(sequences, sequencesSection(KEPT_WITH_CONDITION)), "");
@@ -182,10 +186,7 @@ test("a page's shorthand names its feature for the lines using it", () => {
 });
 
 test("Foreman#833's part section saying the page's shorthand is asked again", () => {
-  assert.match(
-    refused(brain, brainSection(AGENT_GATED)),
-    /help\/brain@brain_sent_mail_style matches \/\\bwhere turned on\\b\/iu/u
-  );
+  assert.match(refused(brain, brainSection(AGENT_GATED)), PART_SHORTHAND);
 });
 
 test("a stored section offering a gated label without its feature is distilled again", () => {
@@ -223,14 +224,16 @@ test("a stored section offering a gated label without its feature is distilled a
   );
 });
 
-test("a summary line citing only a gated part never says the page's shorthand", () => {
-  const wrong = `- Where turned on, "How you write" skips personal emails. {${BRAIN}@brain_sent_mail_style}`;
-  const right = [
-    `- "How you write" skips personal emails. {${BRAIN}@brain_sent_mail_style}`,
-    `- Where turned on, "Just for you" memories are yours alone. {${BRAIN}}`,
+test("a Brain summary line about How you write needs no Agent layout condition", () => {
+  const PART = "workspace-settings/acquisity-brain@brain_sent_mail_style";
+  const kept = [
+    `- "How you write", on "Just you", skips personal emails and anything that looks like private information. {${PART}}`,
+    '- Where turned on, "Generate with Acquisity" skips "Show and episode links". {workspace-settings/acquisity-brain}',
   ];
-  assert.deepEqual(
-    refuseSummaryLines({ cannot: [wrong, ...right], who: [] }),
-    { kept: { cannot: right, who: [] }, refused: [wrong] }
-  );
+  const wrong =
+    '- "Generate with Acquisity" skips "Show and episode links". {workspace-settings/acquisity-brain}';
+  assert.deepEqual(refuseSummaryLines({ cannot: [...kept, wrong], who: [] }), {
+    kept: { cannot: kept, who: [] },
+    refused: [wrong],
+  });
 });
