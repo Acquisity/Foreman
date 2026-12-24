@@ -140,6 +140,32 @@ test("onboarding keeps the website, workspace and calendar screens and the setup
     );
     assert.deepEqual(lacks(ONBOARDING, full, SCREENS), [], setup.join("\n"));
   }
+  const screens = [
+    '- Screens: "Get started", website ("I don\'t have one yet"), "Set up your workspace": workspace name, full name, job title,',
+    '- "What do you sell?", "Pick your plan", calendar,',
+    '- meeting link, "Ready".',
+    '- "Pro": setup page (keep open; "Check again"/"Try again").',
+    "- Activation fails: same button again, then support chat.",
+  ];
+  assert.deepEqual(
+    lacks(ONBOARDING, section(ONBOARDING, ...screens), SCREENS),
+    []
+  );
+  for (const fact of [
+    "I don't have one yet",
+    '"Set up your workspace": workspace name, full name, ',
+    "job title",
+    "calendar",
+    "meeting link",
+    "Check again",
+    "Try again",
+  ]) {
+    const without = section(
+      ONBOARDING,
+      ...screens.map((line) => line.replace(fact, ""))
+    );
+    assert.equal(lacks(ONBOARDING, without, SCREENS).length, 1, fact);
+  }
 });
 
 test("billing's auto top-up notes keep the line saying they show above the row", () => {

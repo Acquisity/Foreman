@@ -604,8 +604,8 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     require: [
       /\b(?:activation|button)\b[^\n]*\bagain\b[^\n]*\bsupport\b/iu,
       /\bI don['’]t have one yet\b/u,
-      /\bworkspace\b[^\n]*\bjob title\b|\bjob title\b[^\n]*\bworkspace\b/iu,
-      /\bcalendar\b[^\n]*\bmeeting link\b|\bmeeting link\b[^\n]*\bcalendar\b/iu,
+      /\bworkspace\b[^\n]*(?:\n[^\n]*)?\bjob title\b|\bjob title\b[^\n]*(?:\n[^\n]*)?\bworkspace\b/iu,
+      /\bcalendar\b[^\n]*(?:\n[^\n]*)?\bmeeting link\b|\bmeeting link\b[^\n]*(?:\n[^\n]*)?\bcalendar\b/iu,
       /\bCheck again\b[^\n]*(?:\n[^\n]*)?\bTry again\b|\bTry again\b[^\n]*\bCheck again\b/u,
     ],
     slugs: ["onboarding"],
