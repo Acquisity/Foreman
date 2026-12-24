@@ -1,15 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  guideArticleKey,
-  guidePageKey,
-  storedSection,
-} from "./widget-guide-cache.js";
+import { articleCacheEntries } from "./widget-guide-cache.js";
 import { section } from "./widget-guide-corrections.fixture.js";
 import {
   correctionKeyInputs,
   failedChecks,
   sectionUnderNewCorrection,
+  storedArticleSection,
   summaryOutcome,
 } from "./widget-guide-corrections.js";
 
@@ -47,14 +44,11 @@ const onboarding = (corrections: readonly string[]) => ({
   prompt: "p",
 });
 
-/** A run's cache after storing `text` under an earlier correction of the page. */
-const storedUnderEarlierCorrection = (text: string) => {
-  const earlier = onboarding(["an earlier correction"]);
-  return {
-    [guideArticleKey(earlier)]: storedSection(text, ""),
-    [guidePageKey(earlier)]: guideArticleKey(earlier),
-  };
-};
+/** The cache a run writes after storing `text` under an earlier correction of the page. */
+const storedUnderEarlierCorrection = (text: string) =>
+  Object.fromEntries(
+    articleCacheEntries(onboarding(["an earlier correction"]), text, "")
+  );
 
 test("onboarding keeps the workspace screen's optional pictures", () => {
   assert.deepEqual(
@@ -151,5 +145,36 @@ test("Home's summary keeps that Calls booked leaves out imported appointments", 
       '- Imported appointments are left out of "Calls booked" on Home. {dashboard}',
     ]),
     []
+  );
+});
+
+test("the generator's lookup tells a section reused under a new correction from one stored under its own", () => {
+  const now = onboarding(correctionKeyInputs(ONBOARDING));
+  assert.deepEqual(
+    storedArticleSection(
+      storedUnderEarlierCorrection(MAIN_ONBOARDING),
+      now,
+      "",
+      false
+    ),
+    { text: MAIN_ONBOARDING, underNewCorrection: true }
+  );
+  assert.deepEqual(
+    storedArticleSection(
+      Object.fromEntries(articleCacheEntries(now, MAIN_ONBOARDING, "")),
+      now,
+      "",
+      false
+    ),
+    { text: MAIN_ONBOARDING, underNewCorrection: false }
+  );
+  assert.equal(
+    storedArticleSection(
+      storedUnderEarlierCorrection(PR839_ONBOARDING),
+      now,
+      "",
+      false
+    ),
+    undefined
   );
 });

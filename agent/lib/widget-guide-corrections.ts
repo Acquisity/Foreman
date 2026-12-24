@@ -648,6 +648,25 @@ export const sectionUnderNewCorrection = (
 };
 
 /**
+ * An article's stored section: under its own key, or under its earlier
+ * correction when it passes the new one (`underNewCorrection`, which the
+ * guide PR lists).
+ */
+export function storedArticleSection(
+  ...args: Parameters<typeof reusableSection>
+): { text: string; underNewCorrection: boolean } | undefined {
+  const reused = reusableSection(...args);
+  if (reused !== undefined) {
+    return { text: reused, underNewCorrection: false };
+  }
+  const [cache, call, navigation, full] = args;
+  const kept = sectionUnderNewCorrection(cache, call, navigation, full);
+  return kept === undefined
+    ? undefined
+    : { text: kept, underNewCorrection: true };
+}
+
+/**
  * Whether a stored summary can be reused: a newer check refuses none of its
  * lines, it drops no role main's lines name, it puts no rule for workspaces
  * without a feature behind that feature's gate, and no gated part's rule on a

@@ -5,7 +5,10 @@ import type { GuideLimits } from "./widget-guide-cache.js";
  * (ENG-21059). Each output is cached under a hash of its inputs, so a wrong
  * line stays until something changes them: a correction's note and checks go
  * into its articles' inputs, which redoes those articles and their summary
- * lines only, and the note tells the model what a past run misread. The checks
+ * lines only, and the note tells the model what a past run misread. An
+ * article whose page didn't change keeps its stored section when that already
+ * passes the new checks (ENG-25707), so a note meant to change a section's
+ * wording needs a check that refuses the old wording. The checks
  * then refuse the wrong line if it comes back: a section that fails is
  * distilled again, and a summary line that fails is dropped, since its article
  * section keeps the fact. A correction's `requireSummary` asks the summary

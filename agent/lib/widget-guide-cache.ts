@@ -100,6 +100,22 @@ export const guidePageKey = ({
     ...(notes ?? [])
   );
 
+/**
+ * The cache entries a run writes for an article's section: the section under
+ * its key, and that key under the article's key without its correction.
+ */
+export const articleCacheEntries = (
+  call: GuideArticleCall,
+  section: string,
+  navigation: string
+): [string, string][] => {
+  const key = guideArticleKey(call);
+  return [
+    [key, storedSection(section, navigation)],
+    [guidePageKey(call), key],
+  ];
+};
+
 /** The section stored under `key`, when the navigation its "Get here:" line cites is the same. */
 const storedAt = (
   cache: Readonly<Record<string, string>>,
