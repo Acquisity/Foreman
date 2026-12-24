@@ -510,11 +510,6 @@ const AGENT_PERMISSIONS_NOTE =
   '"Agent permissions" is only on workspaces where the Acquisity Agent has been turned on: say that condition on every line naming it, sub-points included, never only on a heading above them (ENG-25501).';
 
 /**
- * Corrections for the Help Centre facts Foreman#518's reviews found dropped or
- * garbled and the guide on main still lacks (ENG-23227). Each has a note, and
- * a check only where one can catch the missing label or wrong claim alone.
- */
-/**
  * "I don't know yet" tied to the Acquisity Brain in one sentence: the button
  * leaves the answer for the first campaign, and only given answers are saved
  * to the Brain (onboarding/index.mdx, ENG-25703).
@@ -530,6 +525,11 @@ const DONT_KNOW_TO_BRAIN =
 const BOOKS_WITHOUT_CALENDAR_UNSCOPED =
   /^(?![^\n]*\bCalendly\b)[^\n]*\bbook\w*\b[^\n]*\bwithout\b[^\n]*\b(?:calendar|meeting link)\b/imu;
 
+/**
+ * Corrections for the Help Centre facts Foreman#518's reviews found dropped or
+ * garbled and the guide on main still lacks (ENG-23227). Each has a note, and
+ * a check only where one can catch the missing label or wrong claim alone.
+ */
 export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   {
     note: `Without the Acquisity Agent it can't read your campaigns, CRM or call recordings: say to paste the exact campaign numbers, email copy, call notes or lead-list context in. It reads who you sell to, what you sell and your website from Acquisity Brain only on workspaces with the Cold Email Agent: say with the Cold Email Agent on every line naming the Brain (ENG-24353). ${AGENT_PERMISSIONS_NOTE}`,
@@ -615,7 +615,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 25,
-    note: 'Name the screens "Get started" and "Ready", and keep every screen between them: the website screen ("I don\'t have one yet"), the workspace screen (workspace name, full name and job title), "What do you sell?", "Pick your plan" and the calendar and meeting link screen. On the paid plan\'s setup page, keep both "Check again" and "Try again" (ENG-25660). Keep: if activation fails, use the same activation button again, then ask in the support chat. Onboarding does not create a cold email campaign, CRM contacts or client workspace data; but connecting email with email access shows your last 90 days of emails with people already in your CRM on their records. Never say it creates no CRM data. "I don\'t know yet" means your AI SDR asks when you create your first campaign: say that on its line, never that "I don\'t know yet" sends anything to the "Acquisity Brain". Answers you give are saved to "Settings" > "Acquisity Brain" on Cold Email Agent workspaces, in a sentence of their own. In the Calendly part, start the line about booking without a calendar or meeting link with "If you use Calendly" (ENG-25703).',
+    note: 'Name the screens "Get started" and "Ready", and keep every screen between them: the website screen ("I don\'t have one yet"), the workspace screen (workspace name, full name and job title), "What do you sell?", "Pick your plan" and the calendar and meeting link screen. On the paid plan\'s setup page, keep both "Check again" and "Try again" (ENG-25660). Keep: if activation fails, use the same activation button again, then ask in the support chat. Onboarding does not create a cold email campaign, CRM contacts or client workspace data; but connecting email with email access shows your last 90 days of emails with people already in your CRM on their records. Never say it creates no CRM data. "I don\'t know yet" means your AI SDR asks when you create your first campaign: say that on its line, never that "I don\'t know yet" sends anything to the "Acquisity Brain". Answers you give are saved to "Settings" > "Acquisity Brain" on Cold Email Agent workspaces, in a sentence of their own. In the Calendly part, say "If you use Calendly" on the line about booking without a calendar or meeting link (ENG-25703).',
     partPaths: {
       calendly_integration:
         '"Campaigns" > the campaign\'s "Settings" tab > "Booking and replies" > "Who takes the calls"',
