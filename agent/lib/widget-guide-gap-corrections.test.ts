@@ -248,7 +248,10 @@ test("Cold Email Agent settings keeps the 8% bounce pause off the page's lines",
   ]) {
     assert.deepEqual(cannot(line), [], line);
   }
-  for (const line of [`${noPause} {${SETTINGS}}`, `- In Agent mode, ${bounce} {${part}}`]) {
+  for (const line of [
+    `${noPause} {${SETTINGS}}`,
+    `- In Agent mode, ${bounce} {${part}}`,
+  ]) {
     assert.deepEqual(cannot(line), [line], line);
   }
   const page = (pause: string) =>

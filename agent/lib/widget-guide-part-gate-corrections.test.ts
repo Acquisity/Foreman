@@ -451,10 +451,11 @@ test("a rule only a gated part states is asked again off a line every workspace 
     [SETTINGS, part],
     previous
   );
-  const shown = outcome.missing.filter((m) => m.includes("every workspace"));
-  assert.equal(shown.length, 1);
-  assert.ok(shown[0].endsWith(wrong[0]));
-  assert.ok(outcome.short.has(SETTINGS));
+  // The page's correction now refuses a bounce line citing the page outright
+  // (ENG-25686), so this page's wrong line never reaches the ask.
+  assert.deepEqual(outcome.log, [
+    `  summary line refused by a correction: ${wrong[0]}`,
+  ]);
   assert.deepEqual(
     summaryOutcome(summary(right), [SETTINGS, part], previous).missing.filter(
       (m) => m.includes("every workspace")
