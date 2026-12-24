@@ -78,3 +78,16 @@ export const KB_BOOKING_NO_EXCEPTION =
 
 /** The one link line the Knowledge Base does follow. */
 export const KB_ONE_LINK = /\bNever offer times\b|\bexactly one link\b/iu;
+
+/**
+ * The workspace screen's optional pictures, which Foreman#839's rebuild
+ * dropped (onboarding/index.mdx:13, ENG-25707).
+ */
+export const OPTIONAL_PICTURES =
+  /\boptional\b[^\n]*\b(?:pictures?|photos?)\b|\b(?:pictures?|photos?)\b[^\n]*\boptional\b/iu;
+
+/**
+ * "Calls booked" leaves out imported appointments, which Foreman#839's
+ * summary dropped (dashboard/index.mdx:45, ENG-25707).
+ */
+export const IMPORTED_APPOINTMENTS = /\bimported appointments\b/iu;

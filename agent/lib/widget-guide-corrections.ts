@@ -1,4 +1,5 @@
 import {
+  earlierCorrectionSection,
   GUIDE_CITATION,
   type GuideLimits,
   type PartNames,
@@ -624,6 +625,46 @@ export const reusableSection = (
     ? undefined
     : stored;
 };
+
+/**
+ * The section an unchanged page had under its earlier correction, when it
+ * passes every check of the new one: a correction written to keep one fact
+ * otherwise redoes the whole section, and the rewrite drops others the page
+ * still states (Foreman#839, ENG-25707).
+ */
+export const sectionUnderNewCorrection = (
+  ...args: Parameters<typeof earlierCorrectionSection>
+): string | undefined => {
+  const stored = earlierCorrectionSection(...args);
+  const { article } = args[1];
+  return stored === undefined ||
+    articleChecks(article, stored).length ||
+    leakedPartLabels(
+      article,
+      splitGuideSections(stored).get(article.slug) ?? ""
+    ).length
+    ? undefined
+    : stored;
+};
+
+/**
+ * An article's stored section: under its own key, or under its earlier
+ * correction when it passes the new one (`underNewCorrection`, which the
+ * guide PR lists).
+ */
+export function storedArticleSection(
+  ...args: Parameters<typeof reusableSection>
+): { text: string; underNewCorrection: boolean } | undefined {
+  const reused = reusableSection(...args);
+  if (reused !== undefined) {
+    return { text: reused, underNewCorrection: false };
+  }
+  const [cache, call, navigation, full] = args;
+  const kept = sectionUnderNewCorrection(cache, call, navigation, full);
+  return kept === undefined
+    ? undefined
+    : { text: kept, underNewCorrection: true };
+}
 
 /**
  * Whether a stored summary can be reused: a newer check refuses none of its

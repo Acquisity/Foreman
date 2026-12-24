@@ -43,6 +43,7 @@ import { HELP_CENTRE_SLIP_CORRECTIONS } from "./widget-guide-slip-corrections.js
 import {
   ASK_EVERY_TIME_NOT_ACQUISITY_AGENT,
   HOME_FACTS,
+  IMPORTED_APPOINTMENTS,
   SEVEN_DAYS_ACQUISITY_AGENT_ALONE,
 } from "./widget-guide-thin-slips-checks.js";
 import {
@@ -841,9 +842,10 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   },
   {
     keepWords: 30,
-    note: '"Cash collected" says "Not available" until Whop is connected or a payment is recorded only in a workspace with CRM payments; without CRM payments it shows the value of CRM deals won. Any line about "Not available" says "with CRM payments" in the same sentence. Keep that "Open pipeline" ignores the period, that a "Custom" period\'s end can\'t be after today and it is two years at most, and the getting started card\'s four steps by name: "Get inboxes", "Launch a campaign", "Turn on the AI SDR" and "Connect your calendar" (ENG-25705).',
+    note: '"Cash collected" says "Not available" until Whop is connected or a payment is recorded only in a workspace with CRM payments; without CRM payments it shows the value of CRM deals won. Any line about "Not available" says "with CRM payments" in the same sentence. Keep that "Open pipeline" ignores the period, that a "Custom" period\'s end can\'t be after today and it is two years at most, and the getting started card\'s four steps by name: "Get inboxes", "Launch a campaign", "Turn on the AI SDR" and "Connect your calendar" (ENG-25705). In "What Acquisity cannot do", keep that "Calls booked" leaves out imported appointments (ENG-25707).',
     rejectSummary: [CASH_NOT_AVAILABLE_UNSCOPED],
     require: HOME_FACTS,
+    requireSummary: { cannot: [IMPORTED_APPOINTMENTS] },
     slugs: ["dashboard"],
   },
   {
