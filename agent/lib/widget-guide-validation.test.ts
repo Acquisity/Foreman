@@ -9,6 +9,7 @@ import {
   frontmatterField,
   lostGround,
   plainDashes,
+  quotedLabels,
   retryKeeps,
   shortAnswers,
 } from "./widget-guide-validation.js";
@@ -258,6 +259,29 @@ test("a label is kept whatever punctuation sits inside its closing quote", () =>
     ["crm/calling-and-texting", "Click **Send later**, then **Allow texts**."],
   ]);
   assert.deepEqual(answerLosses(regenerated, main, sources)[0].dropped, []);
+});
+
+test('a "..." menu is not a label and leaves the labels after it in step (ENG-25521)', () => {
+  // Foreman#817 listed ", " and " / " as dropped from Views and Filters: the
+  // scan skipped "..." and paired each closing quote with the next opening one.
+  const slug = "crm/views-and-filters";
+  const main = [
+    `### Views and Filters {slug: ${slug}}`,
+    '- The "..." menu has: "Duplicate", "Rename", "Move to team" / "Move to personal", and "Delete".',
+  ].join("\n");
+  assert.deepEqual(
+    [...quotedLabels(main)],
+    ["Duplicate", "Rename", "Move to team", "Move to personal", "Delete"]
+  );
+  const regenerated = [
+    `### Views and Filters {slug: ${slug}}`,
+    '- Open the "..." menu for "Duplicate" or "Rename". "Move to team" and "Move to personal" swap a view, "Delete" removes it.',
+  ].join("\n");
+  const page =
+    "Click **...** for **Duplicate**, **Rename**, **Move to team** / **Move to personal** and **Delete**.";
+  const [loss] = answerLosses(regenerated, main, new Map([[slug, page]]));
+  assert.deepEqual(loss.dropped, []);
+  assert.equal(lostGround(loss), false);
 });
 
 test("a retry is kept when it drops fewer of main's labels, or the same ones in more words", () => {

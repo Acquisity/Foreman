@@ -7,6 +7,10 @@ import {
 } from "./widget-guide-campaign-states-corrections.js";
 import { CLAUSE, IN_CLAUSE, NOT } from "./widget-guide-clause.js";
 import { GAP_CORRECTIONS } from "./widget-guide-gap-corrections.js";
+import {
+  DOMAIN_18_NOT_PRE_WARMED,
+  INBOX_PRICES_CORRECTIONS,
+} from "./widget-guide-inbox-prices-corrections.js";
 import { KNOWLEDGE_BASE_CORRECTIONS } from "./widget-guide-knowledge-base-corrections.js";
 import { LEAD_TEST_SIZE_CORRECTIONS } from "./widget-guide-lead-test-size-corrections.js";
 import { NARROWED_CORRECTIONS } from "./widget-guide-narrowed-corrections.js";
@@ -116,22 +120,37 @@ const NEVER =
   "(?:never|don['’]?t|doesn['’]?t|do not|does not|won['’]?t|will not|aren['’]?t meant to)";
 
 /**
+ * The clauses after a subject on its line that go on about it as "they", so
+ * "Pro's credits are added once. They never expire." is read as Pro's credits
+ * (ENG-25656). `breaks` ends a clause.
+ */
+const THEY_GO_ON = (breaks: string) =>
+  String.raw`(?:[${breaks}]\s*(?:(?:and|but|so) )?they\b[^${breaks}\n]*)*`;
+
+/**
  * A credit never expiring or resetting. Not resetting when the plan renews or
  * on the billing date is true of every credit, so that claim is left alone.
  */
 const RENEWAL = String.raw`\b(?:renews|renewal|billing date)\b`;
-const NEVER_ENDS = String.raw`(?:\b${NEVER} (?:reset (?:or|and) )?expire|(?<!${RENEWAL}[^.;\n]*)\b${NEVER} reset(?![^.;\n]*${RENEWAL}))`;
+const NEVER_ENDS = String.raw`(?:\b${NEVER} (?:reset (?:or|and) )?expire|(?<!${RENEWAL}[^.;\n]*${THEY_GO_ON(".;")})\b${NEVER} reset(?![^.;\n]*${RENEWAL}))`;
 
-const ONLY_PLAN_AND_ONE_TIME = String.raw`\b(?:plan(?:-included)? credits|plan and one-time|one-time|one-off|top-?ups?)\b`;
+/** Pro's included credits are plan credits. */
+const ONLY_PLAN_AND_ONE_TIME = String.raw`\b(?:plan(?:-included)? credits|Pro['’]s (?:[\d,]+ )?credits|plan and one-time|one-time|one-off|top-?ups?)\b`;
 
-/** Each claim is judged by its own clause, never by another on the line. */
+/**
+ * Each claim is judged by its own clause, or by the clause whose subject its
+ * "they" carries, never by another on the line.
+ */
 const CREDITS_CHECKS = {
   reject: [
     new RegExp(
-      String.raw`(?<!^#[^\n]*)(?<!${ONLY_PLAN_AND_ONE_TIME}[^.;,\n]*)${NEVER_ENDS}`,
+      String.raw`(?<!^#[^\n]*)(?<!${ONLY_PLAN_AND_ONE_TIME}[^.;,\n]*${THEY_GO_ON(".;,")})${NEVER_ENDS}`,
       "imu"
     ),
-    new RegExp(String.raw`\bmonthly\b[^.;\n]*${NEVER_ENDS}`, "iu"),
+    new RegExp(
+      String.raw`(?<!\b${NEVER} \w+ )\bmonthly\b[^.;\n]*${NEVER_ENDS}`,
+      "iu"
+    ),
   ],
   require: [
     new RegExp(
@@ -610,7 +629,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     reject: [
       ...CREDITS_CHECKS.reject,
       SUMMARY_HEADING_IN_SECTION,
-      /(?<!pre-warmed )\bdomains? (?:cost |are )?\$18/iu,
+      DOMAIN_18_NOT_PRE_WARMED,
     ],
     rejectSummary: [PHONE_COSTS_UNSCOPED],
     require: [
@@ -977,4 +996,5 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   ...AGENT_ACCESS_CORRECTIONS,
   ...CAMPAIGN_STATES_CORRECTIONS,
   ...NARROWED_CORRECTIONS,
+  ...INBOX_PRICES_CORRECTIONS,
 ];

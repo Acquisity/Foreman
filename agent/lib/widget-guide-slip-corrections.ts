@@ -12,7 +12,11 @@ import {
   LOGIN_EMAIL_NOT_SELF_SERVE,
   OFFER_READERS_ONLY,
 } from "./widget-guide-narrowed-corrections.js";
-import { AGENT_PERMISSIONS_UNSCOPED } from "./widget-guide-part-gate-checks.js";
+import {
+  AGENT_PERMISSIONS_UNSCOPED,
+  NEVER_ACTION_CHAT_NOTE,
+  NEVER_ACTION_CHAT_UNSCOPED,
+} from "./widget-guide-part-gate-checks.js";
 import {
   BRIEF_TAB_CONDITION,
   DO_NOT_CONTACT_TO_SUPPORT,
@@ -515,11 +519,12 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 40,
-    note: `Changing "Who takes the calls" only moves future bookings: a meeting already booked stays on the old salesperson's calendar, and you reassign it yourself in your calendar tool. Never say booked meetings can't be moved at all. With "Add a clickable unsubscribe link" on, each email the campaign sends ends with an "Unsubscribe" link: say so first, then that the "Sequence" preview shows it too and test emails leave it out. Never say it shows in the preview only. Keep both exceptions: an email that already has your own unsubscribe link gets no second one, and a campaign switched on before the line existed shows the switch on without it until you turn it off and on again (ENG-24706). ${AGENT_MODE_NOTE}`,
+    note: `Changing "Who takes the calls" only moves future bookings: a meeting already booked stays on the old salesperson's calendar, and you reassign it yourself in your calendar tool. Never say booked meetings can't be moved at all. With "Add a clickable unsubscribe link" on, each email the campaign sends ends with an "Unsubscribe" link: say so first, then that the "Sequence" preview shows it too and test emails leave it out. Never say it shows in the preview only. Keep both exceptions: an email that already has your own unsubscribe link gets no second one, and a campaign switched on before the line existed shows the switch on without it until you turn it off and on again (ENG-24706). ${AGENT_MODE_NOTE} ${NEVER_ACTION_CHAT_NOTE}`,
     reject: [
       UNSUBSCRIBE_PREVIEW_ONLY,
       UNSUBSCRIBE_PREVIEW_WITHOUT_SENT,
       AGENT_MODE_HEADING_AS_LABEL,
+      NEVER_ACTION_CHAT_UNSCOPED,
     ],
     require: [/\bcalendar tool\b/iu, UNSUBSCRIBE_ON_SENT_EMAILS],
     requireSummaryInPart: {
