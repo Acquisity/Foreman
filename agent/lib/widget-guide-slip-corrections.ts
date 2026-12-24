@@ -342,12 +342,12 @@ const NEVER_PICKS_TEAMMATE =
   /\bnever picks? another teammate\b(?! automatically)/iu;
 
 /**
- * A line on a plan's API access or reply syncing that doesn't say it's the
- * plan on the workspace's own sending account: read alone it says Acquisity's
- * free plan has no API access (ENG-25694).
+ * A sentence tying a plan to API access or reply syncing, in one clause, that
+ * doesn't say it's the plan on the workspace's own sending account: read alone
+ * it says Acquisity's free plan has no API access (ENG-25694).
  */
 const SENDING_PLAN_UNSCOPED =
-  /^(?![^\n]*\bsending (?:account|connection)s?\b)(?=[^\n]*\bplans?\b)[^\n]*\b(?:API access|reply sync)/iu;
+  /(?:^|[.;])(?![^.;\n]*\bsending (?:account|connection)s?\b)[^.;\n]*?(?:\bplans?\b[^.;,\n]*\b(?:API access|reply sync)|\b(?:API access|reply sync)[^.;,\n]*\bplans?\b)/iu;
 
 export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   {
