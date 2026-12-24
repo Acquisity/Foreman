@@ -90,6 +90,49 @@ test("Keep going is refused on the Agent Permissions page and kept in its cold_e
   );
 });
 
+// Acquisity#13174 (18d40ce147f) added cold_email_engine `not` gates, so the
+// feature's gates stay in their page with its condition and there is no
+// cold_email_engine part; the lines are runs 51680659931's and 51679555963's
+// (ENG-25711).
+test("an onlyInPart fact passes on a line whose group names its feature", () => {
+  const keepGoing = '"Keep going if I\'m busy" sits on the "All agents" tab. Owners and Admins can change it.';
+  const bounce =
+    "Bounce alert: when 8% or more of a campaign's new leads bounce on their first email, the agent pauses that campaign.";
+  const right = [
+    [PERMISSIONS, `- Only on workspaces where Cold Email Engine has been turned on: ${keepGoing}`],
+    [
+      PERMISSIONS,
+      '**"Keep going if I\'m busy" (only on workspaces where Cold Email Engine has been turned on)**',
+      `- ${keepGoing}`,
+    ],
+    [SETTINGS, `- Only on workspaces with Cold Email Engine: ${bounce}`],
+  ];
+  for (const [slug, ...lines] of right) {
+    assert.deepEqual(wrongClaims(slug, section(slug, ...lines)), [], lines.join("\n"));
+  }
+  const wrong = [
+    [PERMISSIONS, `- ${keepGoing}`],
+    [PERMISSIONS, `Get here: "Settings" > "Agent permissions". ${keepGoing}`],
+    [PERMISSIONS, `- Only on workspaces where Cold Email Engine has not been turned on: ${keepGoing}`],
+    [SETTINGS, `- Only on workspaces without Cold Email Engine: ${bounce}`],
+    [
+      SETTINGS,
+      "**Only on workspaces where Cold Email Engine has been turned on**",
+      "- Pausing: asks first.",
+      "### Other {slug: cold-email-agent/settings}",
+      `- ${bounce}`,
+    ],
+  ];
+  for (const [slug, ...lines] of wrong) {
+    assert.notDeepEqual(wrongClaims(slug, section(slug, ...lines)), [], lines.join("\n"));
+  }
+  const summary = `- Only on workspaces where Cold Email Engine has been turned on: Owners and Admins can change "Keep going if I'm busy". {${PERMISSIONS}}`;
+  assert.deepEqual(
+    refused(`- Owners and Admins can change "Keep going if I'm busy". {${PERMISSIONS}}`, summary),
+    [`- Owners and Admins can change "Keep going if I'm busy". {${PERMISSIONS}}`]
+  );
+});
+
 test("Agent permissions on the Cold Email Agent's settings carries its Acquisity Agent condition", () => {
   const wrong = [
     'Get here: "Settings" > "Cold Email Agent" (the same settings are at "Settings" > "Agent permissions", "Cold Email Agent" tab)',
@@ -256,6 +299,7 @@ test("a line naming Cold Email Engine and the Acquisity Agent together carries t
     `- Only on workspaces with Cold Email Engine and Acquisity Agent both turned on: ${never}`,
     `- Only where Cold Email Engine and the Acquisity Agent have both been turned on: ${never}`,
     `- Only where Cold Email Engine and the Acquisity Agent are both turned on: ${undo}`,
+    `- Only where Cold Email Engine and Acquisity Agent are both on: ${never}`,
     `- Only where Cold Email Engine and the Acquisity Agent have been turned on: ${undo}`,
     `- ${undo} This applies only where Cold Email Engine and Acquisity Agent are both turned on.`,
   ];
