@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { section, wrongClaims } from "./widget-guide-corrections.fixture.js";
+
+const BILLING = "workspace-settings/billing";
+const CREDITS_PAGES = [
+  BILLING,
+  "cold-email-agent/concepts/credits",
+  "workspace-settings/faq/billing-subscriptions/when-do-my-credits-reset",
+];
+const DOMAIN_PRICE_PAGES = [
+  BILLING,
+  "cold-email-agent/faq/email-accounts/how-much-do-inboxes-cost",
+  "cold-email-agent/email-accounts/buying-inboxes",
+];
+
+const holds = (pages: string[], right: string[], wrong: string[]) => {
+  for (const slug of pages) {
+    for (const line of right) {
+      assert.deepEqual(wrongClaims(slug, section(slug, line)), [], line);
+    }
+    for (const line of wrong) {
+      assert.notDeepEqual(wrongClaims(slug, section(slug, line)), [], line);
+    }
+  }
+};
+
+// Lines the widget-guide run of 24 Dec 2026 refused (ENG-25656), each true by
+// Acquisity's billing page: Pro's 10,000 credits are plan credits, and credits
+// don't reset on the billing date.
+test("a pronoun carries its sentence's subject into the credits checks", () => {
+  holds(
+    CREDITS_PAGES,
+    [
+      "- Pro's 10,000 credits are added once. They don't refill each month, but they never expire.",
+      "- Pro's 10,000 credits are added once. They don't refill monthly but never expire.",
+      "- My credits did not reset on my billing date. They aren't meant to reset.",
+    ],
+    [
+      "- Monthly-pack credits are added each month. They never expire.",
+      "- Pro's 10,000 credits are added once. Credits never expire or reset.",
+      "- Pro's 10,000 credits are added once. Monthly packs never expire.",
+      "- Pro's 10,000 credits are added once, and monthly-pack credits never expire.",
+      "- Pack credits are added monthly. They aren't meant to reset.",
+      "- Your billing date is the 1st. Monthly-pack credits never expire.",
+    ]
+  );
+});
+
+// Pre-warmed domains are $18 a year (ENG-25656: the run wrote it quoted, and the
+// inbox prices page names pre-warmed once for both prices).
+test("a quoted Pre-warmed keeps its $18 domain price", () => {
+  holds(
+    DOMAIN_PRICE_PAGES,
+    [
+      '- "Pre-warmed" domains cost $18 per year each.',
+      "- “Pre-warmed” domains cost $18 per year each.",
+      "- ‘Pre-warmed’ domains cost $18 per year each.",
+      "- 'Pre-warmed' domains cost $18 per year each.",
+      "- Billed by Acquisity, pre-warmed inboxes cost $8 a month, domains $18 a year.",
+      "- Pre-warmed inboxes are $8 a month, and domains $18 a year.",
+    ],
+    [
+      '- "Done-for-you" domains cost $18 per year each.',
+      "- Domains cost $18 per year each.",
+    ]
+  );
+});
