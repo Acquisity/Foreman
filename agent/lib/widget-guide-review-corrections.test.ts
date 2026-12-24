@@ -330,7 +330,7 @@ test("the onboarding section keeps the activation fallback", () => {
   );
   assert.deepEqual(
     missing(
-      '- "Exit onboarding" deletes answers. If activation fails, press its button again, else support chat.\n- Website ("I don\'t have one yet"), workspace name and job title, calendar and meeting link. Setup page: "Check again" or "Try again".'
+      '- "Exit onboarding" deletes answers. If activation fails, press its button again, else support chat.\n- Website ("I don\'t have one yet"), workspace name and job title (optional pictures), calendar and meeting link. Setup page: "Check again" or "Try again".'
     ),
     []
   );
