@@ -408,7 +408,9 @@ test("credits never expiring is said only of plan credits and one-time packs", (
         "- Credits don't reset on your billing date.",
         "- Credits don't reset when your plan renews.",
         "- Pre-warmed domains $18/year, inboxes $8/month.",
-        '- Calls and texts stay off until phone billing is set up; they start a few minutes after "Finish setup".'
+        '- Calls and texts stay off until phone billing is set up; they start a few minutes after "Finish setup".',
+        "- Notes above the row:",
+        '- "We couldn\'t take the payment": we try again the next day.'
       ),
     ],
     [

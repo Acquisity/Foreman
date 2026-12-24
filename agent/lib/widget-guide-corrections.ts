@@ -1,6 +1,7 @@
 import {
   GUIDE_CITATION,
   type GuideLimits,
+  type PartNames,
   type PreviousSummary,
   partHolding,
   reusedArticleSection,
@@ -12,10 +13,13 @@ import {
   wordsOf,
 } from "./widget-guide-cache.js";
 import { NOT } from "./widget-guide-clause.js";
+import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
+import type { GuideCorrection } from "./widget-guide-correction-type.js";
 import {
-  GUIDE_CORRECTIONS,
-  type GuideCorrection,
-} from "./widget-guide-correction-data.js";
+  partShorthand,
+  unconditionedGateLabels,
+} from "./widget-guide-gate-labels.js";
+import { droppedGateNotes } from "./widget-guide-gate-notes.js";
 import { foldParts, partOf } from "./widget-guide-gates.js";
 import { OWNER_COUNT_NARROWED } from "./widget-guide-narrowed-corrections.js";
 import { leakedPartLabels } from "./widget-guide-part-labels.js";
@@ -135,10 +139,14 @@ export const correctionWords = (slug: string): number =>
 /**
  * The "Get here:" path a correction sets for the article, or for the page a
  * gated part is on, if any: a part is reached the same way as its page, and
- * the model garbled the Numbers path on a part (ENG-25111).
+ * the model garbled the Numbers path on a part (ENG-25111), unless the
+ * page's correction gives the part its own (ENG-25703).
  */
-export const correctionPath = (slug: string): string | undefined =>
-  pageCorrection(slug)?.path;
+export const correctionPath = (slug: string): string | undefined => {
+  const c = pageCorrection(slug);
+  const feature = partOf(slug)?.feature;
+  return (feature && c?.partPaths?.[feature]) || c?.path;
+};
 
 const DOCS_PAGE = /^apps\/web\/content\/docs\/(.+)\.mdx$/u;
 const INDEX_PAGE = /(^|\/)index$/u;
@@ -258,13 +266,36 @@ export function failedChecks(slug: string, section: string): SectionCheck[] {
   ];
 }
 
-/** failedChecks, and the table prices the section drops (ENG-25633). */
+/** The gate conditions a page's section, with its parts', loses on a line (ENG-25702). */
+const ungatedLines = (
+  article: { slug: string; text: string },
+  section: string
+): SectionCheck[] => [
+  ...unconditionedGateLabels(article, section),
+  ...partShorthand(article, section),
+];
+
+/**
+ * The checks asked again before the last try and reported after it: the
+ * table prices (ENG-25633) and gate features (ENG-25686) a page's section
+ * drops, and the gate conditions its lines lose.
+ */
+const askedAgain = (
+  article: { slug: string; text: string },
+  section: string
+): SectionCheck[] => [
+  ...droppedPrices(article, section),
+  ...droppedGateNotes(article, section),
+  ...ungatedLines(article, section),
+];
+
+/** failedChecks, and the checks asked again (askedAgain). */
 export const articleChecks = (
   article: { slug: string; text: string },
   section: string
 ): SectionCheck[] => [
   ...failedChecks(article.slug, section),
-  ...droppedPrices(article, section),
+  ...askedAgain(article, section),
 ];
 
 export const describeCheck = ({ kind, pattern, slug }: SectionCheck) =>
@@ -322,7 +353,7 @@ export const refusedSections = (
  * A distilled batch's check: throws, logging each refused page with its
  * parts, when batchRefusals refuses any of `articles`, a page's own
  * section quotes a label only its gated parts have (ENG-25512), or, before
- * the last try, a page drops a price its table gives (ENG-25633).
+ * the last try, a page fails a check askedAgain makes.
  */
 export function refuseBatch(
   articles: readonly { slug: string; text: string }[],
@@ -339,7 +370,7 @@ export function refuseBatch(
   );
   const dropped = last
     ? []
-    : articles.flatMap((a) => droppedPrices(a, sections.get(a.slug) ?? ""));
+    : articles.flatMap((a) => askedAgain(a, sections.get(a.slug) ?? ""));
   const refuse = [
     ...batchRefusals(slugs, sections, last),
     ...dropped.map(describeCheck),
@@ -495,7 +526,8 @@ export function droppedSummaryRoles(
  */
 export function withoutRuleBehindGate(
   line: string,
-  sections: ReadonlyMap<string, string>
+  sections: ReadonlyMap<string, string>,
+  names?: PartNames
 ): boolean {
   const cited = [...line.matchAll(GUIDE_CITATION)].map(([, slug]) =>
     slug.trim()
@@ -503,13 +535,15 @@ export function withoutRuleBehindGate(
   return (
     cited.length > 0 &&
     cited.every((slug) => partOf(slug)) &&
-    cited.some((slug) => saysWithoutPart(line, sections.get(slug) ?? ""))
+    cited.some((slug) =>
+      saysWithoutPart(line, sections.get(slug) ?? "", names?.get(slug))
+    )
   );
 }
 
 const gatedRules = (limits: GuideLimits, previous: PreviousSummary) =>
   [...limits.who, ...limits.cannot].filter((line) =>
-    withoutRuleBehindGate(line, previous.sections)
+    withoutRuleBehindGate(line, previous.sections, previous.names)
   );
 
 /** A sentence's end: ".", ";" or ":" before a capital or a quoted label. */
@@ -526,9 +560,10 @@ const RULE_WORDS = 3;
  */
 export function featureRuleOnPage(
   line: string,
-  sections: ReadonlyMap<string, string>
+  sections: ReadonlyMap<string, string>,
+  names?: PartNames
 ): string | undefined {
-  const holding = partHolding(sections);
+  const holding = partHolding(sections, names);
   const pages = [...line.matchAll(GUIDE_CITATION)]
     .map(([, slug]) => slug.trim())
     .filter((slug) => !partOf(slug));
@@ -549,7 +584,7 @@ export function featureRuleOnPage(
 
 const shownRules = (limits: GuideLimits, previous: PreviousSummary) =>
   [...limits.who, ...limits.cannot].flatMap((line) => {
-    const part = featureRuleOnPage(line, previous.sections);
+    const part = featureRuleOnPage(line, previous.sections, previous.names);
     return part ? [[line, part] as const] : [];
   });
 
@@ -574,16 +609,18 @@ const summaryLosses = (
     : [];
 
 /**
- * An article's stored section, unless a guide-wide check refuses it: those
- * checks are in no article's cache key, so a section stored before one
- * existed is distilled again (ENG-25105).
+ * An article's stored section, unless a guide-wide check refuses it or a
+ * line loses a gate condition (ungatedLines, ENG-25702): those checks are in
+ * no article's cache key, so a section stored before one existed is
+ * distilled again (ENG-25105).
  */
 export const reusableSection = (
   ...args: Parameters<typeof reusedArticleSection>
 ): string | undefined => {
   const stored = reusedArticleSection(...args);
-  return stored !== undefined &&
-    GUIDE_WIDE_REJECT.some((pattern) => pattern.test(stored))
+  return stored === undefined ||
+    GUIDE_WIDE_REJECT.some((pattern) => pattern.test(stored)) ||
+    ungatedLines(args[1].article, stored).length
     ? undefined
     : stored;
 };

@@ -109,3 +109,10 @@ export const ONE_BULK_SEND_UNSCOPED =
 
 export const ONE_BULK_SEND_NOTE =
   "Only one bulk send per person runs at a time when an AI agent or a script sends it with a personal access token: say it with that scope, never of every bulk send (ENG-25117).";
+
+/**
+ * A line leading billing's auto top-up notes, saying they show above the row:
+ * it ends with a colon, or a note follows the colon (ENG-25660).
+ */
+export const AUTO_TOP_UP_NOTES_LEAD_IN =
+  /\babove the row\b[^\n]*:[ \t]*(?:$|"?(?:We couldn['’]t take the payment|Monthly limit reached|Auto top-up is paused)\b)/imu;

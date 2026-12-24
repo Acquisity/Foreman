@@ -1,4 +1,4 @@
-import type { GuideCorrection } from "./widget-guide-correction-data.js";
+import type { GuideCorrection } from "./widget-guide-correction-type.js";
 
 const BILLED_FOR = String.raw`\b(?:billed|pays? for)\b`;
 

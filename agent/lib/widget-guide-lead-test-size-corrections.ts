@@ -1,4 +1,4 @@
-import type { GuideCorrection } from "./widget-guide-correction-data.js";
+import type { GuideCorrection } from "./widget-guide-correction-type.js";
 
 /** The bigger test size: 2,000-2,500 leads, as a range in any form. */
 const BIGGER_TEST = String.raw`\b2,?000\s*(?:-|–|to)\s*2,?500\b|\b2k\s*(?:-|–|to)\s*2\.5k\b`;

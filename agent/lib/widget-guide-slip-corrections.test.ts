@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { splitGuideSections } from "./widget-guide-cache.js";
 import {
+  correctionKeyInputs,
   failedChecks,
   refuseSummaryLines,
   sectionProblems,
@@ -580,12 +581,31 @@ test("the Skills section says the shortcut is typed in the chat box", () => {
   const skills = "ai-consultant/acquisity-agent/skills";
   const wrong = section(
     skills,
-    "- Teaches the agent a task your way; run via shortcut like /today."
+    "- Teaches the agent a task your way; run via shortcut like /today.",
+    "- Starter skills: Today, Meeting prep, Deal summary."
   );
   const right = section(
     skills,
-    "- Teaches the agent a task your way; type its shortcut, such as /today, in the chat box."
+    "- Teaches the agent a task your way; type its shortcut, such as /today, in the chat box.",
+    "- Starter skills: Today, Meeting prep, Deal summary."
   );
   assert.equal(failedChecks(skills, wrong).length, 1);
   assert.deepEqual(failedChecks(skills, right), []);
+});
+
+// Foreman#833's AI SDR summary line at Acquisity b007a6c3cab5 (ENG-25694).
+const SENDING_ACCOUNT = /sending account/u;
+test("an AI SDR plan line keeps the plan on the workspace's own sending account", () => {
+  const wrong = [
+    "- Free plans have no API access, and reply syncing needs a higher plan. {ai-sdr}",
+    "- Reply syncing needs a higher plan. {ai-sdr}",
+    "- Connect your sending account. Free plans have no API access. {ai-sdr}",
+  ];
+  const right = [
+    "- If your workspace connects its own sending account, a free plan on that sending account has no API access, and reply syncing needs one of its higher plans. {ai-sdr}",
+    "- The AI SDR does not appear in the menu unless you have a Pro or legacy plan. {ai-sdr}",
+    "- AI SDR needs a Pro plan, and reply syncing can take a few minutes. {ai-sdr}",
+  ];
+  assert.deepEqual(refusedLines([...wrong, ...right]), wrong);
+  assert.match(correctionKeyInputs("ai-sdr").join("\n"), SENDING_ACCOUNT);
 });

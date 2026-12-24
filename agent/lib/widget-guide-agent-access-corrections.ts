@@ -1,5 +1,5 @@
 import { CLAUSE, IN_CLAUSE, NOT } from "./widget-guide-clause.js";
-import type { GuideCorrection } from "./widget-guide-correction-data.js";
+import type { GuideCorrection } from "./widget-guide-correction-type.js";
 
 const SEES = String.raw`\b(?:sees?|shows?)\b`;
 /** White-label named as where Clients don't get the Agent. */

@@ -111,6 +111,10 @@ const titleOf = (key: string, gates: GuideGates) => {
   return title;
 };
 
+/** The line closing a spelled-out gate's text: its note, lowercased, without its full stop. */
+export const gateEndLine = (note: string) =>
+  `(End of the part that is ${note.charAt(0).toLowerCase()}${note.slice(1, -1)}.)`;
+
 /**
  * A gate's text, opened with its note and closed with an end marker, so the
  * condition stays with exactly that text. The note goes under every heading
@@ -122,7 +126,7 @@ const spelledOut = (inner: string, note: string) => {
     .trim()
     .replace(HEADINGS, (heading) => `${heading.trim()}\nNote: ${note}`);
   const opening = text.search(HEADING) === 0 ? "" : `Note: ${note}\n`;
-  return `\n${opening}${text}\n(End of the part that is ${note.charAt(0).toLowerCase()}${note.slice(1, -1)}.)\n`;
+  return `\n${opening}${text}\n${gateEndLine(note)}\n`;
 };
 
 /** Whether a page's front matter (`features:`) puts it behind an opt-in feature. */
@@ -210,20 +214,28 @@ export const markGates = (mdx: string, page: string, gates: GuideGates) =>
   writeGates(mdx, page, gates, false);
 
 const PART_HEADING = /^#{1,6}[ \t]+(.+?)[ \t]*$/u;
+const PART_HEADINGS = new RegExp(PART_HEADING.source, "gmu");
+/** A heading's `{#id}` anchor and inline markup, which a summary line never writes. */
+const HEADING_MARKUP = /\s*\{#[^}]*\}|[*_`]/gu;
 
 /**
  * The parts still holding text once the MDX is stripped, in page order; the
  * markers of a part left empty go, as does a marker whose pair was stripped.
- * A part that is one block opening with a heading gets that heading as its
- * title (sectionTitle heads it with that on an "Overview" page, ENG-25073).
+ * A part with one block opening with a heading gets that heading as its
+ * title, whatever unheaded notes it has elsewhere on the page (sectionTitle
+ * heads it with that on an "Overview" page, ENG-25073, ENG-25660). Every
+ * heading in a part's blocks is one of its names, which a rule for
+ * workspaces without it uses (ENG-25667).
  */
 export function gatedParts(text: string): {
+  names: Record<string, string[]>;
   parts: string[];
   text: string;
   titles: Record<string, string>;
 } {
   const parts: string[] = [];
   const headings = new Map<string, (string | undefined)[]>();
+  const names: Record<string, string[]> = {};
   const kept = text.replace(
     PART_OR_STRAY,
     (block, slug: string | undefined, inner: string | undefined) => {
@@ -237,16 +249,25 @@ export function gatedParts(text: string): {
         ...(headings.get(slug) ?? []),
         PART_HEADING.exec(inner.trim().split("\n")[0])?.[1],
       ]);
+      names[slug] = [
+        ...new Set([
+          ...(names[slug] ?? []),
+          ...[...inner.matchAll(PART_HEADINGS)].map(([, heading]) =>
+            heading.replace(HEADING_MARKUP, "")
+          ),
+        ]),
+      ];
       return block;
     }
   );
   const titles: Record<string, string> = {};
-  for (const [slug, [heading, ...more]] of headings) {
+  for (const [slug, opening] of headings) {
+    const [heading, ...more] = opening.filter(Boolean);
     if (heading && more.length === 0) {
       titles[slug] = heading;
     }
   }
-  return { parts, text: kept, titles };
+  return { names, parts, text: kept, titles };
 }
 
 const PART_HEAD = new RegExp(

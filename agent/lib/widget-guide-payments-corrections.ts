@@ -1,5 +1,5 @@
 import { CLAUSE, IN_CLAUSE, NOT } from "./widget-guide-clause.js";
-import type { GuideCorrection } from "./widget-guide-correction-data.js";
+import type { GuideCorrection } from "./widget-guide-correction-type.js";
 import { ONLY_BUYER_NEVER_ADDED } from "./widget-guide-label-checks.js";
 
 /** "Record a refund" grouped with "Reassign" as blocked on link payments (ENG-22976). */

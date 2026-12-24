@@ -1,11 +1,11 @@
 import { AGENT_ACCESS_CORRECTIONS } from "./widget-guide-agent-access-corrections.js";
-import type { GuideLimits } from "./widget-guide-cache.js";
 import {
   BADGES_NOTE,
   CAMPAIGN_STATES_CORRECTIONS,
   LAUNCHING_WAITS,
 } from "./widget-guide-campaign-states-corrections.js";
 import { CLAUSE, IN_CLAUSE, NOT } from "./widget-guide-clause.js";
+import type { GuideCorrection } from "./widget-guide-correction-type.js";
 import { GAP_CORRECTIONS } from "./widget-guide-gap-corrections.js";
 import {
   DOMAIN_18_NOT_PRE_WARMED,
@@ -41,6 +41,7 @@ import {
 } from "./widget-guide-roles-portal-checks.js";
 import { HELP_CENTRE_SLIP_CORRECTIONS } from "./widget-guide-slip-corrections.js";
 import {
+  AUTO_TOP_UP_NOTES_LEAD_IN,
   MULTI_START_GATED,
   PHONE_BILLING_FIRST,
   REMINDER_EXCEPTION,
@@ -51,67 +52,6 @@ import {
 import { VARIANT_SWITCH_CORRECTIONS } from "./widget-guide-variant-switch-corrections.js";
 import { WHATS_NEW_CORRECTIONS } from "./widget-guide-whats-new-corrections.js";
 import { ZOOM_RECORDING_CORRECTIONS } from "./widget-guide-zoom-recording-corrections.js";
-
-/**
- * Lines a guide regeneration got wrong that the Help Centre gets right
- * (ENG-21059). Each output is cached under a hash of its inputs, so a wrong
- * line stays until something changes them: a correction's note and checks go
- * into its articles' inputs, which redoes those articles and their summary
- * lines only, and the note tells the model what a past run misread. The checks
- * then refuse the wrong line if it comes back: a section that fails is
- * distilled again, and a summary line that fails is dropped, since its article
- * section keeps the fact. A correction's `requireSummary` asks the summary
- * call again when the kept lines lack a fact; the last try is kept and its gaps
- * are reported in the PR body. A correction with a `path` sets the articles'
- * "Get here:" line outright, with no model call. Add one when a guide review
- * finds a line the article contradicts and the article is already clear.
- * A section refused on every try stops the whole regeneration, so a new check
- * refuses the wrong claim only: test it against the article's own text and the
- * last good generated section, and dispatch the widget-guide workflow once it
- * merges (ENG-21344, where a too-strict check stopped three runs).
- */
-export interface GuideCorrection {
-  /**
-   * Words added to the article's allowance for the facts the note asks it to
-   * keep, so it keeps them as well as the page's others (ENG-22623).
-   */
-  keepWords?: number;
-  /** What a past run got wrong, in the article's own terms. */
-  note?: string;
-  /**
-   * Facts the Help Centre gives only inside one feature's gate, by feature
-   * key: the page's own section, its other parts and a summary line citing
-   * either may not match them (ENG-25104).
-   */
-  onlyInPart?: Record<string, RegExp[]>;
-  /**
-   * For a gated part on each feature: the condition its feature makes true,
-   * and the checks that read the part's lines as stating it (ENG-25107).
-   */
-  partConditions?: Record<string, { checks: RegExp[]; says: string }>;
-  /** The "Get here:" path these articles always get. */
-  path?: string;
-  /** Neither the article's section nor a summary line citing it may match these. */
-  reject?: RegExp[];
-  /**
-   * A summary line citing the article may not match these. A summary line
-   * stands alone, so it must carry a rule the section can split over lines.
-   */
-  rejectSummary?: RegExp[];
-  /** The article's section, and only the section, must match each of these. */
-  require?: RegExp[];
-  /**
-   * The article's kept summary lines in each part, taken together, must match
-   * each of these: "who" is the role summary the widget repeats to non-owners.
-   */
-  requireSummary?: Partial<Record<keyof GuideLimits, RegExp[]>>;
-  /** requireSummary for each gated part's lines, by feature key (ENG-25104). */
-  requireSummaryInPart?: Record<
-    string,
-    Partial<Record<keyof GuideLimits, RegExp[]>>
-  >;
-  slugs: string[];
-}
 
 const CREDITS_NOTE =
   'Only plan credits and one-time packs never expire. No credit resets on the billing date. Say the never-expire rule in its own sentence, apart from monthly packs. Monthly-pack credits carry over only while the pack is active, so also say: "If the pack ends, its credits end with it."';
@@ -625,7 +565,7 @@ const ROW_NOTE_MISREAD = [
 
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   {
-    note: `${CREDITS_NOTE} Domains are $18/year only when pre-warmed, so keep "Pre-warmed" on that price. Say in its own "What Acquisity cannot do" line that an invoice marked "Open" is unpaid and nothing was collected for it, and that "Void" or "Uncollectible" invoices weren't charged ("Open does not mean charged"). When calling is first turned on, calls and texts stay off until phone billing is set up, and they start on their own a few minutes after "Finish setup": say both. Keep "(Owners, Admins)" on "Phone costs". ${PHONE_COSTS_NOTE} Keep that in workspaces billed through a partner the plan row links to the partner's billing ("Manage subscription") and plan changes go through the partner, and what an invoice marked "Refunded" means: the payment went through, then the whole amount was returned to the card (ENG-24353). ${SUMMARY_HEADING_NOTE}`,
+    note: `${CREDITS_NOTE} Domains are $18/year only when pre-warmed, so keep "Pre-warmed" on that price. Say in its own "What Acquisity cannot do" line that an invoice marked "Open" is unpaid and nothing was collected for it, and that "Void" or "Uncollectible" invoices weren't charged ("Open does not mean charged"). When calling is first turned on, calls and texts stay off until phone billing is set up, and they start on their own a few minutes after "Finish setup": say both. Keep "(Owners, Admins)" on "Phone costs". ${PHONE_COSTS_NOTE} Keep that in workspaces billed through a partner the plan row links to the partner's billing ("Manage subscription") and plan changes go through the partner, and what an invoice marked "Refunded" means: the payment went through, then the whole amount was returned to the card (ENG-24353). ${SUMMARY_HEADING_NOTE} Lead the auto top-up notes ("We couldn't take the payment", "Monthly limit reached", "Auto top-up is paused") with a line saying a note appears above the row when something stops it, so each note reads in context (ENG-25660).`,
     reject: [
       ...CREDITS_CHECKS.reject,
       SUMMARY_HEADING_IN_SECTION,
@@ -636,6 +576,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
       ...CREDITS_CHECKS.require,
       PHONE_BILLING_FIRST,
       /\bfew minutes\b/iu,
+      AUTO_TOP_UP_NOTES_LEAD_IN,
     ],
     requireSummary: {
       cannot: [
@@ -874,7 +815,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     ],
   },
   {
-    note: 'Pressing "Start sequence" is how people you put on a sequence by hand start. A sequence can also start on its own from an event picked under "What starts this sequence", such as "When someone books a meeting", "When someone misses their meeting" or "When a payment link is sent". Never write a summary line saying nothing sends until someone presses "Start sequence". Quote the switch as "Opt-out line on the first text". "More starts and checks" (more than one start, and "And only if" checks) is on every workspace, for anyone who can set what starts a team sequence: never tie it to a workspace setting. Wherever you say a step outside the sending windows waits for the next window, say in the same line that a reminder timed before a meeting keeps its exact time when waiting would make it arrive at or after the meeting. "Write it for me" and its 20 drafts an hour are only in the email-only window, on workspaces without Phone Calling: say "without Phone Calling" on every line about it (ENG-25104).',
+    note: 'Pressing "Start sequence" is how people you put on a sequence by hand start. A sequence can also start on its own from an event picked under "What starts this sequence", such as "When someone books a meeting" or "When someone misses their meeting". The payment starts, "When a payment link is sent" and "When a payment fails", are only on workspaces where CRM Payments has been turned on: say that condition on every line naming either (ENG-25702). Never write a summary line saying nothing sends until someone presses "Start sequence". Quote the switch as "Opt-out line on the first text". "More starts and checks" (more than one start, and "And only if" checks) is on every workspace, for anyone who can set what starts a team sequence: never tie it to a workspace setting. Wherever you say a step outside the sending windows waits for the next window, say in the same line that a reminder timed before a meeting keeps its exact time when waiting would make it arrive at or after the meeting. "Write it for me" and its 20 drafts an hour are only in the email-only window, on workspaces without Phone Calling: say "without Phone Calling" on every line about it (ENG-25104).',
     reject: [MULTI_START_GATED],
     rejectSummary: [
       SEQUENCE_WAITS_FOR_START,

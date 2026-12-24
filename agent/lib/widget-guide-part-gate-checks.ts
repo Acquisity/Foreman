@@ -114,3 +114,9 @@ export const ZOOM_RECORDING_OFF_UNSCOPED = new RegExp(
 
 /** "Keep going if I'm busy": only in the cold_email_engine part of Agent Permissions. */
 export const KEEP_GOING = /\bKeep going if I['’]m busy\b/iu;
+
+/**
+ * A bounce, which the Cold Email Agent settings page names only inside its
+ * cold_email_engine (Agent mode) part: the 8% bounce pause and its alert.
+ */
+export const BOUNCES = /\bbounc/iu;

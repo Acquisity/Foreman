@@ -1,5 +1,5 @@
 import { CLAUSE, IN_CLAUSE } from "./widget-guide-clause.js";
-import type { GuideCorrection } from "./widget-guide-correction-data.js";
+import type { GuideCorrection } from "./widget-guide-correction-type.js";
 
 const LACKS = (pattern: string) => String.raw`(?![^.;\n]*${pattern})`;
 

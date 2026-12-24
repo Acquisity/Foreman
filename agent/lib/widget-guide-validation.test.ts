@@ -347,6 +347,30 @@ test("every fact line of a section is a list item, so the widget reads each fact
   );
 });
 
+test("a section's horizontal rule is dropped, never made a bullet (ENG-25660)", () => {
+  // Foreman#827's stored health-and-troubleshooting section ended "- ---".
+  const stored = [
+    "### Health & troubleshooting {slug: cold-email-agent/email-accounts/health-and-troubleshooting}",
+    "**Limits**",
+    "- It starts again after a daily check.",
+    "",
+    "- ---",
+    "---",
+    "* * *",
+    "| --- | --- |",
+  ].join("\n");
+  assert.equal(
+    bulletedFacts(stored),
+    [
+      "### Health & troubleshooting {slug: cold-email-agent/email-accounts/health-and-troubleshooting}",
+      "**Limits**",
+      "- It starts again after a daily check.",
+      "",
+      "- | --- | --- |",
+    ].join("\n")
+  );
+});
+
 test("bulleting a section's lines leaves its word count and short-answer verdict as they were (ENG-24702)", () => {
   const plain =
     "### Long {slug: long}\nOne two three four five.\nSix seven eight nine ten.";
