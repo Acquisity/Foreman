@@ -341,6 +341,14 @@ const ONLY_THESE_WAIT =
 const NEVER_PICKS_TEAMMATE =
   /\bnever picks? another teammate\b(?! automatically)/iu;
 
+/**
+ * A line on a plan's API access or reply syncing that doesn't say it's the
+ * plan on the workspace's own sending account: read alone it says Acquisity's
+ * free plan has no API access (ENG-25694).
+ */
+const SENDING_PLAN_UNSCOPED =
+  /^(?![^\n]*\bsending (?:account|connection)s?\b)(?=[^\n]*\bplans?\b)[^\n]*\b(?:API access|reply sync)/iu;
+
 export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   {
     path: '"Chat" in the "Home" / "Chat" toggle at the top of the left sidebar',
@@ -732,8 +740,8 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["ai-consultant/acquisity-agent/skills"],
   },
   {
-    note: 'Say it as the page does: for a campaign with a salesperson, the AI SDR never picks another teammate automatically, apart from your default host when "Backup call host" is on. Keep "automatically": when the salesperson can\'t take bookings it books with the "Call host" first (ENG-25660).',
-    rejectSummary: [NEVER_PICKS_TEAMMATE],
+    note: 'Say it as the page does: for a campaign with a salesperson, the AI SDR never picks another teammate automatically, apart from your default host when "Backup call host" is on. Keep "automatically": when the salesperson can\'t take bookings it books with the "Call host" first (ENG-25660). The free plan with no API access, and the higher plan reply syncing needs, are plans on the workspace\'s own sending account, never Acquisity plans: say "on your own sending account" on every line about them, as the troubleshooting does (ENG-25694).',
+    rejectSummary: [NEVER_PICKS_TEAMMATE, SENDING_PLAN_UNSCOPED],
     require: [/\banother teammate automatically\b/iu],
     slugs: ["ai-sdr"],
   },
