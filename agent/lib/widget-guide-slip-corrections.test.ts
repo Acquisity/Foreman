@@ -591,3 +591,23 @@ test("the Skills section says the shortcut is typed in the chat box", () => {
   assert.equal(failedChecks(skills, wrong).length, 1);
   assert.deepEqual(failedChecks(skills, right), []);
 });
+
+// Foreman#833's AI SDR summary line at Acquisity b007a6c3cab5 (ENG-25694).
+test("an AI SDR plan line keeps the plan on the workspace's own sending account", () => {
+  assert.deepEqual(
+    refusedLines([
+      "- Free plans have no API access, and reply syncing needs a higher plan. {ai-sdr}",
+      "- Reply syncing needs a higher plan. {ai-sdr}",
+      "- On a free plan there's no API access. {ai-sdr}",
+    ]).length,
+    3
+  );
+  assert.deepEqual(
+    refusedLines([
+      "- If your workspace connects its own sending account, a free plan on that sending account has no API access, and reply syncing needs one of its higher plans. {ai-sdr}",
+      "- The AI SDR does not appear in the menu unless you have a Pro or legacy plan. {ai-sdr}",
+      '- "Answer replies" can\'t be switched on until a calendar, Zoom or Calendly is connected. {ai-sdr}',
+    ]),
+    []
+  );
+});
