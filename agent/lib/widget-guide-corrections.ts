@@ -812,7 +812,7 @@ const goneParts = (
 export class SummaryRefused extends Error {
   readonly missing: readonly string[];
   readonly refused: readonly string[];
-  constructor(missing: readonly string[], refused: readonly string[] = []) {
+  constructor(missing: readonly string[], refused: readonly string[]) {
     super(`summary refused: ${missing.join("; ")}`);
     this.missing = missing;
     this.refused = refused;
