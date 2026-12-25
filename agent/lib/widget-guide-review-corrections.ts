@@ -822,7 +822,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 60,
-    note: 'Keep the "What Each Status Means" labels with what each means: "Talking", "Ringing" (with how many people when more than one), "Writing notes", "Paused" and "Between calls". Keep the "If something goes wrong" rows: a dash where the numbers should be means Floor Command isn\'t set up for that person, so ask an owner or admin to set it up; a rep shows on the board only while they have the Power Dialer open (ENG-24348). In the summary, say on a "What Acquisity cannot do" line that watching live calls is only on workspaces where it has been turned on, and on a "Who can do what" line that an owner or admin sets up Floor Command for a person whose numbers show a dash (ENG-25705).',
+    note: 'Keep the "What Each Status Means" labels with what each means: "Talking", "Ringing" (with how many people when more than one), "Writing notes", "Paused" and "Between calls". Keep the "If something goes wrong" rows: a dash where the numbers should be means Floor Command isn\'t set up for that person, so ask an owner or admin to set it up; a rep shows on the board only while they have the Power Dialer open (ENG-24348). In the summary, say on a "What Acquisity cannot do" line that watching live calls is only on workspaces where Power Dialer has been turned on (the page\'s own condition), adding that "Calling now" opens from "My Day" if you name My Day, never My Day alone (ENG-25714), and on a "Who can do what" line that an owner or admin sets up Floor Command for a person whose numbers show a dash (ENG-25705).',
     requireSummary: {
       cannot: [LIVE_CALLS_GATED],
       who: [FLOOR_COMMAND_SET_UP],

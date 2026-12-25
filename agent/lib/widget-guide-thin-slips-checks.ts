@@ -12,7 +12,55 @@ export const LIVE_CALLS_GATED =
 
 /** A dash where a person's numbers should be: an owner or admin sets up Floor Command. */
 export const FLOOR_COMMAND_SET_UP =
-  /^(?=[^\n]*\b(?:owners?|admins?)\b)(?=[^\n]*\bFloor Command\b)(?=[^\n]*\bset (?:it |them )?up\b)(?=[^\n]*\bdash\b)/imu;
+  /^(?=[^\n]*\b(?:owners?|admins?)\b)(?=[^\n]*\bFloor Command\b)(?=[^\n]*\bsets? (?:it |them )?up\b)(?=[^\n]*\bdash\b)/imu;
+
+/**
+ * Owners and Admins change "Keep going if I'm busy", a fact main's guide gave
+ * the cold_email_engine part's summary and Foreman#839's dropped (ENG-25714).
+ */
+export const KEEP_GOING_OWNERS =
+  /\bKeep going if I['’]m busy\b[^\n]*\b(?:Owners?|Admins?)\b|\b(?:Owners?|Admins?)\b[^\n]*\bKeep going if I['’]m busy\b/iu;
+
+/**
+ * Without what you sell saved, the cold email agent never makes an offer up:
+ * Acquisity Brain's cold_email_engine fact Foreman#839's summary dropped
+ * (ENG-25714).
+ */
+export const OFFER_NEVER_MADE_UP =
+  /\bwhat you sell\b[^\n]*\b(?:never|not|[a-z]+n['’]t)\b[^\n]*\b(?:mak\w*|invent\w*) (?:up )?(?:an |any )?offers?\b/iu;
+
+/** A negation right before what it negates: "never removes", "don't wait". */
+const NEGATED = "(?:never|not|no need to|[a-z]+n['’]t)";
+
+/**
+ * On Cold Email Engine workspaces "Clear out old leads" is the exception to
+ * Acquisity never deleting leads by itself; a line that only says what it
+ * never removes doesn't state it (ENG-25714).
+ */
+export const CLEAR_OUT_EXCEPTION = new RegExp(
+  String.raw`^(?=[^\n]*\bClear out old leads\b)[^\n]*(?:\bexcept(?:ion)?\b|(?<!\b${NEGATED} )\b(?:can (?:also )?(?:remove|delete)|removes? (?:leads|people|bounced|them))\b)`,
+  "imu"
+);
+
+const AFTERWARD = String.raw`\b(?:created after(?:wards?)?|campaigns (?:you )?create (?:later|afterwards?)|new campaigns)\b`;
+/** Changes to the workspace defaults reach only campaigns created afterward (ENG-25714). */
+export const DEFAULTS_NEW_CAMPAIGNS_ONLY = new RegExp(
+  String.raw`^(?![^\n]*\b${NEGATED}\b[^\n]*${AFTERWARD})[^\n]*\bdefaults?\b[^\n]*${AFTERWARD}`,
+  "imu"
+);
+
+/** `label`'s edits wait for "Save changes", said without "don't wait" or "no need". */
+const waitsForSave = (label: string) =>
+  new RegExp(
+    String.raw`^(?![^\n]*\b${NEGATED} (?:need|wait|click)\b)(?:[^\n]*${label}[^\n]*\bSave changes\b|[^\n]*\bSave changes\b[^\n]*${label})`,
+    "mu"
+  );
+
+/** Edits to "How your emails sign off" wait for "Save changes" (ENG-25714). */
+export const SIGN_OFF_WAITS = waitsForSave("How your emails sign off");
+
+/** Changes in "What goes in your emails" wait for "Save changes" (ENG-25714). */
+export const WHAT_GOES_WAITS = waitsForSave("What goes in your emails");
 
 /** Another agent named as sharing a setting, not excluded from it. */
 const OTHER_AGENT = String.raw`(?:(?<!\b(?:not|never) the )Cold Email Agent|neither|both)`;

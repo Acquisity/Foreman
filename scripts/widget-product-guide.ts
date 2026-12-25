@@ -96,6 +96,7 @@ import {
   consecutiveBatches,
   gatedPartNote,
   pagesAndParts,
+  refusedNote,
   summariseInBatches,
   summaryBatches,
 } from "../agent/lib/widget-guide-summary.js";
@@ -880,13 +881,13 @@ const { fresh: limitsFresh, outcome } = await summariseInBatches(
   summaryBatches(stale, onMain),
   onMain,
   BATCH_TRIES,
-  (batch) =>
+  (batch, lacked) =>
     call(
       LIMITS_PROMPT.replace(
         "About 2,000 words in total.",
         "Write nothing for an article that states no role limit or unsupported thing."
       ),
-      `${batch.map((slug) => finished.get(slug)).join("\n\n")}${batch.flatMap(reviewNote).join("")}${gatedPartNote(batch)}${previousSummaryNote(onMain.limits, batch, (line) => featureRuleOnPage(line, finished, namesOfParts))}`,
+      `${batch.map((slug) => finished.get(slug)).join("\n\n")}${batch.flatMap(reviewNote).join("")}${gatedPartNote(batch)}${previousSummaryNote(onMain.limits, batch, (line) => featureRuleOnPage(line, finished, namesOfParts))}${refusedNote(lacked)}`,
       LIMITS_MAX_TOKENS,
       LIMITS_MODEL,
       false
