@@ -122,9 +122,9 @@ const BULLET = /^- /u;
  * Added to a summary call's retry: what the last try's lines lacked, so the
  * retry isn't the same call again (ENG-25714). A missing pattern becomes the
  * article's review note to follow, since a regex means nothing to the model.
- * The lines a correction refused are quoted, so the retry words their facts
- * another way: told only what was lacking, Foreman#845's retries wrote the
- * refused line again (ENG-25718).
+ * The lines a check refused are quoted, so the retry doesn't write them
+ * again: told only what was lacking, Foreman#845's retries wrote the refused
+ * line again (ENG-25718).
  */
 export const refusedNote = (
   missing: readonly string[],

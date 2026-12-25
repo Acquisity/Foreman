@@ -486,7 +486,7 @@ export interface SummaryOutcome {
   log: string[];
   /** What the kept lines lack that an article's correction requires. */
   missing: string[];
-  /** The lines a correction refused, quoted to a retry (ENG-25718). */
+  /** The refused lines, quoted to a retry (ENG-25718). */
   refused: string[];
   /** Articles whose kept lines lack a required fact: not stored, so the next run asks again. */
   short: Set<string>;
