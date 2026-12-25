@@ -878,7 +878,6 @@ for (const [slug, summary] of summarised) {
   }
 }
 stale.sort((a, b) => slugs.indexOf(a) - slugs.indexOf(b));
-const mainLinesToKeep = withoutRefusedLines(onMain.limits);
 const { fresh: limitsFresh, outcome } = await summariseInBatches(
   summaryBatches(stale, onMain),
   onMain,
@@ -889,7 +888,7 @@ const { fresh: limitsFresh, outcome } = await summariseInBatches(
         "About 2,000 words in total.",
         "Write nothing for an article that states no role limit or unsupported thing."
       ),
-      `${batch.map((slug) => finished.get(slug)).join("\n\n")}${batch.flatMap(reviewNote).join("")}${gatedPartNote(batch)}${previousSummaryNote(mainLinesToKeep, batch, (line) => featureRuleOnPage(line, finished, namesOfParts))}${refusedNote(lacked, refusedLines)}`,
+      `${batch.map((slug) => finished.get(slug)).join("\n\n")}${batch.flatMap(reviewNote).join("")}${gatedPartNote(batch)}${previousSummaryNote(withoutRefusedLines(onMain.limits), batch, (line) => featureRuleOnPage(line, finished, namesOfParts))}${refusedNote(lacked, refusedLines)}`,
       LIMITS_MAX_TOKENS,
       LIMITS_MODEL,
       false

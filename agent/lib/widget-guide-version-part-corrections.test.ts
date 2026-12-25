@@ -141,25 +141,24 @@ test("Watch Calls Live's who check reads 'sets up' as setting Floor Command up",
   );
 });
 
-test("Watch Calls Live's gate line names Power Dialer, with My Day or without it", () => {
+test("Watch Calls Live's gate line names Power Dialer, never My Day as a gate", () => {
   const cannot = (line: string) =>
     missing(WATCH, WATCH_WHO, [WATCH_CANNOT, line]).filter((m) =>
       m.includes('("cannot")')
     );
   for (const right of [
-    `- Watching live calls ("Calling now") is only on workspaces where Power Dialer and "My Day" have been turned on. {${WATCH}}`,
     `- Watching live calls is only on workspaces where Power Dialer has been turned on, and "Calling now" opens from "My Day". {${WATCH}}`,
     `- Watching live calls is only on workspaces where it has been turned on. {${WATCH}}`,
   ]) {
     assert.deepEqual(cannot(right), [], right);
   }
-  // My Day alone leaves out the page's own gate.
-  assert.notDeepEqual(
-    cannot(
-      `- Watching live calls ("Calling now") is only on workspaces where "My Day" has been turned on. {${WATCH}}`
-    ),
-    []
-  );
+  // My Day is no gate of the page's, alone or beside Power Dialer (ENG-25718).
+  for (const wrong of [
+    `- Watching live calls ("Calling now") is only on workspaces where "My Day" has been turned on. {${WATCH}}`,
+    `- Watching live calls ("Calling now") is only on workspaces where Power Dialer and "My Day" have been turned on. {${WATCH}}`,
+  ]) {
+    assert.notDeepEqual(cannot(wrong), [], wrong);
+  }
 });
 
 test("a summary retry is told which article's section lacked a required fact", async () => {

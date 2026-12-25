@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { previousSummary, previousSummaryNote } from "./widget-guide-cache.js";
 import {
+  correctionNotes,
   failedChecks,
   refuseSummaryLines,
   summaryOutcome,
@@ -9,6 +10,7 @@ import {
 } from "./widget-guide-corrections.js";
 import { refusedNote, summariseInBatches } from "./widget-guide-summary.js";
 import {
+  LIVE_CALLS_ON_MY_DAY,
   SIGN_OFF_WAITS,
   WHAT_GOES_WAITS,
 } from "./widget-guide-thin-slips-checks.js";
@@ -54,8 +56,14 @@ test("a Save changes line scoped with (Cold Email Engine only) isn't read as onl
   }
 });
 
+const WHAT_GOES_LINE =
+  'Only on workspaces where Cold Email Engine has been turned on, changes in "What goes in your emails" wait for "Save changes" too';
+
 test("the settings note asks for the What goes in your emails line in the wording its check reads", () => {
-  const line = `- Only on workspaces where Cold Email Engine has been turned on, changes in "What goes in your emails" wait for "Save changes" too. {${SETTINGS}}`;
+  assert.ok(
+    correctionNotes(SETTINGS).some((note) => note.includes(WHAT_GOES_LINE))
+  );
+  const line = `- ${WHAT_GOES_LINE}. {${SETTINGS}}`;
   assert.ok(!refused(line));
   assert.ok(
     !lacks(SETTINGS, [...SETTINGS_REFUSED.slice(0, 1), line]).some((m) =>
@@ -70,16 +78,9 @@ const MY_DAY_LINES = [
   `- Watching live calls ("Calling now") is only on workspaces where "My Day" has been turned on (the page's own condition is that Power Dialer has been turned on); "Calling now" opens from "My Day", and "My Day" alone does not show it. {${WATCH}}`,
 ];
 
-test("a line gating watching live calls on My Day is refused, and Power Dialer's isn't", () => {
+test("main's and Foreman#845's lines gating watching live calls on My Day are refused", () => {
   for (const line of MY_DAY_LINES) {
     assert.ok(refused(line), line);
-  }
-  for (const line of [
-    `- Watching live calls ("Calling now") is only on workspaces where Power Dialer and "My Day" have been turned on. {${WATCH}}`,
-    `- Watching live calls is only on workspaces where Power Dialer has been turned on, and "Calling now" opens from "My Day". {${WATCH}}`,
-    `- Watching live calls is only on workspaces where it has been turned on. {${WATCH}}`,
-  ]) {
-    assert.ok(!refused(line), line);
   }
 });
 
@@ -90,23 +91,18 @@ Get here: On workspaces where "My Day" has been turned on, in the left menu unde
 
 - What Acquisity cannot do: watching live calls ("Calling now") is only on workspaces where "My Day" has been turned on. "Listen" from "Calling now" only works on Power Dialer calls, not direct calls from a record.`;
 
-const MY_DAY_REJECT = /My Day/u;
+const refusesMyDay = (section: string) =>
+  failedChecks(WATCH, section).some(
+    (c) => c.kind === "claim" && c.pattern === LIVE_CALLS_ON_MY_DAY
+  );
 
 test("the reused Watch Calls Live section that gates live calls on My Day is redone", () => {
-  assert.ok(
-    failedChecks(WATCH, WATCH_SECTION).some(
-      (c) => c.kind === "claim" && MY_DAY_REJECT.test(String(c.pattern))
-    )
-  );
+  assert.ok(refusesMyDay(WATCH_SECTION));
   const fixed = WATCH_SECTION.replace(
     'only on workspaces where "My Day" has been turned on.',
     "only on workspaces where Power Dialer has been turned on."
   );
-  assert.ok(
-    !failedChecks(WATCH, fixed).some(
-      (c) => c.kind === "claim" && MY_DAY_REJECT.test(String(c.pattern))
-    )
-  );
+  assert.ok(!refusesMyDay(fixed));
 });
 
 test("main's summary lines a correction refuses don't go back to the model as lines to keep", () => {
@@ -145,7 +141,7 @@ test("a summary retry quotes the lines the last try had refused", async () => {
   for (const line of MY_DAY_LINES) {
     assert.ok(
       asked[1].includes(
-        `REVIEW NOTE; write what the note asks in its place: ${line.slice(2)}`
+        `dropped, so don't write it again as it is: ${line.slice(2)}`
       ),
       asked[1]
     );

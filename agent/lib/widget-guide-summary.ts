@@ -140,7 +140,7 @@ export const refusedNote = (
       }),
       ...dropped.map(
         (line) =>
-          `- Dropped, because it breaks a REVIEW NOTE; write what the note asks in its place: ${line.replace(BULLET, "")}`
+          `- This line was refused by a check and dropped, so don't write it again as it is: ${line.replace(BULLET, "")}`
       ),
     ]),
   ];
