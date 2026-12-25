@@ -70,6 +70,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Load pending guide cache as data
+        id: load-the-pending-guide-cache
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -89,13 +90,16 @@ jobs:
       # Before the regeneration rewrites the guide, whose header names main's commit (ENG-25144).
       # Captured output runs tsx directly: pnpm 11's exec prints its own lines to stdout (ENG-25144).
       - name: List corrections whose page changed
+        id: list-corrections-whose-page-changed
         run: node_modules/.bin/tsx scripts/widget-guide-recheck.ts --repo acquisity --ref HEAD | tee "$RUNNER_TEMP/recheck.txt"
       - name: Regenerate the guide
+        id: regenerate-the-guide
         env:
           CLIPROXY_BASE_URL: ${{ secrets.CLIPROXY_BASE_URL }}
           CLIPROXY_API_KEY: ${{ secrets.CLIPROXY_API_KEY }}
-        run: pnpm widget:guide --repo acquisity --ref HEAD $FULL | tee "$RUNNER_TEMP/guide.log"
+        run: pnpm widget:guide --repo acquisity --ref HEAD $FULL 2>&1 | tee "$RUNNER_TEMP/guide.log"
       - name: Open or update the PR
+        id: open-or-update-the-pr
         env:
           GH_TOKEN: ${{ secrets.WIDGET_GUIDE_TOKEN }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -153,7 +157,22 @@ jobs:
           scripts/generated-pr.sh publish bot/widget-guide foreman-widget-guide "$title" "$RUNNER_TEMP/body.md" agent/lib/widget-product-guide.ts scripts/widget-product-guide.cache.json
       # Runs on every pass, unchanged ones too, so an open guide PR always has its Fixy ticket.
       - name: File or reuse the Fixy ticket
+        id: file-the-review-ticket
         env:
           GH_TOKEN: ${{ secrets.WIDGET_GUIDE_TOKEN }}
           LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
         run: scripts/generated-pr.sh ticket bot/widget-guide guide
+      # A failed run files a fixy ticket naming the page or step, the rule and
+      # the refused lines, or comments on the open one, so it isn't silent (ENG-25712).
+      - name: File or update the failure ticket
+        if: failure()
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          STEPS: ${{ toJSON(steps) }}
+          REGENERATED: ${{ steps.regenerate-the-guide.outcome }}
+        run: |
+          log=()
+          [[ "$REGENERATED" != failure ]] || log=(--log "$RUNNER_TEMP/guide.log")
+          commit=$(git -C acquisity rev-parse HEAD 2>/dev/null || true)
+          node_modules/.bin/tsx scripts/workflow-failure-ticket.ts --kind guide --steps "$STEPS" --run "$RUN_URL" --commit "$commit" "${log[@]}"
