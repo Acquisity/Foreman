@@ -29,9 +29,10 @@ const BREAKDOWN =
   "cold-email-agent/faq/lead-search/what-does-the-local-search-breakdown-card-mean";
 const MESSAGING = "workspace-settings/messaging";
 
-/** Main's sections the ENG-24353, ENG-24553, ENG-24594 and ENG-25228 corrections refuse until the next rebuild. */
+/** Main's sections the ENG-24353, ENG-24553, ENG-24594, ENG-25228 and ENG-25718 corrections refuse until the next rebuild. */
 const STILL_WRONG_ON_MAIN = [
   "crm/keeping-your-numbers-healthy",
+  "crm/watching-calls-live",
   "ai-consultant/acquisity-agent/automations",
   "cold-email-agent/campaigns/managing-campaigns",
   "workspace-settings/records-and-fields",
