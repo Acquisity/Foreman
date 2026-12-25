@@ -334,7 +334,8 @@ test("Keep going summary lines must name their exceptions when they say it goes 
     outcome.log,
     bad.map((line) => `  summary line refused by a correction: ${line}`)
   );
-  assert.equal(outcome.missing.length, 9);
+  // The part's "who" lines also lack who changes Keep going (ENG-25714).
+  assert.equal(outcome.missing.length, 10);
   assert.ok(outcome.missing.some((m) => ALWAYS_ASKS.test(m)));
   const empty = summaryOutcome(summary([], []), [PERMISSIONS]);
   assert.equal(empty.missing.length, 9);
@@ -350,6 +351,7 @@ test("Keep going summary lines must name their exceptions when they say it goes 
         cite(
           "- The Cold Email Agent setting is shared with your team; only Owners and Admins change it."
         ),
+        good[0],
       ],
       [
         ...good,

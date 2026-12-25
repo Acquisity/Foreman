@@ -6,6 +6,7 @@ import {
 import {
   checkSummary,
   type SummaryOutcome,
+  SummaryRefused,
 } from "./widget-guide-corrections.js";
 import { partOf } from "./widget-guide-gates.js";
 
@@ -114,16 +115,42 @@ export const gatedPartNote = (batch: readonly string[]) =>
     ? "\n\nGATED PARTS (not part of the guide): a slug with \"@\", such as {page@feature}, is a part of its page that only workspaces with that feature see, and so is every line citing only it. A fact about workspaces without the part's feature (\"Without Agent mode, ...\") goes on its own line citing the page's own slug, never on a line citing only the part. A fact only the part's section states goes on a line citing only the part, never joined to a line citing the page. A fact the page's own section states goes on a line citing the page, never on a line citing only the part, even when the part repeats it. When one statement holds both, split it into a page line and a part line."
     : "";
 
+const LACKS = /^(\S+) summary \("(who|cannot)"\) lacks /u;
+
+/**
+ * Added to a summary call's retry: what the last try's lines lacked, so the
+ * retry isn't the same call again (ENG-25714). A missing pattern becomes the
+ * article's review note to follow, since a regex means nothing to the model.
+ */
+export const refusedNote = (missing: readonly string[]): string => {
+  const lines = [
+    ...new Set(
+      missing.map((m) => {
+        const lack = LACKS.exec(m);
+        return lack
+          ? `- The "${lack[2] === "who" ? "Who can do what" : "What Acquisity cannot do"}" lines for {${lack[1]}} lacked a fact its REVIEW NOTE asks for there: write every fact the note asks that section to say.`
+          : `- ${m}`;
+      })
+    ),
+  ];
+  return lines.length
+    ? `\n\nLAST TRY REFUSED (not part of the guide): fix these, and keep everything else:\n${lines.join("\n")}`
+    : "";
+};
+
 /**
  * Writes each batch's summary lines with `ask` on `pool`, checked as one call
  * was, and merges the outcomes in batch order, so the run's report reads the
- * same whichever call finishes first.
+ * same whichever call finishes first. A retry gets what the last try lacked.
  */
 export async function summariseInBatches(
   batches: readonly string[][],
   previous: PreviousSummary,
   tries: number,
-  ask: (batch: readonly string[]) => Promise<{ fresh: boolean; text: string }>,
+  ask: (
+    batch: readonly string[],
+    refused: readonly string[]
+  ) => Promise<{ fresh: boolean; text: string }>,
   pool: (
     items: readonly string[][],
     work: (batch: string[], index: number) => Promise<void>
@@ -132,12 +159,20 @@ export async function summariseInBatches(
   const outcomes: SummaryOutcome[] = [];
   const fresh: boolean[] = [];
   await pool(batches, async (batch, index) => {
+    let refused: readonly string[] = [];
     const out = await checkedGuideCall(
       `role and limit summary ${index + 1}/${batches.length} ${batch[0]}`,
       tries,
-      () => ask(batch),
+      () => ask(batch, refused),
       (text, last) => {
-        outcomes[index] = checkSummary(text, batch, last, previous);
+        try {
+          outcomes[index] = checkSummary(text, batch, last, previous);
+        } catch (error) {
+          if (error instanceof SummaryRefused) {
+            refused = error.missing;
+          }
+          throw error;
+        }
         return text;
       }
     );
