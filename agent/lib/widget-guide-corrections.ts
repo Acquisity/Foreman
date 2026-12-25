@@ -25,8 +25,13 @@ import { droppedGateNotes } from "./widget-guide-gate-notes.js";
 import { foldParts, partOf } from "./widget-guide-gates.js";
 import { OWNER_COUNT_NARROWED } from "./widget-guide-narrowed-corrections.js";
 import { SCOPED_TO } from "./widget-guide-part-gate-checks.js";
-import { leakedPartLabels } from "./widget-guide-part-labels.js";
+import {
+  leakedLabels,
+  leakedPartLabels,
+  leakProblem,
+} from "./widget-guide-part-labels.js";
 import { droppedPrices } from "./widget-guide-prices.js";
+import { escapeRegExp } from "./widget-guide-sidebar.js";
 import { droppedRoles, withoutRoles } from "./widget-guide-validation.js";
 
 const bySlug = new Map(
@@ -194,13 +199,18 @@ const misplaced = (
   Object.entries(c?.onlyInPart ?? {})
     .filter(([part]) => partOf(slug)?.feature !== part)
     .flatMap(([part, patterns]) => {
-      const scoped = saysPartCondition(part);
-      const unnamed = lineContexts(text)
-        .filter(({ context }) => !scoped.test(context))
-        .map(({ line }) => line)
-        .join("\n");
+      const unnamed = unscopedLines(part, text);
       return patterns.filter((pattern) => pattern.test(unnamed));
     });
+
+/** The lines of `text` that don't name `part`'s feature as their condition, as misplaced reads them. */
+const unscopedLines = (part: string, text: string) => {
+  const scoped = saysPartCondition(part);
+  return lineContexts(text)
+    .filter(({ context }) => !scoped.test(context))
+    .map(({ line }) => line)
+    .join("\n");
+};
 
 /**
  * Each page's section with its gated parts' sections after it, by the page's
@@ -255,6 +265,12 @@ const checkedPage = (
   );
 };
 
+/** The page's sections by slug, or the whole text under the page's slug when it has no headings. */
+const ownSections = (slug: string, section: string) => {
+  const own = splitGuideSections(section);
+  return own.size ? own : new Map([[slug, section]]);
+};
+
 /**
  * The checks an article's distilled section fails; empty when it passes.
  * `section` is the page's with its parts' sections, headings and all: the
@@ -263,8 +279,7 @@ const checkedPage = (
  */
 export function failedChecks(slug: string, section: string): SectionCheck[] {
   const c = bySlug.get(slug);
-  const own = splitGuideSections(section);
-  const sections = own.size ? own : new Map([[slug, section]]);
+  const sections = ownSections(slug, section);
   const reads = (pattern: RegExp) =>
     pattern.test(checkedPage(c, section, sections, pattern));
   const claims = new Set([
@@ -315,8 +330,11 @@ export const articleChecks = (
   ...askedAgain(article, section),
 ];
 
-export const describeCheck = ({ kind, pattern, slug }: SectionCheck) =>
-  `${slug} ${kind === "claim" ? "matches" : "lacks"} ${pattern}`;
+const checkRule = ({ kind, pattern }: SectionCheck) =>
+  `${kind === "claim" ? "matches" : "lacks"} ${pattern}`;
+
+export const describeCheck = (check: SectionCheck) =>
+  `${check.slug} ${checkRule(check)}`;
 
 /** Why an article's distilled section is refused; empty when it passes. */
 export const sectionProblems = (slug: string, section: string): string[] =>
@@ -339,11 +357,16 @@ export const batchRefusals = (
   slugs: readonly string[],
   sections: Map<string, string>,
   last: boolean
-): string[] =>
+): string[] => refusedChecks(slugs, sections, last).map(describeCheck);
+
+const refusedChecks = (
+  slugs: readonly string[],
+  sections: Map<string, string>,
+  last: boolean
+): SectionCheck[] =>
   slugs
     .flatMap((slug) => failedChecks(slug, sections.get(slug) ?? ""))
-    .filter((check) => !(last && check.kind === "missing"))
-    .map(describeCheck);
+    .filter((check) => !(last && check.kind === "missing"));
 
 /**
  * Each refused section's text, for the log of a refused distillation:
@@ -366,6 +389,55 @@ export const refusedSections = (
     )
     .join("\n");
 
+/** Each line of `text` a match of `pattern` touches, trimmed, in order. */
+export const matchedLines = (pattern: RegExp, text: string): string[] => {
+  const lines = text.split("\n");
+  const lineAt = (index: number) => text.slice(0, index).split("\n").length - 1;
+  const flags = pattern.flags.includes("g")
+    ? pattern.flags
+    : `${pattern.flags}g`;
+  const touched = new Set<number>();
+  for (const match of text.matchAll(new RegExp(pattern.source, flags))) {
+    const last = lineAt(match.index + Math.max(match[0].length - 1, 0));
+    for (let line = lineAt(match.index); line <= last; line += 1) {
+      touched.add(line);
+    }
+  }
+  return [...touched]
+    .sort((a, b) => a - b)
+    .map((line) => lines[line].trim())
+    .filter(Boolean);
+};
+
+/**
+ * The lines a claim refused, read where failedChecks read it: the parts it
+ * may not appear in for an onlyInPart pattern, otherwise the page as the
+ * check reads it, a part's lines opening with their condition.
+ */
+const claimLines = (slug: string, section: string, pattern: RegExp) => {
+  const c = bySlug.get(slug);
+  const sections = ownSections(slug, section);
+  const part = Object.entries(c?.onlyInPart ?? {}).find(([, patterns]) =>
+    patterns.includes(pattern)
+  )?.[0];
+  const leaked = [...sections].filter(([s, text]) =>
+    misplaced(c, s, text).includes(pattern)
+  );
+  return part && leaked.length
+    ? leaked.flatMap(([, text]) =>
+        matchedLines(pattern, unscopedLines(part, text))
+      )
+    : matchedLines(pattern, checkedPage(c, section, sections, pattern));
+};
+
+/** One rule that refused a page, for the failure ticket (ENG-25712). */
+export interface PageRefusal {
+  /** The lines the rule matched; empty for a missing fact, or a claim no single line makes. */
+  lines: string[];
+  rule: string;
+  slug: string;
+}
+
 /**
  * A distilled batch's check: throws, logging each refused page with its
  * parts, when batchRefusals refuses any of `articles`, a page's own
@@ -381,24 +453,55 @@ export function refuseBatch(
   const split = splitGuideSections(text);
   const sections = groupPages(split);
   const leaks = articles.flatMap((a) =>
-    leakedPartLabels(a, split.get(a.slug) ?? "").map(
-      (problem) => [a.slug, problem] as const
-    )
+    leakedLabels(a, split.get(a.slug) ?? "").map(([label, part]) => ({
+      label,
+      problem: leakProblem(a.slug, label, part),
+      slug: a.slug,
+    }))
   );
   const dropped = last
     ? []
     : articles.flatMap((a) => askedAgain(a, sections.get(a.slug) ?? ""));
+  const checks = [...refusedChecks(slugs, sections, last), ...dropped];
   const refuse = [
-    ...batchRefusals(slugs, sections, last),
-    ...dropped.map(describeCheck),
-    ...leaks.map(([, problem]) => problem),
+    ...checks.map(describeCheck),
+    ...leaks.map(({ problem }) => problem),
   ];
   if (refuse.length) {
+    // Every refused try logs one record: a stored batch's first refusal stops
+    // the run, so the last try isn't always reached. The workflow's failure
+    // step reads the records for the pages the run's error names.
+    const refusals: PageRefusal[] = [
+      ...checks.map((check) => ({
+        lines:
+          check.kind === "claim"
+            ? claimLines(
+                check.slug,
+                sections.get(check.slug) ?? "",
+                check.pattern
+              )
+            : [],
+        rule: checkRule(check),
+        slug: check.slug,
+      })),
+      ...leaks.map(({ label, problem, slug }) => ({
+        lines: matchedLines(
+          new RegExp(`"${escapeRegExp(label)}[.,;:!?]*"`, "iu"),
+          split.get(slug) ?? ""
+        ),
+        rule: problem,
+        slug,
+      })),
+    ];
+    console.log(`refused=${JSON.stringify(refusals)}`);
     console.log(
       refusedSections(
         slugs,
         sections,
-        new Set([...dropped.map((d) => d.slug), ...leaks.map(([slug]) => slug)])
+        new Set([
+          ...dropped.map((d) => d.slug),
+          ...leaks.map(({ slug }) => slug),
+        ])
       )
     );
     throw new Error(`corrections refused: ${refuse.join("; ")}`);
