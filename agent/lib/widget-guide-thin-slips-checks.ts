@@ -10,6 +10,15 @@
 export const LIVE_CALLS_GATED =
   /^(?=[^\n]*\b(?:live calls|Watch Calls Live)\b)(?![^\n]*\bwhere "?My Day\b)[^\n]*\bonly\b[^\n]*\bworkspaces where\b[^\n]*\bturned on\b/imu;
 
+/**
+ * A line gating watching live calls on My Day, alone or beside Power Dialer:
+ * the page's condition is Power Dialer, and My Day only holds the steps to
+ * "Calling now". Refused in the section too, since a reused section saying it
+ * kept the summary saying it (ENG-25718).
+ */
+export const LIVE_CALLS_ON_MY_DAY =
+  /^(?=[^\n]*\b(?:live calls|Watch Calls Live)\b)[^\n]*\bonly\b[^\n]*\bworkspaces where\b[^\n]*"?My Day"? (?:has|have|is|are) (?:been )?turned on\b/imu;
+
 /** A dash where a person's numbers should be: an owner or admin sets up Floor Command. */
 export const FLOOR_COMMAND_SET_UP =
   /^(?=[^\n]*\b(?:owners?|admins?)\b)(?=[^\n]*\bFloor Command\b)(?=[^\n]*\bsets? (?:it |them )?up\b)(?=[^\n]*\bdash\b)/imu;

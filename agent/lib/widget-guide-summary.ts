@@ -116,22 +116,33 @@ export const gatedPartNote = (batch: readonly string[]) =>
     : "";
 
 const LACKS = /^(\S+) summary \("(who|cannot)"\) lacks /u;
+const BULLET = /^- /u;
 
 /**
  * Added to a summary call's retry: what the last try's lines lacked, so the
  * retry isn't the same call again (ENG-25714). A missing pattern becomes the
  * article's review note to follow, since a regex means nothing to the model.
+ * The lines a check refused are quoted, so the retry doesn't write them
+ * again: told only what was lacking, Foreman#845's retries wrote the refused
+ * line again (ENG-25718).
  */
-export const refusedNote = (missing: readonly string[]): string => {
+export const refusedNote = (
+  missing: readonly string[],
+  dropped: readonly string[] = []
+): string => {
   const lines = [
-    ...new Set(
-      missing.map((m) => {
+    ...new Set([
+      ...missing.map((m) => {
         const lack = LACKS.exec(m);
         return lack
           ? `- The "${lack[2] === "who" ? "Who can do what" : "What Acquisity cannot do"}" lines for {${lack[1]}} lacked a fact its REVIEW NOTE asks for there: write every fact the note asks that section to say.`
           : `- ${m}`;
-      })
-    ),
+      }),
+      ...dropped.map(
+        (line) =>
+          `- This line was refused by a check and dropped, so don't write it again as it is: ${line.replace(BULLET, "")}`
+      ),
+    ]),
   ];
   return lines.length
     ? `\n\nLAST TRY REFUSED (not part of the guide): fix these, and keep everything else:\n${lines.join("\n")}`
@@ -149,7 +160,8 @@ export async function summariseInBatches(
   tries: number,
   ask: (
     batch: readonly string[],
-    refused: readonly string[]
+    lacked: readonly string[],
+    dropped: readonly string[]
   ) => Promise<{ fresh: boolean; text: string }>,
   pool: (
     items: readonly string[][],
@@ -159,17 +171,19 @@ export async function summariseInBatches(
   const outcomes: SummaryOutcome[] = [];
   const fresh: boolean[] = [];
   await pool(batches, async (batch, index) => {
-    let refused: readonly string[] = [];
+    let lacked: readonly string[] = [];
+    let dropped: readonly string[] = [];
     const out = await checkedGuideCall(
       `role and limit summary ${index + 1}/${batches.length} ${batch[0]}`,
       tries,
-      () => ask(batch, refused),
+      () => ask(batch, lacked, dropped),
       (text, last) => {
         try {
           outcomes[index] = checkSummary(text, batch, last, previous);
         } catch (error) {
           if (error instanceof SummaryRefused) {
-            refused = error.missing;
+            lacked = error.missing;
+            dropped = error.refused;
           }
           throw error;
         }
@@ -182,6 +196,7 @@ export async function summariseInBatches(
     kept: new Map(),
     log: [],
     missing: [],
+    refused: [],
     short: new Set(),
   };
   for (const outcome of outcomes) {
@@ -190,6 +205,7 @@ export async function summariseInBatches(
     }
     merged.log.push(...outcome.log);
     merged.missing.push(...outcome.missing);
+    merged.refused.push(...outcome.refused);
     for (const slug of outcome.short) {
       merged.short.add(slug);
     }

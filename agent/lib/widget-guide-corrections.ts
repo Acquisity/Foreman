@@ -570,6 +570,18 @@ export function refuseSummaryLines(limits: GuideLimits): {
   };
 }
 
+/**
+ * Main's summary lines without those a correction now refuses, for the note
+ * asking a rewrite to keep main's lines: main's "Calling now" line gating
+ * live calls on My Day went back to the model as one to keep (ENG-25718).
+ */
+export const withoutRefusedLines = (
+  limits: ReadonlyMap<string, GuideLimits>
+): Map<string, GuideLimits> =>
+  new Map(
+    [...limits].map(([slug, lines]) => [slug, refuseSummaryLines(lines).kept])
+  );
+
 export interface SummaryOutcome {
   /** Each article's summary lines, without the refused ones. */
   kept: Map<string, GuideLimits>;
@@ -577,6 +589,8 @@ export interface SummaryOutcome {
   log: string[];
   /** What the kept lines lack that an article's correction requires. */
   missing: string[];
+  /** The refused lines, quoted to a retry (ENG-25718). */
+  refused: string[];
   /** Articles whose kept lines lack a required fact: not stored, so the next run asks again. */
   short: Set<string>;
 }
@@ -821,11 +835,13 @@ export function summaryOutcome(
       (line) => `  summary line cites no summarised article: ${line}`
     ),
     missing: [],
+    refused: [],
     short: new Set(),
   };
   for (const [slug, summary] of limits) {
     const { kept, refused } = refuseSummaryLines(summary);
     outcome.kept.set(slug, kept);
+    outcome.refused.push(...refused);
     outcome.log.push(
       ...refused.map(
         (line) => `  summary line refused by a correction: ${line}`
@@ -892,12 +908,17 @@ const goneParts = (
       };
     });
 
-/** A summary refused for what its lines lack, each as summaryOutcome reports it. */
+/**
+ * A summary refused for what its lines lack, each as summaryOutcome reports
+ * it, with the lines a correction refused.
+ */
 export class SummaryRefused extends Error {
   readonly missing: readonly string[];
-  constructor(missing: readonly string[]) {
+  readonly refused: readonly string[];
+  constructor(missing: readonly string[], refused: readonly string[]) {
     super(`summary refused: ${missing.join("; ")}`);
     this.missing = missing;
+    this.refused = refused;
   }
 }
 
@@ -916,7 +937,7 @@ export function checkSummary(
   }
   const outcome = summaryOutcome(text, slugs, previous);
   if (outcome.missing.length && !last) {
-    throw new SummaryRefused(outcome.missing);
+    throw new SummaryRefused(outcome.missing, outcome.refused);
   }
   return outcome;
 }
