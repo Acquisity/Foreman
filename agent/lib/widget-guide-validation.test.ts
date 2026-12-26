@@ -8,6 +8,7 @@ import {
   assertOwnAnswers,
   bulletedFacts,
   frontmatterField,
+  lossOrder,
   lostGround,
   plainDashes,
   quotedLabels,
@@ -22,7 +23,7 @@ import {
 const MISSING = /missing slugs: second/u;
 const HEALTHY = /[Hh]ealthy/gu;
 const NAMED_FACT =
-  /Your last version left out these facts, which the article still states: "Rising is healthy"\.\n- Rising is healthy\.$/u;
+  /Your last version left out these facts of it: "Rising is healthy"; keep each one the article still states\.\n- Rising is healthy\.$/u;
 const POINTERS =
   /sections answer with another article: dashboard\/faq\/sample, offer-creator\/faq\/count$/u;
 const DUPLICATE = /duplicate slug: first/u;
@@ -232,7 +233,12 @@ test("a section that keeps its length but drops a role main names has lost groun
   const page =
     "Owners, Admins and Members can chat with it. Clients always see only their own chats. A Member sees only the CRM records the CRM screens show them.";
   const [loss] = answerLosses(regenerated, main, new Map([[slug, page]]));
-  assert.deepEqual(loss.dropped, ["role: Client"]);
+  // Who can chat went with the Clients line, and is a plain fact (ENG-25782).
+  assert.deepEqual(loss.dropped, [
+    "role: Client",
+    "fact: all members chat",
+    "fact: Clients see only own chats",
+  ]);
   assert.ok(lostGround(loss));
   // Only a role as the docs name one counts: "email client" is not a Client.
   const [plain] = answerLosses(
@@ -445,9 +451,47 @@ test("a retry names the plain facts its last version dropped, and a first distil
     first,
     "\n\nPREVIOUS SECTION for slug (not part of the article; the guide's current section for it): keep every fact below that the article still states, with its conditions and exceptions, drop any it no longer states, and add what the article states that it lacks.\n- Rising is healthy."
   );
-  assert.equal(previousNote("slug", { ...main, facts: [] }, false), first);
+  assert.equal(
+    previousNote(
+      "slug",
+      { ...main, dropped: ["Send later", "role: Client"] },
+      false
+    ),
+    first
+  );
   assert.match(
-    previousNote("slug", { ...main, facts: ["Rising is healthy"] }, true),
+    previousNote(
+      "slug",
+      { ...main, dropped: ["Send later", "fact: Rising is healthy"] },
+      true
+    ),
     NAMED_FACT
+  );
+});
+
+test("a role-scoped fact counts, and a clause of only role names doesn't (ENG-25782)", () => {
+  const slug = "crm/call-recordings-and-call-log";
+  const line =
+    "- While communication sharing is on, anyone who can see the linked person or deal can also play its recordings";
+  const main = `### Call recordings {slug: ${slug}}\n${line}. Clients never get this.\n- Owners/Admins.`;
+  const regenerated = `### Call recordings {slug: ${slug}}\n${line}.\n- Clients do not see the call log tab. Owners/Admins.`;
+  const page =
+    "While communication sharing is on, anyone who can see the linked person or deal can also play its recordings. Clients never get this. Owners and Admins see every call.";
+  const [loss] = answerLosses(regenerated, main, new Map([[slug, page]]));
+  assert.deepEqual(loss.dropped, ["fact: Clients never get this"]);
+});
+
+test("a lost label is retried before a section that only dropped plain facts (ENG-25782)", () => {
+  const facts = {
+    dropped: ["fact: a b", "fact: c d", "fact: e f"],
+    now: 10,
+    slug: "facts",
+    was: 10,
+  };
+  const label = { dropped: ["Send later"], now: 10, slug: "label", was: 10 };
+  const shrunk = { dropped: [], now: 2, slug: "shrunk", was: 10 };
+  assert.deepEqual(
+    [shrunk, facts, label].sort(lossOrder).map((loss) => loss.slug),
+    ["label", "facts", "shrunk"]
   );
 });

@@ -1,5 +1,5 @@
 import { BOLD_LABEL } from "./widget-guide-allowance.js";
-import type { AddedPart } from "./widget-guide-validation.js";
+import { type AddedPart, FACT } from "./widget-guide-validation.js";
 
 /** Main's section for an article, without its heading so the article is headed once. */
 export interface MainReference {
@@ -8,8 +8,8 @@ export interface MainReference {
    * distilled.
    */
   added: string[];
-  /** Plain facts of main's section a retry's last version dropped (droppedFacts). */
-  facts?: string[];
+  /** What a retry's last version dropped (AnswerLoss.dropped); its plain facts are named. */
+  dropped?: string[];
   section: string;
   words: number;
 }
@@ -54,5 +54,9 @@ export const previousNote = (
   slug: string,
   main: MainReference,
   retry: boolean
-) =>
-  `\n\nPREVIOUS SECTION for ${slug} (not part of the article; ${retry ? "your last version dropped facts this one kept" : "the guide's current section for it"}): keep every fact below that the article still states, with its conditions and exceptions, drop any it no longer states, and add what the article states that it lacks${main.added.length ? `, including what the article added since: "${main.added.join('", "')}"` : ""}${main.facts?.length ? `. Your last version left out these facts, which the article still states: "${main.facts.join('", "')}"` : ""}.\n${main.section}`;
+) => {
+  const facts = (main.dropped ?? []).flatMap((d) =>
+    d.startsWith(FACT) ? [d.slice(FACT.length)] : []
+  );
+  return `\n\nPREVIOUS SECTION for ${slug} (not part of the article; ${retry ? "your last version dropped facts this one kept" : "the guide's current section for it"}): keep every fact below that the article still states, with its conditions and exceptions, drop any it no longer states, and add what the article states that it lacks${main.added.length ? `, including what the article added since: "${main.added.join('", "')}"` : ""}${facts.length ? `. Your last version left out these facts of it: "${facts.join('", "')}"; keep each one the article still states` : ""}.\n${main.section}`;
+};

@@ -265,14 +265,15 @@ const FACT_WORDS = 2;
 
 /**
  * Clauses of main's section (`before`, each line split on ";" and ". ") with
- * FACT_WORDS words, by wordStems, none of which `after` holds, while the page
- * still states them: `source` holds at least one of the clause's words, and no
+ * FACT_WORDS words, by wordStems, none of which but role names `after` holds,
+ * so "Clients never get this" counts in a section naming Clients elsewhere,
+ * while the page still states them: `source` holds at least one of the clause's words, and no
  * fewer than `page`, main's copy of the page, did. A rewrite told to keep every
  * fact (ENG-23810) can still drop one no label, role or word count measures, as
  * Foreman#854 dropped "Rising is healthy" from the sending section (ENG-25782).
  * A fact whose words the page lost since main's commit is the page's change,
- * not a drop. A clause quoting a label, and role names, are left to the label
- * and role checks.
+ * not a drop. A clause quoting a label, or naming only roles, is left to the
+ * label and role checks.
  */
 export const droppedFacts = (
   before: string,
@@ -292,11 +293,13 @@ export const droppedFacts = (
       if (quotedLabels(clause).size) {
         return false;
       }
-      const words = [...wordStems(withoutRoles(clause))];
+      const words = [...wordStems(clause)];
+      const own = [...wordStems(withoutRoles(clause))];
       const stated = words.filter((w) => now.has(w)).length;
       return (
         words.length >= FACT_WORDS &&
-        !words.some((w) => kept.has(w)) &&
+        own.length > 0 &&
+        !own.some((w) => kept.has(w)) &&
         stated >= Math.max(1, had ? words.filter((w) => had.has(w)).length : 0)
       );
     });
@@ -364,14 +367,34 @@ export function answerLosses(
   });
 }
 
-/** A section that dropped one of main's labels or most of main's words. */
+/**
+ * Worst first: most labels, roles and parts dropped, then most facts, then the
+ * smallest share of main's words, so plain facts (ENG-25782) never push a lost
+ * label past the retry limit.
+ */
+export const lossOrder = (a: AnswerLoss, b: AnswerLoss): number => {
+  const facts = (l: AnswerLoss) =>
+    l.dropped.filter((d) => d.startsWith(FACT)).length;
+  return (
+    b.dropped.length - facts(b) - (a.dropped.length - facts(a)) ||
+    facts(b) - facts(a) ||
+    a.now / a.was - b.now / b.was
+  );
+};
+
+/** A section still behind main's, as the guide PR lists it. */
+export const describeLoss = (loss: AnswerLoss): string =>
+  `${loss.slug} (${loss.now} words, ${loss.was} on main${loss.dropped.length ? `; dropped "${loss.dropped.join('", "')}"` : ""})`;
+
+/** A section that dropped one of main's labels, roles, parts or facts, or most of main's words. */
 export const lostGround = (loss: AnswerLoss): boolean =>
   loss.dropped.length > 0 || loss.now < loss.was * SHRUNK_SHARE;
 
 /**
  * A retry's section replaces the earlier one when it drops fewer of main's
- * labels, even some the earlier one kept (ENG-21597), or drops none the earlier
- * one kept in more words, so an even swap of one label for another never wins.
+ * labels, roles, parts or facts, even some the earlier one kept (ENG-21597), or
+ * drops none the earlier one kept in more words, so an even swap of one for
+ * another never wins.
  */
 export const retryKeeps = (
   before: Pick<AnswerLoss, "dropped" | "now">,
