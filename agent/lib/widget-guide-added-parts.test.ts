@@ -282,7 +282,7 @@ test("a familiar-word sentence beside one with new words is checked on its own (
     "send",
   ]);
   assert.deepEqual(part.sentences, [["another", "account", "send", "running"]]);
-  const dropped = (section: string) =>
+  const lost = (section: string) =>
     answerLosses(
       section,
       CANCEL_MAIN,
@@ -290,9 +290,9 @@ test("a familiar-word sentence beside one with new words is checked on its own (
       new Map([[CANCEL, [part]]])
     )[0].dropped;
   const archived = `${FOREMAN_859}\n- Archived tallies remain viewable.`;
-  assert.deepEqual(dropped(archived), [STOPS]);
+  assert.deepEqual(lost(archived), [STOPS]);
   assert.deepEqual(
-    dropped(
+    lost(
       `${archived}\n- A domain another billing account sends from keeps running.`
     ),
     []
