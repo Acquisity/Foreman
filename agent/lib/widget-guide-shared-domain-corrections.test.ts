@@ -146,6 +146,7 @@ test("a cancel line saying cancelling both stops billing now passes (ENG-25822)"
     "- Plan and domains cancel separately; to stop all billing now, cancel both.",
     "- Cancel both the plan and its domains to stop billing now; domains billed with the plan otherwise stop when it ends.",
     "- Pausing a campaign doesn't stop billing.",
+    "- Pausing both the campaign and its inboxes doesn't stop billing.",
   ]) {
     const text = section(...CURRENT.slice(1), DOMAIN_RIGHT, INBOX_RIGHT, line);
     assert.equal(claims(text), 0, line);

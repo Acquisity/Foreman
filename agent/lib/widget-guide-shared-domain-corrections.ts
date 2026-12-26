@@ -49,7 +49,7 @@ const INBOX_GOES_WITH_DOMAIN = new RegExp(
  * (ENG-25822).
  */
 const BOTH_NEEDED_TO_STOP_BILLING =
-  /^(?![^\n]*\bnow\b)(?=[^\n]*(?:\bboth\b|\bplan and (?:its |your |the )?domains\b))(?=[^\n]*\bstop\w*\s+(?:all\s+)?billing\b)/imu;
+  /^(?![^\n]*\bnow\b)(?=[^\n]*(?:\bboth\b|\bplan and (?:its |your |the )?domains\b))(?=[^\n]*(?<!n['’]t |\bnot |\bnever )\bstop\w*\s+(?:all\s+)?billing\b)/imu;
 
 /**
  * The section's line saying domains billed with the plan cancel, or stop
