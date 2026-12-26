@@ -153,8 +153,8 @@ const BATCH_TRIES = 3;
 const BATCH_CHARS = 30_000;
 
 /**
- * What a Client user opens, from client-portal/index.mdx, home-nav.ts and
- * organization-layout-shell.tsx on Acquisity main, checked 2026-12-12.
+ * What a Client user opens, from client-portal/index.mdx, home-nav.ts,
+ * organization-layout-shell.tsx and getClientFeatures, checked 2026-12-26.
  */
 const CLIENT_PAGES =
   'Client users see "Client Portal", "Dashboard" (team members have "Home" instead), the CRM pages unless the CRM is off, and their own Personal settings. They see campaigns and the inbox only when their white-label partner has turned those on for clients, and even then not the setup, new campaign or email accounts pages. On an Acquisity workspace with the Acquisity Agent turned on they also get the Home/Chat toggle, where "Chat" opens a read-only Agent. On a white-label partner workspace they never get the toggle or "Chat". They never see the other tools, workspace settings, "Members" or "Billing".';
@@ -174,7 +174,7 @@ const AVAILABILITY = [
 
 /**
  * Places the sidebar catalog does not list, checked on Acquisity main on
- * 2026-12-12 in organization-layout-shell.tsx, open-agent-chat.ts and the
+ * 2026-12-26 in organization-layout-shell.tsx, open-agent-chat.ts, getClientFeatures and the
  * switcher, account and bottom menus. The settings menu itself is read from
  * settings-nav.ts at the same ref (SETTINGS_MENU), and the AI Consultant line
  * is the ai-consultant article's own scope (ENG-14932 round 4).
