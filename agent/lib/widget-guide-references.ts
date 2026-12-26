@@ -8,7 +8,7 @@ export interface MainReference {
    * distilled.
    */
   added: string[];
-  /** What the last version left out (AnswerLoss.dropped), for a retry. */
+  /** What the last version left out (AnswerLoss.dropped), set for a retry. */
   missed: string[];
   /** Lines the page gained under headings it already had, each block headed by where they sit. */
   newLines: string[];
@@ -30,8 +30,7 @@ export const referenceFor = (
   before: string | undefined,
   mainSection: string,
   was: number,
-  parts: readonly AddedPart[],
-  missed: readonly string[] = []
+  parts: readonly AddedPart[]
 ): MainReference => {
   const labels = [...new Set(text.match(BOLD_LABEL))];
   return {
@@ -45,7 +44,7 @@ export const referenceFor = (
             .map((part) => part.heading),
         ]
       : [],
-    missed: [...missed],
+    missed: [],
     newLines: parts
       .filter((part) => part.lines.length > 0)
       .map((part) => `${part.heading}:\n${part.lines.join("\n")}`),

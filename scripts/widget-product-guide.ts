@@ -524,18 +524,13 @@ const addedSince = new Map(
   available.map((a) => [a.slug, addedParts(a.text, mainPages.get(a.slug))])
 );
 
-const mainReference = (
-  a: GuideArticle,
-  was: number,
-  missed?: readonly string[]
-): MainReference =>
+const mainReference = (a: GuideArticle, was: number): MainReference =>
   referenceFor(
     a.text,
     mainPages.get(a.slug),
     mainWithParts.get(a.slug) ?? "",
     was,
-    addedSince.get(a.slug) ?? [],
-    missed
+    addedSince.get(a.slug) ?? []
   );
 
 /** Main's section for each article it has, as the first distill's reference. */
@@ -643,9 +638,8 @@ await inPool(batches, async (batch, index) => {
  * ground against main's: it dropped a UI label main's section quotes and the
  * page still names, a part the page gained since main's guide (ENG-25142), or
  * most of main's words. That retry is asked for at least
- * main's length, with main's section as a reference (ENG-21319) and what the
- * section left out (ENG-25781), and at most
- * RETRY_LIMIT of them run, worst first, so a run that rewrites every section
+ * main's length, with main's section as a reference (ENG-21319) and what it
+ * left out (ENG-25781), and at most RETRY_LIMIT of them run, worst first, so a run that rewrites every section
  * stays inside the workflow's time limit. A retry's section replaces the
  * earlier one when it drops fewer of main's labels, or drops none the earlier
  * one kept in more words (retryKeeps). While the section stays behind main its
@@ -673,13 +667,12 @@ const lost = losses(distilledText())
       b.dropped.length - a.dropped.length || a.now / a.was - b.now / b.was
   );
 let uncached = 0;
-const retries = lost.flatMap((loss) => {
-  const { slug, was } = loss;
+const retries = lost.flatMap(({ dropped: missed, slug, was }) => {
   const article = articleBySlug.get(slug);
   if (!article) {
     return [];
   }
-  const main = mainReference(article, was, loss.dropped);
+  const main = { ...mainReference(article, was), missed };
   if (!distillStored([article], main)) {
     if (uncached >= RETRY_LIMIT) {
       return [];

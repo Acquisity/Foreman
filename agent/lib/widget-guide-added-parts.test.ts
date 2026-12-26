@@ -180,14 +180,16 @@ test("a retry is told what its last version left out (ENG-25781)", () => {
   const missed = ['part: new lines under "Why the first days are lower"'];
   const note = previousNote(
     "few-emails",
-    referenceFor(
-      after,
-      before,
-      SENDING_MAIN,
-      10,
-      addedParts(after, before),
-      missed
-    ),
+    {
+      ...referenceFor(
+        after,
+        before,
+        SENDING_MAIN,
+        10,
+        addedParts(after, before)
+      ),
+      missed,
+    },
     true
   );
   assert.ok(note.includes(`left out: "${missed[0]}"`), note);
