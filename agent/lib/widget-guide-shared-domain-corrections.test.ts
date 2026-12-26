@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { failedChecks } from "./widget-guide-corrections.js";
+import {
+  failedChecks,
+  refuseSummaryLines,
+} from "./widget-guide-corrections.js";
 
 const SLUG = "workspace-settings/cancel";
 const section = (...lines: string[]) =>
@@ -9,8 +12,14 @@ const section = (...lines: string[]) =>
     'Get here: Click "Settings" at the bottom of the sidebar > "Billing" under "Workspace".',
     ...lines,
   ].join("\n");
-const missing = (text: string) =>
-  failedChecks(SLUG, text).filter((c) => c.kind === "missing").length;
+const count = (kind: "claim" | "missing", text: string) =>
+  failedChecks(SLUG, text).filter((c) => c.kind === kind).length;
+const missing = (text: string) => count("missing", text);
+const claims = (text: string) => count("claim", text);
+const INBOX_RIGHT =
+  '- One inbox can\'t be cancelled on its own: it\'s billed with its domain, so cancel the whole domain, or click "Pause" on the inbox in "Email accounts". Pausing doesn\'t stop billing.';
+const DOMAIN_RIGHT =
+  "- A domain that a workspace on another billing account still sends from keeps running, and its billing doesn't stop on its own. Contact support to move that billing.";
 
 // Foreman#859's section, built from Acquisity fb78b9940bd0 (ENG-25802).
 const FOREMAN_859 = [
@@ -19,21 +28,59 @@ const FOREMAN_859 = [
   '- At period end, campaigns stop, billed domains and inboxes cancel, and warm-up is lost. Before then, click "Reactivate Subscription".',
   '- Whop or partner billing: "Manage billing in Whop" or "Manage subscription".',
   '- Domains (Owner/Admin): "Email domains and inboxes" > "⋯" > "Cancel domain…" > "Cancel domain". Most end at month end, some at once. Or "Cancel all domains and inboxes" > "Cancel all". Irreversible.',
-  "- One inbox can't be cancelled. \"Pause\" doesn't stop billing.",
 ];
+const INBOX_BARE =
+  "- One inbox can't be cancelled. \"Pause\" doesn't stop billing.";
 
 test("Foreman#859's cancel section, which leaves out the domain another billing account still uses, is asked again (ENG-25802)", () => {
-  assert.equal(missing(section(...FOREMAN_859)), 1);
+  assert.equal(missing(section(...FOREMAN_859, INBOX_RIGHT)), 1);
 });
 
 // The page's own sentence, and the lines Foreman#859 wrote for the billing
 // page and the domains FAQ from the same change.
 test("sections that say a domain on another billing account keeps billing pass", () => {
   for (const line of [
-    "- A domain that a workspace on another billing account still sends from keeps running, and its billing doesn't stop on its own. Contact support to move that billing.",
+    DOMAIN_RIGHT,
     "- A domain that a workspace on another billing account still sends from isn't counted: it keeps running, and its billing doesn't stop on its own.",
     "- A domain still used by a workspace on another billing account keeps running, billing continues; contact support.",
   ]) {
-    assert.equal(missing(section(...FOREMAN_859, line)), 0, line);
+    assert.equal(missing(section(...FOREMAN_859, INBOX_RIGHT, line)), 0, line);
   }
+});
+
+test("a cancel section saying only that one inbox can't be cancelled is refused and asked again (ENG-25807)", () => {
+  const text = section(...FOREMAN_859, DOMAIN_RIGHT, INBOX_BARE);
+  assert.equal(claims(text), 1);
+  assert.equal(missing(text), 1);
+  for (const line of [
+    "- You can't cancel an inbox. Pausing doesn't stop billing.",
+    "- Inboxes cannot be cancelled; cancel the domain instead.",
+  ]) {
+    assert.equal(claims(section(...FOREMAN_859, DOMAIN_RIGHT, line)), 1, line);
+  }
+});
+
+// The page's own sentence, and the wordings other articles' sections use.
+test("a cancel section saying an inbox goes only with its domain passes (ENG-25807)", () => {
+  for (const line of [
+    INBOX_RIGHT,
+    "- Inboxes are billed with their domain, so you can't cancel one inbox on its own. Cancel the whole domain, or pause the inbox (that doesn't stop billing).",
+    "- You can't cancel only the inboxes and keep the domain; inboxes are billed with their domain.",
+    "- Inboxes can't be cancelled without their domain. \"Pause\" doesn't stop billing.",
+  ]) {
+    const text = section(...FOREMAN_859, DOMAIN_RIGHT, line);
+    assert.equal(claims(text), 0, line);
+    assert.equal(missing(text), 0, line);
+  }
+});
+
+test("Foreman#861's summary line that one inbox can't be cancelled is dropped, main's is kept (ENG-25807)", () => {
+  const bare = "One inbox can't be cancelled. {workspace-settings/cancel}";
+  const main =
+    "One inbox can't be cancelled on its own. {workspace-settings/cancel}";
+  const pause = `"Pause" doesn't stop billing. {workspace-settings/cancel}`;
+  assert.deepEqual(
+    refuseSummaryLines({ cannot: [bare, main, pause], who: [] }).refused,
+    [bare]
+  );
 });
