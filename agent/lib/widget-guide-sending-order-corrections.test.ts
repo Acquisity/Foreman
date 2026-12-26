@@ -21,8 +21,8 @@ const FOREMAN_854 = section(
   '- Flat zero: check "Attention Needed", sending hours, errored inboxes.'
 );
 
-test("Foreman#854's section, which drops the older and copied campaigns' order and the rising count, is asked again (ENG-25781)", () => {
-  assert.equal(missing(FOREMAN_854), 3);
+test("Foreman#854's section, which says follow-ups go first for every campaign and drops the rising count, is asked again (ENG-25781)", () => {
+  assert.equal(missing(FOREMAN_854), 4);
   // Main's section before Foreman#854 had the rising count but not the order.
   assert.equal(
     missing(
@@ -31,20 +31,27 @@ test("Foreman#854's section, which drops the older and copied campaigns' order a
         '- Rising is healthy; flat zero: check "Attention Needed", sending hours, errored inboxes.'
       )
     ),
-    2
+    3
+  );
+  // Follow-ups first with no "new campaigns" reads as every campaign.
+  assert.equal(
+    missing(
+      section(
+        "- Follow-ups go first unless new contacts are set first in sending limits. Older campaigns are moving to this; copies keep the source's order.",
+        '- Rising is healthy; flat zero: check "Attention Needed", sending hours, errored inboxes.'
+      )
+    ),
+    1
   );
 });
 
-// Sections Sonnet 5.5 wrote from the page at 1e82e28c5dda with this fix's prompt.
+// Sections Sonnet 5.5 wrote from the page at 1e82e28c5dda with this fix's
+// prompt, the first scoped to new campaigns as the correction's note asks.
 test("sections that state the order and the rising count pass", () => {
   for (const lines of [
     [
-      "- New contacts get at most ~70% of the daily limit, the rest is kept for follow-ups. Follow-ups go first unless new contacts go first in the campaign's sending limits. Older campaigns are being moved to this order; copies keep the source's order.",
+      "- New contacts get at most ~70% of the daily limit, the rest is kept for follow-ups. Follow-ups go first on new campaigns unless new contacts go first in the campaign's sending limits. Older campaigns are being moved to this order; copies keep the source's order.",
       '- Rising sends are healthy. Flat zero: check pause, "Attention Needed", sending hours, errored inboxes.',
-    ],
-    [
-      "- Follow-ups go first unless new contacts are set first in sending limits. Older campaigns are moving to this; copies keep the source's order.",
-      '- Rising is healthy; flat zero: check "Attention Needed", sending hours, errored inboxes.',
     ],
     [
       "- New campaigns send follow-ups first unless new contacts are set first in sending limits. Older campaigns are being moved to that order; copies keep the original's.",
