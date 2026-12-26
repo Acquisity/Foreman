@@ -41,7 +41,6 @@ const INBOX_GOES_WITH_DOMAIN = new RegExp(
   "imu"
 );
 
-/** One sentence, from its start. */
 const SENTENCE_START = String.raw`(?:^|(?<=[.!?]\s))`;
 const SENTENCE = String.raw`[^.\n]*`;
 /** Cancelling both the plan and its domains, in the words the guide uses for it. */
@@ -67,9 +66,6 @@ const BOTH_STOPS_BILLING_NOW = new RegExp(
   "imu"
 );
 
-/** One clause: up to the next full stop, semicolon, colon or comma. */
-const PART = String.raw`[^.;:,\n]*`;
-
 /**
  * The section's line saying domains billed with the plan cancel, or stop
  * billing, when it ends: a clause naming domains with a cancel or stop verb
@@ -77,7 +73,7 @@ const PART = String.raw`[^.;:,\n]*`;
  * when the plan ends, its billing doesn't stop") doesn't stand in for it.
  */
 const PLAN_END_STOPS_DOMAINS = new RegExp(
-  String.raw`^(?=[^\n]*\b(?:end|ends|ended)\b)(?=[^\n]*\b(?:billed|plan|period)\b)[^\n]*?(?:^|[.;:,])(?!${PART}(?:\b(?:not|never|keeps?|still)\b|n['’]t\b))(?=${PART}\bdomains?\b)${PART}\b(?:cancel\w*|stop\w*)\b`,
+  String.raw`^(?=[^\n]*\b(?:end|ends|ended)\b)(?=[^\n]*\b(?:billed|plan|period)\b)[^\n]*?(?:^|[.;:,])(?!${CLAUSE}(?:\b(?:not|never|keeps?|still)\b|n['’]t\b))(?=${CLAUSE}\bdomains?\b)${CLAUSE}\b(?:cancel\w*|stop\w*)\b`,
   "imu"
 );
 
