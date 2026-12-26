@@ -41,6 +41,42 @@ const INBOX_GOES_WITH_DOMAIN = new RegExp(
   "imu"
 );
 
+const SENTENCE_START = String.raw`(?:^|(?<=[.!?]\s))`;
+const SENTENCE = String.raw`[^.\n]*`;
+/** Cancelling both the plan and its domains, in the words the guide uses for it. */
+const BOTH = String.raw`(?:\bcancel\w*\s+(?:both\b|(?:the |your )?plan and\b)|\bboth\s+(?:the |your )?plan\b|\bplan and (?:its |your |the |email )*domains\b)`;
+const STOPS_BILLING = String.raw`(?<!n['’]t |\bnot |\bnever )\b(?:stop|end)\w*\s+(?:(?:all|being|the)\s+)?(?:billing|billed|charges?)\b`;
+const NOW = String.raw`\b(?:now|immediately|right away|straight away|at once|today)\b`;
+
+/**
+ * A sentence saying the plan and its domains must both be cancelled to stop
+ * billing, with neither "now" nor that domains billed with the plan stop when
+ * it ends: the page says cancelling both stops all billing now, and those
+ * domains stop on their own when the plan ends, so read alone it sends a
+ * customer to cancel a domain for good that needn't be (ENG-25822).
+ */
+const BOTH_NEEDED_TO_STOP_BILLING = new RegExp(
+  String.raw`${SENTENCE_START}(?!${SENTENCE}(?:${NOW}|\bwhen (?:the |your )?(?:plan|it) ends\b|(?:don['’]t|do not|doesn['’]t) need|needn['’]t|\bno need\b))(?=${SENTENCE}${BOTH})(?=${SENTENCE}${STOPS_BILLING})`,
+  "imu"
+);
+
+/** A sentence saying cancelling both stops billing now. */
+const BOTH_STOPS_BILLING_NOW = new RegExp(
+  `${SENTENCE_START}(?=${SENTENCE}${BOTH})(?=${SENTENCE}${STOPS_BILLING})${SENTENCE}${NOW}`,
+  "imu"
+);
+
+/**
+ * The section's line saying domains billed with the plan cancel, or stop
+ * billing, when it ends: a clause naming domains with a cancel or stop verb
+ * and no "not", "keeps" or "still", so the shared-domain line ("keeps running
+ * when the plan ends, its billing doesn't stop") doesn't stand in for it.
+ */
+const PLAN_END_STOPS_DOMAINS = new RegExp(
+  String.raw`^(?=[^\n]*\b(?:end|ends|ended)\b)(?=[^\n]*\b(?:billed|plan|period)\b)[^\n]*?(?:^|[.;:,])(?!${CLAUSE}(?:\b(?:not|never|keeps?|still)\b|n['’]t\b))(?=${CLAUSE}\bdomains?\b)${CLAUSE}\b(?:cancel\w*|stop\w*)\b`,
+  "imu"
+);
+
 /**
  * The cancel page gained that a domain a workspace on another billing account
  * still sends from keeps running and billing (Acquisity fb78b9940bd0), and
@@ -51,16 +87,24 @@ const INBOX_GOES_WITH_DOMAIN = new RegExp(
  * The same section, and Foreman#861's summary line, said only "One inbox
  * can't be cancelled.", leaving out that it's billed with its domain and
  * cancelling the domain cancels it (ENG-25807).
+ *
+ * Foreman#865 then wrote "cancel both to stop billing" in the section and
+ * "cancelling both is needed to stop billing" in the summary line, dropping
+ * the page's "now" (ENG-25822): this note had called "cancelling both stops
+ * all billing" the past mistake.
  */
 export const SHARED_DOMAIN_CORRECTIONS: GuideCorrection[] = [
   {
-    keepWords: 35,
-    note: "Keep that a domain a workspace on another billing account still sends from keeps running when the plan ends, its billing doesn't stop on its own, and support can move that billing. A past version said cancelling both stops all billing and left this out. Say a single inbox can't be cancelled on its own because it's billed with its domain, so cancelling its domain cancels it, or pausing it stops it sending but not billing. A past version said only \"One inbox can't be cancelled.\", which reads as if an inbox can never be stopped.",
-    reject: [INBOX_NEVER_CANCELLED],
+    keepWords: 50,
+    note: "Say, as the page does, that to stop all billing now you cancel both the plan and its domains, and that domains and inboxes billed with the plan are cancelled and stop billing when the plan ends anyway. A past version said cancelling both is needed to stop billing, dropping \"now\", which could send a customer to cancel a domain for good that would have stopped on its own. Keep that a domain a workspace on another billing account still sends from keeps running when the plan ends, its billing doesn't stop on its own, and support can move that billing. Say a single inbox can't be cancelled on its own because it's billed with its domain, so cancelling its domain cancels it, or pausing it stops it sending but not billing. A past version said only \"One inbox can't be cancelled.\", which reads as if an inbox can never be stopped.",
+    reject: [INBOX_NEVER_CANCELLED, BOTH_NEEDED_TO_STOP_BILLING],
     require: [
+      BOTH_STOPS_BILLING_NOW,
+      PLAN_END_STOPS_DOMAINS,
       /\b(?:another|other|different|separate)\b[^\n]*\bbilling\b[^\n]*\b(?:keeps?|still|continu\w*|doesn['’]t stop|not stop)\b/iu,
       INBOX_GOES_WITH_DOMAIN,
     ],
+    requireSummary: { cannot: [BOTH_STOPS_BILLING_NOW] },
     slugs: ["workspace-settings/cancel"],
   },
 ];
