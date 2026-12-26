@@ -165,7 +165,7 @@ function factLines(text: string): Map<string, string> {
 export interface AddedPart {
   /** The new heading, or `new lines under "<heading>"` for steps added under an old one. */
   heading: string;
-  /** The lines added under a heading main's page has; empty for a new heading, which names its own lines. */
+  /** The lines added under a heading main's page has; empty for a new heading, since naming it is enough when all its lines are new. */
   lines: string[];
   words: string[];
 }

@@ -5,7 +5,10 @@ import type { GuideCorrection } from "./widget-guide-correction-type.js";
  * 1e82e28c5dda), and Foreman#854's rewrite left it out after a retry, so the
  * guide said follow-ups go first for every campaign, and dropped main's
  * "Rising is healthy" (ENG-25781). The page didn't change after that, so
- * nothing else would ask for the section again.
+ * nothing else would ask for the section again. The page says older campaigns
+ * "are being moved to the same order": when it stops saying so, drop the
+ * "older" check and its sentence in the note, or every run reports the
+ * section short of it.
  */
 export const SENDING_ORDER_CORRECTIONS: GuideCorrection[] = [
   {
