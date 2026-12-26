@@ -2424,9 +2424,10 @@ Each article below opens with "Get here:", the path to the page it describes.
 - Carrier fees and similar fees are not charged when a text goes out; they are added once a day, overnight. {workspace-settings/billing}
 - A failed one-time purchase, such as a credit pack, does not affect your subscription. {workspace-settings/billing}
 - If inboxes have already ended or the resubscribe option isn't shown, contact support before buying replacements. {workspace-settings/billing}
-- One inbox can't be cancelled on its own. {workspace-settings/cancel}
-- "Pause" doesn't stop billing. {workspace-settings/cancel}
+- Cancelling the plan and cancelling domains are separate actions, and a domain that a workspace on another billing account still sends from keeps running when the plan ends. Its billing doesn't stop on its own, so contact support to move it. {workspace-settings/cancel}
 - Cancelling domains is irreversible. {workspace-settings/cancel}
+- One inbox can't be cancelled. {workspace-settings/cancel}
+- "Pause" doesn't stop billing. {workspace-settings/cancel}
 - Workspace Snapshots: funnels and cold email campaigns listed in a snapshot are skipped for now and counted under "Skipped" when you apply it. {workspace-settings/workspace-snapshots}
 - Applying a snapshot only adds things; nothing is changed or deleted. Most items that already exist in the workspace are skipped. Websites are the exception: each time you apply a snapshot with a website in it, you get a new copy. {workspace-settings/workspace-snapshots}
 - A workflow in a snapshot whose trigger has been switched off, such as "Recall Calendar Recording Completed", is skipped because it would never start. {workspace-settings/workspace-snapshots}
@@ -10526,9 +10527,9 @@ Get here: Click your workspace name in the top-left corner > "Settings" > "Billi
 
 ### Cancel your plan, domains or inboxes {slug: workspace-settings/cancel}
 Get here: Click "Settings" at the bottom of the sidebar > "Billing" under "Workspace".
-- Plan and domains cancel separately. Cancel both to stop all billing.
-- Plan (Owner only): "Cancel subscription" > reason > "Continue" > offer or "No thanks, keep cancelling" > "Continue" > "Cancel subscription". It ends for every workspace it covers.
-- At period end, campaigns stop, billed domains and inboxes cancel, and warm-up is lost. Before then, click "Reactivate Subscription".
+- Plan and domains cancel separately. Cancel both to stop billing, except a domain that a workspace on another billing account still sends from keeps running. Its billing doesn't stop on its own, so contact support to move it.
+- Plan (Owner only): "Cancel subscription" > reason > "Continue" > offer or "No thanks, keep cancelling" > "Continue" > "Cancel subscription". It ends for every workspace it covers, after the paid period.
+- When it ends, campaigns stop, billed domains and inboxes cancel, and warm-up is lost. Campaigns and contacts aren't deleted. Before then, click "Reactivate Subscription".
 - Whop or partner billing: "Manage billing in Whop" or "Manage subscription".
 - Domains (Owner/Admin): "Email domains and inboxes" > "⋯" > "Cancel domain…" > "Cancel domain". Most end at month end, some at once. Or "Cancel all domains and inboxes" > "Cancel all". Irreversible.
 - One inbox can't be cancelled. "Pause" doesn't stop billing.
