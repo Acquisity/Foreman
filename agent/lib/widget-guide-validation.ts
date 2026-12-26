@@ -233,12 +233,12 @@ const sentences = (lines: readonly string[]) =>
  * ("Changing Fields Through the API") is still new. Lines added under a
  * heading main's has count only their sentences main's page lacks. When those
  * have too few words found nowhere else on the page, their own words are
- * those their heading's block didn't already use, so a new fact told in the
- * page's own words is still a part: cancel's "A domain that a workspace on
+ * those their heading's block on main's page didn't use, so a new fact told in
+ * the page's own words is still a part: cancel's "A domain that a workspace on
  * another billing account still sends from keeps running" went unseen
- * (ENG-25802). The page-wide words come first because they are the fewest a
- * section must hold, so the narrower ones never make a part easier to carry.
- * A rewrite was checked only against main's section, so a part
+ * (ENG-25802). That is only a fallback: the block's words are more, and a
+ * section holding any two of them carries the part, so a part the page-wide
+ * words find keeps those. A rewrite was checked only against main's section, so a part
  * the page gained could be left out unnoticed, as Foreman#745 left out What's
  * New's "Important updates that open by themselves" (ENG-25142). A page
  * main's commit didn't have gains no parts: there is no section to compare
@@ -267,12 +267,7 @@ export function addedParts(
       : added;
     const onPage = ownWords(fresh, [...others, ...(old ? [before] : [])]);
     const words =
-      old && onPage.length < PART_MIN_WORDS
-        ? ownWords(fresh, [
-            ...old,
-            ...sentences(lines).filter((s) => !fresh.includes(s)),
-          ])
-        : onPage;
+      old && onPage.length < PART_MIN_WORDS ? ownWords(fresh, old) : onPage;
     if (words.length < PART_MIN_WORDS) {
       return [];
     }
