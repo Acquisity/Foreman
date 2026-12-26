@@ -334,3 +334,28 @@ test("the lines the generator writes around a gate, and link-only lines, are no 
     assert.deepEqual(addedParts(page, CANCEL_PAGE_BEFORE), [], wrapped);
   }
 });
+
+test("a section must still hold the part's own words when a sentence is checked on its own (ENG-25802)", () => {
+  const before = "## Plans\nOld line here.\n## Other\nMango sits here.";
+  const after = before.replace(
+    "Old line here.",
+    "Old line here.\nAlpha bravo charlie mango. Echo foxtrot."
+  );
+  const parts = addedParts(after, before);
+  assert.deepEqual(
+    parts.map((p) => [p.words, p.sentences]),
+    [
+      [
+        ["alpha", "bravo", "charlie", "echo", "foxtrot"],
+        [["alpha", "bravo", "charlie", "mango"]],
+      ],
+    ]
+  );
+  const [loss] = answerLosses(
+    "### P {slug: p}\n- Alpha mango.",
+    "### P {slug: p}\n- Old.",
+    new Map([["p", after]]),
+    new Map([["p", parts]])
+  );
+  assert.deepEqual(loss.dropped, ['part: new lines under "Plans"']);
+});

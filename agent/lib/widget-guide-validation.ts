@@ -175,7 +175,7 @@ export interface AddedPart {
    * each.
    */
   sentences: string[][];
-  /** Its lines' words found nowhere else on the page; checked only when `sentences` is empty. */
+  /** Its lines' words found nowhere else on the page, when there are PART_MIN_WORDS of them. */
   words: string[];
 }
 
@@ -306,10 +306,10 @@ export function addedParts(
   });
 }
 
-/** Whether `facts` hold PART_WORDS of each new sentence's words, or else of the part's. */
+/** Whether `facts` hold PART_WORDS of the part's words, and of each new sentence's. */
 const carries = (facts: string, part: AddedPart) => {
   const held = wordStems(facts);
-  return (part.sentences.length ? part.sentences : [part.words]).every(
+  return [...(part.words.length ? [part.words] : []), ...part.sentences].every(
     (words) => words.filter((word) => held.has(word)).length >= PART_WORDS
   );
 };
