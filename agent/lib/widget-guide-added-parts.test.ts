@@ -262,41 +262,47 @@ test("unrelated lines holding the page's common words don't carry the sentence (
   );
 });
 
-test("a familiar-word sentence beside one with new words is checked on its own (ENG-25802)", () => {
+test("each new sentence under a heading is checked on its own (ENG-25802)", () => {
   const line =
     "Their warm-up is lost, so new inboxes would start warming up from zero.";
-  const page = CANCEL_PAGE_BEFORE.replace(
-    line,
-    `${line} Archived tallies remain viewable forever. A domain that a workspace on another billing account still sends from keeps running.`
-  );
-  const [part] = addedParts(page, CANCEL_PAGE_BEFORE);
-  // The second sentence brings only two of the part's words ("another",
-  // "send"), so a section holding two of the first's would pass without it.
-  assert.deepEqual(part.words, [
-    "archived",
-    "tallie",
-    "remain",
-    "viewable",
-    "forever",
-    "another",
-    "send",
-  ]);
-  assert.deepEqual(part.sentences, [["another", "account", "send", "running"]]);
-  const lost = (section: string) =>
-    answerLosses(
-      section,
-      CANCEL_MAIN,
-      new Map([[CANCEL, page]]),
-      new Map([[CANCEL, [part]]])
-    )[0].dropped;
-  const archived = `${FOREMAN_859}\n- Archived tallies remain viewable.`;
-  assert.deepEqual(lost(archived), [STOPS]);
-  assert.deepEqual(
-    lost(
-      `${archived}\n- A domain another billing account sends from keeps running.`
-    ),
-    []
-  );
+  const archived = "Archived tallies remain viewable forever.";
+  const domain =
+    "A domain that a workspace on another billing account still sends from keeps running.";
+  const ledgers = "Quarterly ledgers export instantly overnight.";
+  for (const [second, words, carried] of [
+    // Told in the page's words, so its words are those the heading hadn't used.
+    [
+      domain,
+      ["another", "account", "send", "running"],
+      "A domain another billing account sends from keeps running.",
+    ],
+    // Its own new words, which two of the first's mustn't stand for.
+    [
+      ledgers,
+      ["quarterly", "ledger", "export", "instantly", "overnight"],
+      "Quarterly ledgers export overnight.",
+    ],
+  ] as const) {
+    const page = CANCEL_PAGE_BEFORE.replace(
+      line,
+      `${line} ${archived} ${second}`
+    );
+    const [part] = addedParts(page, CANCEL_PAGE_BEFORE);
+    assert.deepEqual(part.sentences, [
+      ["archived", "tallie", "remain", "viewable", "forever"],
+      words,
+    ]);
+    const lost = (section: string) =>
+      answerLosses(
+        section,
+        CANCEL_MAIN,
+        new Map([[CANCEL, page]]),
+        new Map([[CANCEL, [part]]])
+      )[0].dropped;
+    const first = `${FOREMAN_859}\n- Archived tallies remain viewable.`;
+    assert.deepEqual(lost(first), [STOPS], second);
+    assert.deepEqual(lost(`${first}\n- ${carried}`), [], second);
+  }
 });
 
 test("a sentence reworded in the heading's own words is not a part (ENG-25802)", () => {

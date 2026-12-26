@@ -170,12 +170,12 @@ export interface AddedPart {
   /** The lines added under a heading main's page has; empty for a new heading, since naming it is enough when all its lines are new. */
   lines: string[];
   /**
-   * For lines under an old heading, the own words of each new sentence told
-   * in words the rest of the page uses: those its heading's block on main's
-   * page didn't (ENG-25802). A section must hold PART_WORDS of each.
+   * For lines under an old heading, the own words of each new sentence that
+   * has PART_MIN_WORDS of them (ENG-25802). A section must hold PART_WORDS of
+   * each.
    */
   sentences: string[][];
-  /** Its lines' words found nowhere else on the page; may be empty when `sentences` has some. */
+  /** Its lines' words found nowhere else on the page; checked only when `sentences` is empty. */
   words: string[];
 }
 
@@ -250,12 +250,13 @@ const sentences = (lines: readonly string[]) =>
  * parts: there is no section to compare with.
  *
  * Lines added under a heading main's has count only their sentences main's
- * page lacks. A new sentence with fewer than PART_MIN_WORDS words found
- * nowhere else on the page, which on its own would be no part, is also
- * measured on its own against its heading's block on main's page, so a new
- * fact told in the page's own words is still a part: cancel's "A domain that
- * a workspace on another billing account still sends from keeps running"
- * went unseen (ENG-25802).
+ * page lacks, and each is checked on its own, so one with new words can't
+ * stand for another. A sentence's words are those found nowhere else on the
+ * page or, when it has fewer than PART_MIN_WORDS of those, those its
+ * heading's block on main's page didn't use, so a new fact told in the
+ * page's own words is still a part: cancel's "A domain that a workspace on
+ * another billing account still sends from keeps running" went unseen
+ * (ENG-25802).
  */
 export function addedParts(
   text: string,
@@ -283,12 +284,10 @@ export function addedParts(
     const words = onPage.length < PART_MIN_WORDS ? [] : onPage;
     const told = old
       ? fresh
-          .filter(
-            (s) =>
-              words.length === 0 ||
-              ownWords([s], elsewhere).length < PART_MIN_WORDS
-          )
-          .map((s) => ownWords([s], old))
+          .map((s) => {
+            const own = ownWords([s], elsewhere);
+            return own.length >= PART_MIN_WORDS ? own : ownWords([s], old);
+          })
           .filter((own) => own.length >= PART_MIN_WORDS)
       : [];
     if (words.length === 0 && told.length === 0) {
@@ -307,10 +306,10 @@ export function addedParts(
   });
 }
 
-/** Whether `facts` hold PART_WORDS of the part's words, and of each sentence's. */
+/** Whether `facts` hold PART_WORDS of each new sentence's words, or else of the part's. */
 const carries = (facts: string, part: AddedPart) => {
   const held = wordStems(facts);
-  return [...(part.words.length ? [part.words] : []), ...part.sentences].every(
+  return (part.sentences.length ? part.sentences : [part.words]).every(
     (words) => words.filter((word) => held.has(word)).length >= PART_WORDS
   );
 };
