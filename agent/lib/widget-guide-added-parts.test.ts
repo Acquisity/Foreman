@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  CANCEL_PAGE,
+  CANCEL_PAGE_BEFORE,
   WHATS_NEW_PAGE,
   WHATS_NEW_PAGE_BEFORE,
 } from "./widget-guide-added-parts.fixture.js";
@@ -203,4 +205,68 @@ test("a retry is told what its last version left out (ENG-25781)", () => {
     ).includes("left out"),
     false
   );
+});
+
+// Main's cancel section at 403f8eb4, and Foreman#859's, which leaves out that
+// a domain another billing account still sends from keeps billing.
+const CANCEL = "workspace-settings/cancel";
+const CANCEL_MAIN = [
+  `### Cancel your plan, domains or inboxes {slug: ${CANCEL}}`,
+  "- Plan and domains cancel separately.",
+  '- Ends at period end: campaigns stop, its domains cancel, warm-up lost; "Reactivate Subscription" before.',
+  "- One inbox can't be cancelled; \"Pause\" doesn't stop billing.",
+].join("\n");
+const FOREMAN_859 = [
+  `### Cancel your plan, domains or inboxes {slug: ${CANCEL}}`,
+  "- Plan and domains cancel separately. Cancel both to stop all billing.",
+  "- Plan (Owner only): ... It ends for every workspace it covers.",
+  '- At period end, campaigns stop, billed domains and inboxes cancel, and warm-up is lost. Before then, click "Reactivate Subscription".',
+  "- One inbox can't be cancelled. \"Pause\" doesn't stop billing.",
+].join("\n");
+const cancelDropped = (section: string) =>
+  answerLosses(
+    section,
+    CANCEL_MAIN,
+    new Map([[CANCEL, CANCEL_PAGE]]),
+    new Map([[CANCEL, addedParts(CANCEL_PAGE, CANCEL_PAGE_BEFORE)]])
+  )[0].dropped;
+const STOPS = 'part: new lines under "What stops when your plan ends"';
+
+test("a sentence a page gained in words it already used is a part (ENG-25802)", () => {
+  const parts = addedParts(CANCEL_PAGE, CANCEL_PAGE_BEFORE);
+  assert.deepEqual(
+    parts.map((p) => p.heading),
+    ['new lines under "What stops when your plan ends"']
+  );
+  // Only the new sentences' words that the heading didn't already use:
+  // "domain", "billing", "stop" and "contacts" were there.
+  assert.deepEqual(parts[0].words, [
+    "another",
+    "account",
+    "send",
+    "running",
+    "doesn",
+    "support",
+    "move",
+  ]);
+  assert.deepEqual(cancelDropped(FOREMAN_859), [STOPS]);
+  assert.deepEqual(
+    cancelDropped(
+      `${FOREMAN_859}\n- A domain another billing account still sends from keeps running and billing; contact support to move it.`
+    ),
+    []
+  );
+});
+
+test("a sentence reworded in the heading's own words is not a part (ENG-25802)", () => {
+  // "You won't be charged again" became "... charged for the plan again".
+  const page = CANCEL_PAGE.replace(
+    CANCEL_PAGE.slice(
+      CANCEL_PAGE.indexOf(" A domain that"),
+      CANCEL_PAGE.indexOf(" Contact support") +
+        " Contact support to move that billing.".length
+    ),
+    ""
+  );
+  assert.deepEqual(addedParts(page, CANCEL_PAGE_BEFORE), []);
 });
