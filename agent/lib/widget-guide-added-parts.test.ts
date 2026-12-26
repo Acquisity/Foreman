@@ -4,7 +4,7 @@ import {
   WHATS_NEW_PAGE,
   WHATS_NEW_PAGE_BEFORE,
 } from "./widget-guide-added-parts.fixture.js";
-import { referenceFor } from "./widget-guide-references.js";
+import { previousNote, referenceFor } from "./widget-guide-references.js";
 import {
   addedParts,
   answerLosses,
@@ -133,5 +133,74 @@ test("a retry's prompt names the heading the page gained", () => {
   assert.deepEqual(
     referenceFor(WHATS_NEW_PAGE, WHATS_NEW_PAGE_BEFORE, MAIN, 40, parts).added,
     [PART]
+  );
+});
+
+// Acquisity's "Why is my new campaign sending so few emails?" bullet before
+// and after 1e82e28c5dda (ENG-25420), which Foreman#854 left out after a retry.
+const CAPPED_BEFORE =
+  "- **New contacts are capped.** Each day a campaign spends at most about 70% of its daily limit on new contacts and keeps the rest for follow-ups. New campaigns send due follow-ups first, unless you set new contacts to go first in the campaign's sending limits, so on a day when shared or ramping inboxes have little room, new contacts get what is left.";
+const CAPPED_AFTER =
+  "- **New contacts are capped.** Each day a campaign spends at most about 70% of its daily limit on new contacts and keeps the rest for follow-ups. New campaigns send due follow-ups first, unless you set new contacts to go first in the campaign's sending limits. Older campaigns made in Acquisity are being moved to the same order, and a copy keeps the order of the campaign it was made from. So on a day when shared or ramping inboxes have little room, new contacts get what is left.";
+const sendingPage = (capped: string) =>
+  [
+    "Low volume in the first day or two of a brand-new campaign is expected.",
+    "## Why the first days are lower",
+    "- **Launch timing.** A campaign launched mid-day only uses what's left of that day.",
+    capped,
+    "## How to tell a healthy start from a real problem",
+    "- **Healthy**: the daily count is small but increasing.",
+  ].join("\n");
+const SENDING_MAIN = [
+  "### Why is my new campaign sending so few emails? {slug: few-emails}",
+  "- Causes: mid-day launch, new contacts ~70%.",
+  "- Rising is healthy.",
+].join("\n");
+
+test("a distill is shown the lines a page gained under a heading it had, not only that heading (ENG-25781)", () => {
+  const before = sendingPage(CAPPED_BEFORE);
+  const after = sendingPage(CAPPED_AFTER);
+  const parts = addedParts(after, before);
+  assert.deepEqual(
+    parts.map((p) => p.heading),
+    ['new lines under "Why the first days are lower"']
+  );
+  const note = previousNote(
+    "few-emails",
+    referenceFor(after, before, SENDING_MAIN, 10, parts),
+    false
+  );
+  assert.ok(note.includes(CAPPED_AFTER), note);
+  assert.ok(note.includes("Why the first days are lower"), note);
+});
+
+test("a retry is told what its last version left out (ENG-25781)", () => {
+  const before = sendingPage(CAPPED_BEFORE);
+  const after = sendingPage(CAPPED_AFTER);
+  const missed = ['part: new lines under "Why the first days are lower"'];
+  const note = previousNote(
+    "few-emails",
+    {
+      ...referenceFor(
+        after,
+        before,
+        SENDING_MAIN,
+        10,
+        addedParts(after, before)
+      ),
+      missed,
+    },
+    true
+  );
+  assert.ok(note.includes(`left out: "${missed[0]}"`), note);
+  assert.ok(note.includes(CAPPED_AFTER), note);
+  // A first distill has nothing it left out yet.
+  assert.equal(
+    previousNote(
+      "few-emails",
+      referenceFor(after, before, SENDING_MAIN, 10, addedParts(after, before)),
+      false
+    ).includes("left out"),
+    false
   );
 });

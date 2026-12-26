@@ -165,6 +165,8 @@ function factLines(text: string): Map<string, string> {
 export interface AddedPart {
   /** The new heading, or `new lines under "<heading>"` for steps added under an old one. */
   heading: string;
+  /** The lines added under a heading main's page has; empty for a new heading, since naming it is enough when all its lines are new. */
+  lines: string[];
   words: string[];
 }
 
@@ -247,7 +249,11 @@ export function addedParts(
     if (words.length < PART_MIN_WORDS) {
       return [];
     }
-    return [{ heading: old ? `new lines under "${heading}"` : heading, words }];
+    return [
+      old
+        ? { heading: `new lines under "${heading}"`, lines: added, words }
+        : { heading, lines: [], words },
+    ];
   });
 }
 
@@ -260,9 +266,6 @@ const carries = (facts: string, part: AddedPart) => {
 const CLAUSE_BREAK = /;|\.\s/u;
 /** How a dropped fact is listed in AnswerLoss.dropped. */
 const FACT = "fact: ";
-/** The plain facts in an AnswerLoss.dropped list, without their prefix. */
-export const factsIn = (dropped: readonly string[]): string[] =>
-  dropped.flatMap((d) => (d.startsWith(FACT) ? [d.slice(FACT.length)] : []));
 /** Own words a clause of main's section needs to count as a fact. */
 const FACT_WORDS = 2;
 
@@ -376,7 +379,8 @@ export function answerLosses(
  * label past the retry limit.
  */
 export const lossOrder = (a: AnswerLoss, b: AnswerLoss): number => {
-  const facts = (l: AnswerLoss) => factsIn(l.dropped).length;
+  const facts = (l: AnswerLoss) =>
+    l.dropped.filter((d) => d.startsWith(FACT)).length;
   return (
     b.dropped.length - facts(b) - (a.dropped.length - facts(a)) ||
     facts(b) - facts(a) ||

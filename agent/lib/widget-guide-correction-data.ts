@@ -39,6 +39,7 @@ import {
   RECORDINGS_ROLE_WITH_RBAC,
   RECORDINGS_SHARING,
 } from "./widget-guide-roles-portal-checks.js";
+import { SENDING_ORDER_CORRECTIONS } from "./widget-guide-sending-order-corrections.js";
 import { HELP_CENTRE_SLIP_CORRECTIONS } from "./widget-guide-slip-corrections.js";
 import {
   ASK_EVERY_TIME_NOT_ACQUISITY_AGENT,
@@ -962,4 +963,5 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   ...CAMPAIGN_STATES_CORRECTIONS,
   ...NARROWED_CORRECTIONS,
   ...INBOX_PRICES_CORRECTIONS,
+  ...SENDING_ORDER_CORRECTIONS,
 ];

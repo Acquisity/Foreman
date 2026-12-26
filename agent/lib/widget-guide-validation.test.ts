@@ -22,8 +22,6 @@ import {
 
 const MISSING = /missing slugs: second/u;
 const HEALTHY = /[Hh]ealthy/gu;
-const NAMED_FACT =
-  /Your last version left out these facts of it: "Rising is healthy"; keep each one the article still states\.\n- Rising is healthy\.$/u;
 const POINTERS =
   /sections answer with another article: dashboard\/faq\/sample, offer-creator\/faq\/count$/u;
 const DUPLICATE = /duplicate slug: first/u;
@@ -426,6 +424,20 @@ test("a section that drops a plain fact its page still states has lost ground (E
   const [loss] = answerLosses(regenerated, main, new Map([[slug, page]]));
   assert.deepEqual(loss.dropped, ["fact: Rising is healthy"]);
   assert.ok(lostGround(loss));
+  // The retry is told what its last version left out (ENG-25781).
+  assert.ok(
+    previousNote(
+      slug,
+      {
+        added: [],
+        missed: loss.dropped,
+        newLines: [],
+        section: main,
+        words: 40,
+      },
+      true
+    ).includes('left out: "fact: Rising is healthy"')
+  );
   // Kept in other words, the fact isn't dropped.
   const [kept] = answerLosses(
     `${regenerated}\n- A small but rising daily count is fine.`,
@@ -442,31 +454,6 @@ test("a section that drops a plain fact its page still states has lost ground (E
     new Map([[slug, page]])
   );
   assert.deepEqual(gone.dropped, []);
-});
-
-test("a retry names the plain facts its last version dropped, and a first distill's note is unchanged (ENG-25782)", () => {
-  const main = { added: [], section: "- Rising is healthy.", words: 20 };
-  const first = previousNote("slug", main, false);
-  assert.equal(
-    first,
-    "\n\nPREVIOUS SECTION for slug (not part of the article; the guide's current section for it): keep every fact below that the article still states, with its conditions and exceptions, drop any it no longer states, and add what the article states that it lacks.\n- Rising is healthy."
-  );
-  assert.equal(
-    previousNote(
-      "slug",
-      { ...main, dropped: ["Send later", "role: Client"] },
-      false
-    ),
-    first
-  );
-  assert.match(
-    previousNote(
-      "slug",
-      { ...main, dropped: ["Send later", "fact: Rising is healthy"] },
-      true
-    ),
-    NAMED_FACT
-  );
 });
 
 test("a role-scoped fact counts, and a clause of only role names doesn't (ENG-25782)", () => {

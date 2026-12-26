@@ -639,18 +639,19 @@ await inPool(batches, async (batch, index) => {
  * its own (ENG-20575), and so is any section, stored ones included, that lost
  * ground against main's: it dropped a UI label main's section quotes and the
  * page still names, a part the page gained (ENG-25142), a plain fact it still
- * states (ENG-25782, named in the retry), or most of main's words. That retry
- * is asked for at least main's length, with main's section as a reference
- * (ENG-21319), and at most RETRY_LIMIT of them run, worst first (lossOrder),
- * so a run that rewrites every section stays inside the workflow's time limit.
- * A retry's section replaces the earlier one when it drops less of main's, or
- * drops none the earlier one kept in more words (retryKeeps). While the section
- * stays behind main its retry output is stored under its own call and reused
- * without counting toward RETRY_LIMIT, so a rerun with the same docs makes no
- * call for it and leaves its section as it was, and past the limit the next
- * run takes the next worst. A new article whose retry call fails keeps its
- * batch section but stays out of the cache, so the next run tries it again; a
- * stored one keeps its entry. A failed call never stops this run.
+ * states (ENG-25782), or most of main's words. That retry is asked for at least
+ * main's length, with main's section as a reference (ENG-21319) and what it
+ * left out (ENG-25781), and at most RETRY_LIMIT of them run, worst first
+ * (lossOrder), so a run that rewrites every section stays inside the
+ * workflow's time limit. A retry's section replaces the earlier one when it
+ * drops less of main's, or drops none the earlier one kept in more words
+ * (retryKeeps). While the section stays behind main its retry output is stored
+ * under its own call and reused without counting toward RETRY_LIMIT, so a
+ * rerun with the same docs makes no call for it and leaves its section as it
+ * was, and past the limit the next run takes the next worst. A new article
+ * whose retry call fails keeps its batch section but stays out of the cache,
+ * so the next run tries it again; a stored one keeps its entry. A failed call
+ * never stops this run.
  */
 const retryFailed = new Set<string>();
 const retryOutputs = new Map<string, { key: string; text: string }>();
@@ -666,12 +667,12 @@ const losses = (text: string) =>
   );
 const lost = losses(distilledText()).filter(lostGround).sort(lossOrder);
 let uncached = 0;
-const retries = lost.flatMap(({ dropped: missing, slug, was }) => {
+const retries = lost.flatMap(({ dropped: missed, slug, was }) => {
   const article = articleBySlug.get(slug);
   if (!article) {
     return [];
   }
-  const main = { ...mainReference(article, was), dropped: missing };
+  const main = { ...mainReference(article, was), missed };
   if (!distillStored([article], main)) {
     if (uncached >= RETRY_LIMIT) {
       return [];
