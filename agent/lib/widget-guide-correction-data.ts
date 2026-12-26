@@ -40,6 +40,7 @@ import {
   RECORDINGS_SHARING,
 } from "./widget-guide-roles-portal-checks.js";
 import { SENDING_ORDER_CORRECTIONS } from "./widget-guide-sending-order-corrections.js";
+import { SHARED_DOMAIN_CORRECTIONS } from "./widget-guide-shared-domain-corrections.js";
 import { HELP_CENTRE_SLIP_CORRECTIONS } from "./widget-guide-slip-corrections.js";
 import {
   ASK_EVERY_TIME_NOT_ACQUISITY_AGENT,
@@ -964,4 +965,5 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   ...NARROWED_CORRECTIONS,
   ...INBOX_PRICES_CORRECTIONS,
   ...SENDING_ORDER_CORRECTIONS,
+  ...SHARED_DOMAIN_CORRECTIONS,
 ];
