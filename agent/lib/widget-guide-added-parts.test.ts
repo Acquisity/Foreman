@@ -177,7 +177,7 @@ test("a distill is shown the lines a page gained under a heading it had, not onl
 test("a retry is told what its last version left out (ENG-25781)", () => {
   const before = sendingPage(CAPPED_BEFORE);
   const after = sendingPage(CAPPED_AFTER);
-  const dropped = ['part: new lines under "Why the first days are lower"'];
+  const missed = ['part: new lines under "Why the first days are lower"'];
   const note = previousNote(
     "few-emails",
     referenceFor(
@@ -186,11 +186,11 @@ test("a retry is told what its last version left out (ENG-25781)", () => {
       SENDING_MAIN,
       10,
       addedParts(after, before),
-      dropped
+      missed
     ),
     true
   );
-  assert.ok(note.includes(`left out: "${dropped[0]}"`), note);
+  assert.ok(note.includes(`left out: "${missed[0]}"`), note);
   assert.ok(note.includes(CAPPED_AFTER), note);
   // A first distill has nothing it left out yet.
   assert.equal(
