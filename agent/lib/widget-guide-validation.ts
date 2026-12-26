@@ -214,18 +214,27 @@ function headedBlocks(text: string): Map<string, string[]> {
   return blocks;
 }
 
+const SENTENCE_END = /(?<=[.!?])\s+/u;
+const sentences = (lines: readonly string[]) =>
+  lines.flatMap((line) => line.split(SENTENCE_END));
+
 /**
  * The parts `text` gained since `before`, main's copy of the page: a heading
  * main's lacks, with the lines under it, or the lines added under a heading
- * main's has. Each carries its own words: those of its lines found nowhere
- * else on the page, nor, for lines under a heading main's has, anywhere on
- * main's, so a reworded line and the heading itself count for nothing. A
- * new heading's lines may reuse main's words: a part that combines them
- * ("Changing Fields Through the API") is still new. A rewrite was checked only against main's
- * section, so a part the page gained could be left out unnoticed, as
- * Foreman#745 left out What's New's "Important updates that open by
- * themselves" (ENG-25142). A page main's commit didn't have gains no parts:
- * there is no section to compare with.
+ * main's has. Each carries its own words, so a reworded line and the heading
+ * itself count for nothing. A new heading's own words are those of its lines
+ * found nowhere else on the page; they may reuse main's words, since a part
+ * that combines them ("Changing Fields Through the API") is still new. Lines
+ * added under a heading main's has count only their sentences main's page
+ * lacks, and their own words are those that heading's block didn't already
+ * use, before or after. Measured against the whole page instead, a new fact
+ * told in the page's own words went unseen: cancel's "A domain that a
+ * workspace on another billing account still sends from keeps running"
+ * (ENG-25802). A rewrite was checked only against main's section, so a part
+ * the page gained could be left out unnoticed, as Foreman#745 left out What's
+ * New's "Important updates that open by themselves" (ENG-25142). A page
+ * main's commit didn't have gains no parts: there is no section to compare
+ * with.
  */
 export function addedParts(
   text: string,
@@ -236,14 +245,20 @@ export function addedParts(
   }
   const had = headedBlocks(before);
   const now = headedBlocks(text);
+  const said = new Set(sentences([...had.values()].flat()));
   return [...now].flatMap(([heading, lines]) => {
     const old = had.get(heading);
     const added = old ? lines.filter((line) => !old.includes(line)) : lines;
-    const others = [...now.values()].flat().filter((l) => !added.includes(l));
+    const fresh = old
+      ? sentences(added).filter((sentence) => !said.has(sentence))
+      : added;
     const elsewhere = wordStems(
-      [...others, ...(old ? [before] : [])].join("\n")
+      (old
+        ? [...old, ...sentences(lines).filter((s) => !fresh.includes(s))]
+        : [...now.values()].flat().filter((l) => !added.includes(l))
+      ).join("\n")
     );
-    const words = [...wordStems(added.join("\n"))].filter(
+    const words = [...wordStems(fresh.join("\n"))].filter(
       (w) => !elsewhere.has(w)
     );
     if (words.length < PART_MIN_WORDS) {
