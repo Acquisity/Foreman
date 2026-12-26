@@ -238,21 +238,62 @@ test("a sentence a page gained in words it already used is a part (ENG-25802)", 
     parts.map((p) => p.heading),
     ['new lines under "What stops when your plan ends"']
   );
-  // Only the new sentences' words that the heading didn't already use:
-  // "domain", "billing", "stop" and "contacts" were there.
-  assert.deepEqual(parts[0].words, [
-    "another",
-    "account",
-    "send",
-    "running",
-    "doesn",
-    "support",
-    "move",
+  // The sentence's words its heading didn't already use: "domain",
+  // "billing" and "stop" were there, and "doesn't" is no word.
+  assert.deepEqual(parts[0].words, []);
+  assert.deepEqual(parts[0].sentences, [
+    ["another", "account", "send", "running"],
   ]);
   assert.deepEqual(cancelDropped(FOREMAN_859), [STOPS]);
   assert.deepEqual(
     cancelDropped(
       `${FOREMAN_859}\n- A domain another billing account still sends from keeps running and billing; contact support to move it.`
+    ),
+    []
+  );
+});
+
+test("unrelated lines holding the page's common words don't carry the sentence (ENG-25802)", () => {
+  assert.deepEqual(
+    cancelDropped(
+      `${FOREMAN_859}\n- Contact support for help.\n- Whop billing: manage it in your Whop account.`
+    ),
+    [STOPS]
+  );
+});
+
+test("a familiar-word sentence beside one with new words is checked on its own (ENG-25802)", () => {
+  const line =
+    "Their warm-up is lost, so new inboxes would start warming up from zero.";
+  const page = CANCEL_PAGE_BEFORE.replace(
+    line,
+    `${line} Archived tallies remain viewable forever. A domain that a workspace on another billing account still sends from keeps running.`
+  );
+  const [part] = addedParts(page, CANCEL_PAGE_BEFORE);
+  // The second sentence brings only two of the part's words ("another",
+  // "send"), so a section holding two of the first's would pass without it.
+  assert.deepEqual(part.words, [
+    "archived",
+    "tallie",
+    "remain",
+    "viewable",
+    "forever",
+    "another",
+    "send",
+  ]);
+  assert.deepEqual(part.sentences, [["another", "account", "send", "running"]]);
+  const dropped = (section: string) =>
+    answerLosses(
+      section,
+      CANCEL_MAIN,
+      new Map([[CANCEL, page]]),
+      new Map([[CANCEL, [part]]])
+    )[0].dropped;
+  const archived = `${FOREMAN_859}\n- Archived tallies remain viewable.`;
+  assert.deepEqual(dropped(archived), [STOPS]);
+  assert.deepEqual(
+    dropped(
+      `${archived}\n- A domain another billing account sends from keeps running.`
     ),
     []
   );
@@ -271,15 +312,19 @@ test("a sentence reworded in the heading's own words is not a part (ENG-25802)",
   assert.deepEqual(addedParts(page, CANCEL_PAGE_BEFORE), []);
 });
 
-test("a gated part's marker lines are no new sentence (ENG-25802)", () => {
+test("the lines the generator writes around a gate, and link-only lines, are no new sentence (ENG-25802)", () => {
   const stops = "### What stops when your plan ends";
   const part = "workspace-settings/cancel@cold_email_engine";
-  const marked = CANCEL_PAGE_BEFORE.replace(
-    "- Your campaigns stop sending.\n",
-    ""
-  ).replace(
-    stops,
-    `${stops}\n\n[GATED PART ${part}]\n- Your campaigns stop sending.\n[END GATED PART ${part}]`
-  );
-  assert.deepEqual(addedParts(marked, CANCEL_PAGE_BEFORE), []);
+  const note = "Only on workspaces with Cold Email Engine.";
+  for (const wrapped of [
+    `[GATED PART ${part}]\n- Your campaigns stop sending.\n[END GATED PART ${part}]`,
+    `Note: ${note}\n- Your campaigns stop sending.\n(End of the part that is only on workspaces with Cold Email Engine.)`,
+    "- Your campaigns stop sending.\n- [Cold Email Engine pricing tiers explained](/docs/cold-email-agent/concepts/engine-pricing-tiers)",
+  ]) {
+    const page = CANCEL_PAGE_BEFORE.replace(
+      "- Your campaigns stop sending.\n",
+      ""
+    ).replace(stops, `${stops}\n\n${wrapped}`);
+    assert.deepEqual(addedParts(page, CANCEL_PAGE_BEFORE), [], wrapped);
+  }
 });

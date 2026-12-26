@@ -111,6 +111,14 @@ const titleOf = (key: string, gates: GuideGates) => {
   return title;
 };
 
+/**
+ * A line this file writes into a page, not the docs: a gated part's
+ * markers, or a spelled-out gate's note or end line. Gate notes have their
+ * own check (widget-guide-gate-notes.ts), so a new one isn't a new fact.
+ */
+export const GATE_LINE =
+  /^(?:\[(?:END )?GATED PART |Note: Only on workspaces |\(End of the part that is only on workspaces )/u;
+
 /** The line closing a spelled-out gate's text: its note, lowercased, without its full stop. */
 export const gateEndLine = (note: string) =>
   `(End of the part that is ${note.charAt(0).toLowerCase()}${note.slice(1, -1)}.)`;
