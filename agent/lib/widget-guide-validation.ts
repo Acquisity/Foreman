@@ -259,7 +259,10 @@ const carries = (facts: string, part: AddedPart) => {
 
 const CLAUSE_BREAK = /;|\.\s/u;
 /** How a dropped fact is listed in AnswerLoss.dropped. */
-export const FACT = "fact: ";
+const FACT = "fact: ";
+/** The plain facts in an AnswerLoss.dropped list, without their prefix. */
+export const factsIn = (dropped: readonly string[]): string[] =>
+  dropped.flatMap((d) => (d.startsWith(FACT) ? [d.slice(FACT.length)] : []));
 /** Own words a clause of main's section needs to count as a fact. */
 const FACT_WORDS = 2;
 
@@ -267,8 +270,8 @@ const FACT_WORDS = 2;
  * Clauses of main's section (`before`, each line split on ";" and ". ") with
  * FACT_WORDS words, by wordStems, none of which but role names `after` holds,
  * so "Clients never get this" counts in a section naming Clients elsewhere,
- * while the page still states them: `source` holds at least one of the clause's words, and no
- * fewer than `page`, main's copy of the page, did. A rewrite told to keep every
+ * while the page still states them: `source` holds at least one of the
+ * clause's words, and no fewer than `page`, main's copy of the page, did. A rewrite told to keep every
  * fact (ENG-23810) can still drop one no label, role or word count measures, as
  * Foreman#854 dropped "Rising is healthy" from the sending section (ENG-25782).
  * A fact whose words the page lost since main's commit is the page's change,
@@ -373,8 +376,7 @@ export function answerLosses(
  * label past the retry limit.
  */
 export const lossOrder = (a: AnswerLoss, b: AnswerLoss): number => {
-  const facts = (l: AnswerLoss) =>
-    l.dropped.filter((d) => d.startsWith(FACT)).length;
+  const facts = (l: AnswerLoss) => factsIn(l.dropped).length;
   return (
     b.dropped.length - facts(b) - (a.dropped.length - facts(a)) ||
     facts(b) - facts(a) ||
