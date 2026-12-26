@@ -217,11 +217,11 @@ function headedBlocks(text: string): Map<string, string[]> {
 const SENTENCE_END = /(?<=[.!?])\s+/u;
 /** A gated part's marker line (markGates), which names a slug, not a fact. */
 const PART_MARKER = /^\[(?:END )?GATED PART /u;
-/** Lines' sentences without list markers, so a renumbered step is no new sentence. */
+/** Lines' sentences, leaving out gated-part markers. */
 const sentences = (lines: readonly string[]) =>
   lines
     .filter((line) => !PART_MARKER.test(line))
-    .flatMap((line) => line.replace(LIST_MARKER, "").split(SENTENCE_END));
+    .flatMap((line) => line.split(SENTENCE_END));
 
 /**
  * The parts `text` gained since `before`, main's copy of the page: a heading

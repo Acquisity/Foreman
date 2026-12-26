@@ -270,3 +270,16 @@ test("a sentence reworded in the heading's own words is not a part (ENG-25802)",
   );
   assert.deepEqual(addedParts(page, CANCEL_PAGE_BEFORE), []);
 });
+
+test("a gated part's marker lines are no new sentence (ENG-25802)", () => {
+  const stops = "### What stops when your plan ends";
+  const part = "workspace-settings/cancel@cold_email_engine";
+  const marked = CANCEL_PAGE_BEFORE.replace(
+    "- Your campaigns stop sending.\n",
+    ""
+  ).replace(
+    stops,
+    `${stops}\n\n[GATED PART ${part}]\n- Your campaigns stop sending.\n[END GATED PART ${part}]`
+  );
+  assert.deepEqual(addedParts(marked, CANCEL_PAGE_BEFORE), []);
+});
