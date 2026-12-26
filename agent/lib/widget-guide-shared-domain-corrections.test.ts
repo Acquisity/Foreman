@@ -55,8 +55,26 @@ test("a cancel section saying only that one inbox can't be cancelled is refused 
   for (const line of [
     "- You can't cancel an inbox. Pausing doesn't stop billing.",
     "- Inboxes cannot be cancelled; cancel the domain instead.",
+    "- One inbox isn't cancellable. Its domain is.",
+    "- Inboxes are not cancelable.",
+    "- There's no way to cancel one inbox.",
+    "- One inbox can't be cancelled, and a domain another billing account uses doesn't stop billing on its own.",
+    "- You can cancel an inbox separately from its domain.",
   ]) {
     assert.equal(claims(section(...FOREMAN_859, DOMAIN_RIGHT, line)), 1, line);
+  }
+});
+
+// The shared-domain line's own "on its own", and the page's plan-end
+// paragraph naming domains and inboxes, don't stand in for the inbox line.
+test("a cancel section with no line tying one inbox to its domain is asked again (ENG-25807)", () => {
+  for (const line of [
+    "- Plan, domains and inboxes cancel separately. Cancel both to stop billing.",
+    "- Email domains and inboxes billed with your plan are cancelled when it ends. A domain another billing account uses keeps running, and its billing doesn't stop on its own.",
+    "- Pausing an inbox doesn't stop billing.",
+    '- Full steps are in "Cancel your plan, domains or inboxes", including what to do when something can\'t be cancelled.',
+  ]) {
+    assert.equal(missing(section(...FOREMAN_859, DOMAIN_RIGHT, line)), 1, line);
   }
 });
 
@@ -67,6 +85,11 @@ test("a cancel section saying an inbox goes only with its domain passes (ENG-258
     "- Inboxes are billed with their domain, so you can't cancel one inbox on its own. Cancel the whole domain, or pause the inbox (that doesn't stop billing).",
     "- You can't cancel only the inboxes and keep the domain; inboxes are billed with their domain.",
     "- Inboxes can't be cancelled without their domain. \"Pause\" doesn't stop billing.",
+    "- Inboxes can't be cancelled without cancelling their domain.",
+    "- An inbox can't be cancelled except with its domain.",
+    "- An inbox can only be cancelled with its domain.",
+    '- "Cancel" or "Cancel all" ends managed domains and their inboxes at period end; inboxes alone can\'t be cancelled.',
+    "- Can't cancel only inboxes while keeping the domain; cancel the whole domain.",
   ]) {
     const text = section(...FOREMAN_859, DOMAIN_RIGHT, line);
     assert.equal(claims(text), 0, line);
@@ -74,13 +97,20 @@ test("a cancel section saying an inbox goes only with its domain passes (ENG-258
   }
 });
 
-test("Foreman#861's summary line that one inbox can't be cancelled is dropped, main's is kept (ENG-25807)", () => {
+test("Foreman#861's summary line that one inbox can't be cancelled is dropped, the one before it is kept (ENG-25807)", () => {
   const bare = "One inbox can't be cancelled. {workspace-settings/cancel}";
-  const main =
+  const notCancellable =
+    "One inbox isn't cancellable. {workspace-settings/cancel}";
+  const onItsOwn =
     "One inbox can't be cancelled on its own. {workspace-settings/cancel}";
   const pause = `"Pause" doesn't stop billing. {workspace-settings/cancel}`;
+  const members =
+    "Members can't cancel domains or inboxes. {workspace-settings/cancel}";
   assert.deepEqual(
-    refuseSummaryLines({ cannot: [bare, main, pause], who: [] }).refused,
-    [bare]
+    refuseSummaryLines({
+      cannot: [bare, notCancellable, onItsOwn, pause],
+      who: [members],
+    }).refused,
+    [bare, notCancellable]
   );
 });

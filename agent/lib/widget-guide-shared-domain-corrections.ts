@@ -1,22 +1,43 @@
 import type { GuideCorrection } from "./widget-guide-correction-type.js";
 
-/** A single inbox said to be cancelled only with its domain, not never. */
-const NOT_ALONE = String.raw`\b(?:on (?:its|their) own|by (?:it|them)sel(?:f|ves)|alone|separately|individually|without (?:its|their|the) domains?|(?:and|but) keep (?:its|their|the) domains?)\b`;
+const INBOX = String.raw`\binbox(?:es)?\b`;
+const ONE = String.raw`(?:(?:a|an|one|the|single|individual|only|just)\s+)*`;
 const CANT = String.raw`\b(?:can['’]?t|cannot|can not|not able to|unable to)`;
+const ALONE = String.raw`\b(?:on (?:its|their) own|by (?:itself|themselves)|alone|separately|individually)\b`;
+const ITS_DOMAIN = String.raw`(?:(?:its|their|the(?: whole)?) )?domains?\b`;
+/**
+ * Words in the inbox's own clause that tie it to its domain: "on its own",
+ * "without (cancelling) its domain", "and keep the domain", "except with its
+ * domain".
+ */
+const WITH_ITS_DOMAIN = String.raw`(?:${ALONE}|\bwithout (?:cancell?ing )?${ITS_DOMAIN}|\b(?:(?:and|but) keep|while keeping) ${ITS_DOMAIN}|\b(?:only|except) (?:with|along with|together with|by cancell?ing) ${ITS_DOMAIN})`;
+/** One clause: up to the next full stop, semicolon, comma or colon. */
+const CLAUSE = String.raw`[^.;,:\n]*`;
+/** An inbox said not to cancel, with nothing in its clause tying it to its domain. */
+const UNTIED = String.raw`(?![^.;,:\n]*${WITH_ITS_DOMAIN})`;
+const NOT_CANCELLABLE = String.raw`(?:${CANT} be cancell?ed\b|\b(?:is|are)(?:n['’]t| not) cancell?able\b)`;
+const CANT_CANCEL = String.raw`(?:${CANT}|\bno way to|\bnot possible to) cancel ${ONE}${INBOX}`;
 
 /**
- * A clause saying an inbox can't be cancelled with nothing saying "on its
- * own": read alone it says an inbox can never be stopped, though cancelling
- * its domain does it (ENG-25807).
+ * An inbox said not to cancel with nothing in its clause tying it to its
+ * domain: read alone it says an inbox can never be stopped, though cancelling
+ * its domain does it (ENG-25807). The inbox as subject comes a few words
+ * before its verb, so "Cancel your plan, domains or inboxes", including what
+ * to do when something can't be cancelled" isn't read as one. An inbox said
+ * to cancel on its own is refused too.
  */
 const INBOX_NEVER_CANCELLED = new RegExp(
-  String.raw`(?:^|[.;:])(?![^.;\n]*${NOT_ALONE})[^.;\n]*(?:\binbox(?:es)?\b[^.;\n]*${CANT} be cancell?ed\b|${CANT} cancel\b[^.;\n]*\binbox(?:es)?\b)`,
-  "imu"
+  String.raw`${INBOX}${UNTIED}[^.;,:"\n]{0,20}?${NOT_CANCELLABLE}|${CANT_CANCEL}${UNTIED}|\b(?:can|may)\s+(?:be\s+cancell?ed\b|cancel ${ONE}${INBOX})${CLAUSE}${ALONE}`,
+  "iu"
 );
 
-/** The section's line that an inbox goes only with its domain, and naming the domain. */
+/**
+ * The section's line naming the domain, with a clause saying an inbox
+ * doesn't cancel and what ties it to its domain, or that it cancels only with
+ * its domain.
+ */
 const INBOX_GOES_WITH_DOMAIN = new RegExp(
-  String.raw`^(?=[^\n]*\binbox)(?=[^\n]*${NOT_ALONE})[^\n]*\bdomain`,
+  String.raw`^(?=[^\n]*\bdomain)[^\n]*?(?:^|[.;,:])(?:(?=${CLAUSE}${INBOX})(?=${CLAUSE}(?:${NOT_CANCELLABLE}|${CANT_CANCEL}))(?=${CLAUSE}${WITH_ITS_DOMAIN})|${CLAUSE}${INBOX}${CLAUSE}\bcan only be cancell?ed (?:with|along with|together with|by cancell?ing) ${ITS_DOMAIN})`,
   "imu"
 );
 
