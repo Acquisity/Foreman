@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { previousNote } from "./widget-guide-references.js";
 import {
   answerLosses,
   answerWords,
@@ -7,6 +8,7 @@ import {
   assertOwnAnswers,
   bulletedFacts,
   frontmatterField,
+  lossOrder,
   lostGround,
   plainDashes,
   quotedLabels,
@@ -19,6 +21,7 @@ import {
 } from "./widget-product-guide.js";
 
 const MISSING = /missing slugs: second/u;
+const HEALTHY = /[Hh]ealthy/gu;
 const POINTERS =
   /sections answer with another article: dashboard\/faq\/sample, offer-creator\/faq\/count$/u;
 const DUPLICATE = /duplicate slug: first/u;
@@ -228,7 +231,12 @@ test("a section that keeps its length but drops a role main names has lost groun
   const page =
     "Owners, Admins and Members can chat with it. Clients always see only their own chats. A Member sees only the CRM records the CRM screens show them.";
   const [loss] = answerLosses(regenerated, main, new Map([[slug, page]]));
-  assert.deepEqual(loss.dropped, ["role: Client"]);
+  // Who can chat went with the Clients line, and is a plain fact (ENG-25782).
+  assert.deepEqual(loss.dropped, [
+    "role: Client",
+    "fact: all members chat",
+    "fact: Clients see only own chats",
+  ]);
   assert.ok(lostGround(loss));
   // Only a role as the docs name one counts: "email client" is not a Client.
   const [plain] = answerLosses(
@@ -385,4 +393,92 @@ test("bulleting a section's lines leaves its loss against main as it was (ENG-24
   const [loss] = answerLosses(bulletedFacts(now), main, new Map());
   assert.equal(loss.now, 15);
   assert.equal(lostGround(loss), true);
+});
+
+test("a section that drops a plain fact its page still states has lost ground (ENG-25782)", () => {
+  // Foreman#854 at 09572288 rewrote the sending section and dropped "Rising
+  // is healthy", which the page at Acquisity 1e82e28c5dda still states.
+  const slug =
+    "cold-email-agent/faq/campaigns/why-is-my-new-campaign-sending-so-few-emails";
+  const heading = `### Why is my new campaign sending so few emails? {slug: ${slug}}\nGet here: "Campaigns", open the campaign, "Analytics" tab`;
+  const main = [
+    heading,
+    "- Low early volume is normal; settles within a week.",
+    '- Volume = inboxes × "Daily limit" (default 30, 1-300), shared by active campaigns.',
+    "- Causes: mid-day launch, batch imports, new contacts ~70%, DFY ramp (no skip).",
+    '- Rising is healthy; flat zero: check "Attention Needed", sending hours, errored inboxes.',
+  ].join("\n");
+  const regenerated = [
+    heading,
+    "- Low early volume is normal; it settles within a week.",
+    '- Volume = inboxes × "Daily limit" (default 30, 1-300), shared by active campaigns.',
+    "- Causes: mid-day launch, batch imports, new contacts ~70% of limit (follow-ups first unless new contacts go first), DFY ramp (no skip).",
+    '- Flat zero: check "Attention Needed", sending hours, errored inboxes.',
+  ].join("\n");
+  const page = [
+    "Low volume in the first day or two of a brand-new campaign is expected behavior, not a fault, even when every attached inbox shows **Active**, **Ready to send**, and a healthy score. Most campaigns reach their steady daily volume within the first week.",
+    "## How to tell a healthy start from a real problem",
+    "- **Healthy**: the daily count is small but increasing (a few dozen the first day, noticeably more the next). Nothing to fix; let it climb.",
+    "- **Possible problem**: sends are **flat at zero** or stopped entirely after some initial activity.",
+  ].join("\n");
+  const [loss] = answerLosses(regenerated, main, new Map([[slug, page]]));
+  assert.deepEqual(loss.dropped, ["fact: Rising is healthy"]);
+  assert.ok(lostGround(loss));
+  // The retry is told what its last version left out (ENG-25781).
+  assert.ok(
+    previousNote(
+      slug,
+      {
+        added: [],
+        missed: loss.dropped,
+        newLines: [],
+        section: main,
+        words: 40,
+      },
+      true
+    ).includes('left out: "fact: Rising is healthy"')
+  );
+  // Kept in other words, the fact isn't dropped.
+  const [kept] = answerLosses(
+    `${regenerated}\n- A small but rising daily count is fine.`,
+    main,
+    new Map([[slug, page]])
+  );
+  assert.deepEqual(kept.dropped, []);
+  // A fact whose words the page lost since main's commit is the page's change.
+  const [gone] = answerLosses(
+    regenerated,
+    main,
+    new Map([[slug, page.replace(HEALTHY, "Normal")]]),
+    new Map(),
+    new Map([[slug, page]])
+  );
+  assert.deepEqual(gone.dropped, []);
+});
+
+test("a role-scoped fact counts, and a clause of only role names doesn't (ENG-25782)", () => {
+  const slug = "crm/call-recordings-and-call-log";
+  const line =
+    "- While communication sharing is on, anyone who can see the linked person or deal can also play its recordings";
+  const main = `### Call recordings {slug: ${slug}}\n${line}. Clients never get this.\n- Owners/Admins.`;
+  const regenerated = `### Call recordings {slug: ${slug}}\n${line}.\n- Clients do not see the call log tab. Owners/Admins.`;
+  const page =
+    "While communication sharing is on, anyone who can see the linked person or deal can also play its recordings. Clients never get this. Owners and Admins see every call.";
+  const [loss] = answerLosses(regenerated, main, new Map([[slug, page]]));
+  assert.deepEqual(loss.dropped, ["fact: Clients never get this"]);
+});
+
+test("a lost label is retried before a section that only dropped plain facts (ENG-25782)", () => {
+  const facts = {
+    dropped: ["fact: a b", "fact: c d", "fact: e f"],
+    now: 10,
+    slug: "facts",
+    was: 10,
+  };
+  const label = { dropped: ["Send later"], now: 10, slug: "label", was: 10 };
+  const shrunk = { dropped: [], now: 2, slug: "shrunk", was: 10 };
+  assert.deepEqual(
+    [shrunk, facts, label].sort(lossOrder).map((loss) => loss.slug),
+    ["label", "facts", "shrunk"]
+  );
 });
