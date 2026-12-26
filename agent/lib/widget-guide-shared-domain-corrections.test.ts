@@ -29,6 +29,12 @@ const FOREMAN_859 = [
   '- Whop or partner billing: "Manage billing in Whop" or "Manage subscription".',
   '- Domains (Owner/Admin): "Email domains and inboxes" > "⋯" > "Cancel domain…" > "Cancel domain". Most end at month end, some at once. Or "Cancel all domains and inboxes" > "Cancel all". Irreversible.',
 ];
+// Foreman#859's section with its first line saying "now", as the page does,
+// so the tests below each see only the check they're about.
+const CURRENT = [
+  "- Plan and domains cancel separately, so to stop all billing now, cancel both.",
+  ...FOREMAN_859.slice(1),
+];
 const INBOX_BARE =
   "- One inbox can't be cancelled. \"Pause\" doesn't stop billing.";
 
@@ -49,7 +55,7 @@ test("sections that say a domain on another billing account keeps billing pass",
 });
 
 test("a cancel section saying only that one inbox can't be cancelled is refused and asked again (ENG-25807)", () => {
-  const text = section(...FOREMAN_859, DOMAIN_RIGHT, INBOX_BARE);
+  const text = section(...CURRENT, DOMAIN_RIGHT, INBOX_BARE);
   assert.equal(claims(text), 1);
   assert.equal(missing(text), 1);
   for (const line of [
@@ -61,7 +67,7 @@ test("a cancel section saying only that one inbox can't be cancelled is refused 
     "- One inbox can't be cancelled, and a domain another billing account uses doesn't stop billing on its own.",
     "- You can cancel an inbox separately from its domain.",
   ]) {
-    assert.equal(claims(section(...FOREMAN_859, DOMAIN_RIGHT, line)), 1, line);
+    assert.equal(claims(section(...CURRENT, DOMAIN_RIGHT, line)), 1, line);
   }
 });
 
@@ -74,7 +80,7 @@ test("a cancel section with no line tying one inbox to its domain is asked again
     "- Pausing an inbox doesn't stop billing.",
     '- Full steps are in "Cancel your plan, domains or inboxes", including what to do when something can\'t be cancelled.',
   ]) {
-    assert.equal(missing(section(...FOREMAN_859, DOMAIN_RIGHT, line)), 1, line);
+    assert.equal(missing(section(...CURRENT, DOMAIN_RIGHT, line)), 1, line);
   }
 });
 
@@ -91,7 +97,7 @@ test("a cancel section saying an inbox goes only with its domain passes (ENG-258
     '- "Cancel" or "Cancel all" ends managed domains and their inboxes at period end; inboxes alone can\'t be cancelled.',
     "- Can't cancel only inboxes while keeping the domain; cancel the whole domain.",
   ]) {
-    const text = section(...FOREMAN_859, DOMAIN_RIGHT, line);
+    const text = section(...CURRENT, DOMAIN_RIGHT, line);
     assert.equal(claims(text), 0, line);
     assert.equal(missing(text), 0, line);
   }
@@ -112,5 +118,56 @@ test("Foreman#861's summary line that one inbox can't be cancelled is dropped, t
       who: [members],
     }).refused,
     [bare, notCancellable]
+  );
+});
+
+// Foreman#865's section and summary line, from Acquisity c7c677a17e07 (ENG-25822).
+const BOTH_NO_NOW = [
+  "- Plan and domains cancel separately; cancel both to stop billing. Exception: a domain a workspace on another billing account still sends from keeps running, its billing doesn't stop on its own, so contact support to move it.",
+  "- Cancelling the plan and cancelling domains are separate actions, and cancelling both is needed to stop billing.",
+  FOREMAN_859[0],
+  "- You must cancel both the plan and its domains to stop all billing.",
+  "- To stop billing, cancel the plan and domains.",
+];
+
+test("a cancel line saying both must be cancelled to stop billing, without \"now\", is refused (ENG-25822)", () => {
+  for (const line of BOTH_NO_NOW) {
+    assert.equal(claims(section(...CURRENT.slice(1), DOMAIN_RIGHT, INBOX_RIGHT, line)), 1, line);
+  }
+});
+
+test("a cancel line saying cancelling both stops billing now passes (ENG-25822)", () => {
+  for (const line of [
+    CURRENT[0],
+    "- Plan and domains cancel separately; to stop all billing now, cancel both.",
+    "- Cancel both the plan and its domains to stop billing now; domains billed with the plan otherwise stop when it ends.",
+    "- Pausing a campaign doesn't stop billing.",
+  ]) {
+    const text = section(...CURRENT.slice(1), DOMAIN_RIGHT, INBOX_RIGHT, line);
+    assert.equal(claims(text), 0, line);
+    assert.equal(missing(text), 0, line);
+  }
+});
+
+test("a cancel section with no line saying domains billed with the plan cancel when it ends is asked again (ENG-25822)", () => {
+  const withoutPlanEnd = CURRENT.filter((l) => !l.startsWith("- At period end"));
+  assert.equal(missing(section(...withoutPlanEnd, DOMAIN_RIGHT, INBOX_RIGHT)), 1);
+  for (const line of [
+    "- At the end, billed domains and inboxes cancel; inboxes stop that day or at month end, depending on the domain.",
+    "- Email domains and inboxes billed with your plan are cancelled when it ends, and billing for them stops.",
+    "- When the plan ends, its domains stop billing.",
+  ]) {
+    assert.equal(missing(section(...withoutPlanEnd, DOMAIN_RIGHT, INBOX_RIGHT, line)), 0, line);
+  }
+});
+
+test("Foreman#865's summary line dropping \"now\" is dropped (ENG-25822)", () => {
+  const noNow =
+    "Cancelling the plan and cancelling domains are separate actions, and cancelling both is needed to stop billing. {workspace-settings/cancel}";
+  const now =
+    "Cancelling the plan and cancelling domains are separate actions; to stop all billing now, cancel both. {workspace-settings/cancel}";
+  assert.deepEqual(
+    refuseSummaryLines({ cannot: [noNow, now], who: [] }).refused,
+    [noNow]
   );
 });
