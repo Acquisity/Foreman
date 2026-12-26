@@ -297,8 +297,7 @@ export const droppedFacts = (
       return (
         words.length >= FACT_WORDS &&
         !words.some((w) => kept.has(w)) &&
-        stated > 0 &&
-        stated >= (had ? words.filter((w) => had.has(w)).length : 0)
+        stated >= Math.max(1, had ? words.filter((w) => had.has(w)).length : 0)
       );
     });
 };
