@@ -41,22 +41,45 @@ const INBOX_GOES_WITH_DOMAIN = new RegExp(
   "imu"
 );
 
+/** One sentence, from its start. */
+const SENTENCE_START = String.raw`(?:^|(?<=[.!?]\s))`;
+const SENTENCE = String.raw`[^.\n]*`;
+/** Cancelling both the plan and its domains, in the words the guide uses for it. */
+const BOTH = String.raw`(?:\bcancel\w*\s+(?:both\b|(?:the |your )?plan and\b)|\bboth\s+(?:the |your )?plan\b|\bplan and (?:its |your |the |email )*domains\b)`;
+const STOPS_BILLING = String.raw`(?<!n['’]t |\bnot |\bnever )\b(?:stop|end)\w*\s+(?:(?:all|being|the)\s+)?(?:billing|billed|charges?)\b`;
+const NOW = String.raw`\b(?:now|immediately|right away|straight away|at once|today)\b`;
+
 /**
- * A line saying the plan and its domains must both be cancelled to stop
- * billing, with no "now": the page says cancelling both stops all billing now,
- * and domains billed with the plan stop on their own when it ends, so read
- * alone it sends a customer to cancel a domain for good that needn't be
- * (ENG-25822).
+ * A sentence saying the plan and its domains must both be cancelled to stop
+ * billing, with neither "now" nor that domains billed with the plan stop when
+ * it ends: the page says cancelling both stops all billing now, and those
+ * domains stop on their own when the plan ends, so read alone it sends a
+ * customer to cancel a domain for good that needn't be (ENG-25822).
  */
-const BOTH_NEEDED_TO_STOP_BILLING =
-  /^(?![^\n]*\bnow\b)(?=[^\n]*(?:\bboth\b|\bplan and (?:its |your |the )?domains\b))(?=[^\n]*(?<!n['’]t |\bnot |\bnever )\bstop\w*\s+(?:all\s+)?billing\b)/imu;
+const BOTH_NEEDED_TO_STOP_BILLING = new RegExp(
+  String.raw`${SENTENCE_START}(?!${SENTENCE}(?:${NOW}|\bwhen (?:the |your )?(?:plan|it) ends\b|(?:don['’]t|do not|doesn['’]t) need|needn['’]t|\bno need\b))(?=${SENTENCE}${BOTH})(?=${SENTENCE}${STOPS_BILLING})`,
+  "imu"
+);
+
+/** A sentence saying cancelling both stops billing now. */
+const BOTH_STOPS_BILLING_NOW = new RegExp(
+  String.raw`${SENTENCE_START}(?=${SENTENCE}${BOTH})(?=${SENTENCE}${STOPS_BILLING})${SENTENCE}${NOW}`,
+  "imu"
+);
+
+/** One clause: up to the next full stop, semicolon, colon or comma. */
+const PART = String.raw`[^.;:,\n]*`;
 
 /**
  * The section's line saying domains billed with the plan cancel, or stop
- * billing, when it ends.
+ * billing, when it ends: a clause naming domains with a cancel or stop verb
+ * and no "not", "keeps" or "still", so the shared-domain line ("keeps running
+ * when the plan ends, its billing doesn't stop") doesn't stand in for it.
  */
-const PLAN_END_STOPS_DOMAINS =
-  /^(?=[^\n]*\bdomains?\b)(?=[^\n]*\b(?:cancel\w*|stop\w*)\b)(?=[^\n]*\b(?:billed|plan|period)\b)[^\n]*\b(?:end|ends|ended)\b/imu;
+const PLAN_END_STOPS_DOMAINS = new RegExp(
+  String.raw`^(?=[^\n]*\b(?:end|ends|ended)\b)(?=[^\n]*\b(?:billed|plan|period)\b)[^\n]*?(?:^|[.;:,])(?!${PART}(?:\b(?:not|never|keeps?|still)\b|n['’]t\b))(?=${PART}\bdomains?\b)${PART}\b(?:cancel\w*|stop\w*)\b`,
+  "imu"
+);
 
 /**
  * The cancel page gained that a domain a workspace on another billing account
@@ -80,10 +103,12 @@ export const SHARED_DOMAIN_CORRECTIONS: GuideCorrection[] = [
     note: "Say, as the page does, that to stop all billing now you cancel both the plan and its domains, and that domains and inboxes billed with the plan are cancelled and stop billing when the plan ends anyway. A past version said cancelling both is needed to stop billing, dropping \"now\", which could send a customer to cancel a domain for good that would have stopped on its own. Keep that a domain a workspace on another billing account still sends from keeps running when the plan ends, its billing doesn't stop on its own, and support can move that billing. Say a single inbox can't be cancelled on its own because it's billed with its domain, so cancelling its domain cancels it, or pausing it stops it sending but not billing. A past version said only \"One inbox can't be cancelled.\", which reads as if an inbox can never be stopped.",
     reject: [INBOX_NEVER_CANCELLED, BOTH_NEEDED_TO_STOP_BILLING],
     require: [
+      BOTH_STOPS_BILLING_NOW,
       PLAN_END_STOPS_DOMAINS,
       /\b(?:another|other|different|separate)\b[^\n]*\bbilling\b[^\n]*\b(?:keeps?|still|continu\w*|doesn['’]t stop|not stop)\b/iu,
       INBOX_GOES_WITH_DOMAIN,
     ],
+    requireSummary: { cannot: [BOTH_STOPS_BILLING_NOW] },
     slugs: ["workspace-settings/cancel"],
   },
 ];
