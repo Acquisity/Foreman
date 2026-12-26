@@ -130,9 +130,13 @@ const BOTH_NO_NOW = [
   "- To stop billing, cancel the plan and domains.",
 ];
 
-test("a cancel line saying both must be cancelled to stop billing, without \"now\", is refused (ENG-25822)", () => {
+test('a cancel line saying both must be cancelled to stop billing, without "now", is refused (ENG-25822)', () => {
   for (const line of BOTH_NO_NOW) {
-    assert.equal(claims(section(...CURRENT.slice(1), DOMAIN_RIGHT, INBOX_RIGHT, line)), 1, line);
+    assert.equal(
+      claims(section(...CURRENT.slice(1), DOMAIN_RIGHT, INBOX_RIGHT, line)),
+      1,
+      line
+    );
   }
 });
 
@@ -150,18 +154,27 @@ test("a cancel line saying cancelling both stops billing now passes (ENG-25822)"
 });
 
 test("a cancel section with no line saying domains billed with the plan cancel when it ends is asked again (ENG-25822)", () => {
-  const withoutPlanEnd = CURRENT.filter((l) => !l.startsWith("- At period end"));
-  assert.equal(missing(section(...withoutPlanEnd, DOMAIN_RIGHT, INBOX_RIGHT)), 1);
+  const withoutPlanEnd = CURRENT.filter(
+    (l) => !l.startsWith("- At period end")
+  );
+  assert.equal(
+    missing(section(...withoutPlanEnd, DOMAIN_RIGHT, INBOX_RIGHT)),
+    1
+  );
   for (const line of [
     "- At the end, billed domains and inboxes cancel; inboxes stop that day or at month end, depending on the domain.",
     "- Email domains and inboxes billed with your plan are cancelled when it ends, and billing for them stops.",
     "- When the plan ends, its domains stop billing.",
   ]) {
-    assert.equal(missing(section(...withoutPlanEnd, DOMAIN_RIGHT, INBOX_RIGHT, line)), 0, line);
+    assert.equal(
+      missing(section(...withoutPlanEnd, DOMAIN_RIGHT, INBOX_RIGHT, line)),
+      0,
+      line
+    );
   }
 });
 
-test("Foreman#865's summary line dropping \"now\" is dropped (ENG-25822)", () => {
+test('Foreman#865\'s summary line dropping "now" is dropped (ENG-25822)', () => {
   const noNow =
     "Cancelling the plan and cancelling domains are separate actions, and cancelling both is needed to stop billing. {workspace-settings/cancel}";
   const now =
