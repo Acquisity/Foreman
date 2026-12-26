@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { previousNote } from "./widget-guide-references.js";
 import {
   answerLosses,
   answerWords,
@@ -19,6 +20,9 @@ import {
 } from "./widget-product-guide.js";
 
 const MISSING = /missing slugs: second/u;
+const HEALTHY = /[Hh]ealthy/gu;
+const NAMED_FACT =
+  /Your last version left out these facts, which the article still states: "Rising is healthy"\.\n- Rising is healthy\.$/u;
 const POINTERS =
   /sections answer with another article: dashboard\/faq\/sample, offer-creator\/faq\/count$/u;
 const DUPLICATE = /duplicate slug: first/u;
@@ -385,4 +389,65 @@ test("bulleting a section's lines leaves its loss against main as it was (ENG-24
   const [loss] = answerLosses(bulletedFacts(now), main, new Map());
   assert.equal(loss.now, 15);
   assert.equal(lostGround(loss), true);
+});
+
+test("a section that drops a plain fact its page still states has lost ground (ENG-25782)", () => {
+  // Foreman#854 at 09572288 rewrote the sending section and dropped "Rising
+  // is healthy", which the page at Acquisity 1e82e28c5dda still states.
+  const slug =
+    "cold-email-agent/faq/campaigns/why-is-my-new-campaign-sending-so-few-emails";
+  const heading = `### Why is my new campaign sending so few emails? {slug: ${slug}}\nGet here: "Campaigns", open the campaign, "Analytics" tab`;
+  const main = [
+    heading,
+    "- Low early volume is normal; settles within a week.",
+    '- Volume = inboxes × "Daily limit" (default 30, 1-300), shared by active campaigns.',
+    "- Causes: mid-day launch, batch imports, new contacts ~70%, DFY ramp (no skip).",
+    '- Rising is healthy; flat zero: check "Attention Needed", sending hours, errored inboxes.',
+  ].join("\n");
+  const regenerated = [
+    heading,
+    "- Low early volume is normal; it settles within a week.",
+    '- Volume = inboxes × "Daily limit" (default 30, 1-300), shared by active campaigns.',
+    "- Causes: mid-day launch, batch imports, new contacts ~70% of limit (follow-ups first unless new contacts go first), DFY ramp (no skip).",
+    '- Flat zero: check "Attention Needed", sending hours, errored inboxes.',
+  ].join("\n");
+  const page = [
+    "Low volume in the first day or two of a brand-new campaign is expected behavior, not a fault, even when every attached inbox shows **Active**, **Ready to send**, and a healthy score. Most campaigns reach their steady daily volume within the first week.",
+    "## How to tell a healthy start from a real problem",
+    "- **Healthy**: the daily count is small but increasing (a few dozen the first day, noticeably more the next). Nothing to fix; let it climb.",
+    "- **Possible problem**: sends are **flat at zero** or stopped entirely after some initial activity.",
+  ].join("\n");
+  const [loss] = answerLosses(regenerated, main, new Map([[slug, page]]));
+  assert.deepEqual(loss.dropped, ["fact: Rising is healthy"]);
+  assert.ok(lostGround(loss));
+  // Kept in other words, the fact isn't dropped.
+  const [kept] = answerLosses(
+    `${regenerated}\n- A small but rising daily count is fine.`,
+    main,
+    new Map([[slug, page]])
+  );
+  assert.deepEqual(kept.dropped, []);
+  // A fact whose words the page lost since main's commit is the page's change.
+  const [gone] = answerLosses(
+    regenerated,
+    main,
+    new Map([[slug, page.replace(HEALTHY, "Normal")]]),
+    new Map(),
+    new Map([[slug, page]])
+  );
+  assert.deepEqual(gone.dropped, []);
+});
+
+test("a retry names the plain facts its last version dropped, and a first distill's note is unchanged (ENG-25782)", () => {
+  const main = { added: [], section: "- Rising is healthy.", words: 20 };
+  const first = previousNote("slug", main, false);
+  assert.equal(
+    first,
+    "\n\nPREVIOUS SECTION for slug (not part of the article; the guide's current section for it): keep every fact below that the article still states, with its conditions and exceptions, drop any it no longer states, and add what the article states that it lacks.\n- Rising is healthy."
+  );
+  assert.equal(previousNote("slug", { ...main, facts: [] }, false), first);
+  assert.match(
+    previousNote("slug", { ...main, facts: ["Rising is healthy"] }, true),
+    NAMED_FACT
+  );
 });

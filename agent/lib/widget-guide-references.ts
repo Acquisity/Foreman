@@ -8,6 +8,8 @@ export interface MainReference {
    * distilled.
    */
   added: string[];
+  /** Plain facts of main's section a retry's last version dropped (droppedFacts). */
+  facts?: string[];
   section: string;
   words: number;
 }
@@ -46,11 +48,11 @@ export const referenceFor = (
  * Main's section goes with every article distilled again, so a rewrite keeps
  * the cautions, conditions and exceptions the page still states, which no
  * label or word count measures (ENG-23810), and with a retry for losing ground
- * against it (ENG-21319).
+ * against it (ENG-21319), naming the plain facts it dropped (ENG-25782).
  */
 export const previousNote = (
   slug: string,
   main: MainReference,
   retry: boolean
 ) =>
-  `\n\nPREVIOUS SECTION for ${slug} (not part of the article; ${retry ? "your last version dropped facts this one kept" : "the guide's current section for it"}): keep every fact below that the article still states, with its conditions and exceptions, drop any it no longer states, and add what the article states that it lacks${main.added.length ? `, including what the article added since: "${main.added.join('", "')}"` : ""}.\n${main.section}`;
+  `\n\nPREVIOUS SECTION for ${slug} (not part of the article; ${retry ? "your last version dropped facts this one kept" : "the guide's current section for it"}): keep every fact below that the article still states, with its conditions and exceptions, drop any it no longer states, and add what the article states that it lacks${main.added.length ? `, including what the article added since: "${main.added.join('", "')}"` : ""}${main.facts?.length ? `. Your last version left out these facts, which the article still states: "${main.facts.join('", "')}"` : ""}.\n${main.section}`;

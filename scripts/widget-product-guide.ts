@@ -109,6 +109,7 @@ import {
   assertGuideSections,
   assertOwnAnswers,
   bulletedFacts,
+  FACT,
   lostGround,
   plainDashes,
   retryKeeps,
@@ -636,8 +637,8 @@ await inPool(batches, async (batch, index) => {
  * A long article a batch answered in a line or two is distilled once more on
  * its own (ENG-20575), and so is any section, stored ones included, that lost
  * ground against main's: it dropped a UI label main's section quotes and the
- * page still names, a part the page gained since main's guide (ENG-25142), or
- * most of main's words. That retry is asked for at least
+ * page still names, a part the page gained since main's guide (ENG-25142), a
+ * plain fact the page still states (ENG-25782), or most of main's words. That retry is asked for at least
  * main's length, with main's section as a reference (ENG-21319), and at most
  * RETRY_LIMIT of them run, worst first, so a run that rewrites every section
  * stays inside the workflow's time limit. A retry's section replaces the
@@ -658,7 +659,8 @@ const losses = (text: string) =>
     plainDashes(foldParts(text)),
     foldParts(mainSections),
     sourceText,
-    addedSince
+    addedSince,
+    mainPages
   );
 const lost = losses(distilledText())
   .filter(lostGround)
@@ -667,12 +669,17 @@ const lost = losses(distilledText())
       b.dropped.length - a.dropped.length || a.now / a.was - b.now / b.was
   );
 let uncached = 0;
-const retries = lost.flatMap(({ slug, was }) => {
+const retries = lost.flatMap(({ dropped: missing, slug, was }) => {
   const article = articleBySlug.get(slug);
   if (!article) {
     return [];
   }
-  const main = mainReference(article, was);
+  const main = {
+    ...mainReference(article, was),
+    facts: missing.flatMap((d) =>
+      d.startsWith(FACT) ? [d.slice(FACT.length)] : []
+    ),
+  };
   if (!distillStored([article], main)) {
     if (uncached >= RETRY_LIMIT) {
       return [];

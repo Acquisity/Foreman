@@ -257,11 +257,58 @@ const carries = (facts: string, part: AddedPart) => {
   return part.words.filter((word) => held.has(word)).length >= PART_WORDS;
 };
 
+const CLAUSE_BREAK = /;|\.\s/u;
+/** How a dropped fact is listed in AnswerLoss.dropped. */
+export const FACT = "fact: ";
+/** Own words a clause of main's section needs to count as a fact. */
+const FACT_WORDS = 2;
+
+/**
+ * Clauses of main's section (`before`, each line split on ";" and ". ") with
+ * FACT_WORDS words, by wordStems, none of which `after` holds, while the page
+ * still states them: `source` holds at least one of the clause's words, and no
+ * fewer than `page`, main's copy of the page, did. A rewrite told to keep every
+ * fact (ENG-23810) can still drop one no label, role or word count measures, as
+ * Foreman#854 dropped "Rising is healthy" from the sending section (ENG-25782).
+ * A fact whose words the page lost since main's commit is the page's change,
+ * not a drop. A clause quoting a label, and role names, are left to the label
+ * and role checks.
+ */
+export const droppedFacts = (
+  before: string,
+  source: string,
+  page: string | undefined,
+  after: string
+): string[] => {
+  const kept = wordStems(after);
+  const now = wordStems(source);
+  const had = page === undefined ? undefined : wordStems(page);
+  return before
+    .replace(LIST_MARKER, "")
+    .split("\n")
+    .flatMap((line) => line.split(CLAUSE_BREAK))
+    .map((clause) => clause.trim().replace(QUOTE_END_PUNCTUATION, ""))
+    .filter((clause) => {
+      if (quotedLabels(clause).size) {
+        return false;
+      }
+      const words = [...wordStems(withoutRoles(clause))];
+      const stated = words.filter((w) => now.has(w)).length;
+      return (
+        words.length >= FACT_WORDS &&
+        !words.some((w) => kept.has(w)) &&
+        stated > 0 &&
+        stated >= (had ? words.filter((w) => had.has(w)).length : 0)
+      );
+    });
+};
+
 export interface AnswerLoss {
   /**
    * Labels main's section quotes, roles it names ("role: Client"), that the
-   * article still has and this one lacks, and parts the page gained since
-   * main's guide that this one leaves out ("part: …", addedParts).
+   * article still has and this one lacks, parts the page gained since main's
+   * guide that this one leaves out ("part: …", addedParts), and plain facts
+   * of main's the page still states ("fact: …", droppedFacts).
    */
   dropped: string[];
   now: number;
@@ -276,14 +323,16 @@ export interface AnswerLoss {
  * drop half its facts (ENG-21319), or keep its length and drop who can use a
  * feature, as the Acquisity Agent section lost its Clients line (ENG-22458). A label or role counts as dropped only while the article in
  * `sources` still names it. A part in `added` (addedParts) counts as dropped
- * while the section holds too few of its own words. Articles main doesn't
- * have are left out.
+ * while the section holds too few of its own words, and a fact of main's
+ * while it holds none of the fact's words (droppedFacts, against `pages`,
+ * main's copies of the pages). Articles main doesn't have are left out.
  */
 export function answerLosses(
   text: string,
   previous: string,
   sources: ReadonlyMap<string, string>,
-  added: ReadonlyMap<string, readonly AddedPart[]> = new Map()
+  added: ReadonlyMap<string, readonly AddedPart[]> = new Map(),
+  pages: ReadonlyMap<string, string | undefined> = new Map()
 ): AnswerLoss[] {
   const before = factLines(previous);
   return [...factLines(text)].flatMap(([slug, facts]) => {
@@ -301,6 +350,9 @@ export function answerLosses(
       ...(added.get(slug) ?? [])
         .filter((part) => !carries(facts, part))
         .map((part) => `part: ${part.heading}`),
+      ...droppedFacts(main, source, pages.get(slug), facts).map(
+        (fact) => `${FACT}${fact}`
+      ),
     ];
     return [
       {
