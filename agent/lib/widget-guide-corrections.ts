@@ -1,4 +1,5 @@
 import {
+  earlierCorrectionSection,
   GUIDE_CITATION,
   type GuideLimits,
   type PartNames,
@@ -16,14 +17,21 @@ import { NOT } from "./widget-guide-clause.js";
 import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
 import type { GuideCorrection } from "./widget-guide-correction-type.js";
 import {
+  lineContexts,
   partShorthand,
   unconditionedGateLabels,
 } from "./widget-guide-gate-labels.js";
 import { droppedGateNotes } from "./widget-guide-gate-notes.js";
 import { foldParts, partOf } from "./widget-guide-gates.js";
 import { OWNER_COUNT_NARROWED } from "./widget-guide-narrowed-corrections.js";
-import { leakedPartLabels } from "./widget-guide-part-labels.js";
+import { SCOPED_TO } from "./widget-guide-part-gate-checks.js";
+import {
+  leakedLabels,
+  leakedPartLabels,
+  leakProblem,
+} from "./widget-guide-part-labels.js";
 import { droppedPrices } from "./widget-guide-prices.js";
+import { escapeRegExp } from "./widget-guide-sidebar.js";
 import { droppedRoles, withoutRoles } from "./widget-guide-validation.js";
 
 const bySlug = new Map(
@@ -173,7 +181,16 @@ export interface SectionCheck {
   slug: string;
 }
 
-/** The onlyInPart patterns `text` matches, written under the page or part `slug`. */
+/** A line saying a gated part's condition, its feature key read as words. */
+const saysPartCondition = (feature: string) =>
+  new RegExp(SCOPED_TO(`(?:both )?"?${feature.replaceAll("_", " ")}`), "iu");
+
+/**
+ * The onlyInPart patterns `text` matches, written under the page or part
+ * `slug`, on lines whose group doesn't say the part's condition: a version
+ * feature's gate stays in its page with its condition, so it has no part
+ * (ENG-25711).
+ */
 const misplaced = (
   c: GuideCorrection | undefined,
   slug: string,
@@ -181,9 +198,19 @@ const misplaced = (
 ): RegExp[] =>
   Object.entries(c?.onlyInPart ?? {})
     .filter(([part]) => partOf(slug)?.feature !== part)
-    .flatMap(([, patterns]) =>
-      patterns.filter((pattern) => pattern.test(text))
-    );
+    .flatMap(([part, patterns]) => {
+      const unnamed = unscopedLines(part, text);
+      return patterns.filter((pattern) => pattern.test(unnamed));
+    });
+
+/** The lines of `text` that don't name `part`'s feature as their condition, as misplaced reads them. */
+const unscopedLines = (part: string, text: string) => {
+  const scoped = saysPartCondition(part);
+  return lineContexts(text)
+    .filter(({ context }) => !scoped.test(context))
+    .map(({ line }) => line)
+    .join("\n");
+};
 
 /**
  * Each page's section with its gated parts' sections after it, by the page's
@@ -238,6 +265,12 @@ const checkedPage = (
   );
 };
 
+/** The page's sections by slug, or the whole text under the page's slug when it has no headings. */
+const ownSections = (slug: string, section: string) => {
+  const own = splitGuideSections(section);
+  return own.size ? own : new Map([[slug, section]]);
+};
+
 /**
  * The checks an article's distilled section fails; empty when it passes.
  * `section` is the page's with its parts' sections, headings and all: the
@@ -246,8 +279,7 @@ const checkedPage = (
  */
 export function failedChecks(slug: string, section: string): SectionCheck[] {
   const c = bySlug.get(slug);
-  const own = splitGuideSections(section);
-  const sections = own.size ? own : new Map([[slug, section]]);
+  const sections = ownSections(slug, section);
   const reads = (pattern: RegExp) =>
     pattern.test(checkedPage(c, section, sections, pattern));
   const claims = new Set([
@@ -298,8 +330,11 @@ export const articleChecks = (
   ...askedAgain(article, section),
 ];
 
-export const describeCheck = ({ kind, pattern, slug }: SectionCheck) =>
-  `${slug} ${kind === "claim" ? "matches" : "lacks"} ${pattern}`;
+const checkRule = ({ kind, pattern }: SectionCheck) =>
+  `${kind === "claim" ? "matches" : "lacks"} ${pattern}`;
+
+export const describeCheck = (check: SectionCheck) =>
+  `${check.slug} ${checkRule(check)}`;
 
 /** Why an article's distilled section is refused; empty when it passes. */
 export const sectionProblems = (slug: string, section: string): string[] =>
@@ -322,11 +357,16 @@ export const batchRefusals = (
   slugs: readonly string[],
   sections: Map<string, string>,
   last: boolean
-): string[] =>
+): string[] => refusedChecks(slugs, sections, last).map(describeCheck);
+
+const refusedChecks = (
+  slugs: readonly string[],
+  sections: Map<string, string>,
+  last: boolean
+): SectionCheck[] =>
   slugs
     .flatMap((slug) => failedChecks(slug, sections.get(slug) ?? ""))
-    .filter((check) => !(last && check.kind === "missing"))
-    .map(describeCheck);
+    .filter((check) => !(last && check.kind === "missing"));
 
 /**
  * Each refused section's text, for the log of a refused distillation:
@@ -349,6 +389,55 @@ export const refusedSections = (
     )
     .join("\n");
 
+/** Each line of `text` a match of `pattern` touches, trimmed, in order. */
+export const matchedLines = (pattern: RegExp, text: string): string[] => {
+  const lines = text.split("\n");
+  const lineAt = (index: number) => text.slice(0, index).split("\n").length - 1;
+  const flags = pattern.flags.includes("g")
+    ? pattern.flags
+    : `${pattern.flags}g`;
+  const touched = new Set<number>();
+  for (const match of text.matchAll(new RegExp(pattern.source, flags))) {
+    const last = lineAt(match.index + Math.max(match[0].length - 1, 0));
+    for (let line = lineAt(match.index); line <= last; line += 1) {
+      touched.add(line);
+    }
+  }
+  return [...touched]
+    .sort((a, b) => a - b)
+    .map((line) => lines[line].trim())
+    .filter(Boolean);
+};
+
+/**
+ * The lines a claim refused, read where failedChecks read it: the parts it
+ * may not appear in for an onlyInPart pattern, otherwise the page as the
+ * check reads it, a part's lines opening with their condition.
+ */
+const claimLines = (slug: string, section: string, pattern: RegExp) => {
+  const c = bySlug.get(slug);
+  const sections = ownSections(slug, section);
+  const part = Object.entries(c?.onlyInPart ?? {}).find(([, patterns]) =>
+    patterns.includes(pattern)
+  )?.[0];
+  const leaked = [...sections].filter(([s, text]) =>
+    misplaced(c, s, text).includes(pattern)
+  );
+  return part && leaked.length
+    ? leaked.flatMap(([, text]) =>
+        matchedLines(pattern, unscopedLines(part, text))
+      )
+    : matchedLines(pattern, checkedPage(c, section, sections, pattern));
+};
+
+/** One rule that refused a page, for the failure ticket (ENG-25712). */
+export interface PageRefusal {
+  /** The lines the rule matched; empty for a missing fact, or a claim no single line makes. */
+  lines: string[];
+  rule: string;
+  slug: string;
+}
+
 /**
  * A distilled batch's check: throws, logging each refused page with its
  * parts, when batchRefusals refuses any of `articles`, a page's own
@@ -364,24 +453,55 @@ export function refuseBatch(
   const split = splitGuideSections(text);
   const sections = groupPages(split);
   const leaks = articles.flatMap((a) =>
-    leakedPartLabels(a, split.get(a.slug) ?? "").map(
-      (problem) => [a.slug, problem] as const
-    )
+    leakedLabels(a, split.get(a.slug) ?? "").map(([label, part]) => ({
+      label,
+      problem: leakProblem(a.slug, label, part),
+      slug: a.slug,
+    }))
   );
   const dropped = last
     ? []
     : articles.flatMap((a) => askedAgain(a, sections.get(a.slug) ?? ""));
+  const checks = [...refusedChecks(slugs, sections, last), ...dropped];
   const refuse = [
-    ...batchRefusals(slugs, sections, last),
-    ...dropped.map(describeCheck),
-    ...leaks.map(([, problem]) => problem),
+    ...checks.map(describeCheck),
+    ...leaks.map(({ problem }) => problem),
   ];
   if (refuse.length) {
+    // Every refused try logs one record: a stored batch's first refusal stops
+    // the run, so the last try isn't always reached. The workflow's failure
+    // step reads the records for the pages the run's error names.
+    const refusals: PageRefusal[] = [
+      ...checks.map((check) => ({
+        lines:
+          check.kind === "claim"
+            ? claimLines(
+                check.slug,
+                sections.get(check.slug) ?? "",
+                check.pattern
+              )
+            : [],
+        rule: checkRule(check),
+        slug: check.slug,
+      })),
+      ...leaks.map(({ label, problem, slug }) => ({
+        lines: matchedLines(
+          new RegExp(`"${escapeRegExp(label)}[.,;:!?]*"`, "iu"),
+          split.get(slug) ?? ""
+        ),
+        rule: problem,
+        slug,
+      })),
+    ];
+    console.log(`refused=${JSON.stringify(refusals)}`);
     console.log(
       refusedSections(
         slugs,
         sections,
-        new Set([...dropped.map((d) => d.slug), ...leaks.map(([slug]) => slug)])
+        new Set([
+          ...dropped.map((d) => d.slug),
+          ...leaks.map(({ slug }) => slug),
+        ])
       )
     );
     throw new Error(`corrections refused: ${refuse.join("; ")}`);
@@ -450,6 +570,18 @@ export function refuseSummaryLines(limits: GuideLimits): {
   };
 }
 
+/**
+ * Main's summary lines without those a correction now refuses, for the note
+ * asking a rewrite to keep main's lines: main's "Calling now" line gating
+ * live calls on My Day went back to the model as one to keep (ENG-25718).
+ */
+export const withoutRefusedLines = (
+  limits: ReadonlyMap<string, GuideLimits>
+): Map<string, GuideLimits> =>
+  new Map(
+    [...limits].map(([slug, lines]) => [slug, refuseSummaryLines(lines).kept])
+  );
+
 export interface SummaryOutcome {
   /** Each article's summary lines, without the refused ones. */
   kept: Map<string, GuideLimits>;
@@ -457,6 +589,8 @@ export interface SummaryOutcome {
   log: string[];
   /** What the kept lines lack that an article's correction requires. */
   missing: string[];
+  /** The refused lines, quoted to a retry (ENG-25718). */
+  refused: string[];
   /** Articles whose kept lines lack a required fact: not stored, so the next run asks again. */
   short: Set<string>;
 }
@@ -626,6 +760,46 @@ export const reusableSection = (
 };
 
 /**
+ * The section an unchanged page had under its earlier correction, when it
+ * passes every check of the new one: a correction written to keep one fact
+ * otherwise redoes the whole section, and the rewrite drops others the page
+ * still states (Foreman#839, ENG-25707).
+ */
+export const sectionUnderNewCorrection = (
+  ...args: Parameters<typeof earlierCorrectionSection>
+): string | undefined => {
+  const stored = earlierCorrectionSection(...args);
+  const { article } = args[1];
+  return stored === undefined ||
+    articleChecks(article, stored).length ||
+    leakedPartLabels(
+      article,
+      splitGuideSections(stored).get(article.slug) ?? ""
+    ).length
+    ? undefined
+    : stored;
+};
+
+/**
+ * An article's stored section: under its own key, or under its earlier
+ * correction when it passes the new one (`underNewCorrection`, which the
+ * guide PR lists).
+ */
+export function storedArticleSection(
+  ...args: Parameters<typeof reusableSection>
+): { text: string; underNewCorrection: boolean } | undefined {
+  const reused = reusableSection(...args);
+  if (reused !== undefined) {
+    return { text: reused, underNewCorrection: false };
+  }
+  const [cache, call, navigation, full] = args;
+  const kept = sectionUnderNewCorrection(cache, call, navigation, full);
+  return kept === undefined
+    ? undefined
+    : { text: kept, underNewCorrection: true };
+}
+
+/**
  * Whether a stored summary can be reused: a newer check refuses none of its
  * lines, it drops no role main's lines name, it puts no rule for workspaces
  * without a feature behind that feature's gate, and no gated part's rule on a
@@ -661,11 +835,13 @@ export function summaryOutcome(
       (line) => `  summary line cites no summarised article: ${line}`
     ),
     missing: [],
+    refused: [],
     short: new Set(),
   };
   for (const [slug, summary] of limits) {
     const { kept, refused } = refuseSummaryLines(summary);
     outcome.kept.set(slug, kept);
+    outcome.refused.push(...refused);
     outcome.log.push(
       ...refused.map(
         (line) => `  summary line refused by a correction: ${line}`
@@ -681,17 +857,69 @@ export function summaryOutcome(
       (gated
         ? pageCorrection(slug)?.requireSummaryInPart?.[gated.feature]
         : bySlug.get(slug)?.requireSummary) ?? {};
-    for (const part of ["who", "cannot"] as const) {
-      const lines = kept[part].join("\n");
-      for (const pattern of wanted[part] ?? []) {
-        if (!pattern.test(lines)) {
-          outcome.missing.push(`${slug} summary ("${part}") lacks ${pattern}`);
-          outcome.short.add(slug);
-        }
-      }
+    const lacking = [
+      { lines: kept, wanted },
+      ...(gated || !previous ? [] : goneParts(slug, previous.sections, kept)),
+    ].flatMap((check) => lackedFacts(slug, check.lines, check.wanted));
+    outcome.missing.push(...lacking);
+    if (lacking.length) {
+      outcome.short.add(slug);
     }
   }
   return outcome;
+}
+
+/** Each of `wanted`'s facts `lines` lack, as summaryOutcome reports it. */
+const lackedFacts = (
+  slug: string,
+  lines: GuideLimits,
+  wanted: Partial<Record<keyof GuideLimits, RegExp[]>>
+): string[] =>
+  (["who", "cannot"] as const).flatMap((part) =>
+    (wanted[part] ?? [])
+      .filter((pattern) => !pattern.test(lines[part].join("\n")))
+      .map((pattern) => `${slug} summary ("${part}") lacks ${pattern}`)
+  );
+
+/**
+ * The requireSummaryInPart facts of each part this run's finished `sections`
+ * give `page` none of, asked of the page's lines that say the part's
+ * condition: a version feature's gates stay in their page, so its facts go on
+ * the page's lines (ENG-25714).
+ */
+const goneParts = (
+  page: string,
+  sections: ReadonlyMap<string, string>,
+  kept: GuideLimits
+): {
+  lines: GuideLimits;
+  wanted: Partial<Record<keyof GuideLimits, RegExp[]>>;
+}[] =>
+  Object.entries(bySlug.get(page)?.requireSummaryInPart ?? {})
+    .filter(
+      ([feature]) => sections.has(page) && !sections.has(`${page}@${feature}`)
+    )
+    .map(([feature, wanted]) => {
+      const scoped = saysPartCondition(feature);
+      const said = (lines: string[]) => lines.filter((l) => scoped.test(l));
+      return {
+        lines: { cannot: said(kept.cannot), who: said(kept.who) },
+        wanted,
+      };
+    });
+
+/**
+ * A summary refused for what its lines lack, each as summaryOutcome reports
+ * it, with the lines a correction refused.
+ */
+export class SummaryRefused extends Error {
+  readonly missing: readonly string[];
+  readonly refused: readonly string[];
+  constructor(missing: readonly string[], refused: readonly string[]) {
+    super(`summary refused: ${missing.join("; ")}`);
+    this.missing = missing;
+    this.refused = refused;
+  }
 }
 
 /**
@@ -709,7 +937,7 @@ export function checkSummary(
   }
   const outcome = summaryOutcome(text, slugs, previous);
   if (outcome.missing.length && !last) {
-    throw new Error(`summary refused: ${outcome.missing.join("; ")}`);
+    throw new SummaryRefused(outcome.missing, outcome.refused);
   }
   return outcome;
 }

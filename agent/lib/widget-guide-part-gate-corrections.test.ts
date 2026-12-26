@@ -90,6 +90,69 @@ test("Keep going is refused on the Agent Permissions page and kept in its cold_e
   );
 });
 
+// Acquisity#13174 (18d40ce147f) added cold_email_engine `not` gates, so the
+// feature's gates stay in their page with its condition and there is no
+// cold_email_engine part; the lines are runs 51680659931's and 51679555963's
+// (ENG-25711).
+test("an onlyInPart fact passes on a line whose group names its feature", () => {
+  const keepGoing =
+    '"Keep going if I\'m busy" sits on the "All agents" tab. Owners and Admins can change it.';
+  const bounce =
+    "Bounce alert: when 8% or more of a campaign's new leads bounce on their first email, the agent pauses that campaign.";
+  const right = [
+    [
+      PERMISSIONS,
+      `- Only on workspaces where Cold Email Engine has been turned on: ${keepGoing}`,
+    ],
+    [
+      PERMISSIONS,
+      '**"Keep going if I\'m busy" (only on workspaces where Cold Email Engine has been turned on)**',
+      `- ${keepGoing}`,
+    ],
+    [SETTINGS, `- Only on workspaces with Cold Email Engine: ${bounce}`],
+  ];
+  for (const [slug, ...lines] of right) {
+    assert.deepEqual(
+      wrongClaims(slug, section(slug, ...lines)),
+      [],
+      lines.join("\n")
+    );
+  }
+  const wrong = [
+    [PERMISSIONS, `- ${keepGoing}`],
+    [PERMISSIONS, `Get here: "Settings" > "Agent permissions". ${keepGoing}`],
+    [
+      PERMISSIONS,
+      `- Only on workspaces where Cold Email Engine has not been turned on: ${keepGoing}`,
+    ],
+    [SETTINGS, `- Only on workspaces without Cold Email Engine: ${bounce}`],
+    [
+      SETTINGS,
+      "**Only on workspaces where Cold Email Engine has been turned on**",
+      "- Pausing: asks first.",
+      "### Other {slug: cold-email-agent/settings}",
+      `- ${bounce}`,
+    ],
+  ];
+  for (const [slug, ...lines] of wrong) {
+    assert.notDeepEqual(
+      wrongClaims(slug, section(slug, ...lines)),
+      [],
+      lines.join("\n")
+    );
+  }
+  const summary = `- Only on workspaces where Cold Email Engine has been turned on: Owners and Admins can change "Keep going if I'm busy". {${PERMISSIONS}}`;
+  assert.deepEqual(
+    refused(
+      `- Owners and Admins can change "Keep going if I'm busy". {${PERMISSIONS}}`,
+      summary
+    ),
+    [
+      `- Owners and Admins can change "Keep going if I'm busy". {${PERMISSIONS}}`,
+    ]
+  );
+});
+
 test("Agent permissions on the Cold Email Agent's settings carries its Acquisity Agent condition", () => {
   const wrong = [
     'Get here: "Settings" > "Cold Email Agent" (the same settings are at "Settings" > "Agent permissions", "Cold Email Agent" tab)',
@@ -238,6 +301,51 @@ test("asking in chat to change a Never action carries its Acquisity Agent condit
     `- Only on workspaces where the Cold Email Agent settings are turned on, only owners and admins see and change the "Cold Email Agent" section on the campaign "Settings" tab; other members see a note saying so. {${part}}`,
   ];
   assert.deepEqual(refused(...wrong, ...right), wrong);
+});
+
+// The right lines are the widget-guide runs' on 24 Dec 2026 (51677836427,
+// 51679555963), refused on main at 5dfa2405 (ENG-25711): the Help Centre's
+// acquisity_agent gate sits inside the cold_email_engine one, so the model
+// names both features.
+test("a line naming Cold Email Engine and the Acquisity Agent together carries the condition", () => {
+  const part = `${OPTIONS}@cold_email_engine`;
+  const never =
+    'the Acquisity Agent follows these settings too. If a workspace owner or admin asks it in chat to change an action set to "Never", it asks whether to set that action to "Ask me first". Other members are told to ask an owner or admin.';
+  const undo =
+    'Owners and Admins also see an "Undo in Agent permissions" link on the "Agent activity" page.';
+  const right = [
+    `- Only on workspaces where both "Cold Email Engine" and "Acquisity Agent" have been turned on: ${never}`,
+    `- Only on workspaces where both Cold Email Engine and Acquisity Agent have been turned on: ${never}`,
+    `- Only on workspaces with Cold Email Engine and Acquisity Agent both turned on: ${never}`,
+    `- Only where Cold Email Engine and the Acquisity Agent have both been turned on: ${never}`,
+    `- Only where Cold Email Engine and the Acquisity Agent are both turned on: ${undo}`,
+    `- Only where Cold Email Engine and Acquisity Agent are both on: ${never}`,
+    `- Only where Cold Email Engine and the Acquisity Agent have been turned on: ${undo}`,
+    `- ${undo} This applies only where Cold Email Engine and Acquisity Agent are both turned on.`,
+  ];
+  for (const line of right) {
+    assert.deepEqual(wrongClaims(OPTIONS, section(part, line)), [], line);
+  }
+  const wrong = [
+    `- Follows each campaign's settings: when a campaign's Cold Email Agent setting for an action is "Never", the agent doesn't make that change. In chat it asks a workspace owner or admin whether to set the action to "Ask me first". Other members are told to ask an owner or admin. {${part}}`,
+    `- Only where Cold Email Engine and the Acquisity Agent have not been turned on: ${never} {${part}}`,
+    `- Only where Cold Email Engine and the Acquisity Agent are not both turned on: ${never} {${part}}`,
+  ];
+  assert.deepEqual(
+    refused(...wrong, ...right.map((line) => `${line} {${part}}`)),
+    wrong
+  );
+  const lessons =
+    "the cold email agent and Acquisity Agent read only all-campaign lessons. {ai-sdr/knowledge-base}";
+  assert.deepEqual(
+    refused(
+      `- Only where Cold Email Engine and the Acquisity Agent have not been turned on: ${lessons}`,
+      `- Only on workspaces with Cold Email Engine and Acquisity Agent both turned on: ${lessons}`
+    ),
+    [
+      `- Only where Cold Email Engine and the Acquisity Agent have not been turned on: ${lessons}`,
+    ]
+  );
 });
 
 test("summary lines that drop their gate's condition are refused", () => {

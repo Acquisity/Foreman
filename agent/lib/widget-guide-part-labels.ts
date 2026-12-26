@@ -49,21 +49,30 @@ export const partLabelsNote = (text: string): string => {
     .join("");
 };
 
+/** Each part-only label a page's own distilled section quotes, with the part that holds it. */
+export function leakedLabels(
+  article: { slug: string; text: string },
+  section: string
+): [label: string, part: string][] {
+  const quoted = new Set(
+    [...quotedLabels(section)].map((label) => label.toLowerCase())
+  );
+  return [...partOnlyLabels(article.text)].filter(([label]) =>
+    quoted.has(label.toLowerCase())
+  );
+}
+
+export const leakProblem = (slug: string, label: string, part: string) =>
+  `${slug} quotes "${label}", which only ${part} has: put it in that part's section`;
+
 /**
  * Why a page's own distilled section is refused: each part-only label it
  * quotes, with the part that holds it. Empty when it quotes none.
  */
-export function leakedPartLabels(
+export const leakedPartLabels = (
   article: { slug: string; text: string },
   section: string
-): string[] {
-  const quoted = new Set(
-    [...quotedLabels(section)].map((label) => label.toLowerCase())
+): string[] =>
+  leakedLabels(article, section).map(([label, part]) =>
+    leakProblem(article.slug, label, part)
   );
-  return [...partOnlyLabels(article.text)]
-    .filter(([label]) => quoted.has(label.toLowerCase()))
-    .map(
-      ([label, part]) =>
-        `${article.slug} quotes "${label}", which only ${part} has: put it in that part's section`
-    );
-}

@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  CANCEL_PAGE,
+  CANCEL_PAGE_BEFORE,
   WHATS_NEW_PAGE,
   WHATS_NEW_PAGE_BEFORE,
 } from "./widget-guide-added-parts.fixture.js";
-import { referenceFor } from "./widget-guide-references.js";
+import { previousNote, referenceFor } from "./widget-guide-references.js";
 import {
   addedParts,
   answerLosses,
@@ -134,4 +136,226 @@ test("a retry's prompt names the heading the page gained", () => {
     referenceFor(WHATS_NEW_PAGE, WHATS_NEW_PAGE_BEFORE, MAIN, 40, parts).added,
     [PART]
   );
+});
+
+// Acquisity's "Why is my new campaign sending so few emails?" bullet before
+// and after 1e82e28c5dda (ENG-25420), which Foreman#854 left out after a retry.
+const CAPPED_BEFORE =
+  "- **New contacts are capped.** Each day a campaign spends at most about 70% of its daily limit on new contacts and keeps the rest for follow-ups. New campaigns send due follow-ups first, unless you set new contacts to go first in the campaign's sending limits, so on a day when shared or ramping inboxes have little room, new contacts get what is left.";
+const CAPPED_AFTER =
+  "- **New contacts are capped.** Each day a campaign spends at most about 70% of its daily limit on new contacts and keeps the rest for follow-ups. New campaigns send due follow-ups first, unless you set new contacts to go first in the campaign's sending limits. Older campaigns made in Acquisity are being moved to the same order, and a copy keeps the order of the campaign it was made from. So on a day when shared or ramping inboxes have little room, new contacts get what is left.";
+const sendingPage = (capped: string) =>
+  [
+    "Low volume in the first day or two of a brand-new campaign is expected.",
+    "## Why the first days are lower",
+    "- **Launch timing.** A campaign launched mid-day only uses what's left of that day.",
+    capped,
+    "## How to tell a healthy start from a real problem",
+    "- **Healthy**: the daily count is small but increasing.",
+  ].join("\n");
+const SENDING_MAIN = [
+  "### Why is my new campaign sending so few emails? {slug: few-emails}",
+  "- Causes: mid-day launch, new contacts ~70%.",
+  "- Rising is healthy.",
+].join("\n");
+
+test("a distill is shown the lines a page gained under a heading it had, not only that heading (ENG-25781)", () => {
+  const before = sendingPage(CAPPED_BEFORE);
+  const after = sendingPage(CAPPED_AFTER);
+  const parts = addedParts(after, before);
+  assert.deepEqual(
+    parts.map((p) => p.heading),
+    ['new lines under "Why the first days are lower"']
+  );
+  const note = previousNote(
+    "few-emails",
+    referenceFor(after, before, SENDING_MAIN, 10, parts),
+    false
+  );
+  assert.ok(note.includes(CAPPED_AFTER), note);
+  assert.ok(note.includes("Why the first days are lower"), note);
+});
+
+test("a retry is told what its last version left out (ENG-25781)", () => {
+  const before = sendingPage(CAPPED_BEFORE);
+  const after = sendingPage(CAPPED_AFTER);
+  const missed = ['part: new lines under "Why the first days are lower"'];
+  const note = previousNote(
+    "few-emails",
+    {
+      ...referenceFor(
+        after,
+        before,
+        SENDING_MAIN,
+        10,
+        addedParts(after, before)
+      ),
+      missed,
+    },
+    true
+  );
+  assert.ok(note.includes(`left out: "${missed[0]}"`), note);
+  assert.ok(note.includes(CAPPED_AFTER), note);
+  // A first distill has nothing it left out yet.
+  assert.equal(
+    previousNote(
+      "few-emails",
+      referenceFor(after, before, SENDING_MAIN, 10, addedParts(after, before)),
+      false
+    ).includes("left out"),
+    false
+  );
+});
+
+// Main's cancel section at 403f8eb4, and Foreman#859's, which leaves out that
+// a domain another billing account still sends from keeps billing.
+const CANCEL = "workspace-settings/cancel";
+const CANCEL_MAIN = [
+  `### Cancel your plan, domains or inboxes {slug: ${CANCEL}}`,
+  "- Plan and domains cancel separately.",
+  '- Ends at period end: campaigns stop, its domains cancel, warm-up lost; "Reactivate Subscription" before.',
+  "- One inbox can't be cancelled; \"Pause\" doesn't stop billing.",
+].join("\n");
+const FOREMAN_859 = [
+  `### Cancel your plan, domains or inboxes {slug: ${CANCEL}}`,
+  "- Plan and domains cancel separately. Cancel both to stop all billing.",
+  "- Plan (Owner only): ... It ends for every workspace it covers.",
+  '- At period end, campaigns stop, billed domains and inboxes cancel, and warm-up is lost. Before then, click "Reactivate Subscription".',
+  "- One inbox can't be cancelled. \"Pause\" doesn't stop billing.",
+].join("\n");
+const cancelDropped = (section: string) =>
+  answerLosses(
+    section,
+    CANCEL_MAIN,
+    new Map([[CANCEL, CANCEL_PAGE]]),
+    new Map([[CANCEL, addedParts(CANCEL_PAGE, CANCEL_PAGE_BEFORE)]])
+  )[0].dropped;
+const STOPS = 'part: new lines under "What stops when your plan ends"';
+
+test("a sentence a page gained in words it already used is a part (ENG-25802)", () => {
+  const parts = addedParts(CANCEL_PAGE, CANCEL_PAGE_BEFORE);
+  assert.deepEqual(
+    parts.map((p) => p.heading),
+    ['new lines under "What stops when your plan ends"']
+  );
+  // The sentence's words its heading didn't already use: "domain",
+  // "billing" and "stop" were there, and "doesn't" is no word.
+  assert.deepEqual(parts[0].words, []);
+  assert.deepEqual(parts[0].sentences, [
+    ["another", "account", "send", "running"],
+  ]);
+  assert.deepEqual(cancelDropped(FOREMAN_859), [STOPS]);
+  assert.deepEqual(
+    cancelDropped(
+      `${FOREMAN_859}\n- A domain another billing account still sends from keeps running and billing; contact support to move it.`
+    ),
+    []
+  );
+});
+
+test("unrelated lines holding the page's common words don't carry the sentence (ENG-25802)", () => {
+  assert.deepEqual(
+    cancelDropped(
+      `${FOREMAN_859}\n- Contact support for help.\n- Whop billing: manage it in your Whop account.`
+    ),
+    [STOPS]
+  );
+});
+
+test("each new sentence under a heading is checked on its own (ENG-25802)", () => {
+  const line =
+    "Their warm-up is lost, so new inboxes would start warming up from zero.";
+  const archived = "Archived tallies remain viewable forever.";
+  const domain =
+    "A domain that a workspace on another billing account still sends from keeps running.";
+  const ledgers = "Quarterly ledgers export instantly overnight.";
+  for (const [second, words, carried] of [
+    // Told in the page's words, so its words are those the heading hadn't used.
+    [
+      domain,
+      ["another", "account", "send", "running"],
+      "A domain another billing account sends from keeps running.",
+    ],
+    // Its own new words, which two of the first's mustn't stand for.
+    [
+      ledgers,
+      ["quarterly", "ledger", "export", "instantly", "overnight"],
+      "Quarterly ledgers export overnight.",
+    ],
+  ] as const) {
+    const page = CANCEL_PAGE_BEFORE.replace(
+      line,
+      `${line} ${archived} ${second}`
+    );
+    const [part] = addedParts(page, CANCEL_PAGE_BEFORE);
+    assert.deepEqual(part.sentences, [
+      ["archived", "tallie", "remain", "viewable", "forever"],
+      words,
+    ]);
+    const lost = (section: string) =>
+      answerLosses(
+        section,
+        CANCEL_MAIN,
+        new Map([[CANCEL, page]]),
+        new Map([[CANCEL, [part]]])
+      )[0].dropped;
+    const first = `${FOREMAN_859}\n- Archived tallies remain viewable.`;
+    assert.deepEqual(lost(first), [STOPS], second);
+    assert.deepEqual(lost(`${first}\n- ${carried}`), [], second);
+  }
+});
+
+test("a sentence reworded in the heading's own words is not a part (ENG-25802)", () => {
+  // "You won't be charged again" became "... charged for the plan again".
+  const page = CANCEL_PAGE.replace(
+    CANCEL_PAGE.slice(
+      CANCEL_PAGE.indexOf(" A domain that"),
+      CANCEL_PAGE.indexOf(" Contact support") +
+        " Contact support to move that billing.".length
+    ),
+    ""
+  );
+  assert.deepEqual(addedParts(page, CANCEL_PAGE_BEFORE), []);
+});
+
+test("the lines the generator writes around a gate, and link-only lines, are no new sentence (ENG-25802)", () => {
+  const stops = "### What stops when your plan ends";
+  const part = "workspace-settings/cancel@cold_email_engine";
+  const note = "Only on workspaces with Cold Email Engine.";
+  for (const wrapped of [
+    `[GATED PART ${part}]\n- Your campaigns stop sending.\n[END GATED PART ${part}]`,
+    `Note: ${note}\n- Your campaigns stop sending.\n(End of the part that is only on workspaces with Cold Email Engine.)`,
+    "- Your campaigns stop sending.\n- [Cold Email Engine pricing tiers explained](/docs/cold-email-agent/concepts/engine-pricing-tiers)",
+  ]) {
+    const page = CANCEL_PAGE_BEFORE.replace(
+      "- Your campaigns stop sending.\n",
+      ""
+    ).replace(stops, `${stops}\n\n${wrapped}`);
+    assert.deepEqual(addedParts(page, CANCEL_PAGE_BEFORE), [], wrapped);
+  }
+});
+
+test("a section must still hold the part's own words when a sentence is checked on its own (ENG-25802)", () => {
+  const before = "## Plans\nOld line here.\n## Other\nMango sits here.";
+  const after = before.replace(
+    "Old line here.",
+    "Old line here.\nAlpha bravo charlie mango. Echo foxtrot."
+  );
+  const parts = addedParts(after, before);
+  assert.deepEqual(
+    parts.map((p) => [p.words, p.sentences]),
+    [
+      [
+        ["alpha", "bravo", "charlie", "echo", "foxtrot"],
+        [["alpha", "bravo", "charlie", "mango"]],
+      ],
+    ]
+  );
+  const [loss] = answerLosses(
+    "### P {slug: p}\n- Alpha mango.",
+    "### P {slug: p}\n- Old.",
+    new Map([["p", after]]),
+    new Map([["p", parts]])
+  );
+  assert.deepEqual(loss.dropped, ['part: new lines under "Plans"']);
 });

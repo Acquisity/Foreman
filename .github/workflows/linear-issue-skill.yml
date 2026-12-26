@@ -48,6 +48,7 @@ jobs:
       # Compared with the pending PR's copy when one is open, so an unchanged
       # skill pushes nothing, and a copy that matches main again closes the PR.
       - name: Sync the skill and open, update or close the PR
+        id: sync-the-skill
         env:
           GH_TOKEN: ${{ secrets.WIDGET_GUIDE_TOKEN }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -89,7 +90,19 @@ jobs:
           scripts/generated-pr.sh publish bot/linear-issue-skill foreman-linear-issue-skill "chore(skills): sync the linear-issue skill from Acquisity ${commit:0:12}" "$RUNNER_TEMP/body.md" "$dir"
       # Runs on every pass, so an open sync PR always has its Fixy ticket.
       - name: File or reuse the Fixy ticket
+        id: file-the-review-ticket
         env:
           GH_TOKEN: ${{ secrets.WIDGET_GUIDE_TOKEN }}
           LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
         run: scripts/generated-pr.sh ticket bot/linear-issue-skill skill
+      # A failed run files a fixy ticket naming the page or step, the rule and
+      # the refused lines, or comments on the open one, so it isn't silent (ENG-25712).
+      - name: File or update the failure ticket
+        if: failure()
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          STEPS: ${{ toJSON(steps) }}
+        run: |
+          commit=$(git -C acquisity rev-parse HEAD 2>/dev/null || true)
+          node_modules/.bin/tsx scripts/workflow-failure-ticket.ts --kind skill --steps "$STEPS" --run "$RUN_URL" --commit "$commit"

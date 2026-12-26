@@ -113,6 +113,27 @@ test("a page section quoting a part-only label is refused, on every try", () => 
   assert.throws(() => refuseBatch([article], LEAKED, true), REFUSED);
 });
 
+test("a leak's refusal record quotes the page's lines that quote the label (ENG-25712)", () => {
+  const lines: string[] = [];
+  const { log } = console;
+  console.log = (line: string) => lines.push(line);
+  try {
+    assert.throws(() => refuseBatch([article], LEAKED, true), REFUSED);
+  } finally {
+    console.log = log;
+  }
+  const record = lines.find((line) => line.startsWith("refused="));
+  const refusals = JSON.parse(record?.slice("refused=".length) ?? "[]") as {
+    lines: string[];
+    rule: string;
+  }[];
+  assert.deepEqual(
+    refusals.find((refusal) => refusal.rule.includes('"Email sign-off"'))
+      ?.lines,
+    ['- "Email sign-off": how every email ends.']
+  );
+});
+
 test("the part-only labels in the part's own section, and a label the page names too, pass", () => {
   assert.deepEqual(leakedPartLabels(article, own(KEPT)), []);
   // The last try keeps a section short of a fact the page's correction requires.

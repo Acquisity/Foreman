@@ -1,3 +1,5 @@
+import { GATE_LINE } from "./widget-guide-gates.js";
+
 const LONE_DASH =
   /(?<=[(["'\u201c\u2018])\u2014|\u2014(?=[)\]"'\u201d\u2019])/gu;
 const DASH = /[ \t]*\u2014[ \t]*/gu;
@@ -165,6 +167,15 @@ function factLines(text: string): Map<string, string> {
 export interface AddedPart {
   /** The new heading, or `new lines under "<heading>"` for steps added under an old one. */
   heading: string;
+  /** The lines added under a heading main's page has; empty for a new heading, since naming it is enough when all its lines are new. */
+  lines: string[];
+  /**
+   * For lines under an old heading, the own words of each new sentence that
+   * has PART_MIN_WORDS of them (ENG-25802). A section must hold PART_WORDS of
+   * each.
+   */
+  sentences: string[][];
+  /** Its lines' words found nowhere else on the page, when there are PART_MIN_WORDS of them. */
   words: string[];
 }
 
@@ -178,10 +189,12 @@ const COMMON = new Set(
     " "
   )
 );
-/** A text's words of four letters or more but COMMON, lowercased, without a final "s". */
+/** "doesn't" and the like, whose fragment ("doesn") says nothing on its own. */
+const CONTRACTION = /\b[a-z]+n['’]t\b/gu;
+/** A text's words of four letters or more but COMMON or a contraction, lowercased, without a final "s". */
 const wordStems = (text: string) =>
   new Set(
-    (text.toLowerCase().match(LONG_WORDS) ?? [])
+    (text.toLowerCase().replace(CONTRACTION, " ").match(LONG_WORDS) ?? [])
       .filter((word) => !COMMON.has(word))
       .map((word) => word.replace(FINAL_S, ""))
   );
@@ -212,18 +225,38 @@ function headedBlocks(text: string): Map<string, string[]> {
   return blocks;
 }
 
+const SENTENCE_END = /(?<=[.!?])\s+/u;
+/** A markdown link's target, whose path ("/docs/cold-email-agent/…") is no fact. */
+const LINK_TARGET = /\]\([^)\s]*\)/gu;
+/** A line that is only a link to another page, as under "Related". */
+const LINK_LINE = /^(?:[-*] )?\[[^\]]*\]\([^)\s]*\)$/u;
+/** Lines' sentences, without link-only lines, generator lines (GATE_LINE) or link targets. */
+const sentences = (lines: readonly string[]) =>
+  lines
+    .filter((line) => !(GATE_LINE.test(line) || LINK_LINE.test(line)))
+    .flatMap((line) => line.replace(LINK_TARGET, "]").split(SENTENCE_END));
+
 /**
  * The parts `text` gained since `before`, main's copy of the page: a heading
  * main's lacks, with the lines under it, or the lines added under a heading
  * main's has. Each carries its own words: those of its lines found nowhere
  * else on the page, nor, for lines under a heading main's has, anywhere on
- * main's, so a reworded line and the heading itself count for nothing. A
- * new heading's lines may reuse main's words: a part that combines them
- * ("Changing Fields Through the API") is still new. A rewrite was checked only against main's
- * section, so a part the page gained could be left out unnoticed, as
- * Foreman#745 left out What's New's "Important updates that open by
- * themselves" (ENG-25142). A page main's commit didn't have gains no parts:
- * there is no section to compare with.
+ * main's, so a reworded line and the heading itself count for nothing. A new
+ * heading's lines may reuse main's words: a part that combines them
+ * ("Changing Fields Through the API") is still new. A rewrite was checked
+ * only against main's section, so a part the page gained could be left out
+ * unnoticed, as Foreman#745 left out What's New's "Important updates that
+ * open by themselves" (ENG-25142). A page main's commit didn't have gains no
+ * parts: there is no section to compare with.
+ *
+ * Lines added under a heading main's has count only their sentences main's
+ * page lacks, and each is checked on its own, so one with new words can't
+ * stand for another. A sentence's words are those found nowhere else on the
+ * page or, when it has fewer than PART_MIN_WORDS of those, those its
+ * heading's block on main's page didn't use, so a new fact told in the
+ * page's own words is still a part: cancel's "A domain that a workspace on
+ * another billing account still sends from keeps running" went unseen
+ * (ENG-25802).
  */
 export function addedParts(
   text: string,
@@ -234,27 +267,51 @@ export function addedParts(
   }
   const had = headedBlocks(before);
   const now = headedBlocks(text);
+  const said = new Set(sentences([...had.values()].flat()));
+  const ownWords = (part: readonly string[], other: readonly string[]) => {
+    const elsewhere = wordStems(other.join("\n"));
+    return [...wordStems(part.join("\n"))].filter((w) => !elsewhere.has(w));
+  };
   return [...now].flatMap(([heading, lines]) => {
     const old = had.get(heading);
     const added = old ? lines.filter((line) => !old.includes(line)) : lines;
     const others = [...now.values()].flat().filter((l) => !added.includes(l));
-    const elsewhere = wordStems(
-      [...others, ...(old ? [before] : [])].join("\n")
-    );
-    const words = [...wordStems(added.join("\n"))].filter(
-      (w) => !elsewhere.has(w)
-    );
-    if (words.length < PART_MIN_WORDS) {
+    const elsewhere = [...others, ...(old ? [before] : [])];
+    const fresh = old
+      ? sentences(added).filter((sentence) => !said.has(sentence))
+      : added;
+    const onPage = ownWords(fresh, elsewhere);
+    const words = onPage.length < PART_MIN_WORDS ? [] : onPage;
+    const told = old
+      ? fresh
+          .map((s) => {
+            const own = ownWords([s], elsewhere);
+            return own.length >= PART_MIN_WORDS ? own : ownWords([s], old);
+          })
+          .filter((own) => own.length >= PART_MIN_WORDS)
+      : [];
+    if (words.length === 0 && told.length === 0) {
       return [];
     }
-    return [{ heading: old ? `new lines under "${heading}"` : heading, words }];
+    return [
+      old
+        ? {
+            heading: `new lines under "${heading}"`,
+            lines: added,
+            sentences: told,
+            words,
+          }
+        : { heading, lines: [], sentences: [], words },
+    ];
   });
 }
 
-/** Whether `facts` hold PART_WORDS of the part's own words. */
+/** Whether `facts` hold PART_WORDS of the part's words, and of each new sentence's. */
 const carries = (facts: string, part: AddedPart) => {
   const held = wordStems(facts);
-  return part.words.filter((word) => held.has(word)).length >= PART_WORDS;
+  return [...(part.words.length ? [part.words] : []), ...part.sentences].every(
+    (words) => words.filter((word) => held.has(word)).length >= PART_WORDS
+  );
 };
 
 export interface AnswerLoss {

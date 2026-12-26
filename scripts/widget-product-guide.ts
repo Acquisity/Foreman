@@ -37,13 +37,13 @@ import {
   stripGuideMdx,
 } from "../agent/lib/widget-guide-articles.js";
 import {
+  articleCacheEntries,
   assertGuideCallStopped,
   cachedGuideText,
   checkedGuideCall,
   countedGuideAttempt,
   finishedSummary,
   type GuideLimits,
-  guideArticleKey,
   guideArtifactsEqual,
   guideCallKey,
   guideLimitsCitations,
@@ -51,7 +51,6 @@ import {
   previousSummary,
   previousSummaryNote,
   splitGuideSections,
-  storedSection,
 } from "../agent/lib/widget-guide-cache.js";
 import {
   articleChecks,
@@ -61,8 +60,9 @@ import {
   describeCheck,
   featureRuleOnPage,
   refuseBatch,
-  reusableSection,
   reusableSummary,
+  storedArticleSection,
+  withoutRefusedLines,
 } from "../agent/lib/widget-guide-corrections.js";
 import { droppedReport } from "../agent/lib/widget-guide-dropped-rules.js";
 import {
@@ -98,6 +98,7 @@ import {
   consecutiveBatches,
   gatedPartNote,
   pagesAndParts,
+  refusedNote,
   summariseInBatches,
   summaryBatches,
 } from "../agent/lib/widget-guide-summary.js";
@@ -153,11 +154,11 @@ const BATCH_TRIES = 3;
 const BATCH_CHARS = 30_000;
 
 /**
- * What a Client user opens, from client-portal/index.mdx, home-nav.ts and
- * organization-layout-shell.tsx on Acquisity main, checked 2026-12-12.
+ * What a Client user opens, from client-portal/index.mdx, home-nav.ts,
+ * organization-layout-shell.tsx and getClientFeatures, checked 2026-12-26.
  */
 const CLIENT_PAGES =
-  'Client users see "Client Portal", "Dashboard" (team members have "Home" instead), the CRM pages unless the CRM is off, and their own Personal settings. They see campaigns and the inbox only when their white-label partner has turned those on for clients, and even then not the setup, new campaign or email accounts pages. On workspaces with the Acquisity Agent turned on they also get the Home/Chat toggle, where "Chat" opens a read-only Agent, or the AI Consultant on a white-label partner workspace whose partner has no Agent set up. They never see the other tools, workspace settings, "Members" or "Billing".';
+  'Client users see "Client Portal", "Dashboard" (team members have "Home" instead), the CRM pages unless the CRM is off, and their own Personal settings. They see campaigns and the inbox only when their white-label partner has turned those on for clients, and even then not the setup, new campaign or email accounts pages. On an Acquisity workspace with the Acquisity Agent turned on they also get the Home/Chat toggle, where "Chat" opens a read-only Agent. On a white-label partner workspace they never get the toggle or "Chat". They never see the other tools, workspace settings, "Members" or "Billing".';
 
 /**
  * What the app shows depends on the workspace: most features can be switched
@@ -174,7 +175,7 @@ const AVAILABILITY = [
 
 /**
  * Places the sidebar catalog does not list, checked on Acquisity main on
- * 2026-12-12 in organization-layout-shell.tsx, open-agent-chat.ts and the
+ * 2026-12-26 in organization-layout-shell.tsx, open-agent-chat.ts, getClientFeatures and the
  * switcher, account and bottom menus. The settings menu itself is read from
  * settings-nav.ts at the same ref (SETTINGS_MENU), and the AI Consultant line
  * is the ai-consultant article's own scope (ENG-14932 round 4).
@@ -183,7 +184,7 @@ const AVAILABILITY = [
 const ENTRY_POINTS: { starts: string[]; text: string }[] = [
   {
     starts: ["Home", "Dashboard"],
-    text: '"Home": the "Home" side of the Home/Chat toggle at the top of the left sidebar opens the workspace home page. Owners, Admins and Members always have it. Client users always have "Dashboard" in the sidebar, which opens the same page, and get the toggle too on workspaces with the Acquisity Agent turned on.',
+    text: '"Home": the "Home" side of the Home/Chat toggle at the top of the left sidebar opens the workspace home page. Owners, Admins and Members always have it. Client users always have "Dashboard" in the sidebar, which opens the same page, and get the toggle too on an Acquisity workspace with the Acquisity Agent turned on, never on a white-label partner workspace.',
   },
   {
     starts: ["Settings"],
@@ -207,7 +208,7 @@ const ENTRY_POINTS: { starts: string[]; text: string }[] = [
   },
   {
     starts: ["Chat"],
-    text: 'Acquisity Agent (called "AI Agent" on white-label partner workspaces): on a workspace with the Acquisity Agent turned on, the "Chat" side of the Home/Chat toggle at the top of the left sidebar opens the Agent, which looks up your campaigns, leads, replies, CRM records and calls, and makes changes when you ask. A Client user gets a read-only Agent there: it answers about their campaigns and the results on their Home page, and can\'t change anything or look at the CRM. {slug: ai-consultant/acquisity-agent} AI Consultant: on a workspace without the Acquisity Agent, or a white-label partner workspace whose partner has no Agent set up, the "Chat" side of the Home/Chat toggle at the top of the left sidebar opens the AI Consultant. It gives strategy advice (pricing, positioning, offer structure, niche selection, go-to-market), feedback on campaign results or copy you paste in, help troubleshooting performance, and market research in its Market Researcher mode; its Jacob AI mode helps with ad copy, campaign angles and offer messaging. It does not see your campaigns, CRM or calls, so paste in what you want it to look at. {slug: ai-consultant}',
+    text: 'Acquisity Agent (called "AI Agent" on white-label partner workspaces): on a workspace with the Acquisity Agent turned on, the "Chat" side of the Home/Chat toggle at the top of the left sidebar opens the Agent, which looks up your campaigns, leads, replies, CRM records and calls, and makes changes when you ask. A Client user on an Acquisity workspace gets a read-only Agent there: it answers about their campaigns and the results on their Home page, and can\'t change anything or look at the CRM. Client users on a white-label partner workspace never get it. {slug: ai-consultant/acquisity-agent} AI Consultant: on a workspace without the Acquisity Agent, or a white-label partner workspace whose partner has no Agent set up, the "Chat" side of the Home/Chat toggle at the top of the left sidebar opens the AI Consultant (not for Client users, who have no toggle there). It gives strategy advice (pricing, positioning, offer structure, niche selection, go-to-market), feedback on campaign results or copy you paste in, help troubleshooting performance, and market research in its Market Researcher mode; its Jacob AI mode helps with ad copy, campaign angles and offer messaging. It does not see your campaigns, CRM or calls, so paste in what you want it to look at. {slug: ai-consultant}',
   },
 ];
 const SIDEBAR_ENTRIES = new Set(ENTRY_POINTS.flatMap((entry) => entry.starts));
@@ -451,14 +452,20 @@ const MAIN_NAVIGATION =
   mainNavigationMarked && withFeaturesOff(mainNavigationMarked, new Set());
 const distilled = new Map<string, string>();
 const rewritten: string[] = [];
+/** Unchanged pages whose section passes its changed correction, reused as it was (ENG-25707). */
+const reusedUnderNewCorrection: string[] = [];
 const pending = available.filter((a) => {
-  const text = reusableSection(
+  const stored = storedArticleSection(
     productGuideCache,
     articleCall(a),
     SIDEBAR,
     values.full ?? false,
     MAIN_NAVIGATION
   );
+  if (stored?.underNewCorrection) {
+    reusedUnderNewCorrection.push(a.slug);
+  }
+  const text = stored?.text;
   if (text !== undefined) {
     const section = bulletedFacts(text);
     for (const [slug, part] of splitGuideSections(section)) {
@@ -632,8 +639,8 @@ await inPool(batches, async (batch, index) => {
  * ground against main's: it dropped a UI label main's section quotes and the
  * page still names, a part the page gained since main's guide (ENG-25142), or
  * most of main's words. That retry is asked for at least
- * main's length, with main's section as a reference (ENG-21319), and at most
- * RETRY_LIMIT of them run, worst first, so a run that rewrites every section
+ * main's length, with main's section as a reference (ENG-21319) and what it
+ * left out (ENG-25781), and at most RETRY_LIMIT of them run, worst first, so a run that rewrites every section
  * stays inside the workflow's time limit. A retry's section replaces the
  * earlier one when it drops fewer of main's labels, or drops none the earlier
  * one kept in more words (retryKeeps). While the section stays behind main its
@@ -661,12 +668,12 @@ const lost = losses(distilledText())
       b.dropped.length - a.dropped.length || a.now / a.was - b.now / b.was
   );
 let uncached = 0;
-const retries = lost.flatMap(({ slug, was }) => {
+const retries = lost.flatMap(({ dropped: missed, slug, was }) => {
   const article = articleBySlug.get(slug);
   if (!article) {
     return [];
   }
-  const main = mainReference(article, was);
+  const main = { ...mainReference(article, was), missed };
   if (!distillStored([article], main)) {
     if (uncached >= RETRY_LIMIT) {
       return [];
@@ -876,13 +883,13 @@ const { fresh: limitsFresh, outcome } = await summariseInBatches(
   summaryBatches(stale, onMain),
   onMain,
   BATCH_TRIES,
-  (batch) =>
+  (batch, lacked, refusedLines) =>
     call(
       LIMITS_PROMPT.replace(
         "About 2,000 words in total.",
         "Write nothing for an article that states no role limit or unsupported thing."
       ),
-      `${batch.map((slug) => finished.get(slug)).join("\n\n")}${batch.flatMap(reviewNote).join("")}${gatedPartNote(batch)}${previousSummaryNote(onMain.limits, batch, (line) => featureRuleOnPage(line, finished, namesOfParts))}`,
+      `${batch.map((slug) => finished.get(slug)).join("\n\n")}${batch.flatMap(reviewNote).join("")}${gatedPartNote(batch)}${previousSummaryNote(withoutRefusedLines(onMain.limits), batch, (line) => featureRuleOnPage(line, finished, namesOfParts))}${refusedNote(lacked, refusedLines)}`,
       LIMITS_MAX_TOKENS,
       LIMITS_MODEL,
       false
@@ -901,10 +908,13 @@ const droppedLines = droppedReport(summarised, available, mainPages);
 const thinnedLines = thinnedSummaryLines(summarised, onMain);
 for (const article of available) {
   if (!(retryFailed.has(article.slug) || unsettled.has(article.slug))) {
-    cache.set(
-      guideArticleKey(articleCall(article)),
-      storedSection(withParts(article), SIDEBAR)
-    );
+    for (const [key, value] of articleCacheEntries(
+      articleCall(article),
+      withParts(article),
+      SIDEBAR
+    )) {
+      cache.set(key, value);
+    }
   }
 }
 // A summary kept short of a required fact is asked for again next run.
@@ -981,6 +991,7 @@ const tokens = Math.round(plain.length / 4);
 const getHere = (body.match(/^Get here:/gmu) ?? []).length;
 console.log(`regenerated=${regenerated.join(",") || "none"}`);
 console.log(`lost=${lostReport.join("; ")}`);
+console.log(`reused=${reusedUnderNewCorrection.join(",")}`);
 console.log(droppedLines.join("\n"));
 if (thinnedLines.length) {
   console.log(thinnedLines.join("\n"));

@@ -16,13 +16,13 @@ import { WIDGET_FEEDBACK_PROJECT_ID } from "./widget-support-report.js";
 
 const LINEAR_URL = "https://api.linear.app/graphql";
 const LINEAR_TIMEOUT_MS = 20_000;
-const TEAM_KEY = "ENG";
-const FIXY_LABEL = "fixy";
+export const TEAM_KEY = "ENG";
+export const FIXY_LABEL = "fixy";
 /** The guide's type label for this upkeep work (ENG-23747). */
 const TYPE_LABEL = "Chore";
 /** The Fixy McFixerson project, where the skill sync's review ticket goes. */
 const FIXY_PROJECT_ID = "741cd7c6-4152-4d57-afb3-76a07fc023cc";
-const MEDIUM_PRIORITY = 3;
+export const MEDIUM_PRIORITY = 3;
 const PR_URL =
   /^https:\/\/github\.com\/Acquisity\/Foreman\/pull\/(?<number>\d{1,7})$/u;
 
@@ -119,6 +119,62 @@ const addFixyLabel = (linear: LinearRequest, id: string, labelId: string) =>
     { id, label: labelId }
   );
 
+type LabelNodes = {
+  id: string;
+  name: string;
+  team: { id: string } | null;
+}[];
+
+/** The label's id for the team, a workspace-wide label included. */
+export const teamLabel = (
+  labels: LabelNodes,
+  name: string,
+  teamId: string | undefined
+): string | undefined =>
+  labels.find(
+    (node) => node.name === name && (!node.team || node.team.id === teamId)
+  )?.id;
+
+type CreatedIssue = { id: string; identifier: string } & SavedFields;
+
+/** Creates the issue with the guide's fields in the create call. */
+export const createIssue = async (
+  linear: LinearRequest,
+  fields: IssueFields,
+  input: { description: string; teamId: string; title: string }
+): Promise<CreatedIssue> => {
+  const created = await linear<{ issueCreate: { issue: CreatedIssue | null } }>(
+    `mutation($input:IssueCreateInput!){issueCreate(input:$input){issue{id identifier ${SAVED_FIELDS}}}}`,
+    { input: { ...fields, ...input } }
+  );
+  const { issue } = created.issueCreate;
+  if (!issue) {
+    throw new Error("Linear did not confirm issueCreate");
+  }
+  return issue;
+};
+
+/** Read back as the guide asks: a field Linear dropped is written again, and one still missing throws. */
+export const fixDroppedFields = async (
+  linear: LinearRequest,
+  fields: IssueFields,
+  issue: CreatedIssue
+): Promise<void> => {
+  const fix = fieldsToFix(fields, issue);
+  const missing =
+    fix &&
+    stillWrong(
+      fields,
+      fix,
+      await linear<FixResult>(FIX_FIELDS, { id: issue.id, input: fix })
+    );
+  if (missing) {
+    throw new Error(
+      `${issue.identifier} was saved without its ${fieldNames(missing)}; set them in Linear`
+    );
+  }
+};
+
 // The ticket is found by the PR attachment and its review title, so a ticket a person moved or relabelled is still
 // reused, and a retitled one isn't. A reused ticket without `fixy` gets it, so a label write that failed after the
 // attachment is retried by the next run.
@@ -131,9 +187,7 @@ export const fileOrReuseTicket = async (
   const found = await linear<{
     attachmentsForURL: { nodes: { issue: OpenTicket | null }[] };
     teams: { nodes: { id: string }[] };
-    issueLabels: {
-      nodes: { id: string; name: string; team: { id: string } | null }[];
-    };
+    issueLabels: { nodes: LabelNodes };
     users: { nodes: { id: string }[] };
     workflowStates: { nodes: { id: string }[] };
   }>(
@@ -147,9 +201,7 @@ export const fileOrReuseTicket = async (
   );
   const teamId = found.teams.nodes[0]?.id;
   const label = (name: string) =>
-    found.issueLabels.nodes.find(
-      (node) => node.name === name && (!node.team || node.team.id === teamId)
-    )?.id;
+    teamLabel(found.issueLabels.nodes, name, teamId);
   const labelId = label(FIXY_LABEL);
   if (!(teamId && labelId)) {
     throw new Error(
@@ -189,25 +241,11 @@ export const fileOrReuseTicket = async (
     projectId: GENERATED_PR_KINDS[kind].project,
     stateId,
   };
-  const created = await linear<{
-    issueCreate: {
-      issue: ({ id: string; identifier: string } & SavedFields) | null;
-    };
-  }>(
-    `mutation($input:IssueCreateInput!){issueCreate(input:$input){issue{id identifier ${SAVED_FIELDS}}}}`,
-    {
-      input: {
-        ...fields,
-        description: ticketDescription(kind, url),
-        teamId,
-        title,
-      },
-    }
-  );
-  const { issue } = created.issueCreate;
-  if (!issue) {
-    throw new Error("Linear did not confirm issueCreate");
-  }
+  const issue = await createIssue(linear, fields, {
+    description: ticketDescription(kind, url),
+    teamId,
+    title,
+  });
   await write(
     linear,
     "attachmentCreate",
@@ -221,21 +259,8 @@ export const fileOrReuseTicket = async (
     }
   );
   await addFixyLabel(linear, issue.id, labelId);
-  // Read back as the guide asks: a field Linear dropped is written again, after
-  // the PR is attached so a failure here can't lead a retry to a second ticket.
-  const fix = fieldsToFix(fields, issue);
-  const missing =
-    fix &&
-    stillWrong(
-      fields,
-      fix,
-      await linear<FixResult>(FIX_FIELDS, { id: issue.id, input: fix })
-    );
-  if (missing) {
-    throw new Error(
-      `${issue.identifier} was saved without its ${fieldNames(missing)}; set them in Linear`
-    );
-  }
+  // After the PR is attached, so a failure here can't lead a retry to a second ticket.
+  await fixDroppedFields(linear, fields, issue);
   return { addedLabel: true, identifier: issue.identifier, reused: false };
 };
 
