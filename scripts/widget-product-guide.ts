@@ -638,8 +638,8 @@ await inPool(batches, async (batch, index) => {
  * ground against main's: it dropped a UI label main's section quotes and the
  * page still names, a part the page gained since main's guide (ENG-25142), or
  * most of main's words. That retry is asked for at least
- * main's length, with main's section as a reference (ENG-21319), and at most
- * RETRY_LIMIT of them run, worst first, so a run that rewrites every section
+ * main's length, with main's section as a reference (ENG-21319) and what it
+ * left out (ENG-25781), and at most RETRY_LIMIT of them run, worst first, so a run that rewrites every section
  * stays inside the workflow's time limit. A retry's section replaces the
  * earlier one when it drops fewer of main's labels, or drops none the earlier
  * one kept in more words (retryKeeps). While the section stays behind main its
@@ -667,12 +667,12 @@ const lost = losses(distilledText())
       b.dropped.length - a.dropped.length || a.now / a.was - b.now / b.was
   );
 let uncached = 0;
-const retries = lost.flatMap(({ slug, was }) => {
+const retries = lost.flatMap(({ dropped: missed, slug, was }) => {
   const article = articleBySlug.get(slug);
   if (!article) {
     return [];
   }
-  const main = mainReference(article, was);
+  const main = { ...mainReference(article, was), missed };
   if (!distillStored([article], main)) {
     if (uncached >= RETRY_LIMIT) {
       return [];
