@@ -511,6 +511,14 @@ const BOTH_AGENTS_TO_VIEW_CAMPAIGNS = new RegExp(
 );
 
 /**
+ * A summary line making the AI Account Manager a Client's only AI tool, with
+ * no read-only "Chat" beside it: Clients on an Acquisity workspace with the
+ * Agent have that too, and a summary line stands alone (ENG-22637).
+ */
+const ACCOUNT_MANAGER_ONLY_AI =
+  /^(?![^\n]*\bChat\b)[^\n]*\b(?:no (?:other )?AI tools?|only AI tool)\b/iu;
+
+/**
  * "Agent permissions" is in an acquisity_agent gate on every page that is
  * shown without that feature (ENG-25501).
  */
@@ -597,6 +605,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   {
     note: 'Clients get no AI tools beyond the Client Portal\'s AI Account Manager, and, on an Acquisity workspace with the Acquisity Agent, its read-only "Chat", never on a white-label partner portal. On a white-label portal the partner can turn on the Cold Email Agent or the AI SDR for clients: say that exception on the "Client" line. Clients can view campaigns when the partner enables either one: say "or" on every line about viewing campaigns, never that both are needed (ENG-25228).',
     reject: [BOTH_AGENTS_TO_VIEW_CAMPAIGNS],
+    rejectSummary: [ACCOUNT_MANAGER_ONLY_AI],
     require: [/\bwhite-label\b/iu],
     slugs: ["workspace-settings/members"],
   },

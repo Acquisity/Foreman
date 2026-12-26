@@ -968,3 +968,22 @@ test("a line needing both the Cold Email Agent and the AI SDR for clients to vie
   assert.equal(page(both[1].replace(` {${MEMBERS}}`, "")).length, 1);
   assert.deepEqual(page(either[1].replace(` {${MEMBERS}}`, "")), []);
 });
+
+test("a summary line making the AI Account Manager a Client's only AI tool must also name Chat (ENG-22637)", () => {
+  // Foreman#857's guide (Acquisity 46edf67c151d), "Who can do what". The page
+  // gives Clients read-only Chat on an Acquisity workspace with the Agent.
+  const alone = [
+    `- Clients get no AI tools beyond the Client Portal's AI Account Manager (limited). On white-label portals the partner can also enable Cold Email Agent or AI SDR for clients. {${MEMBERS}}`,
+    `- Client: the only AI tool is the Client Portal's AI Account Manager. {${MEMBERS}}`,
+    `- Clients have no other AI tools than the AI Account Manager. {${MEMBERS}}`,
+  ];
+  const withChat = [
+    `- Clients get no AI tools beyond the Client Portal's AI Account Manager, and, on an Acquisity workspace with the Acquisity Agent, its read-only "Chat", never on a white-label partner portal. On a white-label portal the partner can turn on the Cold Email Agent or the AI SDR for clients. {${MEMBERS}}`,
+    `- On an Acquisity workspace with the Acquisity Agent turned on, Clients can also ask it about their campaigns and results in "Chat", read only. Clients on a white-label partner portal don't get it. {${MEMBERS}}`,
+    "- Clients do not see workspace settings at all. They have limited AI tools, cannot create campaigns, and can manage the CRM when CRM is enabled for the workspace. {workspace-settings}",
+  ];
+  assert.deepEqual(
+    refuseSummaryLines({ cannot: [], who: [...alone, ...withChat] }).refused,
+    alone
+  );
+});
