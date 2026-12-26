@@ -62,7 +62,7 @@ const BOTH_NEEDED_TO_STOP_BILLING = new RegExp(
 
 /** A sentence saying cancelling both stops billing now. */
 const BOTH_STOPS_BILLING_NOW = new RegExp(
-  String.raw`${SENTENCE_START}(?=${SENTENCE}${BOTH})(?=${SENTENCE}${STOPS_BILLING})${SENTENCE}${NOW}`,
+  `${SENTENCE_START}(?=${SENTENCE}${BOTH})(?=${SENTENCE}${STOPS_BILLING})${SENTENCE}${NOW}`,
   "imu"
 );
 
