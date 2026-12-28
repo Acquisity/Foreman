@@ -17,6 +17,9 @@ const POOR = /"Poor"/u;
 const WAIT_BEFORE_SUPPORT = /"Error" 48 hours later/u;
 const SUPPORT_STRAIGHT_AWAY =
   /no "Reconnect", ask in the support chat straight away/u;
+const MOST_FINISH_FASTER = /Most reconnects finish much faster/u;
+const RECONNECT_TIME =
+  '- "OAuth reconnect initiated": up to 48 hours, most finish much faster.';
 
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
@@ -99,7 +102,8 @@ test("a DFY inbox, warming up or not, is never kept out of a live campaign", () 
         "- A DFY inbox doesn't need to wait for warmup before joining a live campaign.",
         "- A DFY inbox still warming up can send campaign emails, but if it's paused it can't send campaign emails.",
         "- A DFY inbox can send right away and warming up does not block launch.",
-        '- Still "Error" after 48 hours: support chat with the inbox address.'
+        '- Still "Error" after 48 hours: support chat with the inbox address.',
+        RECONNECT_TIME
       ),
     ],
     [
@@ -209,7 +213,11 @@ test("an inbox still in Error goes to support after the 48-hour reconnect wait",
     "- Support chat if the inbox remains in Error after waiting 48 hours.",
   ];
   for (const line of right) {
-    assert.deepEqual(sectionProblems(DFY, section(DFY, line)), [], line);
+    assert.deepEqual(
+      sectionProblems(DFY, section(DFY, line, RECONNECT_TIME)),
+      [],
+      line
+    );
   }
   const vague = `- A platform-managed inbox with no "Reconnect" option, or one still in "Error" after reconnecting, can't be fixed from the app; contact the support chat with the inbox's address. {${DFY}}`;
   const kept = `- A platform-managed inbox with no "Reconnect" option, or one still in "Error" 48 hours after reconnecting, can't be fixed from the app; contact the support chat with the inbox's address. {${DFY}}`;
@@ -220,4 +228,40 @@ test("an inbox still in Error goes to support after the 48-hour reconnect wait",
   const [note] = correctionNotes(DFY);
   assert.match(note, WAIT_BEFORE_SUPPORT);
   assert.match(note, SUPPORT_STRAIGHT_AWAY);
+});
+
+// Foreman#877 at Acquisity d058aaefecb1 (ENG-25924) and main before it gave
+// only "up to 48 hours" for a reconnect; the page says most finish much faster
+// and 48 hours is the outer limit. Right lines are the page's own wording and
+// reworded versions of it.
+test("a reconnect's 48 hours is the outer limit, and most finish much faster", () => {
+  const support =
+    '- No "Reconnect", or still "Error" after 48 hours: support chat with address.';
+  const wrong = [
+    '- "Error": "…" > "Reconnect" (platform-managed only). "OAuth reconnect initiated": up to 48 hours. "Reconnect requested": minutes, once per 24 hours.',
+    '- "Error": "…" > "Reconnect" (platform-managed only), up to 48 hours.',
+    '- A toast says "OAuth reconnect initiated. This may take up to 48 hours to complete."',
+    '- "Error": "…" > "Reconnect", up to 48 hours.\n- "Reconnect requested" is faster: a few minutes.',
+  ];
+  for (const line of wrong) {
+    assert.notDeepEqual(
+      sectionProblems(DFY, section(DFY, line, support)),
+      [],
+      line
+    );
+  }
+  const right = [
+    RECONNECT_TIME,
+    '- "OAuth reconnect initiated. This may take up to 48 hours to complete." Most reconnects finish much faster, but 48 hours is the outer limit.',
+    '- "Error": "…" > "Reconnect" (platform-managed only). "OAuth reconnect initiated": usually much sooner, 48 hours at most. "Reconnect requested": minutes, once per 24 hours.',
+    "- Most reconnects finish well before 48 hours, the outer limit.",
+  ];
+  for (const line of right) {
+    assert.deepEqual(
+      sectionProblems(DFY, section(DFY, line, support)),
+      [],
+      line
+    );
+  }
+  assert.match(correctionNotes(DFY)[0], MOST_FINISH_FASTER);
 });
