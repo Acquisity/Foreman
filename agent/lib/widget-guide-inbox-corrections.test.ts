@@ -95,7 +95,8 @@ test("a DFY inbox, warming up or not, is never kept out of a live campaign", () 
         "- A DFY inbox can join a live campaign even if it is not fully warmed up, and it can send campaign emails straight away.",
         "- A DFY inbox doesn't need to wait for warmup before joining a live campaign.",
         "- A DFY inbox still warming up can send campaign emails, but if it's paused it can't send campaign emails.",
-        "- A DFY inbox can send right away and warming up does not block launch."
+        "- A DFY inbox can send right away and warming up does not block launch.",
+        '- Still "Error" after 48 hours: support chat with the inbox address.'
       ),
     ],
     [
@@ -180,4 +181,26 @@ test("a Deliverability line never cites the guide as its source", () => {
     ]
   );
   assert.match(correctionNotes(ALERTS)[0], POOR);
+});
+
+// Foreman#874 at Acquisity 5638d703063b (ENG-25920) kept "up to 48 hours" on
+// the reconnect but cut it from when to ask support. Right lines are main's
+// before #874 and the page's "If Error persists after 48 hours" reworded.
+test("a DFY inbox in Error goes to support only after the 48-hour reconnect wait", () => {
+  const wrong = [
+    '- "Error": "…" > "Reconnect" (platform-managed only), up to 48 hours. No "Reconnect", or still "Error" after: support chat with address.',
+    '- "Error": "…" > "Reconnect", up to 48 hours. Still "Error": support chat with the inbox address.',
+  ];
+  for (const line of wrong) {
+    assert.notDeepEqual(sectionProblems(DFY, section(DFY, line)), [], line);
+  }
+  const right = [
+    '- "Error": "…" > "Reconnect" (platform-managed only), up to 48 hours. No "Reconnect", or still "Error" after 48 hours: support chat with the inbox address.',
+    '- If an inbox is still in "Error" 48 hours after you clicked "Reconnect", ask for a person in the support chat with its address.',
+    '- Support chat, with the inbox address, if it\'s still "Error" 48 hours after "Reconnect".',
+  ];
+  for (const line of right) {
+    assert.deepEqual(sectionProblems(DFY, section(DFY, line)), [], line);
+  }
+  assert.match(correctionNotes(DFY)[0], /48 hours after/u);
 });
