@@ -781,3 +781,32 @@ test("a follow-up note reads an old refund ticket too when the chat's case is li
     ["ENG-20 case", "ENG-5 refund"]
   );
 });
+
+test("a ticket the Linear app refuses logs why, so a stale app rule shows in the logs (ENG-25864)", async (t) => {
+  t.mock.method(globalThis, "fetch", () =>
+    Promise.reject(new Error("unexpected transport"))
+  );
+  const logged = t.mock.method(console, "info", () => undefined);
+  const { signal } = new AbortController();
+  const filed = await fileTicketFor(
+    scope,
+    ask("The customer asked for a person."),
+    signal,
+    "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    {
+      ...noLinks,
+      create: () =>
+        Promise.resolve({ error: { code: "ToolBlocked" }, ok: false as const }),
+      readReceipt: async () => null,
+      refund: () => Promise.resolve(false),
+      search: () =>
+        Promise.resolve({ createdAfter: null, issues: [], truncated: false }),
+    }
+  );
+  assert.deepEqual(filed, { error: "Linear did not accept the ticket." });
+  const line = logged.mock.calls
+    .map(({ arguments: [text] }) => String(text))
+    .find((text) => text.includes("widget.ticket.unfiled"));
+  assert.ok(line?.includes('"code":"ToolBlocked"'), line);
+  assert.ok(line?.includes(scope.conversationId), line);
+});

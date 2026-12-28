@@ -50,6 +50,10 @@ const GROUPED_LINE =
 const LINEAR_MANIFEST_LINE =
   /^- `foreman` lane, the lane's toolkit manifest \(its models find these by search\): calls 5 tools `linear-foreman` no longer has \(of its 6\): `get_issue` \(closest: /u;
 const OLD_NAME = /`old_\d+`/gu;
+const RULE_LINE =
+  /`linear-foreman`: Foreman's call to `GetCurrentUser`, which the repo's rule allows, was refused \(`ToolBlocked`\)/u;
+const RULE_FIX =
+  /deploy `index\.ts` and `policy\.ts` from `\.github\/executor\/apps\/<app>\/`/u;
 const NOT_CONFIRMED = /did not confirm the ticket's creation/u;
 const LABEL_UNSAVED = /ENG-1 was saved without its label\./u;
 const HEALTHY_ROOT = {
@@ -598,6 +602,74 @@ describe("checkLanes", () => {
       { code: "operation_bindings_missing", kind: "bindings" },
       { code: "OAuthReconnectRequired", kind: "lane", lane: SUPPORT },
     ]);
+  });
+});
+
+describe("rule probes", () => {
+  const listsEverything = () => {
+    const tools: Record<string, { tools: string[] }> = {};
+    for (const lane of [ROOT, SUPPORT] as ExecutorToolkit[]) {
+      for (const path of [...MANIFEST_PATHS[lane], LINEAR_TICKET_PATH]) {
+        const [app = ""] = path.split(".");
+        tools[app] ??= { tools: [] };
+        tools[app].tools.push(path.slice(app.length + 1));
+      }
+    }
+    return Promise.resolve(tools);
+  };
+
+  it("reports a copy whose live rule refuses a tool the repo's rule allows, though its tools list", async () => {
+    deploy(BINDINGS);
+    const probed: string[] = [];
+    const findings = await checkLanes(listsEverything, (target) => {
+      probed.push(`${target.app}.${target.tool}`);
+      return Promise.resolve(
+        target.app === "linear-foreman"
+          ? { code: "ToolBlocked", ok: false }
+          : { ok: true }
+      );
+    });
+    assert.deepEqual(probed, [
+      "linear-foreman.GetCurrentUser",
+      "planetscale-org.list_organizations",
+    ]);
+    assert.deepEqual(
+      findings.filter(({ kind }) => kind === "rule"),
+      [
+        {
+          app: "linear-foreman",
+          code: "ToolBlocked",
+          kind: "rule",
+          tool: "GetCurrentUser",
+        },
+      ]
+    );
+    const description = ticketDescription(
+      findings.filter(({ kind }) => kind === "rule"),
+      new Date("2026-12-28T06:20:00Z")
+    );
+    assert.match(description, RULE_LINE);
+    assert.match(description, RULE_FIX);
+  });
+
+  it("counts a probe that throws as refused, and reports nothing when every probe runs", async () => {
+    deploy(BINDINGS);
+    const thrown = await checkLanes(listsEverything, () =>
+      Promise.reject(new ExecutorError("execution_unavailable"))
+    );
+    assert.deepEqual(
+      thrown.flatMap((finding) =>
+        finding.kind === "rule" ? [finding.code] : []
+      ),
+      ["execution_unavailable", "execution_unavailable"]
+    );
+    const fine = await checkLanes(listsEverything, () =>
+      Promise.resolve({ ok: true })
+    );
+    assert.deepEqual(
+      fine.filter(({ kind }) => kind === "rule"),
+      []
+    );
   });
 });
 
