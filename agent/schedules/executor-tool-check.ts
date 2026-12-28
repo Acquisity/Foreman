@@ -1,6 +1,7 @@
 import { defineSchedule } from "eve/schedules";
 import { appProviderContext } from "../lib/executor/app-context.js";
 import { executorAuth } from "../lib/executor/auth.js";
+import { invokeProvider } from "../lib/executor/dispatch.js";
 import { inventoryTools } from "../lib/executor/metadata.js";
 import { ExecutorError } from "../lib/executor/transport.js";
 import { checkLanes, reportFindings } from "../lib/executor-tool-check.js";
@@ -20,8 +21,15 @@ const REPORT_TIMEOUT_MS = 50_000;
 const runCheck = async (): Promise<void> => {
   const signal = AbortSignal.timeout(READ_TIMEOUT_MS);
   const ctx = appProviderContext(signal);
-  const findings = await checkLanes(async (lane) =>
-    inventoryTools((await ctx.getToken(executorAuth(lane))).token, signal)
+  const findings = await checkLanes(
+    async (lane) =>
+      inventoryTools((await ctx.getToken(executorAuth(lane))).token, signal),
+    async ({ app, tool }) => {
+      const outcome = await invokeProvider(ctx, `${app}.${tool}`, {});
+      return outcome.ok
+        ? { ok: true }
+        : { code: outcome.error.code, ok: false };
+    }
   );
   if (!findings.length) {
     console.info(

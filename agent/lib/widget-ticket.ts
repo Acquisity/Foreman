@@ -5,6 +5,7 @@ import {
   createWidgetTicket,
   type ProviderContext,
 } from "./executor/dispatch.js";
+import { ExecutorError } from "./executor/transport.js";
 import {
   findRelatedIssues,
   type LinearGraphqlOptions,
@@ -368,6 +369,11 @@ async function createTicket(
     title: withoutIds(input.title),
   });
   if (!result.ok) {
+    logOpsEvent("widget.ticket.unfiled", {
+      code: result.error.code,
+      conversationId: requireWidgetContext(ctx.session?.auth.initiator)
+        .conversationId,
+    });
     return { error: "Linear did not accept the ticket." };
   }
   try {
@@ -496,6 +502,11 @@ export async function fileWidgetTicket(
     if (ctx.abortSignal.aborted) {
       throw error;
     }
+    logOpsEvent("widget.ticket.unfiled", {
+      code: error instanceof ExecutorError ? error.code : "filing_failed",
+      conversationId: scope.conversationId,
+      runId,
+    });
     return {
       error:
         "The ticket outcome could not be confirmed. Do not retry automatically.",

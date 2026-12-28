@@ -4,6 +4,9 @@
 // every app it reaches and anything gone files or updates one fixy ticket (ENG-24466).
 // The manifests' search-only tools count too: Foreman's copies of apps refuse
 // any name off their own list, so Linear's rename cut the models off (ENG-25445).
+// Listing can't see a copy whose live rule is older than the repo's, so one
+// allowed read per repo-kept rule is called too: linear-foreman refused every
+// widget ticket for a week while its tools listed fine (ENG-25864).
 import supportManifest from "../../.github/executor/support-toolkit-manifest.json" with {
   type: "json",
 };
@@ -80,8 +83,20 @@ export interface Expected {
   source: string;
 }
 
+/**
+ * One harmless read each Foreman copy's repo-kept rule allows
+ * (`.github/executor/apps/<app>/policy.ts`). A refusal means the rule live in
+ * Executor is not the repo's.
+ */
+export const RULE_PROBES = [
+  { app: "linear-foreman", tool: "GetCurrentUser" },
+  { app: "planetscale-org", tool: "list_organizations" },
+] as const;
+export type RuleProbe = (typeof RULE_PROBES)[number];
+
 export type Finding =
   | { kind: "lane"; lane: ExecutorToolkit; code: string }
+  | { kind: "rule"; app: string; tool: string; code: string }
   | { kind: "bindings"; code: string }
   | { kind: "unbound"; operation: string }
   | {
@@ -263,6 +278,9 @@ const findingLine = (finding: Finding): string => {
   if (finding.kind === "bindings") {
     return `- \`EXECUTOR_OPERATION_BINDINGS\` couldn't be read (${code(finding.code)}), so no helper binding was checked and every helper call fails.`;
   }
+  if (finding.kind === "rule") {
+    return `- ${code(finding.app)}: Foreman's call to ${code(finding.tool)}, which the repo's rule allows, was refused (${code(finding.code)}). The rule live in Executor is most likely older than \`.github/executor/apps/${finding.app}/\`, so Foreman's calls the old rule doesn't list fail, ticket filing included when the app is \`linear-foreman\`.`;
+  }
   if (finding.kind === "unbound") {
     return `- ${code(finding.operation)} has no deployed binding in \`EXECUTOR_OPERATION_BINDINGS\`, though Foreman's code calls it.`;
   }
@@ -368,6 +386,8 @@ const impact = (findings: Finding[]) =>
         !WILDCARD_APPS.has(finding.app)
     ) &&
       "A model that finds a tool by search finds the new name, but Foreman's copies of apps refuse any name off their own list, so the model loses that data with no error anyone sees. Linear's rename in Dec 2026 left triage and critic with no Linear reads or writes this way (ENG-25443).",
+    findings.some(({ kind }) => kind === "rule") &&
+      "A copy whose live rule refuses a tool Foreman calls fails that call every time, though its tools still list. Linear's rename left `linear-foreman` on its old rule from 21 to 28 Dec 2026, so no ticket from the support widget was filed (ENG-25864).",
     findings.some(({ kind }) => kind === "app") &&
       "An app whose tools won't list, or whose account needs reconnecting, is likely to refuse Foreman's calls the same way; that's inferred from the listing, not from a failed call.",
     findings.some(({ kind }) => kind === "lane") &&
@@ -389,6 +409,7 @@ export const ticketDescription = (findings: Finding[], checkedAt: Date) =>
       "",
       "* A renamed tool: point its binding at the new name in Vercel's `EXECUTOR_OPERATION_BINDINGS` for Production (and `.github/executor/operation-bindings.json`), or update the path in `agent/lib/widget-catalog.ts`, `agent/lib/widget-policy.ts` and the manifests.",
       "* A renamed tool the models find by search, or an app that offers none of Foreman's names: update the names in `.github/executor/toolkit-manifest.json` (or the support manifest); when the app's copy allows only its own list, also in its rule, which lives in `.github/executor/apps/<app>/policy.ts` when the repo keeps it (else in the app's source in Executor); then in the tool guides that name them. Publishing the app's rule to Executor is a `Needs ticket owner: ` step when the run can't publish it.",
+      "* A refused call to a tool the repo's rule allows: deploy `index.ts` and `policy.ts` from `.github/executor/apps/<app>/` to that app in Executor and make it the active version (a `Needs ticket owner: ` step when the run can't deploy apps).",
       "* A lapsed sign-in: reconnect the account in the app's Accounts tab in Executor. Only a person can (a `Needs ticket owner: ` step).",
       "* Close this ticket once a run finds nothing; the next finding files a new one.",
       "",
@@ -396,9 +417,13 @@ export const ticketDescription = (findings: Finding[], checkedAt: Date) =>
     ].join("\n"),
   ].join("\n\n");
 
-/** Reads every lane as its own bot. A lane that can't be read, or root's missing bindings, is itself a finding. */
+/** The probe's outcome: ok, or the Executor code it was refused with. */
+export type ProbeResult = { ok: true } | { ok: false; code: string };
+
+/** Reads every lane as its own bot, and calls each rule probe as root's. A lane that can't be read, or root's missing bindings, is itself a finding. */
 export const checkLanes = async (
-  read: (lane: ExecutorToolkit) => Promise<AppTools>
+  read: (lane: ExecutorToolkit) => Promise<AppTools>,
+  probe?: (target: RuleProbe) => Promise<ProbeResult>
 ): Promise<Finding[]> => {
   const findings: Finding[] = [];
   let bindings: Record<string, string> = {};
@@ -434,7 +459,23 @@ export const checkLanes = async (
       }
     )
   );
-  return [...findings, ...lanes.flat()];
+  const rules = probe
+    ? await Promise.all(
+        RULE_PROBES.map(async (target): Promise<Finding[]> => {
+          const result = await probe(target).catch(
+            (error: unknown): ProbeResult => ({
+              code:
+                error instanceof ExecutorError ? error.code : "probe_failed",
+              ok: false,
+            })
+          );
+          return result.ok
+            ? []
+            : [{ ...target, code: result.code, kind: "rule" }];
+        })
+      )
+    : [];
+  return [...findings, ...lanes.flat(), ...rules.flat()];
 };
 
 /** Where the ticket goes. Production files the real one; tests and the sandbox proof pass their own. */
