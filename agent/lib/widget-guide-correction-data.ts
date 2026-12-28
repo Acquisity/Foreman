@@ -286,6 +286,13 @@ const KEEP_GOING_UNSCOPED =
 const DFY_WORDS = String.raw`\b(?:DFY|done-for-you|warming[- ]up)\b`;
 const OTHER_STATUS = String.raw`\b(?:paus|error|verif|unknown|disconnect)`;
 const KEPT_OUT = String.raw`\b(?:can[’']?t|cannot|can not|unable|not able|aren[’']?t|isn[’']?t|won[’']?t|never|not allowed|do not|does not|don[’']?t|doesn[’']?t)\b(?!\s+(?:need|have to|wait|prevent|stop|block|only|just)\b)[^.;,\n]*(?:\b(?:live|running|active|launched) campaigns?\b|\bcampaigns? (?:that[’']?s|that is|that are) (?:already )?(?:live|running)\b|\bsend (?:any )?campaign|\blaunch)`;
+/**
+ * Support for an inbox still in "Error" is after the 48 hours a reconnect can
+ * take, not "up to 48 hours" for the reconnect itself (ENG-25920).
+ */
+const STILL_IN_ERROR = String.raw`\b(?:still|persist|remain)`;
+const AFTER_48_HOURS = String.raw`(?<!\bup to )\b48 hours\b`;
+
 const DFY_KEPT_OUT = [
   new RegExp(
     CLAUSE +
@@ -668,10 +675,23 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["ai-website-builder/credits-and-limits"],
   },
   {
-    note: 'A done-for-you inbox can send campaign emails straight away, while it warms up: you can add it to a campaign and launch, or add it to a campaign that\'s already live. Never say a DFY inbox, warming up or not, can\'t join a live campaign or send campaign emails. An inbox goes to the support chat only when it\'s still in "Error" 48 hours after you clicked "Reconnect": keep "48 hours" on that support line itself, not only on the reconnect (ENG-25920).',
+    note: 'A done-for-you inbox can send campaign emails straight away, while it warms up: you can add it to a campaign and launch, or add it to a campaign that\'s already live. Never say a DFY inbox, warming up or not, can\'t join a live campaign or send campaign emails. With no "Reconnect", ask in the support chat straight away. After clicking "Reconnect", ask there if the inbox is still in "Error" 48 hours later: keep "48 hours" on that support line itself, not only on the reconnect (ENG-25920).',
     reject: DFY_KEPT_OUT,
+    rejectSummary: [
+      new RegExp(
+        String.raw`^(?=.*${STILL_IN_ERROR})(?=.*\bError\b)(?=.*\bsupport\b)(?!.*${AFTER_48_HOURS})`,
+        "imu"
+      ),
+    ],
     require: [
-      /\bError\b[^.;\n]{0,40}\b48 hours\b[^.;\n]{0,60}\bsupport\b|\bsupport\b[^.;\n]{0,60}\bError\b[^.;\n]{0,10}\b48 hours\b/iu,
+      new RegExp(
+        CLAUSE +
+          IN_CLAUSE(STILL_IN_ERROR) +
+          IN_CLAUSE(String.raw`\bError\b`) +
+          IN_CLAUSE(AFTER_48_HOURS) +
+          IN_CLAUSE(String.raw`\bsupport\b`),
+        "imu"
+      ),
     ],
     slugs: ["cold-email-agent/email-accounts/dfy-warmup-and-reconnect-errors"],
   },
