@@ -292,6 +292,14 @@ const KEPT_OUT = String.raw`\b(?:can[’']?t|cannot|can not|unable|not able|aren
  */
 const STILL_IN_ERROR = String.raw`\b(?:still|persist|remain)`;
 const AFTER_48_HOURS = String.raw`(?<!\bup to )\b48 hours\b`;
+/**
+ * The page gives 48 hours as a reconnect's outer limit and says most finish
+ * much faster; "up to 48 hours" alone has customers expect a two-day wait
+ * (ENG-25924). Checked on the line holding the 48 hours, so "minutes" for
+ * "Reconnect requested" doesn't pass for it.
+ */
+const MOST_RECONNECTS_FASTER =
+  /^(?=.*\b48 hours\b)(?=.*\b(?:faster|sooner|quicker|well (?:before|under|within) 48 hours)\b)/imu;
 
 const DFY_KEPT_OUT = [
   new RegExp(
@@ -675,7 +683,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["ai-website-builder/credits-and-limits"],
   },
   {
-    note: 'A done-for-you inbox can send campaign emails straight away, while it warms up: you can add it to a campaign and launch, or add it to a campaign that\'s already live. Never say a DFY inbox, warming up or not, can\'t join a live campaign or send campaign emails. With no "Reconnect", ask in the support chat straight away. After clicking "Reconnect", ask there if the inbox is still in "Error" 48 hours later: keep "48 hours" on that support line itself, not only on the reconnect (ENG-25920).',
+    note: 'A done-for-you inbox can send campaign emails straight away, while it warms up: you can add it to a campaign and launch, or add it to a campaign that\'s already live. Never say a DFY inbox, warming up or not, can\'t join a live campaign or send campaign emails. With no "Reconnect", ask in the support chat straight away. After clicking "Reconnect", ask there if the inbox is still in "Error" 48 hours later: keep "48 hours" on that support line itself, not only on the reconnect (ENG-25920). "OAuth reconnect initiated" means up to 48 hours, but that is the outer limit: on the same line, say "Most reconnects finish much faster" (ENG-25924).',
     reject: DFY_KEPT_OUT,
     rejectSummary: [
       new RegExp(
@@ -692,6 +700,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
           IN_CLAUSE(String.raw`\bsupport\b`),
         "imu"
       ),
+      MOST_RECONNECTS_FASTER,
     ],
     slugs: ["cold-email-agent/email-accounts/dfy-warmup-and-reconnect-errors"],
   },
