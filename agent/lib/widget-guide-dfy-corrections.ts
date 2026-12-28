@@ -31,23 +31,13 @@ const MOST_RECONNECTS_FASTER = new RegExp(
   "imu"
 );
 
-const DFY_NAMED_KEPT_OUT = new RegExp(
-  CLAUSE +
-    IN_CLAUSE(DFY_WORDS) +
-    String.raw`(?=(?:(?!${OTHER_STATUS})[^.;\n])*?${KEPT_OUT})`,
-  "imu"
-);
-const DFY_LAUNCH_BLOCKED = new RegExp(
-  CLAUSE +
-    IN_CLAUSE(DFY_WORDS) +
-    IN_CLAUSE(
-      String.raw`(?:\blaunch(?:es|ing)? (?:is |are )?blocked\b|(?<!(?:\bnot|\bnever|n[’']t)\s)\bblock(?:s|ed)? (?:the )?launch)`
-    ),
-  "imu"
-);
-
 const DFY_KEPT_OUT = [
-  DFY_NAMED_KEPT_OUT,
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE(DFY_WORDS) +
+      String.raw`(?=(?:(?!${OTHER_STATUS})[^.;\n])*?${KEPT_OUT})`,
+    "imu"
+  ),
   new RegExp(
     CLAUSE +
       String.raw`(?![^.;\n]*${OTHER_STATUS})` +
@@ -55,46 +45,70 @@ const DFY_KEPT_OUT = [
       IN_CLAUSE(KEPT_OUT),
     "imu"
   ),
-  DFY_LAUNCH_BLOCKED,
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE(DFY_WORDS) +
+      IN_CLAUSE(
+        String.raw`(?:\blaunch(?:es|ing)? (?:is |are )?blocked\b|(?<!(?:\bnot|\bnever|n[’']t)\s)\bblock(?:s|ed)? (?:the )?launch)`
+      ),
+    "imu"
+  ),
 ];
 
 /**
- * "Warming up" is only ever a new done-for-you inbox's status, and every
- * Help Centre page that names it says the inbox can send, so these hold on
- * every page (ENG-25964): Foreman#882 said on "Your first campaign" that a
- * DFY inbox "is not ready until its two weeks of "Warming up" are over", and
- * listed "Warming up" beside "Ready to send" as a launch need. A clause
- * that says it can send, or offers "Warming up" as the other choice ("or a
- * new done-for-you inbox still "Warming up""), passes. The "they"/"it"
- * pattern above stays on its two pages: guide-wide it refuses true lines
- * about campaigns and agents, such as "won't send until you launch it".
+ * A new done-for-you inbox shows "Warming up" for its first 2 weeks and can
+ * send campaign emails throughout, so on every page (ENG-25964) a clause
+ * naming a DFY inbox, or the quoted status, may not say it can't be used,
+ * isn't ready, must finish or wait out warm-up, or is needed in that status
+ * before a launch. Foreman#882 wrote "a Done-For-You inbox is not ready until
+ * its two weeks of "Warming up" are over" on "Your first campaign", a page
+ * with no DFY correction. Bare "warming up" doesn't count, since a customer's
+ * own inbox warms up too, and neither does a clause about another status or
+ * a cancelled, expired or pre-warmed inbox. A clause saying the inbox can
+ * send passes. DFY_KEPT_OUT stays on its two pages: its "they"/"it" pattern
+ * refuses true lines elsewhere, such as "won't send until you launch it".
  */
-const CAN_SEND = String.raw`\b(?:can (?:already |still )?(?:send|be used|be added|go|join|launch)|usable|straight away|right away|immediately|already send|(?:doesn[’']?t|don[’']?t|does not|do not|no) (?:need|have) to wait|no need to wait|without waiting)\b`;
-const DFY_NOT_READY = new RegExp(
-  CLAUSE +
-    IN_CLAUSE(DFY_WORDS) +
-    `(?![^.;\\n]*${CAN_SEND})` +
-    IN_CLAUSE(
-      String.raw`(?:\b(?:not|isn[’']?t|aren[’']?t|never)\s+(?:yet\s+)?(?:ready|usable)\b|\b(?:wait|hold off)\b[^.;\n]*\b(?:until|before)\b|\buntil\b[^.;\n]*\b(?:over|done|finish(?:es|ed)?|ends?|ended|completes?|completed)\b(?=[^.;\n]*\b(?:ready|use|send|launch|campaign)))`
-    ),
-  "imu"
-);
-const WARMING_UP_NEEDED = new RegExp(
-  CLAUSE +
-    IN_CLAUSE(
-      String.raw`\b(?:needs?|requires?|must have)\b(?!\s+(?:no|nothing)\b)`
-    ) +
-    IN_CLAUSE('"Warming up"') +
-    `(?![^.;\\n]*(?:${CAN_SEND}|\\bor\\b[^.;\\n]*"Warming up"))`,
-  "imu"
-);
+const DFY_INBOX = String.raw`(?:\b(?:DFY|done-for-you)\b|"Warming up")`;
+const ABOUT_ANOTHER_INBOX = String.raw`(?:${OTHER_STATUS}|\b(?:cancel|expir|remov|delet|suspend|pre-warmed|connected|your own))`;
+const NEGATED = String.raw`(?:\b(?:not|never|no)|n[’']t)\s+(?:\w+\s+){0,3}`;
+const CONDITIONAL = String.raw`\b(?:before|until|once|after)\s+(?:\w+\s+){0,2}`;
+const SAYS_IT_SENDS = String.raw`(?:(?<!${NEGATED}|${CONDITIONAL})\b(?:can (?:already |still )?(?:send|be used|be added|go into|join|launch)|usable|works|straight away|right away|immediately|already send|still send)\b|\bno need to wait\b|\bwithout waiting\b|\b(?:doesn[’']?t|does not|don[’']?t|do not) (?:need|have) to wait\b)`;
+const WARM_UP_ENDING = String.raw`\b(?:warm|two weeks|2 weeks|14 days|finish)`;
+const USE = String.raw`\b(?:ready|use[ds]?|usable|send\w*|launch\w*|campaigns?|add(?:ed)?)\b`;
+const CANT_USE = String.raw`\b(?:can[’']?t|cannot|can not|unable to|not able to)\s+(?:be\s+)?(?:used?|send|added|launch\w*|join)\b`;
+const NOT_READY = String.raw`(?:\b(?:is|are)\s+not|\b(?:isn|aren)[’']?t|\bnever)\s+(?:yet\s+)?(?:ready|usable)\b`;
+const MUST_FINISH = String.raw`\b(?:must|has to|have to|needs? to)\s+(?:first\s+)?(?:finish|complete|wait)\b`;
+const WAIT_FOR_IT = String.raw`\b(?:wait|hold off)\b[^.;\n]*\b(?:until|before|for)\b`;
+const UNTIL_IT_ENDS = String.raw`\buntil\b[^.;\n]*\b(?:over|done|finish(?:es|ed)?|ends?|ended|completes?|completed)\b`;
+const LAUNCH_BLOCKED = String.raw`(?:\blaunch(?:es|ing)? (?:is |are )?blocked\b|(?<!${NEGATED})\bblocks? (?:the )?launch)`;
+const NEEDED_WHILE_WARMING = String.raw`\b(?:needs?|requires?|must have)\b(?!\s+(?:no|nothing)\b)`;
+
+/** A clause naming a DFY inbox, about no other inbox, that never says it can send. */
+const dfyClause = (claim: string, ...more: string[]) =>
+  new RegExp(
+    CLAUSE +
+      IN_CLAUSE(DFY_INBOX) +
+      `(?![^.;\\n]*(?:${ABOUT_ANOTHER_INBOX}|${SAYS_IT_SENDS}))` +
+      more.map(IN_CLAUSE).join("") +
+      IN_CLAUSE(claim),
+    "imu"
+  );
 
 export const DFY_USABLE_WHILE_WARMING = [
-  DFY_NAMED_KEPT_OUT,
-  DFY_LAUNCH_BLOCKED,
-  DFY_NOT_READY,
-  WARMING_UP_NEEDED,
+  dfyClause(
+    `(?:${CANT_USE}|${NOT_READY}|${MUST_FINISH}|${WAIT_FOR_IT}|${UNTIL_IT_ENDS}|${LAUNCH_BLOCKED})`,
+    WARM_UP_ENDING,
+    USE
+  ),
+  dfyClause(
+    String.raw`(?<!\bor\b[^.;\n]*)\bwarming up\b`,
+    NEEDED_WHILE_WARMING
+  ),
 ];
+
+/** The note for each page that says what inbox a campaign needs, or when one is ready. */
+export const WARMING_UP_CAN_SEND =
+  'A new done-for-you inbox showing "Warming up" can go into a campaign straight away: say so wherever you say what inbox a campaign needs or when an inbox is ready, never that it must finish warming up first (ENG-25964).';
 
 export const DFY_CORRECTIONS: GuideCorrection[] = [
   {
@@ -120,4 +134,8 @@ export const DFY_CORRECTIONS: GuideCorrection[] = [
     slugs: ["cold-email-agent/email-accounts/dfy-warmup-and-reconnect-errors"],
   },
   { reject: DFY_KEPT_OUT, slugs: ["cold-email-agent/faq/email-accounts"] },
+  {
+    note: WARMING_UP_CAN_SEND,
+    slugs: ["onboarding/faq/what-are-the-steps-to-launch-my-first-campaign"],
+  },
 ];
