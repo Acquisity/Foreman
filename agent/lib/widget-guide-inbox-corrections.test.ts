@@ -245,6 +245,7 @@ test("a reconnect's 48 hours is the outer limit, and most finish much faster", (
     '- "OAuth reconnect initiated": up to 48 hours. "Reconnect requested": faster, minutes, once per 24 hours.',
     '- "Reconnect requested": usually minutes. "OAuth reconnect initiated": up to 48 hours.',
     '- "OAuth reconnect initiated": up to 48 hours, no faster.',
+    '- "OAuth reconnect initiated": up to 48 hours. "Reconnect requested": well before 48 hours.',
   ];
   for (const line of wrong) {
     assert.notDeepEqual(
