@@ -16,6 +16,7 @@ import {
 import { NOT } from "./widget-guide-clause.js";
 import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
 import type { GuideCorrection } from "./widget-guide-correction-type.js";
+import { DFY_USABLE_WHILE_WARMING } from "./widget-guide-dfy-corrections.js";
 import {
   lineContexts,
   partShorthand,
@@ -51,12 +52,14 @@ const REFERENCE = String.raw`(?:(?:ENG|SAN)-\d[\d_]*|(?:Acquisity|Foreman)#\d+)`
  * Words no article's section or summary line may hold (ENG-25105): an
  * internal ticket or PR reference, which the model copied out of a review
  * note into a customer answer, the company name misspelt "Acquisition", and
- * a workspace limited to one Owner (ENG-25334).
+ * a workspace limited to one Owner (ENG-25334), and a done-for-you inbox
+ * said not to be usable while it shows "Warming up" (ENG-25964).
  */
 const GUIDE_WIDE_REJECT = [
   new RegExp(String.raw`\b${REFERENCE}`, "u"),
   /\bAcquisition\b/u,
   OWNER_COUNT_NARROWED,
+  ...DFY_USABLE_WHILE_WARMING,
 ];
 
 /**

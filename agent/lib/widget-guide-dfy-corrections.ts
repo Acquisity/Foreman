@@ -31,13 +31,23 @@ const MOST_RECONNECTS_FASTER = new RegExp(
   "imu"
 );
 
+const DFY_NAMED_KEPT_OUT = new RegExp(
+  CLAUSE +
+    IN_CLAUSE(DFY_WORDS) +
+    String.raw`(?=(?:(?!${OTHER_STATUS})[^.;\n])*?${KEPT_OUT})`,
+  "imu"
+);
+const DFY_LAUNCH_BLOCKED = new RegExp(
+  CLAUSE +
+    IN_CLAUSE(DFY_WORDS) +
+    IN_CLAUSE(
+      String.raw`(?:\blaunch(?:es|ing)? (?:is |are )?blocked\b|(?<!(?:\bnot|\bnever|n[’']t)\s)\bblock(?:s|ed)? (?:the )?launch)`
+    ),
+  "imu"
+);
+
 const DFY_KEPT_OUT = [
-  new RegExp(
-    CLAUSE +
-      IN_CLAUSE(DFY_WORDS) +
-      String.raw`(?=(?:(?!${OTHER_STATUS})[^.;\n])*?${KEPT_OUT})`,
-    "imu"
-  ),
+  DFY_NAMED_KEPT_OUT,
   new RegExp(
     CLAUSE +
       String.raw`(?![^.;\n]*${OTHER_STATUS})` +
@@ -45,14 +55,44 @@ const DFY_KEPT_OUT = [
       IN_CLAUSE(KEPT_OUT),
     "imu"
   ),
-  new RegExp(
-    CLAUSE +
-      IN_CLAUSE(DFY_WORDS) +
-      IN_CLAUSE(
-        String.raw`(?:\blaunch(?:es|ing)? (?:is |are )?blocked\b|(?<!(?:\bnot|\bnever|n[’']t)\s)\bblock(?:s|ed)? (?:the )?launch)`
-      ),
-    "imu"
-  ),
+  DFY_LAUNCH_BLOCKED,
+];
+
+/**
+ * "Warming up" is only ever a new done-for-you inbox's status, and every
+ * Help Centre page that names it says the inbox can send, so these hold on
+ * every page (ENG-25964): Foreman#882 said on "Your first campaign" that a
+ * DFY inbox "is not ready until its two weeks of "Warming up" are over", and
+ * listed "Warming up" beside "Ready to send" as a launch need. A clause that
+ * says it can send, or offers "Warming up" as the other choice ("or a new
+ * done-for-you inbox still "Warming up""), passes. The "they"/"it" pattern above stays on its two
+ * pages, since it reads true lines about campaigns and agents elsewhere.
+ */
+const CAN_SEND = String.raw`\b(?:can (?:already |still )?(?:send|be used|be added|go|join|launch)|usable|straight away|right away|immediately|already send|(?:doesn[’']?t|don[’']?t|does not|do not|no) (?:need|have) to wait|no need to wait|without waiting)\b`;
+const DFY_NOT_READY = new RegExp(
+  CLAUSE +
+    IN_CLAUSE(DFY_WORDS) +
+    `(?![^.;\\n]*${CAN_SEND})` +
+    IN_CLAUSE(
+      String.raw`(?:\b(?:not|isn[’']?t|aren[’']?t|never)\s+(?:yet\s+)?(?:ready|usable)\b|\b(?:wait|hold off)\b[^.;\n]*\b(?:until|before)\b|\buntil\b[^.;\n]*\b(?:over|done|finish(?:es|ed)?|ends?|ended|completes?|completed)\b(?=[^.;\n]*\b(?:ready|use|send|launch|campaign)))`
+    ),
+  "imu"
+);
+const WARMING_UP_NEEDED = new RegExp(
+  CLAUSE +
+    IN_CLAUSE(
+      String.raw`\b(?:needs?|requires?|must have)\b(?!\s+(?:no|nothing)\b)`
+    ) +
+    IN_CLAUSE('"Warming up"') +
+    `(?![^.;\\n]*(?:${CAN_SEND}|\\bor\\b[^.;\\n]*"Warming up"))`,
+  "imu"
+);
+
+export const DFY_USABLE_WHILE_WARMING = [
+  DFY_NAMED_KEPT_OUT,
+  DFY_LAUNCH_BLOCKED,
+  DFY_NOT_READY,
+  WARMING_UP_NEEDED,
 ];
 
 export const DFY_CORRECTIONS: GuideCorrection[] = [

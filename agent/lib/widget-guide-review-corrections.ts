@@ -622,7 +622,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    note: "The 100-person minimum is only for people you describe or find with filters. A CSV upload (name, email and industry for each person) has no minimum and uses no credits. Put the minimum beside described people, never after both sources.",
+    note: 'The 100-person minimum is only for people you describe or find with filters. A CSV upload (name, email and industry for each person) has no minimum and uses no credits. Put the minimum beside described people, never after both sources. A new done-for-you inbox showing "Warming up" can go into a campaign straight away: say so wherever you list the inbox a first campaign needs, never that it must finish warming up first (ENG-25964).',
     reject: [
       /^(?![^\n]*\b(?:no minimum|free)\b)[^\n]*\bCSV\b[^\n]*\bor\b[^\n(]*,\s*(?:minimum|min\.?|at least) 100\b/imu,
     ],

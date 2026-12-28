@@ -10,6 +10,9 @@ import {
 const INBOX_FAQ = "cold-email-agent/faq/email-accounts";
 const DFY = "cold-email-agent/email-accounts/dfy-warmup-and-reconnect-errors";
 const WARMUP = "cold-email-agent/email-accounts/warmup";
+const FIRST_CAMPAIGN = "cold-email-agent/getting-started/your-first-campaign";
+const LAUNCH_FAQ =
+  "onboarding/faq/what-are-the-steps-to-launch-my-first-campaign";
 const ALERTS = "cold-email-agent/deliverability/alerts-and-pausing";
 const ALREADY_LIVE = /already live/u;
 const OLD_DFY_RULE = /warming up can[’']?t/u;
@@ -137,6 +140,42 @@ test("a DFY inbox, warming up or not, is never kept out of a live campaign", () 
   assert.match(correctionNotes(DFY)[0], ALREADY_LIVE);
   assert.doesNotMatch(correctionNotes(DFY)[0], OLD_DFY_RULE);
   assert.deepEqual(correctionNotes(INBOX_FAQ), []);
+});
+
+// Wrong lines are Foreman#882's at Acquisity 569f6be6fa55 (ENG-25964): its
+// "Your first campaign" section and summary line, on a page with no DFY
+// correction. Right lines are main's at afc3f094 and the Help Centre's own.
+test("no page says a DFY inbox isn't ready to use while it shows Warming up", () => {
+  const wrongSection = section(
+    FIRST_CAMPAIGN,
+    '- Needs billing in good standing, leads, inbox "Active", "Ready to send" (Done-For-You "Warming up" 2 weeks); add via "Email accounts" > "Add inboxes" > "Choose pre-warmed".'
+  );
+  assert.notDeepEqual(sectionProblems(FIRST_CAMPAIGN, wrongSection), []);
+  for (const line of [
+    '- Needs billing in good standing, leads, and an inbox "Active" and "Ready to send" (Done-For-You: "Warming up" 2 weeks, usable).',
+    '- At least one inbox showing "Active" and "Ready to send", or a new done-for-you inbox showing "Warming up".',
+    '- Send only from inboxes whose "Status" shows "Active" and whose "Readiness" shows "Ready to send", or from new done-for-you inboxes still "Warming up".',
+    '- A new done-for-you inbox shows "Warming up" for its first 2 weeks and can go into a campaign straight away.',
+    '- "Warming up": a new done-for-you inbox in its first 14 days of warm-up. It can already send campaign emails. Nothing to do: we manage its warm-up until the 14 days end.',
+    '- If it still shows "Warming up" after 3 weeks, ask in the support chat.',
+    "- Pre-warmed inboxes skip warming up; DFY inboxes show it for their first 2 weeks and can send during it.",
+    "- A live campaign whose inboxes all stopped working gets healthy inboxes that have finished warming up and are free.",
+  ]) {
+    assert.deepEqual(
+      sectionProblems(FIRST_CAMPAIGN, section(FIRST_CAMPAIGN, line)),
+      [],
+      line
+    );
+  }
+  const lines = [
+    `- A first campaign needs billing in good standing, leads, and an inbox that is "Active" and "Ready to send"; a Done-For-You inbox is not ready until its two weeks of "Warming up" are over. {${FIRST_CAMPAIGN}}`,
+    `- Wait until a DFY inbox's "Warming up" is over before you launch. {${LAUNCH_FAQ}}`,
+    `- A first campaign needs an inbox that is "Active" and "Ready to send", or a new done-for-you inbox still "Warming up". {${FIRST_CAMPAIGN}}`,
+  ];
+  assert.deepEqual(refuseSummaryLines({ cannot: lines, who: [] }), {
+    kept: { cannot: lines.slice(-1), who: [] },
+    refused: lines.slice(0, -1),
+  });
 });
 
 test("a dropped warmup score pauses the inbox from campaigns, not the inbox", () => {
