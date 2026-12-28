@@ -14,6 +14,9 @@ const ALERTS = "cold-email-agent/deliverability/alerts-and-pausing";
 const ALREADY_LIVE = /already live/u;
 const OLD_DFY_RULE = /warming up can[’']?t/u;
 const POOR = /"Poor"/u;
+const WAIT_BEFORE_SUPPORT = /"Error" 48 hours later/u;
+const SUPPORT_STRAIGHT_AWAY =
+  /no "Reconnect", ask in the support chat straight away/u;
 
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
@@ -95,7 +98,8 @@ test("a DFY inbox, warming up or not, is never kept out of a live campaign", () 
         "- A DFY inbox can join a live campaign even if it is not fully warmed up, and it can send campaign emails straight away.",
         "- A DFY inbox doesn't need to wait for warmup before joining a live campaign.",
         "- A DFY inbox still warming up can send campaign emails, but if it's paused it can't send campaign emails.",
-        "- A DFY inbox can send right away and warming up does not block launch."
+        "- A DFY inbox can send right away and warming up does not block launch.",
+        '- Still "Error" after 48 hours: support chat with the inbox address.'
       ),
     ],
     [
@@ -180,4 +184,40 @@ test("a Deliverability line never cites the guide as its source", () => {
     ]
   );
   assert.match(correctionNotes(ALERTS)[0], POOR);
+});
+
+// Foreman#874 at Acquisity 5638d703063b (ENG-25920) kept "up to 48 hours" on
+// the reconnect but cut it from when to ask support, in the section and in a
+// new summary line. Right lines are main's before #874, the page's "If Error
+// persists after 48 hours" reworded, and the review's other orderings.
+test("an inbox still in Error goes to support after the 48-hour reconnect wait", () => {
+  const wrong = [
+    '- "Error": "…" > "Reconnect" (platform-managed only), up to 48 hours. No "Reconnect", or still "Error" after: support chat with address.',
+    '- "Error": "…" > "Reconnect", up to 48 hours. Still "Error": support chat with the inbox address.',
+    '- "Error" can take 48 hours, but contact support right away if this is inconvenient.',
+    '- "Error": "…" > "Reconnect", up to 48 hours, then still "Error": support chat with address.',
+    '- "Error": "…" > "Reconnect" (up to 48 hours) or, if absent, support chat with address.',
+  ];
+  for (const line of wrong) {
+    assert.notDeepEqual(sectionProblems(DFY, section(DFY, line)), [], line);
+  }
+  const right = [
+    '- "Error": "…" > "Reconnect" (platform-managed only), up to 48 hours. No "Reconnect", or still "Error" after 48 hours: support chat with the inbox address.',
+    '- If an inbox is still in "Error" 48 hours after you clicked "Reconnect", ask for a person in the support chat with its address.',
+    '- 48 hours after "Reconnect" and still "Error": support chat with address.',
+    '- Support chat with the inbox address if there\'s no "Reconnect", or it\'s still in "Error" more than 48 hours after "Reconnect".',
+    "- Support chat if the inbox remains in Error after waiting 48 hours.",
+  ];
+  for (const line of right) {
+    assert.deepEqual(sectionProblems(DFY, section(DFY, line)), [], line);
+  }
+  const vague = `- A platform-managed inbox with no "Reconnect" option, or one still in "Error" after reconnecting, can't be fixed from the app; contact the support chat with the inbox's address. {${DFY}}`;
+  const kept = `- A platform-managed inbox with no "Reconnect" option, or one still in "Error" 48 hours after reconnecting, can't be fixed from the app; contact the support chat with the inbox's address. {${DFY}}`;
+  assert.deepEqual(
+    refuseSummaryLines({ cannot: [vague, kept], who: [] }).refused,
+    [vague]
+  );
+  const [note] = correctionNotes(DFY);
+  assert.match(note, WAIT_BEFORE_SUPPORT);
+  assert.match(note, SUPPORT_STRAIGHT_AWAY);
 });
