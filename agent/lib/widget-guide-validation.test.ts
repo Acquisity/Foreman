@@ -13,8 +13,10 @@ import {
   plainDashes,
   quotedLabels,
   retryKeeps,
+  SHRUNK_SHARE,
   shortAnswers,
 } from "./widget-guide-validation.js";
+import { PR_882_VARIANTS, VARIANTS } from "./widget-guide-variants.fixture.js";
 import {
   PRODUCT_GUIDE,
   PRODUCT_GUIDE_ARTICLES,
@@ -454,6 +456,63 @@ test("a section that drops a plain fact its page still states has lost ground (E
     new Map([[slug, page]])
   );
   assert.deepEqual(gone.dropped, []);
+});
+
+test("Foreman#882's Variants & A/B testing section lost its manual route, a plain fact (ENG-25968)", () => {
+  // Main's section at Acquisity 78a346f75cdb and Foreman#882's at 569f6be6fa55:
+  // the rebuild kept 63 of 77 words and every quoted label, so only the fact
+  // check sees the dropped line.
+  const slug = VARIANTS;
+  const heading = `### Variants & A/B testing {slug: ${slug}}`;
+  const main = [
+    heading,
+    'Get here: "Campaigns" > the campaign > "Sequence" tab',
+    "- Variants are alternative subject and body pairs in a step; sends rotate roughly evenly.",
+    '- "Analytics" tab: Sent, Replied, Interested, Meetings. Bookings not tied to an email show in "Not linked to an email". PRR = Interested ÷ Sent.',
+    '- "Settings" tab: Minimum Threshold 100, Base Threshold 250, Winner PRR 2, Healthy PRR 1.',
+    "- Below Healthy PRR past minimum: DISABLE_VARIANTS; under minimum: WAIT_FOR_VOLUME.",
+    '- "Optimize email variants": Run automatically, Ask first, Off.',
+    "- Manual: toggle off or delete on the step.",
+  ].join("\n");
+  const regenerated = [
+    heading,
+    'Get here: In the left sidebar, click "Campaigns", open the campaign, the "Sequence" tab.',
+    ...PR_882_VARIANTS,
+  ].join("\n");
+  const page = [
+    "A **variant** is an alternative subject + body pair within a single step.",
+    "- **Optimize email variants set to Off**: the agent will not disable variants for you. You handle it manually on the Sequence tab.",
+    "## Manually disabling a variant",
+    "You don't have to wait for the agent. On the Sequence tab:",
+    "1. Open the step.",
+    "2. Find the variant you want to retire.",
+    "3. Toggle it off (or delete it).",
+  ].join("\n");
+  const sources = new Map([[slug, page]]);
+  const pages = new Map([[slug, page]]);
+  const [loss] = answerLosses(regenerated, main, sources, new Map(), pages);
+  assert.deepEqual(loss.dropped, [
+    "fact: Manual: toggle off or delete on the step",
+  ]);
+  assert.ok(lostGround(loss));
+  assert.ok(loss.now >= loss.was * SHRUNK_SHARE);
+  // One of the fact's words kept elsewhere ("in a step") doesn't keep the fact.
+  const [shared] = answerLosses(
+    regenerated.replace("body pairs;", "body pairs in a step;"),
+    main,
+    sources,
+    new Map(),
+    pages
+  );
+  assert.deepEqual(shared.dropped, loss.dropped);
+  const [kept] = answerLosses(
+    `${regenerated}\n- Manually: open the step, toggle the variant off or delete it.`,
+    main,
+    sources,
+    new Map(),
+    pages
+  );
+  assert.deepEqual(kept.dropped, []);
 });
 
 test("a role-scoped fact counts, and a clause of only role names doesn't (ENG-25782)", () => {

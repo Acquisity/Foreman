@@ -268,11 +268,19 @@ const CLAUSE_BREAK = /;|\.\s/u;
 const FACT = "fact: ";
 /** Own words a clause of main's section needs to count as a fact. */
 const FACT_WORDS = 2;
+/**
+ * A fact keeping less than this share of its non-role words is dropped, so one
+ * word shared with the rest of the section ("step") can't stand for a lost
+ * how-to step (ENG-25968). Replayed over the last 30 guide PRs it flagged one
+ * more fact than "none kept", a real one: #839's CRM import limit.
+ */
+const FACT_KEPT_SHARE = 0.5;
 
 /**
  * Clauses of main's section (`before`, each line split on ";" and ". ") with
- * FACT_WORDS words, by wordStems, none of which but role names `after` holds,
- * so "Clients never get this" counts in a section naming Clients elsewhere,
+ * FACT_WORDS words, by wordStems, of whose words but role names `after` holds
+ * less than FACT_KEPT_SHARE, so "Clients never get this" counts in a section
+ * naming Clients elsewhere,
  * while the page still states them: `source` holds at least one of the
  * clause's words, and no fewer than `page`, main's copy of the page, did. A rewrite told to keep every
  * fact (ENG-23810) can still drop one no label, role or word count measures, as
@@ -305,7 +313,7 @@ export const droppedFacts = (
       return (
         words.length >= FACT_WORDS &&
         own.length > 0 &&
-        !own.some((w) => kept.has(w)) &&
+        own.filter((w) => kept.has(w)).length < own.length * FACT_KEPT_SHARE &&
         stated >= Math.max(1, had ? words.filter((w) => had.has(w)).length : 0)
       );
     });
@@ -332,7 +340,7 @@ export interface AnswerLoss {
  * feature, as the Acquisity Agent section lost its Clients line (ENG-22458). A label or role counts as dropped only while the article in
  * `sources` still names it. A part in `added` (addedParts) counts as dropped
  * while the section holds too few of its own words, and a fact of main's
- * while it holds none of the fact's words (droppedFacts, against `pages`,
+ * while it holds less than half of the fact's words (droppedFacts, against `pages`,
  * main's copies of the pages). Articles main doesn't have are left out.
  */
 export function answerLosses(

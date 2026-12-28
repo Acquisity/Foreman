@@ -9,6 +9,7 @@ import {
   correctionKeyInputs,
   refuseSummaryLines,
 } from "./widget-guide-corrections.js";
+import { PR_882_VARIANTS, VARIANTS } from "./widget-guide-variants.fixture.js";
 
 const ANALYTICS = "cold-email-agent/campaigns/managing-campaigns/analytics";
 const BEST_PRACTICES = "cold-email-agent/best-practices";
@@ -150,4 +151,45 @@ test("the correction goes into the Analytics cache key, so the next run redoes i
   const [key] = correctionKeyInputs(ANALYTICS);
   assert.ok(key?.includes("per email"));
   assert.ok(key?.includes("the sequence's only email"));
+});
+
+test("a Variants & A/B testing section without the manual route is asked again (ENG-25968)", () => {
+  const dropped = section(VARIANTS, ...PR_882_VARIANTS);
+  assert.equal(missingFacts(VARIANTS, dropped).length, 1);
+  assert.deepEqual(wrongClaims(VARIANTS, dropped), []);
+  const kept = [
+    // Main's line at Acquisity 78a346f75cdb.
+    "- Manual: toggle off or delete on the step.",
+    // The Help Centre's "Manually disabling a variant" steps.
+    "1. Open the step.\n2. Find the variant you want to retire.\n3. Toggle it off (or delete it).",
+    '- Manually: on the "Sequence" tab, open the step and turn the variant off or delete it.',
+    '- Manually disable or delete a variant: open the step on the "Sequence" tab.',
+    "- Manual: open the step, disable or remove the variant.",
+    "- Manual: toggle the variant off. Or delete it.",
+    "- Manually, without waiting for the agent, open the step and toggle the variant off.",
+    '- On the "Sequence" tab, open the step and delete the variant.',
+  ];
+  for (const line of kept) {
+    assert.deepEqual(
+      missingFacts(VARIANTS, section(VARIANTS, ...PR_882_VARIANTS, line)),
+      [],
+      line
+    );
+  }
+  // The agent's route, or its "Off" setting, is not the customer's own.
+  const agentOnly = [
+    '- With "Off", the agent never disables or deletes variants.',
+    "- The agent turns variants off or deletes them automatically.",
+    "- Variants are off and deleted when optimization runs.",
+  ];
+  for (const line of agentOnly) {
+    assert.equal(
+      missingFacts(VARIANTS, section(VARIANTS, ...PR_882_VARIANTS, line))
+        .length,
+      1,
+      line
+    );
+  }
+  const [key] = correctionKeyInputs(VARIANTS);
+  assert.ok(key?.includes("Manually disabling a variant"));
 });
