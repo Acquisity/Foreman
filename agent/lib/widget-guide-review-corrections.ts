@@ -1,5 +1,6 @@
 import { CLAUSE, IN_CLAUSE, NOT } from "./widget-guide-clause.js";
 import type { GuideCorrection } from "./widget-guide-correction-type.js";
+import { WARMING_UP_CAN_SEND } from "./widget-guide-dfy-corrections.js";
 import { DOMAIN_18_NOT_PRE_WARMED } from "./widget-guide-inbox-prices-corrections.js";
 import {
   DO_NOT_CONTACT_NOTE,
@@ -622,7 +623,9 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    note: "The 100-person minimum is only for people you describe or find with filters. A CSV upload (name, email and industry for each person) has no minimum and uses no credits. Put the minimum beside described people, never after both sources.",
+    note:
+      "The 100-person minimum is only for people you describe or find with filters. A CSV upload (name, email and industry for each person) has no minimum and uses no credits. Put the minimum beside described people, never after both sources. " +
+      WARMING_UP_CAN_SEND,
     reject: [
       /^(?![^\n]*\b(?:no minimum|free)\b)[^\n]*\bCSV\b[^\n]*\bor\b[^\n(]*,\s*(?:minimum|min\.?|at least) 100\b/imu,
     ],
@@ -904,7 +907,9 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 20,
-    note: 'When the warm-up score drops, pause the inbox from all campaigns and leave warmup running. Never say to pause the inbox itself: a paused inbox stops warmup too. On the "Error" step: "Reconnect"; if it has none, a platform-managed inbox goes to a person in the support chat, and an inbox from your own email provider is fixed in that provider. Never send every inbox without "Reconnect" to the support chat (ENG-24522).',
+    note:
+      'When the warm-up score drops, pause the inbox from all campaigns and leave warmup running. Never say to pause the inbox itself: a paused inbox stops warmup too. On the "Error" step: "Reconnect"; if it has none, a platform-managed inbox goes to a person in the support chat, and an inbox from your own email provider is fixed in that provider. Never send every inbox without "Reconnect" to the support chat (ENG-24522). ' +
+      WARMING_UP_CAN_SEND,
     reject: PAUSE_INBOX_ITSELF,
     require: [OWN_PROVIDER_FIXED],
     slugs: ["cold-email-agent/email-accounts/warmup"],

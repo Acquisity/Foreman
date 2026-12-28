@@ -1,18 +1,25 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { guideArticleKey, storedSection } from "./widget-guide-cache.js";
 import {
   correctionNotes,
   failedChecks,
   refuseSummaryLines,
+  reusableSection,
   sectionProblems,
 } from "./widget-guide-corrections.js";
 
 const INBOX_FAQ = "cold-email-agent/faq/email-accounts";
 const DFY = "cold-email-agent/email-accounts/dfy-warmup-and-reconnect-errors";
 const WARMUP = "cold-email-agent/email-accounts/warmup";
+const FIRST_CAMPAIGN = "cold-email-agent/getting-started/your-first-campaign";
+const LAUNCH_FAQ =
+  "onboarding/faq/what-are-the-steps-to-launch-my-first-campaign";
 const ALERTS = "cold-email-agent/deliverability/alerts-and-pausing";
 const ALREADY_LIVE = /already live/u;
 const OLD_DFY_RULE = /warming up can[’']?t/u;
+const WARMING_UP_CAN_SEND =
+  /"Warming up" can go into a campaign straight away/u;
 const POOR = /"Poor"/u;
 const WAIT_BEFORE_SUPPORT = /"Error" 48 hours later/u;
 const SUPPORT_STRAIGHT_AWAY =
@@ -137,6 +144,94 @@ test("a DFY inbox, warming up or not, is never kept out of a live campaign", () 
   assert.match(correctionNotes(DFY)[0], ALREADY_LIVE);
   assert.doesNotMatch(correctionNotes(DFY)[0], OLD_DFY_RULE);
   assert.deepEqual(correctionNotes(INBOX_FAQ), []);
+});
+
+// Wrong lines are Foreman#882's at Acquisity 569f6be6fa55 (ENG-25964): its
+// "Your first campaign" section and summary line, on a page with no DFY
+// correction, then the same claim reworded in review. Right lines are main's
+// at afc3f094, the Help Centre's own, and true lines about other statuses or
+// inboxes that a looser check refused.
+const DFY_NOT_USABLE = [
+  '- Needs billing in good standing, leads, inbox "Active", "Ready to send" (Done-For-You "Warming up" 2 weeks); add via "Email accounts" > "Add inboxes" > "Choose pre-warmed".',
+  '- Needs billing in good standing, leads, inbox "Active", "Ready to send" (Done-For-You Warming up 2 weeks).',
+  '- A Done-For-You inbox can\'t be used while it shows "Warming up".',
+  '- A done-for-you inbox isn\'t usable while it shows "Warming up".',
+  '- A done-for-you inbox is not usable until its two weeks of "Warming up" are over.',
+  '- A done-for-you inbox can\'t send until "Warming up" is over.',
+  '- DFY inboxes must finish "Warming up" before launch.',
+  '- Before you can launch, wait until your DFY inbox finishes "Warming up".',
+  "- While warming up, a done-for-you inbox cannot be used.",
+  "- Warming-up DFY inboxes can't join an active campaign.",
+  "- Launch is blocked until selected DFY inboxes finish.",
+  '- A Done-For-You inbox is blocked from launch while "Warming up".',
+  "- DFY inboxes are kept out of campaigns while they warm up.",
+];
+const DFY_USABLE = [
+  '- Needs billing in good standing, leads, and an inbox "Active" and "Ready to send" (Done-For-You: "Warming up" 2 weeks, usable).',
+  '- Needs inbox "Active" and "Ready to send" (a "Warming up" DFY inbox works too).',
+  '- At least one inbox showing "Active" and "Ready to send", or a new done-for-you inbox showing "Warming up".',
+  '- Send only from inboxes whose "Status" shows "Active" and whose "Readiness" shows "Ready to send", or from new done-for-you inboxes still "Warming up".',
+  '- A new done-for-you inbox shows "Warming up" for its first 2 weeks and can go into a campaign straight away.',
+  '- "Warming up": a new done-for-you inbox in its first 14 days of warm-up. It can already send campaign emails. Nothing to do: we manage its warm-up until the 14 days end.',
+  "- A DFY inbox doesn't need to wait for warmup before joining a live campaign.",
+  '- "Warming up" after 2 weeks: wait 3-5 more days before asking the support chat.',
+  '- Your DFY inbox isn\'t ready to send while in "Error"; click "Reconnect".',
+  '- A DFY inbox can\'t send campaign emails while "Paused".',
+  "- DFY inboxes keep working until your paid period ends, so campaigns still send.",
+  "- Wait until your own inbox finishes warming up before you add it to a campaign.",
+  "- Cancelled DFY inboxes lose their warm-up, so new ones start warming up from zero.",
+  "- Pre-warmed inboxes skip warming up; DFY inboxes show it for their first 2 weeks and can send during it.",
+  "- A live campaign whose inboxes all stopped working gets healthy inboxes that have finished warming up and are free.",
+  '- A DFY inbox is never blocked from a campaign while "Warming up".',
+];
+
+test("no page says a DFY inbox can't be used while it shows Warming up", () => {
+  for (const line of DFY_NOT_USABLE) {
+    assert.notDeepEqual(
+      sectionProblems(FIRST_CAMPAIGN, section(FIRST_CAMPAIGN, line)),
+      [],
+      line
+    );
+  }
+  for (const line of DFY_USABLE) {
+    assert.deepEqual(
+      sectionProblems(FIRST_CAMPAIGN, section(FIRST_CAMPAIGN, line)),
+      [],
+      line
+    );
+  }
+  const lines = [
+    `- A first campaign needs billing in good standing, leads, and an inbox that is "Active" and "Ready to send"; a Done-For-You inbox is not ready until its two weeks of "Warming up" are over. {${FIRST_CAMPAIGN}}`,
+    `- Wait until a DFY inbox's "Warming up" is over before you launch. {${LAUNCH_FAQ}}`,
+    `- A first campaign needs an inbox that is "Active" and "Ready to send", or a new done-for-you inbox still "Warming up". {${FIRST_CAMPAIGN}}`,
+  ];
+  assert.deepEqual(refuseSummaryLines({ cannot: lines, who: [] }), {
+    kept: { cannot: lines.slice(-1), who: [] },
+    refused: lines.slice(0, -1),
+  });
+});
+
+test("a stored section saying a DFY inbox isn't ready while Warming up is distilled again", () => {
+  const call = (text: string) => ({
+    article: { slug: FIRST_CAMPAIGN, text, title: "Your first campaign" },
+    corrections: [],
+    model: "m",
+    prompt: "p",
+  });
+  const [wrong] = DFY_NOT_USABLE;
+  const [right] = DFY_USABLE;
+  const cache = {
+    [guideArticleKey(call("a"))]: storedSection(right, ""),
+    [guideArticleKey(call("b"))]: storedSection(wrong, ""),
+  };
+  assert.equal(reusableSection(cache, call("a"), "", false), right);
+  assert.equal(reusableSection(cache, call("b"), "", false), undefined);
+});
+
+test("every page that lists a first campaign's inbox tells the model a Warming up inbox can send", () => {
+  for (const slug of [FIRST_CAMPAIGN, LAUNCH_FAQ, WARMUP]) {
+    assert.match(correctionNotes(slug)[0] ?? "", WARMING_UP_CAN_SEND, slug);
+  }
 });
 
 test("a dropped warmup score pauses the inbox from campaigns, not the inbox", () => {
