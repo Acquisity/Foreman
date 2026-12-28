@@ -5,6 +5,7 @@ import {
   createWidgetTicket,
   type ProviderContext,
 } from "./executor/dispatch.js";
+import { ExecutorError } from "./executor/transport.js";
 import {
   findRelatedIssues,
   type LinearGraphqlOptions,
@@ -360,7 +361,8 @@ async function createTicket(
   ctx: ProviderContext,
   input: WidgetTicketInput,
   kind: TicketKind | "bug",
-  deps: TicketDependencies
+  deps: TicketDependencies,
+  log: { conversationId: string; runId: string | undefined }
 ): Promise<WidgetTicketReceipt | { error: string }> {
   const result = await deps.create(ctx, {
     body: withoutIds(formatCustomerReport(input.body)),
@@ -368,6 +370,10 @@ async function createTicket(
     title: withoutIds(input.title),
   });
   if (!result.ok) {
+    logOpsEvent("widget.ticket.unfiled", {
+      code: result.error.code,
+      ...log,
+    });
     return { error: "Linear did not accept the ticket." };
   }
   try {
@@ -480,7 +486,10 @@ export async function fileWidgetTicket(
     const existing = await existingFor(ctx, scope, input, kind, deps);
     const outcome = existing
       ? await addToTicket(ctx, input, existing, kind, key, deps)
-      : await createTicket(ctx, input, kind, deps);
+      : await createTicket(ctx, input, kind, deps, {
+          conversationId: scope.conversationId,
+          runId,
+        });
     if ("error" in outcome) {
       return outcome;
     }
@@ -496,6 +505,12 @@ export async function fileWidgetTicket(
     if (ctx.abortSignal.aborted) {
       throw error;
     }
+    // A ticket may exist by now, so this is not counted as unfiled.
+    logOpsEvent("widget.ticket.unconfirmed", {
+      code: error instanceof ExecutorError ? error.code : "filing_failed",
+      conversationId: scope.conversationId,
+      runId,
+    });
     return {
       error:
         "The ticket outcome could not be confirmed. Do not retry automatically.",

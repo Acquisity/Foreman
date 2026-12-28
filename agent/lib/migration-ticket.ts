@@ -817,6 +817,7 @@ export async function fileMigrationTicket(
       title: clean(complete.title).slice(0, 160),
     });
     if (!result.ok) {
+      logOpsEvent("migration.ticket.unfiled", { code: result.error.code });
       return { error: "Linear did not accept the ticket." };
     }
     let issue: { identifier: string; url: string };
