@@ -668,8 +668,11 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["ai-website-builder/credits-and-limits"],
   },
   {
-    note: "A done-for-you inbox can send campaign emails straight away, while it warms up: you can add it to a campaign and launch, or add it to a campaign that's already live. Never say a DFY inbox, warming up or not, can't join a live campaign or send campaign emails.",
+    note: 'A done-for-you inbox can send campaign emails straight away, while it warms up: you can add it to a campaign and launch, or add it to a campaign that\'s already live. Never say a DFY inbox, warming up or not, can\'t join a live campaign or send campaign emails. An inbox goes to the support chat only when it\'s still in "Error" 48 hours after you clicked "Reconnect": keep "48 hours" on that support line itself, not only on the reconnect (ENG-25920).',
     reject: DFY_KEPT_OUT,
+    require: [
+      /\bError\b[^.;\n]{0,40}\b48 hours\b[^.;\n]{0,60}\bsupport\b|\bsupport\b[^.;\n]{0,60}\bError\b[^.;\n]{0,10}\b48 hours\b/iu,
+    ],
     slugs: ["cold-email-agent/email-accounts/dfy-warmup-and-reconnect-errors"],
   },
   { reject: DFY_KEPT_OUT, slugs: ["cold-email-agent/faq/email-accounts"] },

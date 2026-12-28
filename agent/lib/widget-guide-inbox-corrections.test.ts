@@ -14,6 +14,7 @@ const ALERTS = "cold-email-agent/deliverability/alerts-and-pausing";
 const ALREADY_LIVE = /already live/u;
 const OLD_DFY_RULE = /warming up can[’']?t/u;
 const POOR = /"Poor"/u;
+const WAIT_BEFORE_SUPPORT = /48 hours after/u;
 
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
@@ -202,5 +203,5 @@ test("a DFY inbox in Error goes to support only after the 48-hour reconnect wait
   for (const line of right) {
     assert.deepEqual(sectionProblems(DFY, section(DFY, line)), [], line);
   }
-  assert.match(correctionNotes(DFY)[0], /48 hours after/u);
+  assert.match(correctionNotes(DFY)[0], WAIT_BEFORE_SUPPORT);
 });
