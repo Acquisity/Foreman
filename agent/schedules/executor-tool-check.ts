@@ -1,10 +1,13 @@
 import { defineSchedule } from "eve/schedules";
 import { appProviderContext } from "../lib/executor/app-context.js";
 import { executorAuth } from "../lib/executor/auth.js";
-import { invokeProvider } from "../lib/executor/dispatch.js";
 import { inventoryTools } from "../lib/executor/metadata.js";
 import { ExecutorError } from "../lib/executor/transport.js";
-import { checkLanes, reportFindings } from "../lib/executor-tool-check.js";
+import {
+  checkLanes,
+  probeRule,
+  reportFindings,
+} from "../lib/executor-tool-check.js";
 import { scheduleDisabled } from "../lib/schedule-switch.js";
 
 // The reads get most of the 240s, and the ticket write keeps its own budget,
@@ -14,7 +17,8 @@ const READ_TIMEOUT_MS = 190_000;
 const REPORT_TIMEOUT_MS = 50_000;
 
 /**
- * Reads both lanes as their own bots, with no model turn. Only Production
+ * Reads both lanes as their own bots and calls each rule probe as root's,
+ * with no model turn. Only Production
  * files or updates the ticket; a Preview run logs what it found, so a Preview
  * can never touch the real ticket or start Fixy's run.
  */
@@ -24,16 +28,11 @@ const runCheck = async (): Promise<void> => {
   const findings = await checkLanes(
     async (lane) =>
       inventoryTools((await ctx.getToken(executorAuth(lane))).token, signal),
-    async ({ app, tool }) => {
-      const outcome = await invokeProvider(ctx, `${app}.${tool}`, {});
-      return outcome.ok
-        ? { ok: true }
-        : { code: outcome.error.code, ok: false };
-    }
+    (target) => probeRule(ctx, target)
   );
   if (!findings.length) {
     console.info(
-      "Executor tool check: every app lists its tools and every fixed tool is installed."
+      "Executor tool check: every app lists its tools, every fixed tool is installed, and every repo-kept app rule allowed its probe."
     );
     return;
   }

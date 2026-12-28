@@ -1,16 +1,20 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, describe, it } from "node:test";
+import { FOREMAN_LINEAR_TOOLS } from "../../.github/executor/apps/linear-foreman/policy.js";
+import { FOREMAN_READ_TOOLS } from "../../.github/executor/apps/planetscale-org/policy.js";
 import { LINEAR_TICKET_PATH } from "./executor/dispatch.js";
 import type { ExecutorToolkit } from "./executor/endpoint.js";
 import { REQUIRED_HELPER_OPERATIONS } from "./executor/operations.js";
-import { ExecutorError } from "./executor/transport.js";
+import { ExecutorError, executorTransport } from "./executor/transport.js";
 import {
   checkLanes,
   expectedPaths,
   type Finding,
   laneFindings,
   MANIFEST_PATHS,
+  probeRule,
+  RULE_PROBES,
   reportFindings,
   similarNames,
   TICKET_TITLE,
@@ -50,8 +54,10 @@ const GROUPED_LINE =
 const LINEAR_MANIFEST_LINE =
   /^- `foreman` lane, the lane's toolkit manifest \(its models find these by search\): calls 5 tools `linear-foreman` no longer has \(of its 6\): `get_issue` \(closest: /u;
 const OLD_NAME = /`old_\d+`/gu;
+const OTHER_REFUSAL_LINE =
+  /`planetscale-org`: Foreman's call to `list_organizations`, which `\.github\/executor\/apps\/planetscale-org\/policy\.ts` allows, came back refused \(`tool_error`\)/u;
 const RULE_LINE =
-  /`linear-foreman`: Foreman's call to `GetCurrentUser`, which the repo's rule allows, was refused \(`ToolBlocked`\)/u;
+  /`linear-foreman`: the rule live in Executor refused Foreman's call to `GetCurrentUser` \(`ToolBlocked`\), which `\.github\/executor\/apps\/linear-foreman\/policy\.ts` allows, so the deployed rule is older than the repo's/u;
 const RULE_FIX =
   /deploy `index\.ts` and `policy\.ts` from `\.github\/executor\/apps\/<app>\/`/u;
 const NOT_CONFIRMED = /did not confirm the ticket's creation/u;
@@ -617,6 +623,18 @@ describe("rule probes", () => {
     }
     return Promise.resolve(tools);
   };
+  const rules = (findings: Finding[]) =>
+    findings.filter(({ kind }) => kind === "rule");
+
+  it("probes only tools each app's repo rule allows", () => {
+    const allowed: Record<string, ReadonlySet<string>> = {
+      "linear-foreman": FOREMAN_LINEAR_TOOLS,
+      "planetscale-org": FOREMAN_READ_TOOLS,
+    };
+    for (const { app, tool } of RULE_PROBES) {
+      assert.ok(allowed[app]?.has(tool), `${app}.${tool}`);
+    }
+  });
 
   it("reports a copy whose live rule refuses a tool the repo's rule allows, though its tools list", async () => {
     deploy(BINDINGS);
@@ -624,51 +642,120 @@ describe("rule probes", () => {
     const findings = await checkLanes(listsEverything, (target) => {
       probed.push(`${target.app}.${target.tool}`);
       return Promise.resolve(
-        target.app === "linear-foreman"
-          ? { code: "ToolBlocked", ok: false }
-          : { ok: true }
+        target.app === "linear-foreman" ? "ToolBlocked" : null
       );
     });
     assert.deepEqual(probed, [
       "linear-foreman.GetCurrentUser",
       "planetscale-org.list_organizations",
     ]);
-    assert.deepEqual(
-      findings.filter(({ kind }) => kind === "rule"),
-      [
-        {
-          app: "linear-foreman",
-          code: "ToolBlocked",
-          kind: "rule",
-          tool: "GetCurrentUser",
-        },
-      ]
-    );
+    assert.deepEqual(rules(findings), [
+      {
+        app: "linear-foreman",
+        code: "ToolBlocked",
+        kind: "rule",
+        tool: "GetCurrentUser",
+      },
+    ]);
     const description = ticketDescription(
-      findings.filter(({ kind }) => kind === "rule"),
+      rules(findings),
       new Date("2026-12-28T06:20:00Z")
     );
     assert.match(description, RULE_LINE);
     assert.match(description, RULE_FIX);
   });
 
-  it("counts a probe that throws as refused, and reports nothing when every probe runs", async () => {
+  it("names any other refusal's code without calling the rule stale", async () => {
     deploy(BINDINGS);
-    const thrown = await checkLanes(listsEverything, () =>
-      Promise.reject(new ExecutorError("execution_unavailable"))
+    const findings = await checkLanes(listsEverything, (target) =>
+      Promise.resolve(target.app === "planetscale-org" ? "tool_error" : null)
     );
-    assert.deepEqual(
-      thrown.flatMap((finding) =>
-        finding.kind === "rule" ? [finding.code] : []
+    const description = ticketDescription(rules(findings), NOW);
+    assert.match(description, OTHER_REFUSAL_LINE);
+    assert.ok(
+      !description.includes("deployed rule is older than the repo's and")
+    );
+  });
+
+  it("starts the probes beside the listing, so a slow listing can't run them out of time", async () => {
+    deploy(BINDINGS);
+    let probes = 0;
+    const gate: { open?: () => void } = {};
+    const listed = new Promise<void>((resolve) => {
+      gate.open = resolve;
+    });
+    const checked = checkLanes(
+      async () => {
+        await listed;
+        return listsEverything();
+      },
+      () => {
+        probes += 1;
+        return Promise.resolve(null);
+      }
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(probes, RULE_PROBES.length);
+    gate.open?.();
+    assert.deepEqual(rules(await checked), []);
+  });
+});
+
+describe("probeRule", () => {
+  const ctx = {
+    abortSignal: AbortSignal.timeout(1000),
+    getToken: async () => ({ token: "test-token" }),
+  } as never;
+  const withCall = async (
+    call: typeof executorTransport.call,
+    run: () => Promise<unknown>
+  ) => {
+    const original = executorTransport.call;
+    const connector = process.env.EXECUTOR_MCP_CONNECTOR_FOREMAN;
+    process.env.EXECUTOR_MCP_CONNECTOR_FOREMAN = "executor.test/foreman";
+    executorTransport.call = call;
+    try {
+      return await run();
+    } finally {
+      executorTransport.call = original;
+      if (connector === undefined) {
+        delete process.env.EXECUTOR_MCP_CONNECTOR_FOREMAN;
+      } else {
+        process.env.EXECUTOR_MCP_CONNECTOR_FOREMAN = connector;
+      }
+    }
+  };
+  const [probe] = RULE_PROBES;
+
+  it("returns the code a refused call came back with, and null for a call that ran or never got an answer", async () => {
+    const paths: string[] = [];
+    assert.equal(
+      await withCall(
+        ((_wire: unknown, path: string) => {
+          paths.push(path);
+          return Promise.resolve({ error: { code: "ToolBlocked" }, ok: false });
+        }) as never,
+        () => probeRule(ctx, probe)
       ),
-      ["execution_unavailable", "execution_unavailable"]
+      "ToolBlocked"
     );
-    const fine = await checkLanes(listsEverything, () =>
-      Promise.resolve({ ok: true })
+    assert.deepEqual(paths, ["linear-foreman.GetCurrentUser"]);
+    assert.equal(
+      await withCall(
+        (() => Promise.resolve({ data: {}, ok: true })) as never,
+        () => probeRule(ctx, probe)
+      ),
+      null
     );
-    assert.deepEqual(
-      fine.filter(({ kind }) => kind === "rule"),
-      []
+    assert.equal(
+      await withCall(
+        (() =>
+          Promise.reject(
+            new ExecutorError("execution_not_dispatched")
+          )) as never,
+        () => probeRule(ctx, probe)
+      ),
+      null
     );
   });
 });

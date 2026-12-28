@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { ExecutorError } from "./executor/transport.js";
 import { verifiedWidgetContext as scope } from "./widget.fixture.js";
 import type { WidgetTicketReceipt } from "./widget-run-store.js";
 import type { WidgetContext } from "./widget-scope.js";
@@ -809,4 +810,31 @@ test("a ticket the Linear app refuses logs why, so a stale app rule shows in the
     .find((text) => text.includes("widget.ticket.unfiled"));
   assert.ok(line?.includes('"code":"ToolBlocked"'), line);
   assert.ok(line?.includes(scope.conversationId), line);
+});
+
+test("a filing that throws logs it as unconfirmed, not unfiled, since a ticket may exist", async (t) => {
+  t.mock.method(globalThis, "fetch", () =>
+    Promise.reject(new Error("unexpected transport"))
+  );
+  const logged = t.mock.method(console, "info", () => undefined);
+  const { signal } = new AbortController();
+  const filed = await fileTicketFor(
+    scope,
+    ask("The customer asked for a person."),
+    signal,
+    "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+    {
+      ...noLinks,
+      create: () => Promise.reject(new ExecutorError("rpc_error")),
+      readReceipt: async () => null,
+      refund: () => Promise.resolve(false),
+      search: () =>
+        Promise.resolve({ createdAfter: null, issues: [], truncated: false }),
+    }
+  );
+  assert.ok("error" in filed);
+  const lines = logged.mock.calls.map(({ arguments: [text] }) => String(text));
+  assert.ok(!lines.some((text) => text.includes("widget.ticket.unfiled")));
+  const line = lines.find((text) => text.includes("widget.ticket.unconfirmed"));
+  assert.ok(line?.includes('"code":"rpc_error"'), line);
 });
