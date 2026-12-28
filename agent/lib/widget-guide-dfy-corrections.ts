@@ -80,7 +80,7 @@ const NOT_READY = String.raw`(?:\b(?:is|are)\s+not|\b(?:isn|aren)[’']?t|\bneve
 const MUST_FINISH = String.raw`\b(?:must|has to|have to|needs? to)\s+(?:first\s+)?(?:finish|complete|wait)\b`;
 const WAIT_FOR_IT = String.raw`\b(?:wait|hold off)\b[^.;\n]*\b(?:until|before|for)\b`;
 const UNTIL_IT_ENDS = String.raw`\buntil\b[^.;\n]*\b(?:over|done|finish(?:es|ed)?|ends?|ended|completes?|completed)\b`;
-const LAUNCH_BLOCKED = String.raw`(?:\blaunch(?:es|ing)? (?:is |are )?blocked\b|(?<!${NEGATED})\bblocks? (?:the )?launch)`;
+const LAUNCH_BLOCKED = String.raw`(?:\blaunch(?:es|ing)? (?:is |are )?blocked\b|(?<!${NEGATED})\b(?:blocks? (?:the )?launch|(?:blocked|kept out) (?:from|of) (?:the |a |any )?(?:launch\w*|send\w*|campaigns?)\b))`;
 const NEEDED_WHILE_WARMING = String.raw`\b(?:needs?|requires?|must have)\b(?!\s+(?:no|nothing)\b)`;
 
 /** A clause naming a DFY inbox, about no other inbox, that never says it can send. */

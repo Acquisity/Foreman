@@ -163,6 +163,8 @@ const DFY_NOT_USABLE = [
   "- While warming up, a done-for-you inbox cannot be used.",
   "- Warming-up DFY inboxes can't join an active campaign.",
   "- Launch is blocked until selected DFY inboxes finish.",
+  '- A Done-For-You inbox is blocked from launch while "Warming up".',
+  "- DFY inboxes are kept out of campaigns while they warm up.",
 ];
 const DFY_USABLE = [
   '- Needs billing in good standing, leads, and an inbox "Active" and "Ready to send" (Done-For-You: "Warming up" 2 weeks, usable).',
@@ -180,6 +182,7 @@ const DFY_USABLE = [
   "- Cancelled DFY inboxes lose their warm-up, so new ones start warming up from zero.",
   "- Pre-warmed inboxes skip warming up; DFY inboxes show it for their first 2 weeks and can send during it.",
   "- A live campaign whose inboxes all stopped working gets healthy inboxes that have finished warming up and are free.",
+  '- A DFY inbox is never blocked from a campaign while "Warming up".',
 ];
 
 test("no page says a DFY inbox can't be used while it shows Warming up", () => {
