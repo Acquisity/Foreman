@@ -19,11 +19,17 @@ const AFTER_48_HOURS = String.raw`(?<!\bup to )\b48 hours\b`;
 /**
  * The page gives 48 hours as a reconnect's outer limit and says most finish
  * much faster; "up to 48 hours" alone has customers expect a two-day wait
- * (ENG-25924). Checked on the line holding the 48 hours, so "minutes" for
- * "Reconnect requested" doesn't pass for it.
+ * (ENG-25924). The speed and the 48 hours share a line with no other toast
+ * between them, so "Reconnect requested": minutes doesn't pass for the OAuth
+ * reconnect.
  */
-const MOST_RECONNECTS_FASTER =
-  /^(?=.*\b48 hours\b)(?=.*\b(?:faster|sooner|quicker|well (?:before|under|within) 48 hours)\b)/imu;
+const SPEED = String.raw`(?:(?<!\b(?:no|not|never) )\b(?:faster|sooner|quicker)\b|\b(?:usually|typically|most)\b[^.;\n]{0,30}?\b(?:seconds|minutes|less)\b)`;
+const SAME_TOAST =
+  '(?:(?!"(?:Reconnect requested|OAuth reconnect initiated)).)*?';
+const MOST_RECONNECTS_FASTER = new RegExp(
+  String.raw`^.*?(?:\bwell (?:before|under|within) 48 hours\b|\b48 hours\b${SAME_TOAST}${SPEED}|${SPEED}${SAME_TOAST}\b48 hours\b)`,
+  "imu"
+);
 
 const DFY_KEPT_OUT = [
   new RegExp(
