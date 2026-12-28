@@ -6,6 +6,7 @@ import {
 } from "./widget-guide-campaign-states-corrections.js";
 import { CLAUSE, IN_CLAUSE, NOT } from "./widget-guide-clause.js";
 import type { GuideCorrection } from "./widget-guide-correction-type.js";
+import { DFY_CORRECTIONS } from "./widget-guide-dfy-corrections.js";
 import { GAP_CORRECTIONS } from "./widget-guide-gap-corrections.js";
 import {
   DOMAIN_18_NOT_PRE_WARMED,
@@ -276,54 +277,6 @@ const NEVER_ACTS_WHILE_COLD_EMAIL_AGENT_WAITS =
  */
 const KEEP_GOING_UNSCOPED =
   /^(?=[^{\n]*Keep going)(?=[^{\n]*(?<!(?:\bnever|\bneither|\bnot|n['’]t)\s(?:\w+\s)?)\b(?:proceeds?|goes ahead|go ahead|acts? on (?:an? |the |any )?asks?)\b)(?![^{\n]*(?:\n[^{\n]*)?(?:\bpaus|\bbackground\b|\bclear(?:s|ing)? out\b|\blocked\b))/imu;
-
-/**
- * A done-for-you inbox said to be kept out of a live campaign, campaign
- * sending or launch, which the Help Centre says it can join while it warms up
- * (ENG-22613). A paused or other status named before the restriction exempts
- * it. "They" or "it" counts in a clause that names no other status.
- */
-const DFY_WORDS = String.raw`\b(?:DFY|done-for-you|warming[- ]up)\b`;
-const OTHER_STATUS = String.raw`\b(?:paus|error|verif|unknown|disconnect)`;
-const KEPT_OUT = String.raw`\b(?:can[’']?t|cannot|can not|unable|not able|aren[’']?t|isn[’']?t|won[’']?t|never|not allowed|do not|does not|don[’']?t|doesn[’']?t)\b(?!\s+(?:need|have to|wait|prevent|stop|block|only|just)\b)[^.;,\n]*(?:\b(?:live|running|active|launched) campaigns?\b|\bcampaigns? (?:that[’']?s|that is|that are) (?:already )?(?:live|running)\b|\bsend (?:any )?campaign|\blaunch)`;
-/**
- * Support for an inbox still in "Error" is after the 48 hours a reconnect can
- * take, not "up to 48 hours" for the reconnect itself (ENG-25920).
- */
-const STILL_IN_ERROR = String.raw`\b(?:still|persist|remain)`;
-const AFTER_48_HOURS = String.raw`(?<!\bup to )\b48 hours\b`;
-/**
- * The page gives 48 hours as a reconnect's outer limit and says most finish
- * much faster; "up to 48 hours" alone has customers expect a two-day wait
- * (ENG-25924). Checked on the line holding the 48 hours, so "minutes" for
- * "Reconnect requested" doesn't pass for it.
- */
-const MOST_RECONNECTS_FASTER =
-  /^(?=.*\b48 hours\b)(?=.*\b(?:faster|sooner|quicker|well (?:before|under|within) 48 hours)\b)/imu;
-
-const DFY_KEPT_OUT = [
-  new RegExp(
-    CLAUSE +
-      IN_CLAUSE(DFY_WORDS) +
-      String.raw`(?=(?:(?!${OTHER_STATUS})[^.;\n])*?${KEPT_OUT})`,
-    "imu"
-  ),
-  new RegExp(
-    CLAUSE +
-      String.raw`(?![^.;\n]*${OTHER_STATUS})` +
-      IN_CLAUSE(String.raw`\b(?:they|it)\b`) +
-      IN_CLAUSE(KEPT_OUT),
-    "imu"
-  ),
-  new RegExp(
-    CLAUSE +
-      IN_CLAUSE(DFY_WORDS) +
-      IN_CLAUSE(
-        String.raw`(?:\blaunch(?:es|ing)? (?:is |are )?blocked\b|(?<!(?:\bnot|\bnever|n[’']t)\s)\bblock(?:s|ed)? (?:the )?launch)`
-      ),
-    "imu"
-  ),
-];
 
 /**
  * A summary line giving a campaign the 100-person minimum without saying it is
@@ -682,29 +635,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     require: [/\b300\b[^.;\n]{0,30}\bper hour\b/iu],
     slugs: ["ai-website-builder/credits-and-limits"],
   },
-  {
-    note: 'A done-for-you inbox can send campaign emails straight away, while it warms up: you can add it to a campaign and launch, or add it to a campaign that\'s already live. Never say a DFY inbox, warming up or not, can\'t join a live campaign or send campaign emails. With no "Reconnect", ask in the support chat straight away. After clicking "Reconnect", ask there if the inbox is still in "Error" 48 hours later: keep "48 hours" on that support line itself, not only on the reconnect (ENG-25920). "OAuth reconnect initiated" means up to 48 hours, but that is the outer limit: on the same line, say "Most reconnects finish much faster" (ENG-25924).',
-    reject: DFY_KEPT_OUT,
-    rejectSummary: [
-      new RegExp(
-        String.raw`^(?=.*${STILL_IN_ERROR})(?=.*\bError\b)(?=.*\bsupport\b)(?!.*${AFTER_48_HOURS})`,
-        "imu"
-      ),
-    ],
-    require: [
-      new RegExp(
-        CLAUSE +
-          IN_CLAUSE(STILL_IN_ERROR) +
-          IN_CLAUSE(String.raw`\bError\b`) +
-          IN_CLAUSE(AFTER_48_HOURS) +
-          IN_CLAUSE(String.raw`\bsupport\b`),
-        "imu"
-      ),
-      MOST_RECONNECTS_FASTER,
-    ],
-    slugs: ["cold-email-agent/email-accounts/dfy-warmup-and-reconnect-errors"],
-  },
-  { reject: DFY_KEPT_OUT, slugs: ["cold-email-agent/faq/email-accounts"] },
+  ...DFY_CORRECTIONS,
   {
     note: 'Quote the alert levels as the article does, "Poor" and "Good". Only an alert that names inboxes has a "Pause" button. Say plainly that there\'s no screen to set up pause rules yet; never cite "the guide" as a source. Replies and bounces count only once a domain has sent 300 emails, but an inbox with a warm-up score under 90 is flagged whatever the sends. Only workspace owners and admins can pause, and only they see a flagged domain\'s "Pause" button; say so as a "Who can do what" line. The domain "Pause" button hides when every domain bounces over 2% or every domain replies under 1% (check the lead list and emails first), and while the numbers are out of date. The "Domains" tab never pauses anything on its own: say "on its own" wherever you say it never pauses.',
     reject: [
