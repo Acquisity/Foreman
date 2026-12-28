@@ -63,10 +63,11 @@ const DFY_KEPT_OUT = [
  * Help Centre page that names it says the inbox can send, so these hold on
  * every page (ENG-25964): Foreman#882 said on "Your first campaign" that a
  * DFY inbox "is not ready until its two weeks of "Warming up" are over", and
- * listed "Warming up" beside "Ready to send" as a launch need. A clause that
- * says it can send, or offers "Warming up" as the other choice ("or a new
- * done-for-you inbox still "Warming up""), passes. The "they"/"it" pattern above stays on its two
- * pages, since it reads true lines about campaigns and agents elsewhere.
+ * listed "Warming up" beside "Ready to send" as a launch need. A clause
+ * that says it can send, or offers "Warming up" as the other choice ("or a
+ * new done-for-you inbox still "Warming up""), passes. The "they"/"it"
+ * pattern above stays on its two pages: guide-wide it refuses true lines
+ * about campaigns and agents, such as "won't send until you launch it".
  */
 const CAN_SEND = String.raw`\b(?:can (?:already |still )?(?:send|be used|be added|go|join|launch)|usable|straight away|right away|immediately|already send|(?:doesn[’']?t|don[’']?t|does not|do not|no) (?:need|have) to wait|no need to wait|without waiting)\b`;
 const DFY_NOT_READY = new RegExp(
