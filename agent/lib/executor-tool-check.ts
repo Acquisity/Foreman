@@ -417,7 +417,6 @@ export const ticketDescription = (findings: Finding[], checkedAt: Date) =>
     ].join("\n"),
   ].join("\n\n");
 
-/** The probe's outcome: ok, or the Executor code it was refused with. */
 export type ProbeResult = { ok: true } | { ok: false; code: string };
 
 /** Reads every lane as its own bot, and calls each rule probe as root's. A lane that can't be read, or root's missing bindings, is itself a finding. */
