@@ -58,14 +58,15 @@ const ONLY_ONE = /\bunless\s+it(?:['’]s|\s+is)\s+the\s+only\s+one\b/iu;
 const ONLY_EMAIL = /\bonly\s+email\b/iu;
 
 /**
- * The customer's own route, in one sentence: a manual cue and a variant turned
- * off, disabled, deleted or removed, never what the agent does (ENG-25968).
+ * The customer's own route, in one sentence: a variant turned off, disabled,
+ * deleted or removed, said as done by hand, or on the step or "Sequence" tab
+ * in a sentence not about the agent, whose "Off" setting is another route
+ * (ENG-25968).
  */
 const MANUAL_OFF = new RegExp(
   START +
-    has(String.raw`\bmanual|\btoggl|\bstep\b|\bSequence\b|\byourself\b`) +
     has(String.raw`\boff\b|\bdisabl|\bdelet|\bremov`) +
-    lacks(String.raw`\bagent\b`),
+    `(?:${has(String.raw`\bmanual|\btoggl|\byourself\b|\bby hand\b`)}|${has(String.raw`\bstep\b|\bSequence\b`)}${lacks(String.raw`\bagent\b`)})`,
   "imu"
 );
 

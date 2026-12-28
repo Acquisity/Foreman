@@ -166,6 +166,8 @@ test("a Variants & A/B testing section without the manual route is asked again (
     '- Manually disable or delete a variant: open the step on the "Sequence" tab.',
     "- Manual: open the step, disable or remove the variant.",
     "- Manual: toggle the variant off. Or delete it.",
+    "- Manually, without waiting for the agent, open the step and toggle the variant off.",
+    '- On the "Sequence" tab, open the step and delete the variant.',
   ];
   for (const line of kept) {
     assert.deepEqual(
