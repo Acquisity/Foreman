@@ -259,6 +259,7 @@ test("a reconnect's 48 hours is the outer limit, and most finish much faster", (
     '- "OAuth reconnect initiated. This may take up to 48 hours to complete." Most reconnects finish much faster, but 48 hours is the outer limit.',
     '- "Error": "…" > "Reconnect" (platform-managed only). "OAuth reconnect initiated": usually much sooner, 48 hours at most. "Reconnect requested": minutes, once per 24 hours.',
     "- Most reconnects finish well before 48 hours, the outer limit.",
+    '- "Reconnect requested": minutes. "OAuth reconnect initiated": most finish well before 48 hours.',
     '- "OAuth reconnect initiated": up to 48 hours, usually within minutes.',
     '- "OAuth reconnect initiated": up to 48 hours; most take far less.',
     '- "OAuth reconnect initiated. This may take up to 48 hours to complete." In practice it\'s usually seconds.',
