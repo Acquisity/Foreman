@@ -9,6 +9,7 @@ import {
   correctionKeyInputs,
   refuseSummaryLines,
 } from "./widget-guide-corrections.js";
+import { PR_882_VARIANTS, VARIANTS } from "./widget-guide-variants.fixture.js";
 
 const ANALYTICS = "cold-email-agent/campaigns/managing-campaigns/analytics";
 const BEST_PRACTICES = "cold-email-agent/best-practices";
@@ -152,17 +153,6 @@ test("the correction goes into the Analytics cache key, so the next run redoes i
   assert.ok(key?.includes("the sequence's only email"));
 });
 
-const VARIANTS = "cold-email-agent/concepts/variants-and-ab-testing";
-
-/** Foreman#882's Variants & A/B testing section, from Acquisity 569f6be6fa55. */
-const PR_882_VARIANTS = [
-  "- Variants: alternative subject and body pairs; sends rotate roughly evenly.",
-  '- "Analytics": Sent, Replied, Interested, Meetings; "Not linked to an email" holds unlinked bookings; PRR = Interested ÷ Sent.',
-  '- "Settings": Minimum Threshold 100, Base Threshold 250, Winner PRR 2%, Healthy PRR 1% (Direct, AI Business Audit: 0.6%, 0.3%).',
-  "- Below Healthy PRR past minimum: DISABLE_VARIANTS; under: WAIT_FOR_VOLUME.",
-  '- "Optimize email variants": "Run automatically", "Ask first", "Off".',
-];
-
 test("a Variants & A/B testing section without the manual route is asked again (ENG-25968)", () => {
   const dropped = section(VARIANTS, ...PR_882_VARIANTS);
   assert.equal(missingFacts(VARIANTS, dropped).length, 1);
@@ -173,11 +163,28 @@ test("a Variants & A/B testing section without the manual route is asked again (
     // The Help Centre's "Manually disabling a variant" steps.
     "1. Open the step.\n2. Find the variant you want to retire.\n3. Toggle it off (or delete it).",
     '- Manually: on the "Sequence" tab, open the step and turn the variant off or delete it.',
+    '- Manually disable or delete a variant: open the step on the "Sequence" tab.',
+    "- Manual: open the step, disable or remove the variant.",
+    "- Manual: toggle the variant off. Or delete it.",
   ];
   for (const line of kept) {
     assert.deepEqual(
       missingFacts(VARIANTS, section(VARIANTS, ...PR_882_VARIANTS, line)),
       [],
+      line
+    );
+  }
+  // The agent's route, or its "Off" setting, is not the customer's own.
+  const agentOnly = [
+    '- With "Off", the agent never disables or deletes variants.',
+    "- The agent turns variants off or deletes them automatically.",
+    "- Variants are off and deleted when optimization runs.",
+  ];
+  for (const line of agentOnly) {
+    assert.equal(
+      missingFacts(VARIANTS, section(VARIANTS, ...PR_882_VARIANTS, line))
+        .length,
+      1,
       line
     );
   }

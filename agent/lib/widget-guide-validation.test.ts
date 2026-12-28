@@ -16,6 +16,7 @@ import {
   SHRUNK_SHARE,
   shortAnswers,
 } from "./widget-guide-validation.js";
+import { PR_882_VARIANTS, VARIANTS } from "./widget-guide-variants.fixture.js";
 import {
   PRODUCT_GUIDE,
   PRODUCT_GUIDE_ARTICLES,
@@ -461,7 +462,7 @@ test("Foreman#882's Variants & A/B testing section lost its manual route, a plai
   // Main's section at Acquisity 78a346f75cdb and Foreman#882's at 569f6be6fa55:
   // the rebuild kept 63 of 77 words and every quoted label, so only the fact
   // check sees the dropped line.
-  const slug = "cold-email-agent/concepts/variants-and-ab-testing";
+  const slug = VARIANTS;
   const heading = `### Variants & A/B testing {slug: ${slug}}`;
   const main = [
     heading,
@@ -476,11 +477,7 @@ test("Foreman#882's Variants & A/B testing section lost its manual route, a plai
   const regenerated = [
     heading,
     'Get here: In the left sidebar, click "Campaigns", open the campaign, the "Sequence" tab.',
-    "- Variants: alternative subject and body pairs; sends rotate roughly evenly.",
-    '- "Analytics": Sent, Replied, Interested, Meetings; "Not linked to an email" holds unlinked bookings; PRR = Interested ÷ Sent.',
-    '- "Settings": Minimum Threshold 100, Base Threshold 250, Winner PRR 2%, Healthy PRR 1% (Direct, AI Business Audit: 0.6%, 0.3%).',
-    "- Below Healthy PRR past minimum: DISABLE_VARIANTS; under: WAIT_FOR_VOLUME.",
-    '- "Optimize email variants": "Run automatically", "Ask first", "Off".',
+    ...PR_882_VARIANTS,
   ].join("\n");
   const page = [
     "A **variant** is an alternative subject + body pair within a single step.",
@@ -499,6 +496,15 @@ test("Foreman#882's Variants & A/B testing section lost its manual route, a plai
   ]);
   assert.ok(lostGround(loss));
   assert.ok(loss.now >= loss.was * SHRUNK_SHARE);
+  // One of the fact's words kept elsewhere ("in a step") doesn't keep the fact.
+  const [shared] = answerLosses(
+    regenerated.replace("body pairs;", "body pairs in a step;"),
+    main,
+    sources,
+    new Map(),
+    pages
+  );
+  assert.deepEqual(shared.dropped, loss.dropped);
   const [kept] = answerLosses(
     `${regenerated}\n- Manually: open the step, toggle the variant off or delete it.`,
     main,
