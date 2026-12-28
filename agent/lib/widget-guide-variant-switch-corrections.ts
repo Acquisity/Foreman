@@ -57,7 +57,7 @@ const ONE_VARIANT_OFF = new RegExp(
 const ONLY_ONE = /\bunless\s+it(?:['’]s|\s+is)\s+the\s+only\s+one\b/iu;
 const ONLY_EMAIL = /\bonly\s+email\b/iu;
 
-/** Turning a variant off by hand, or deleting it, in one sentence. */
+/** A variant turned off or deleted, said in one sentence. */
 const OFF_OR_DELETE = new RegExp(
   START + has(String.raw`\boff\b`) + has(String.raw`\bdelet`),
   "imu"
