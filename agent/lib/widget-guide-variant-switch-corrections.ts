@@ -57,7 +57,16 @@ const ONE_VARIANT_OFF = new RegExp(
 const ONLY_ONE = /\bunless\s+it(?:['’]s|\s+is)\s+the\s+only\s+one\b/iu;
 const ONLY_EMAIL = /\bonly\s+email\b/iu;
 
-/** The On switch rule per email, and its draft exception (ENG-25031). */
+/** Turning a variant off by hand, or deleting it, in one sentence. */
+const OFF_OR_DELETE = new RegExp(
+  START + has(String.raw`\boff\b`) + has(String.raw`\bdelet`),
+  "imu"
+);
+
+/**
+ * The On switch rule per email, and its draft exception (ENG-25031). The
+ * manual route on the concepts page, which Foreman#882 dropped (ENG-25968).
+ */
 export const VARIANT_SWITCH_CORRECTIONS: GuideCorrection[] = [
   {
     note: `The variant "On" switch rule is per email in the sequence, never per campaign. An email with one variant can have it turned off: new leads stop getting that email, and in a draft it removes the email unless it is the sequence's only email. An email with several variants keeps one on: turn off variants until one is left on, and turn on another first to turn off the last. Say "email" on any line with that rule, keep the one-variant case, and say "the sequence's only email" for the draft exception.`,
@@ -65,5 +74,11 @@ export const VARIANT_SWITCH_CORRECTIONS: GuideCorrection[] = [
     rejectSummary: [NO_EMAIL],
     require: [ONE_VARIANT_OFF, ONLY_EMAIL],
     slugs: ["cold-email-agent/campaigns/managing-campaigns/analytics"],
+  },
+  {
+    keepWords: 15,
+    note: `Keep the page's "Manually disabling a variant" route: without waiting for the agent, a customer opens the step on the campaign's "Sequence" tab and toggles the variant off or deletes it. A past run kept only the agent's "Optimize email variants" route.`,
+    require: [OFF_OR_DELETE],
+    slugs: ["cold-email-agent/concepts/variants-and-ab-testing"],
   },
 ];
