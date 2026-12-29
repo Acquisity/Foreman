@@ -81,8 +81,7 @@ export const refusedGetHerePaths = (guide: string): string[] => {
   return guide.split("\n").flatMap((line) => {
     section = line.match(GUIDE_SECTION)?.[1] ?? section;
     const path = line.match(FINAL_GET_HERE)?.[1];
-    return path &&
-      GUIDE_WIDE_REJECT.some((pattern) => pattern.test(`Get here: ${path}`))
+    return path && GUIDE_WIDE_REJECT.some((pattern) => pattern.test(line))
       ? [`${section}: ${path}`]
       : [];
   });
