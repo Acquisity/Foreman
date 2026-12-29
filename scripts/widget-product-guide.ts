@@ -54,6 +54,7 @@ import {
 } from "../agent/lib/widget-guide-cache.js";
 import {
   articleChecks,
+  checkSettingsPaths,
   correctionKeyInputs,
   correctionNotes,
   correctionPath,
@@ -61,7 +62,6 @@ import {
   featureRuleOnPage,
   refuseBatch,
   reusableSummary,
-  staleSettingsPaths,
   storedArticleSection,
   withoutRefusedLines,
 } from "../agent/lib/widget-guide-corrections.js";
@@ -267,14 +267,9 @@ const SETTINGS_MENU = parseSettingsMenu(
   git("show", `${sha}:${SETTINGS_NAV}`),
   git("show", `${sha}:${SETTINGS_MENU_ITEMS}`),
   git("show", `${sha}:${CRM_SETTINGS_ROUTES}`),
-  git("show", `${sha}:${FEATURES}`)
+  git("show", `${sha}:${FEATURES}`),
+  git("show", `${sha}:apps/web/lib/partner/agent-name.ts`)
 );
-const staleSettings = staleSettingsPaths(SETTINGS_MENU);
-if (staleSettings.length) {
-  throw new Error(
-    `Correction paths name Settings pages the app no longer has: ${staleSettings.join("; ")}`
-  );
-}
 
 /**
  * The guide's navigation, each gated entry marked with the features it needs
@@ -331,6 +326,7 @@ const articles: GuideArticle[] = pagePaths.map((path) => {
   };
 });
 
+checkSettingsPaths(SETTINGS_MENU, articles);
 const available = articles;
 const namesOfParts = new Map(
   articles.flatMap((a) => Object.entries(a.partNames))

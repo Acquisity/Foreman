@@ -87,6 +87,7 @@ test("chat and the campaigns both drop an ask older than 7 days, and only chat h
   const wrong = [
     "- In chat, it never acts on an ask older than 7 days.",
     "- Only in chat does it drop an ask older than 7 days.",
+    `- In chat, it never goes ahead with an ask older than 7 days, while it asks before every change on your campaigns, isn't making changes there yet or is switched off, or when the campaign's agent settings say "Never" for that change.`,
     `- On your campaigns, it never acts on an ask older than 7 days, or when you're set to "Ask every time".`,
     `- It never goes ahead with an ask older than 7 days, while it asks before every change on your campaigns, isn't making changes there yet or is switched off, or when you're set to "Ask every time".`,
     `- Both places wait when you're set to "Ask every time".`,
@@ -98,6 +99,7 @@ test("chat and the campaigns both drop an ask older than 7 days, and only chat h
   const right = [
     `- It never goes ahead with an ask older than 7 days, while it asks before every change on your campaigns, isn't making changes there yet or is switched off, or when the campaign's agent settings say "Never" for that change. In chat it also waits when you're set to "Ask every time".`,
     "- The Acquisity Agent never acts on an ask older than 7 days.",
+    `- In chat: goes ahead after a day only when a background job asked to pause a campaign, switch off one email in a campaign or lower a campaign's daily sending limits, and never when you're set to "Ask every time".`,
     "- In chat and on your campaigns, it never acts on an ask older than 7 days.",
     "- In chat it never acts on an ask older than 7 days, and neither do your campaigns.",
     `- On your campaigns it never acts on an ask older than 7 days; in chat it also waits when you're set to "Ask every time".`,

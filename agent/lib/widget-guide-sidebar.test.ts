@@ -554,10 +554,16 @@ const CRM_ROUTES = `export const LEGACY_CRM_SETTINGS_TARGETS = {
 
 test("the settings menu follows the app's grouping, with alternate slots and its other pages", () => {
   assert.equal(
-    parseSettingsMenu(SETTINGS_NAV, SETTINGS_MENU, CRM_ROUTES, FEATURES),
+    parseSettingsMenu(
+      SETTINGS_NAV,
+      SETTINGS_MENU,
+      CRM_ROUTES,
+      FEATURES,
+      AGENT_NAMES
+    ),
     '"Account": "Profile", "Notifications", "Appearance", "Security"; "Your calendar": "Email & Calendar", "Availability"; "Workspace": "General", "Members", "Teams" [feature: workspace_rbac], "Billing", "Integrations" [feature: integrations_page], "Meetings", "Workflow Notifications", "Webhooks", "Booking"; "CRM": "Pipelines", "Records & fields", "Messaging", "Phone", "Payments" [feature: crm_payments]; "Outreach": "Your Niche & Offer" (or "Acquisity Brain" where turned on), "Cold Email Agent"'
   );
-  assert.throws(() => parseSettingsMenu("", "", "", FEATURES), {
+  assert.throws(() => parseSettingsMenu("", "", "", FEATURES, AGENT_NAMES), {
     message: "settings menu parse found 0 groups, 0 pages",
   });
 });
@@ -573,27 +579,47 @@ const AGENT_ITEM = menuItem(
   "label: 'Acquisity Agent'",
   "label: agentName(organization?.partnerId)"
 );
+const AGENT_NAMES = "export const ACQUISITY_AGENT_NAME = 'Acquisity Agent';";
+const RENAMED_AGENT = /; "Agents": "Acquisity Assistant"$/u;
 const AGENTS_GROUP_LAST = /; "Agents": "Acquisity Agent"$/u;
 const UNREAD_LABEL = /agentName|ACQUISITY_AGENT_NAME/u;
 
 test("the agent settings page is named though the app labels it with a constant (ENG-26088)", () => {
-  const menu = parseSettingsMenu(
-    `${SETTINGS_NAV}\n${AGENT_ROW}`,
-    `${SETTINGS_MENU}\n${AGENT_ITEM}`,
-    CRM_ROUTES,
-    FEATURES
+  const menu = (names: string, nav = AGENT_ROW) =>
+    parseSettingsMenu(
+      `${SETTINGS_NAV}\n${nav}`,
+      `${SETTINGS_MENU}\n${AGENT_ITEM}`,
+      CRM_ROUTES,
+      FEATURES,
+      names
+    );
+  assert.match(menu(AGENT_NAMES), AGENTS_GROUP_LAST);
+  assert.doesNotMatch(menu(AGENT_NAMES), UNREAD_LABEL);
+  // A later rename of the constant reaches the menu, so a stale path shows.
+  assert.match(
+    menu(AGENT_NAMES.replace("Acquisity Agent", "Acquisity Assistant")),
+    RENAMED_AGENT
   );
-  assert.match(menu, AGENTS_GROUP_LAST);
-  assert.doesNotMatch(menu, UNREAD_LABEL);
+  assert.throws(() => menu(""), {
+    message: "agent-name.ts has no ACQUISITY_AGENT_NAME to read",
+  });
+  assert.throws(
+    () => menu(AGENT_NAMES, AGENT_ROW.replace("ACQUISITY_AGENT_NAME", "NAME")),
+    { message: "settings nav row agent has no label to read" }
+  );
 });
 
 const INTEGRATIONS_ENTRY = /"Integrations"(?: \[feature: [a-z_, ]+\])?/u;
 
 test("a one-feature helper marks its feature, an any-of helper the docs gate it opens, and an unknown list stops the parse (ENG-25108)", () => {
   const integrations = (menu: string) =>
-    parseSettingsMenu(SETTINGS_NAV, menu, CRM_ROUTES, FEATURES).match(
-      INTEGRATIONS_ENTRY
-    )?.[0];
+    parseSettingsMenu(
+      SETTINGS_NAV,
+      menu,
+      CRM_ROUTES,
+      FEATURES,
+      AGENT_NAMES
+    ).match(INTEGRATIONS_ENTRY)?.[0];
   assert.equal(
     integrations(SETTINGS_MENU.replace(MENU_HELPERS, ONE_FEATURE_INTEGRATIONS)),
     '"Integrations" [feature: calendly_integration]'

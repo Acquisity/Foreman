@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
 import { section, wrongClaims } from "./widget-guide-corrections.fixture.js";
 import {
   refuseSummaryLines,
   staleSettingsPaths,
 } from "./widget-guide-corrections.js";
+import {
+  AGENT_SETTINGS_NOTE,
+  RENAMED_AGENT_SETTINGS,
+} from "./widget-guide-part-gate-checks.js";
 
 // Acquisity#13345 (808d2324dd73, 29 Dec 2026) folded "Agent permissions" and
 // the Cold Email Agent settings into "Settings" > "Acquisity Agent" (ENG-26088).
@@ -24,6 +29,12 @@ const OLD = [
   '- Only where the Acquisity Agent is turned on, Owners and Admins also see an "Undo in Agent permissions" link on the "Agent activity" page.',
   '- Only owners and admins see the campaign\'s "Cold Email Agent" section.',
   "- Settings → Cold Email Agent → Usage shows your credits.",
+  // Foreman#900 at 1be3563, lines 6493 and 1118, and main's 6069 and 7565.
+  '- Scroll to "Cold Email Agent" ("Acquisity Agent" when that agent runs the campaign) and turn on "AI campaign management".',
+  '- Owners, Admins and Members can open "Agent permissions".',
+  '- One existing campaign: its "Cold Email Agent" and "Approvals" sections.',
+  '- One campaign: its "Settings" tab > "Cold Email Agent".',
+  '- In "Settings", click "Cold Email Agent".',
 ];
 
 // The same facts in the Help Centre's words at 808d2324dd73.
@@ -65,6 +76,15 @@ test("Agent Permissions as the setting's name still passes, as the Help Centre w
       "- Your assistant doesn't follow your Agent Permissions setting.",
     ],
     [PERMISSIONS, "- Agent permissions set how much the Acquisity Agent does."],
+    // The product's name, as the Help Centre still uses it.
+    [
+      DEALS,
+      "- MCP connects Claude, Codex and Cursor to Cold Email Agent tools and supported CRM records.",
+    ],
+    [
+      DEALS,
+      '- Public REST APIs and MCP cover CRM records and the "Cold Email Agent".',
+    ],
     // The workspace's own roles page is not the agent's Permissions tab.
     [
       DEALS,
@@ -109,25 +129,56 @@ test("the cold email settings and campaign settings pass in the Help Centre's wo
   );
 });
 
+test("no correction's note or path asks for a renamed agent settings name", () => {
+  for (const c of GUIDE_CORRECTIONS) {
+    const asks = [
+      c.note?.replace(AGENT_SETTINGS_NOTE, ""),
+      c.path,
+      ...Object.values(c.partPaths ?? {}),
+    ];
+    for (const text of asks) {
+      for (const pattern of RENAMED_AGENT_SETTINGS) {
+        assert.doesNotMatch(text ?? "", pattern, c.slugs[0]);
+      }
+    }
+  }
+});
+
 const MENU =
   '"Workspace": "General", "Members"; "CRM": "Phone & dialling"; "Agents": "Acquisity Agent", "AI SDR Agent" [feature: ai_sdr]';
+const PAGES = [
+  {
+    slug: SETTINGS,
+    text: "The **Settings → Acquisity Agent → Cold email** page",
+  },
+  { slug: DEALS, text: "Open the **Team calls** tab." },
+];
 
-test("a pinned Settings path to a page the menu doesn't have stops the run, naming its correction", () => {
-  assert.deepEqual(staleSettingsPaths(MENU), []);
+test("a pinned Settings path the app or its page no longer has stops the run, naming its correction", () => {
+  assert.deepEqual(staleSettingsPaths(MENU, PAGES), []);
   assert.deepEqual(
-    staleSettingsPaths(MENU, [
+    staleSettingsPaths(MENU, PAGES, [
       { path: '"Settings" > "Cold Email Agent"', slugs: [SETTINGS] },
       {
         partPaths: { cold_email_engine: '"Settings" > "Agent permissions"' },
         slugs: [PERMISSIONS, OPTIONS],
       },
+      // A tab the page no longer names, and one it does.
+      {
+        path: '"Settings" > "Acquisity Agent" > "Cold mail"',
+        slugs: [SETTINGS],
+      },
+      {
+        path: '"Settings" > "Phone & dialling" > "Team calls" tab',
+        slugs: [DEALS],
+      },
       // Paths that don't open at a Settings page aren't judged here.
       { path: '"Chat" in the "Home" / "Chat" toggle', slugs: [CONNECT] },
-      { path: '"Settings" > "Members"', slugs: [DEALS] },
     ]),
     [
-      `the correction for ${SETTINGS} pins "Settings" > "Cold Email Agent", which the settings menu doesn't have`,
-      `the correction for ${PERMISSIONS}, ${OPTIONS} pins "Settings" > "Agent permissions", which the settings menu doesn't have`,
+      `the correction for ${SETTINGS} pins "Settings" > "Cold Email Agent", but the settings menu has no "Cold Email Agent"`,
+      `the correction for ${PERMISSIONS}, ${OPTIONS} pins "Settings" > "Agent permissions", but the settings menu has no "Agent permissions"`,
+      `the correction for ${SETTINGS} pins "Settings" > "Acquisity Agent" > "Cold mail", but its Help Centre page never names "Cold mail"`,
     ]
   );
 });

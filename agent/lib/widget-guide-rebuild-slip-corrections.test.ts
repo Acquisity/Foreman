@@ -315,6 +315,10 @@ test("ENG-24404 role lines that muddle who changes an agent setting are refused"
   const wrong = [
     `- Your "In chat" setting and "Agent is on" are shared with your team. {${PERMISSIONS}}`,
     `- The chat setting is shared with your team. {${PERMISSIONS}}`,
+    `- The chat preset is shared with your team. {${PERMISSIONS}}`,
+    `- Your chat permissions are shared with your team. {${PERMISSIONS}}`,
+    `- The Acquisity Agent's setting is shared with your team. {${PERMISSIONS}}`,
+    `- The "In chat" tab is seen only by you. {${PERMISSIONS}}`,
     `- With "Backup call host" on, Owners and Admins set it in "Settings" > "AI SDR Agent". {${CALENDAR}}`,
     `- When "Backup call host" is on, Owners and Admins change it in "Settings" > "AI SDR Agent". {${CALENDAR}}`,
   ];
@@ -324,6 +328,7 @@ test("ENG-24404 role lines that muddle who changes an agent setting are refused"
     `- In chat your preset is your own, but on your campaigns it's one setting shared with your team that only Owners and Admins change. {${PERMISSIONS}}`,
     `- Everyone sees the "In chat" tab, and the "On your campaigns" tab's setting is shared with your team. {${PERMISSIONS}}`,
     `- The Acquisity Agent's campaign setting is shared with your team. {${PERMISSIONS}}`,
+    `- "In chat" (only you) and "On your campaigns" (Owners and Admins). {${PERMISSIONS}}`,
     `- Owners and Admins switch "Backup call host" on in "Settings" > "AI SDR Agent". {${CALENDAR}}`,
     `- If "Backup call host" is on, the AI SDR tries the first owner, admin or member with a calendar set up. {${CALENDAR}}`,
     `- With "Backup call host" on, the AI SDR falls back to the first owner, admin or member whose calendar is set to take bookings. {${CALENDAR}}`,

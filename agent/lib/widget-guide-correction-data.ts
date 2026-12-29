@@ -177,7 +177,7 @@ const ALWAYS_ASKS = new RegExp(
  * subject with "while", "but", ", and" or the campaigns first is kept.
  */
 const CHAT_SETTING_SHARED =
-  /(?:"In chat"|\bin chat\b|\bchat setting\b)(?:(?!\b(?:while|but|whereas|unlike|campaigns?)\b|,\s*and\b)[^.;\n])*(?<!\b(?:not|never)\s|n['’]t\s)\bshared\b/iu;
+  /(?:"In chat"|\bin chat\b|\bchat (?:settings?|presets?|permissions?|levels?)\b|\bAcquisity Agent(?:['’]s)? (?:own )?(?:settings?|presets?)\b)(?:(?!\b(?:while|but|whereas|unlike|campaigns?)\b|,\s*and\b)[^.;\n])*(?<!\b(?:not|never)\s|n['’]t\s)\bshared\b/iu;
 const OWN = String.raw`\b(?:yours alone|your own|personal|(?:each|every) (?:person|member|user)['’]s own|their own|only you)\b`;
 /** The chat setting said to be each person's own, in either order (ENG-24404, ENG-26088). */
 const CHAT_SETTING_OWN = new RegExp(
@@ -208,7 +208,7 @@ const CAMPAIGNS_TAB_FOR_OWNERS = new RegExp(
 );
 /** The "In chat" tab said to be seen by you alone: its setting is (ENG-22702, ENG-26088). */
 const CHAT_TAB_ONLY_YOU =
-  /"In chat"(?: tab)?(?![^.;\n]*\b(?:settings?|rows?|presets?)\b)[^.;\n]*\b(?:only you|for you only|you only|visible to you|seen only by you)\b/iu;
+  /"In chat" tab\b(?![^.;\n]*\b(?:settings?|rows?|presets?)\b)[^.;\n]*\b(?:only you|for you only|you only|visible to you|seen only by you)\b/iu;
 /**
  * The Acquisity Agent's three Keep going cases, in one clause: a background
  * job's ask to pause a campaign, switch off one email or lower its limits

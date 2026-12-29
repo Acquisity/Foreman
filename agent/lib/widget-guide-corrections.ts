@@ -164,30 +164,56 @@ export const correctionPath = (slug: string): string | undefined => {
   return (feature && c?.partPaths?.[feature]) || c?.path;
 };
 
-const SETTINGS_PAGE_PATH = /^"Settings" > "([^"]+)"/u;
+const SETTINGS_PATH_START = '"Settings" > ';
 
 /**
  * Each correction whose pinned "Get here:" path opens a Settings page the
- * app's settings menu no longer has. A pinned path is set with no model call,
- * so a renamed page stays in the guide until someone spots it: the app
- * renamed "Cold Email Agent" to "Acquisity Agent" and only the guide review
- * caught it (ENG-26088). The run stops on any, naming the correction.
+ * app's settings menu no longer has, or names a tab or section further along
+ * that its Help Centre page no longer names. A pinned path is set with no
+ * model call, so a renamed page stays in the guide until someone spots it:
+ * the app renamed "Cold Email Agent" to "Acquisity Agent" and only the guide
+ * review caught it (ENG-26088).
  */
 export const staleSettingsPaths = (
   menu: string,
+  pages: readonly { slug: string; text: string }[],
   corrections: readonly GuideCorrection[] = GUIDE_CORRECTIONS
 ): string[] => {
-  const pages = new Set(labelsIn(menu).map(({ label }) => label));
+  const menuPages = new Set(labelsIn(menu).map(({ label }) => label));
+  const textOf = new Map(pages.map((p) => [p.slug, p.text.toLowerCase()]));
   return corrections.flatMap((c) =>
     [c.path, ...Object.values(c.partPaths ?? {})].flatMap((path) => {
-      const page = path && SETTINGS_PAGE_PATH.exec(path)?.[1];
-      return page && !pages.has(page)
-        ? [
-            `the correction for ${c.slugs.join(", ")} pins "Settings" > "${page}", which the settings menu doesn't have`,
-          ]
+      if (!path?.startsWith(SETTINGS_PATH_START)) {
+        return [];
+      }
+      const [, page, ...further] = labelsIn(path).map(({ label }) => label);
+      const pinned = `the correction for ${c.slugs.join(", ")} pins ${path}`;
+      if (!menuPages.has(page)) {
+        return [`${pinned}, but the settings menu has no "${page}"`];
+      }
+      const texts = c.slugs.flatMap((slug) => textOf.get(slug) ?? []);
+      return texts.length
+        ? further
+            .filter(
+              (label) => !texts.some((t) => t.includes(label.toLowerCase()))
+            )
+            .map(
+              (label) =>
+                `${pinned}, but its Help Centre page never names "${label}"`
+            )
         : [];
     })
   );
+};
+
+/** Stops the run on any stale pinned Settings path, naming its correction. */
+export const checkSettingsPaths = (
+  ...args: Parameters<typeof staleSettingsPaths>
+) => {
+  const stale = staleSettingsPaths(...args);
+  if (stale.length) {
+    throw new Error(`Stale correction paths: ${stale.join("; ")}`);
+  }
 };
 
 const DOCS_PAGE = /^apps\/web\/content\/docs\/(.+)\.mdx$/u;

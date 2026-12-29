@@ -75,32 +75,38 @@ export const WHAT_GOES_WAITS = waitsForSave("What goes in your emails");
  * The campaigns, or both places, named as sharing a setting, not excluded from
  * it. The Cold Email Agent is the campaigns' old name (Acquisity#13345).
  */
-const CAMPAIGNS_TOO = String.raw`(?:(?<!\b(?:not|never) (?:the |on |on your )?)(?:campaigns?|Cold Email Agent)|neither|both)`;
+const CAMPAIGNS_TOO = String.raw`\b(?:(?<!\b(?:not|never) (?:the |on |on your )?)(?:campaigns?|Cold Email Agent)|neither|both)\b`;
 const SEVEN_DAYS = String.raw`\b(?:7|seven) days\b`;
+/** The campaigns joined to the 7-day limit after it, as in "and neither do your campaigns". */
+const CAMPAIGNS_JOINED = String.raw`${SEVEN_DAYS},? (?:(?:and|or|nor|neither) )+(?:(?:do|does|on|for|in) )?(?:your |the )?campaigns?\b`;
 
 /**
- * A sentence giving the 7-day limit to chat and not the campaigns:
- * Acquisity's engineMayAct drops a campaign ask nobody answered for 7 days
- * too (ENG-25710). Since Acquisity#13345 one agent works in both places, so
- * a line naming only the Acquisity Agent is right (ENG-26088).
+ * A sentence giving the 7-day limit to chat with the campaigns named neither
+ * before it nor joined to it: Acquisity's engineMayAct drops a campaign ask
+ * nobody answered for 7 days too (ENG-25710). Campaigns named in a later
+ * "while it asks before every change on your campaigns" clause don't share
+ * the limit. Since Acquisity#13345 one agent works in both places, so a line
+ * naming only the Acquisity Agent is right (ENG-26088).
  */
 export const SEVEN_DAYS_CHAT_ALONE = new RegExp(
-  String.raw`(?:^|[.;])(?=[^.;\n]*\bchat\b[^.;\n]*${SEVEN_DAYS})(?![^.;\n]*\b${CAMPAIGNS_TOO}\b)`,
+  String.raw`(?:^|[.;])(?=(?:(?!${CAMPAIGNS_TOO})[^.;\n])*\bchat\b(?:(?!${CAMPAIGNS_TOO})[^.;\n])*${SEVEN_DAYS})(?![^.;\n]*${CAMPAIGNS_JOINED})`,
   "imu"
 );
 
 /** Chat, or the agent named as its own subject, as the guide wrote it before Acquisity#13345. */
 const CHAT = String.raw`\b(?:chat|Acquisity Agent)\b`;
+/** The campaigns as a place or setting, not "a campaign" in a chat example. */
+const CAMPAIGNS_PLACE = String.raw`(?:\b(?:on|for|in) (?:your |the )?campaigns\b|"On your campaigns"|\bcampaign setting\b|\byour campaigns\b|(?<!\b(?:not|never) (?:the )?)\bCold Email Agent\b|\b(?:neither|both)\b)`;
 
 /**
  * "Ask every time" given to the campaigns or to both places: it is only the
- * chat setting (Acquisity#13174, ENG-25710, ENG-26088). Within one sentence,
- * or on a line whose subject is the campaigns and which names chat nowhere
- * before it.
+ * chat setting (Acquisity#13174, ENG-25710, ENG-26088). Within one sentence
+ * that names no chat between the campaigns and it, or on a line whose subject
+ * is the campaigns and which names chat nowhere before it.
  */
 export const ASK_EVERY_TIME_NOT_CHAT = [
   new RegExp(
-    String.raw`(?:^|[.;])[^.;\n]*\b${CAMPAIGNS_TOO}\b(?:(?!${CHAT})[^.;\n])*\bAsk every time\b`,
+    String.raw`(?:^|[.;])[^.;\n]*?${CAMPAIGNS_PLACE}(?:(?!${CHAT})[^.;\n])*\bAsk every time\b`,
     "imu"
   ),
   new RegExp(
