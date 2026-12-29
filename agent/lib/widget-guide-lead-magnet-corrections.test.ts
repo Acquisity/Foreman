@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { section, wrongClaims } from "./widget-guide-corrections.fixture.js";
+import {
+  missingFacts,
+  section,
+  wrongClaims,
+} from "./widget-guide-corrections.fixture.js";
 import {
   correctionKeyInputs,
   refuseSummaryLines,
@@ -14,11 +18,15 @@ const SOURCE =
   "2. Fill in the **Builder**. The preview next to it shows what a buyer sees. A page is ready when it has a headline, a promise, at least one section, and a button with a link. Give each section a title and text.";
 
 /** The page's section with its gated part's, as the generator checks them. */
-const claims = (page: string[], part: string[] = []) =>
-  wrongClaims(
-    LEAD_MAGNETS,
-    [section(LEAD_MAGNETS, ...page), section(BUILDER, ...part)].join("\n")
-  );
+const page = (own: string[], part: string[] = []) =>
+  [section(LEAD_MAGNETS, ...own), section(BUILDER, ...part)].join("\n");
+
+const claims = (own: string[], part: string[] = []) =>
+  wrongClaims(LEAD_MAGNETS, page(own, part));
+
+/** Foreman#888's line with "at least" put back. */
+const FIXED_888 =
+  '- Click "New lead magnet", fill the "Builder". A page is ready with a headline, promise, at least one section (title and text) and a button with a link.';
 
 test("a lead magnet page said to need one section, not at least one, is refused (ENG-26047)", () => {
   const wrong = [
@@ -28,21 +36,57 @@ test("a lead magnet page said to need one section, not at least one, is refused 
     "- Add a single section with a title and text.",
   ];
   for (const line of wrong) {
-    assert.equal(claims([], [line]).length, 1, `part: ${line}`);
-    assert.equal(claims([line]).length, 1, `page: ${line}`);
+    assert.equal(claims([], [line]).length, 1, line);
   }
 });
 
 test("the article's own step and wordings that keep at least one pass", () => {
   const right = [
     SOURCE,
-    '- Click "New lead magnet", fill the "Builder". A page is ready with a headline, promise, at least one section (title and text) and a button with a link.',
+    FIXED_888,
     "- A page needs a headline, a promise, one or more sections and a button with a link.",
+    "- A page needs a headline, a promise, one section or more and a button with a link.",
+    "- A page needs at least a headline, a promise and one section, and a button with a link.",
+    "- A page needs a minimum of one section. You can add more than one section.",
+    "- A page needs at least **one section**.",
     '- Add it in the "Lead magnet resource" section; every Lead Magnet campaign needs exactly one resource.',
   ];
   for (const line of right) {
     assert.deepEqual(claims([], [line]), [], line);
   }
+});
+
+test("the page needs the minimum and each section's title and text, said in the workflows part", () => {
+  assert.deepEqual(missingFacts(LEAD_MAGNETS, page([], [FIXED_888])), []);
+  assert.deepEqual(missingFacts(LEAD_MAGNETS, page([], [SOURCE])), []);
+  assert.equal(
+    missingFacts(
+      LEAD_MAGNETS,
+      page(
+        [],
+        ["- A page needs a headline, a promise, a section and a button."]
+      )
+    ).length,
+    2
+  );
+  assert.equal(
+    missingFacts(
+      LEAD_MAGNETS,
+      page([], ["- A page needs at least one section and a button."])
+    ).length,
+    1
+  );
+});
+
+test("the builder's minimum in the page's own section, outside the workflows gate, is refused", () => {
+  assert.equal(claims([FIXED_888], [FIXED_888]).length, 1);
+  assert.deepEqual(
+    claims(
+      ["- Every Lead Magnet campaign needs exactly one resource."],
+      [FIXED_888]
+    ),
+    []
+  );
 });
 
 test("a summary line saying one section is dropped", () => {
