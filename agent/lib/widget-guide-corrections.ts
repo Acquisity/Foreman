@@ -67,6 +67,27 @@ const GUIDE_WIDE_REJECT = [
   ...RENAMED_AGENT_SETTINGS,
 ];
 
+const GUIDE_SECTION = /^#{2,4} .*\{slug: ([^}\n]+)\}$/u;
+const FINAL_GET_HERE = /^Get here: (.*)$/u;
+
+/**
+ * Each finished guide's "Get here:" path a guide-wide check refuses, as
+ * "<section>: <path>" (ENG-26119). The checks read the model's text, and the
+ * generator rewrites each path after them: in ENG-26112 the heading rewrite
+ * dropped "Cold email" and left "Settings" > "Acquisity Agent" > "Usage".
+ */
+export const refusedGetHerePaths = (guide: string): string[] => {
+  let section = "";
+  return guide.split("\n").flatMap((line) => {
+    section = line.match(GUIDE_SECTION)?.[1] ?? section;
+    const path = line.match(FINAL_GET_HERE)?.[1];
+    return path &&
+      GUIDE_WIDE_REJECT.some((pattern) => pattern.test(`Get here: ${path}`))
+      ? [`${section}: ${path}`]
+      : [];
+  });
+};
+
 /**
  * A note's references: bracketed, such as " (ENG-24353, Foreman#442)", or
  * closing a longer bracket, such as "(… its lessons, ENG-25104)".

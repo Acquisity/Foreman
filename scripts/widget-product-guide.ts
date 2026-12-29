@@ -61,6 +61,7 @@ import {
   describeCheck,
   featureRuleOnPage,
   refuseBatch,
+  refusedGetHerePaths,
   reusableSummary,
   storedArticleSection,
   withoutRefusedLines,
@@ -844,6 +845,12 @@ const headed = new Set(
   [...body.matchAll(/^#{2,4} .*\{slug: ([^}]+)\}/gmu)].map((m) => m[1])
 );
 assertGuideSections(body, slugs);
+const brokenPaths = refusedGetHerePaths(body);
+if (brokenPaths.length) {
+  throw new Error(
+    `Get here paths refused after the rewrites: ${brokenPaths.join("; ")}`
+  );
+}
 /**
  * The role and limit summary is stored per article as well, under that
  * article's finished section, so only the lines of changed sections are
