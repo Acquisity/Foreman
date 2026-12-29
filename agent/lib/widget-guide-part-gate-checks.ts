@@ -54,6 +54,7 @@ export const RENAMED_AGENT_SETTINGS = [
   /"?\bCold Email Agent"? section\b/iu,
   /\bUndo in Agent permissions\b/iu,
   /\b(?:scroll(?:s|ing)? (?:down )?to|click(?:s|ing)?|open(?:s|ing)?|go(?:es)? to)(?: the)? "(?:Cold Email Agent|Agent permissions)"/iu,
+  /\b(?:in|under|on) (?:the )?"Agent permissions"/iu,
   /\btab"?\s*(?:>|→)\s*"?Cold Email Agent\b|"Cold Email Agent" and "Approvals"/iu,
 ];
 
