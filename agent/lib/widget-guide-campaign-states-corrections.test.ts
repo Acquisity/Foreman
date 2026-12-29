@@ -147,6 +147,13 @@ const UNSCOPED_REWORDINGS = [
   "- While an agent-built campaign is in review, the agent can't change its emails and adds leads only from your enrichment list. {cold-email-agent/concepts/campaign-states}",
   "- While an agent-built campaign is under review, the agent can't change its emails. {cold-email-agent/concepts/campaign-states}",
   '- Only owners and admins can click "Approve emails" on an agent-built campaign. {cold-email-agent/concepts/campaign-states}',
+  "- Only an owner or admin can approve agent-built campaigns. {cold-email-agent/concepts/campaign-states}",
+  "- Only owners and admins can approve campaigns the AI agent built. {cold-email-agent/concepts/campaign-states}",
+  "- Only an owner or admin can approve your campaign's emails. {cold-email-agent/concepts/campaign-states}",
+  "- An agent-built campaign's emails can only be approved by an owner or admin. {cold-email-agent/concepts/campaign-states}",
+  "- An agent-built campaign's emails need approval from an owner or admin. {cold-email-agent/concepts/campaign-states}",
+  "- While an agent-built campaign waits for approval, the agent can't change its emails. {cold-email-agent/concepts/campaign-states}",
+  "- An agent-built campaign can't start until its emails are approved. {cold-email-agent/concepts/campaign-states}",
 ];
 
 /** The same facts scoped to the workspaces that get the review card, as the page says. */
