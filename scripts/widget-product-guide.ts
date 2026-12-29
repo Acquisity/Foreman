@@ -54,6 +54,7 @@ import {
 } from "../agent/lib/widget-guide-cache.js";
 import {
   articleChecks,
+  checkSettingsPaths,
   correctionKeyInputs,
   correctionNotes,
   correctionPath,
@@ -266,7 +267,8 @@ const SETTINGS_MENU = parseSettingsMenu(
   git("show", `${sha}:${SETTINGS_NAV}`),
   git("show", `${sha}:${SETTINGS_MENU_ITEMS}`),
   git("show", `${sha}:${CRM_SETTINGS_ROUTES}`),
-  git("show", `${sha}:${FEATURES}`)
+  git("show", `${sha}:${FEATURES}`),
+  git("show", `${sha}:apps/web/lib/partner/agent-name.ts`)
 );
 
 /**
@@ -324,6 +326,7 @@ const articles: GuideArticle[] = pagePaths.map((path) => {
   };
 });
 
+checkSettingsPaths(SETTINGS_MENU, articles);
 const available = articles;
 const namesOfParts = new Map(
   articles.flatMap((a) => Object.entries(a.partNames))

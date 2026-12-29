@@ -20,11 +20,11 @@ const WHITESPACE = /\s+/u;
 const DROPPED_MEMBER = /dropped role: Member/u;
 
 /**
- * The Cold Email Agent cases Keep going never acts in, required since
- * ENG-24397: the runs these fixtures copy predate it, so each section gets it.
+ * The campaign cases Keep going never acts in, required since ENG-24397: the
+ * runs these fixtures copy predate it, so each section gets it.
  */
 const NEVER_ACTS_WHILE =
-  "- It never acts while the Cold Email Agent asks before every change, isn't making changes yet or is switched off.";
+  "- It never acts while it asks before every change on your campaigns, isn't making changes there yet or is switched off.";
 /**
  * These fixtures hold "Keep going if I'm busy", which is the page's
  * cold_email_engine part's alone (ENG-25104), so a Permissions section is
@@ -43,11 +43,11 @@ const summary = (who: string[], cannot: string[]) =>
   );
 
 // Main's line and Foreman#607's rewrite of it at 0244d59a, which dropped
-// "or you're a Member" (ENG-24548); the Help Centre at Acquisity 34be64f8ad3b
-// names all four cases.
-const ALL_AGENTS_MAIN = `- The "All agents" preset leaves the Cold Email Agent alone when it isn't set up yet, is off or paused, isn't in your plan, or you're a Member, and it always leaves the AI SDR alone. {${PERMISSIONS}}`;
-const ALL_AGENTS_607 = `- The "All agents" preset leaves the Cold Email Agent alone when it isn't set up yet, is off or paused, or isn't in your plan, and it always leaves the AI SDR alone. {${PERMISSIONS}}`;
-const ALL_AGENTS_TAB = `- On the "All agents" tab, picking a preset leaves the Cold Email Agent alone if you're a Member. {${PERMISSIONS}}`;
+// "or you're a Member" (ENG-24548), in the tab names of the Help Centre at
+// Acquisity 808d2324dd73 (ENG-26088), which names all four cases.
+const ALL_AGENTS_MAIN = `- The "Everywhere" tab leaves the campaign setting alone when it isn't set up yet, is off or paused, isn't in your plan, or you're a Member, and it always leaves the AI SDR alone. {${PERMISSIONS}}`;
+const ALL_AGENTS_607 = `- The "Everywhere" tab leaves the campaign setting alone when it isn't set up yet, is off or paused, or isn't in your plan, and it always leaves the AI SDR alone. {${PERMISSIONS}}`;
+const ALL_AGENTS_TAB = `- On the "Everywhere" tab, picking a preset leaves the campaign setting alone if you're a Member. {${PERMISSIONS}}`;
 
 // Wrong sections and lines are Foreman#468's at 6bb4a48 (ENG-22458). Right ones
 // follow the Help Centre at Acquisity ee426fb3654c, and who can chat its page at
@@ -214,10 +214,10 @@ const PERMISSIONS_RIGHT = [
   '- "Ask me first": asks before any change. "Co-pilot" (default): asks before spending credits or deleting for good. "Autopilot": does everything straight away, including spending credits and deleting.',
   "- Always asks first, on every setting: a meeting that invites a guest, an email from your own mailbox, a bug report, and an answer to a lead's question to the AI SDR.",
   '- A new webhook waits for "Create webhook".',
-  '- Cold Email Agent "Autopilot": spends credits, launches campaigns and clears out old leads without asking.',
-  '- "Keep going if I\'m busy" is on the "All agents" tab; Owners and Admins change it.',
-  "- Acquisity Agent: goes ahead after a day only when a background job asked to pause a campaign, switch off one email or lower daily sending limits. Every other ask still waits for you.",
-  "- Cold Email Agent: goes ahead after a day, but asks to clear out old leads and locked actions still wait.",
+  '- On your campaigns, "Autopilot" spends credits, launches campaigns and clears out old leads without asking.',
+  '- "Keep going if I\'m busy" is on the "Everywhere" tab; Owners and Admins change it.',
+  "- In chat: goes ahead after a day only when a background job asked to pause a campaign, switch off one email or lower daily sending limits. Every other ask still waits for you.",
+  "- On your campaigns: goes ahead after a day, but asks to clear out old leads and locked actions still wait.",
   '- Never acts on an ask older than 7 days, or when you\'re set to "Ask every time".',
 ];
 
@@ -226,7 +226,7 @@ test("Agent Permissions keeps the always-asks list and Keep going exceptions", (
     PERMISSIONS,
     "- Only on workspaces where it has been turned on.",
     '- Presets: "Ask me first", "Co-pilot" (default; asks before spending credits or deleting), "Autopilot" (never asks).',
-    '- Tabs: "All agents", "Acquisity Agent", "Cold Email Agent" (Owners, Admins only), "AI SDR".',
+    '- Tabs: "Everywhere", "In chat", "On your campaigns" (Owners, Admins only), "AI SDR".',
     '- "Keep going if I\'m busy": proceeds after a day, never after 7 days.',
     "- Clients can't see it."
   );
@@ -344,12 +344,12 @@ test("Keep going summary lines must name their exceptions when they say it goes 
     summary(
       [
         cite(
-          '- The "Cold Email Agent" tab in "Agent permissions" is for Owners and Admins, and Clients don\'t see the page.'
+          '- The "On your campaigns" tab of "Permissions" is for Owners and Admins, and Clients don\'t see the page.'
         ),
-        cite("- The Acquisity Agent's setting is yours alone."),
+        cite("- The Acquisity Agent's chat setting is yours alone."),
         ALL_AGENTS_MAIN,
         cite(
-          "- The Cold Email Agent setting is shared with your team; only Owners and Admins change it."
+          "- The campaign setting is shared with your team; only Owners and Admins change it."
         ),
         good[0],
       ],
@@ -422,7 +422,7 @@ test("compressed but right Agent Permissions sections from a real run pass", () 
   for (const lines of RUN_46981675804) {
     const text = section(
       PERMISSIONS,
-      'Get here: "Settings" > "Agent permissions".',
+      'Get here: "Settings" > "Acquisity Agent" > "Permissions".',
       ...lines
     );
     assert.deepEqual(sectionProblems(PERMISSIONS, text), [], lines[0]);
@@ -554,7 +554,7 @@ test("Agent Permissions is asked for room for main's facts and the correction's"
   const both = [
     '- "Ask me first": asks before changes. "Co-pilot" (default): asks before credits, deletes. "Autopilot": acts freely.',
     '- Any preset always asks: guest meetings, own-mailbox email, bug reports, AI SDR lead answers; new webhook waits for "Create webhook".',
-    '- "All agents", "Acquisity Agent" (only you), "Cold Email Agent" (Owners, Admins), "AI SDR".',
+    '- "Everywhere", "In chat" (only you), "On your campaigns" (Owners, Admins), "AI SDR".',
     "- Hidden from Clients.",
     RUN_46981675804[0][1],
   ];
@@ -635,48 +635,49 @@ test('"cannot skip asking" and "old-lead clearing" pass, and their opposites are
   }
 });
 
-test("the role summary must keep the Cold Email Agent tab's roles and Clients not seeing the page", () => {
+test("the role summary must keep the campaigns tab's roles and Clients not seeing the page", () => {
   const cite = (line: string) => `${line} {${PERMISSIONS}}`;
   const own = [
-    "- The Acquisity Agent's setting is yours alone.",
-    "- The Cold Email Agent setting is shared with your team; only Owners and Admins change it.",
-    "- The \"All agents\" preset leaves the Cold Email Agent alone when it isn't set up yet, is off or paused, isn't in your plan, or you're a Member.",
+    "- The Acquisity Agent's chat setting is yours alone.",
+    "- The campaign setting is shared with your team; only Owners and Admins change it.",
+    "- The \"Everywhere\" tab leaves the campaign setting alone when it isn't set up yet, is off or paused, isn't in your plan, or you're a Member.",
   ];
   const missingWho = (who: string[]) =>
     summaryOutcome(summary([...who, ...own].map(cite), []), [
       PERMISSIONS,
     ]).missing.filter((m) => m.includes('("who")'));
-  // Main's lines at agent/lib/widget-product-guide.ts on 0922001c.
+  // Main's lines at agent/lib/widget-product-guide.ts on 0922001c, in the tab
+  // names of Acquisity 808d2324dd73 (ENG-26088).
   assert.deepEqual(
     missingWho([
-      '- Cold Email Agent permissions in "Agent permissions" are hidden from Clients; the "Cold Email Agent" tab there is for Owners and Admins.',
+      '- Campaign permissions on the "Permissions" tab are hidden from Clients; the "On your campaigns" tab there is for Owners and Admins.',
     ]),
     []
   );
   for (const wrong of [
     [
-      '- The "Cold Email Agent" tab is for Admins only.',
-      '- Clients can see "Agent permissions".',
+      '- The "On your campaigns" tab is for Admins only.',
+      '- Clients can see the "Permissions" tab.',
     ],
     [
-      '- The "Cold Email Agent" tab is for Owners only, while Admins can use other tabs.',
-      '- Clients can see "Agent permissions" but can\'t change settings.',
+      '- The "On your campaigns" tab is for Owners only, while Admins can use other tabs.',
+      '- Clients can see the "Permissions" tab but can\'t change settings.',
     ],
   ]) {
     assert.equal(missingWho(wrong).length, 2, wrong[0]);
   }
   assert.deepEqual(
     missingWho([
-      '- The "Cold Email Agent" tab is for Owners, Admins; Clients don\'t see "Agent permissions".',
+      '- The "On your campaigns" tab is for Owners, Admins; Clients don\'t see the "Permissions" tab.',
     ]),
     []
   );
   // Foreman#605's line names the roles before the tab, and the check flagged it
   // on #508, #582, #597 and #605 (ENG-24544).
   for (const tab of [
-    '- The Cold Email Agent setting is one setting shared with your team; only Owners and Admins can see and change it, and only they see the "Cold Email Agent" tab.',
-    "- Only Owners and Admins see the Cold Email Agent tab.",
-    "- The Cold Email Agent tab is for Admins and Owners.",
+    '- The campaign setting is one setting shared with your team; only Owners and Admins can see and change it, and only they see the "On your campaigns" tab.',
+    '- Only Owners and Admins see the "On your campaigns" tab.',
+    '- The "On your campaigns" tab is for Admins and Owners.',
   ]) {
     assert.deepEqual(
       missingWho([tab, "- Client users don't see it."]),
@@ -685,9 +686,9 @@ test("the role summary must keep the Cold Email Agent tab's roles and Clients no
     );
   }
   for (const notTab of [
-    '- Only Owners see the "Cold Email Agent" tab, and Admins change other tabs.',
-    '- Only Owners and Admins can change the shared "Cold Email Agent" setting.',
-    '- The shared "Cold Email Agent" setting can be changed only by Admins and Owners.',
+    '- Only Owners see the "On your campaigns" tab, and Admins change other tabs.',
+    "- Only Owners and Admins can change the shared campaign setting.",
+    "- The shared campaign setting can be changed only by Admins and Owners.",
   ]) {
     assert.equal(
       missingWho([notTab, "- Client users don't see it."]).length,
@@ -712,7 +713,7 @@ test("the four always-asks cases pass on separate lines and fail when one is mis
   const split = (asks: string[]) =>
     section(
       PERMISSIONS,
-      'Get here: "Settings" > "Agent permissions".',
+      'Get here: "Settings" > "Acquisity Agent" > "Permissions".',
       ...asks,
       WEBHOOK,
       KEEP_GOING
@@ -781,10 +782,10 @@ test("a summary line that drops a role main's line names is asked for again", ()
   );
 });
 
-test("both All agents lines must keep every case, Members included", () => {
+test("both Everywhere lines must keep every case, Members included", () => {
   const missing = (who: string[], cannot: string[]) =>
     summaryOutcome(summary(who, cannot), [PERMISSIONS]).missing.filter((m) =>
-      m.includes("All agents")
+      m.includes("Everywhere")
     ).length;
   const lower = ALL_AGENTS_MAIN.replace("Member", "member");
   assert.equal(missing([ALL_AGENTS_MAIN], [ALL_AGENTS_MAIN]), 0);
