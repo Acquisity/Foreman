@@ -17,11 +17,15 @@ import { fastCallOptions, modelFor, resolveModel } from "./models.js";
 import { logOpsEvent } from "./ops-log.js";
 import { offeredGlass, PERSON_HERE_RULE } from "./widget-escalation.js";
 import {
+  confirmPrompt,
+  confirmSchema,
   grounded,
   groundPrompt,
   groundSchema,
   nextStep,
   promptFacts,
+  TRIM_PROMPT,
+  trimSchema,
 } from "./widget-ground.js";
 import {
   DECISION_CONTEXT,
@@ -347,6 +351,15 @@ export interface KbCustomer {
 }
 
 export interface KbDeps {
+  /** A second look at the claims the check flagged, against the same articles; see CONFIRM_PROMPT. Absent, every flagged claim stands. */
+  confirm?: (input: {
+    articles: KbArticle[];
+    claims: string[];
+    customer?: KbCustomer;
+    facts?: string[];
+    model?: "kb" | "kbChat";
+    signal: AbortSignal;
+  }) => Promise<unknown>;
   generate: (input: {
     articles: KbArticle[];
     customer?: KbCustomer;
@@ -392,6 +405,15 @@ export interface KbDeps {
     question: string;
     signal: AbortSignal;
   }) => Promise<unknown>;
+  /** The reply with only the claims the second look kept trimmed; see TRIM_PROMPT. Absent, the check's own trim stands. */
+  trim?: (input: {
+    claims: string[];
+    customer?: KbCustomer;
+    model?: "kb" | "kbChat";
+    question: string;
+    reply: string;
+    signal: AbortSignal;
+  }) => Promise<unknown>;
 }
 
 /** The customer as the writer reads it: the features off by name, never the viewer token. */
@@ -411,7 +433,44 @@ const articleInput = (articles: KbArticle[]) =>
     title: article.title,
   }));
 
+// The guide chat's check runs on whatever model its writer does.
+const checkModel = async (slot: "kb" | "kbChat") =>
+  (slot === "kbChat" && process.env.WIDGET_CHAT_MODEL) ||
+  (await resolveModel(slot));
+
 export const defaultKbDeps: KbDeps = {
+  async confirm({
+    articles,
+    claims,
+    customer,
+    facts = [],
+    model: slot = "kb",
+    signal,
+  }) {
+    const model = await checkModel(slot);
+    const options = fastCallOptions(model);
+    const { object } = await hedged("confirm", signal, (abortSignal) =>
+      generateObject({
+        abortSignal,
+        maxRetries: 0,
+        model: modelFor(model),
+        prompt: JSON.stringify({
+          articles: articleInput(articles),
+          claims,
+          nextStep: nextStep(customer),
+          promptFacts: [...promptFacts(customer), ...facts],
+        }),
+        // Low thinking: minimal kept 7 of 30 false flags, medium took 16s (ENG-26084).
+        providerOptions: {
+          ...options.providerOptions,
+          google: { thinkingConfig: { thinkingLevel: "low" } },
+        },
+        schema: confirmSchema,
+        system: confirmPrompt(customer),
+      })
+    );
+    return object;
+  },
   async generate({
     articles,
     customer,
@@ -452,10 +511,7 @@ export const defaultKbDeps: KbDeps = {
     reply,
     signal,
   }) {
-    // The guide chat's check runs on whatever model its writer does.
-    const model =
-      (slot === "kbChat" && process.env.WIDGET_CHAT_MODEL) ||
-      (await resolveModel(slot));
+    const model = await checkModel(slot);
     const { object } = await hedged("ground", signal, (abortSignal) =>
       generateObject({
         abortSignal,
@@ -520,6 +576,33 @@ export const defaultKbDeps: KbDeps = {
         ...fastCallOptions(model),
         schema: selectSchema,
         system: SELECT_PROMPT,
+      })
+    );
+    return object;
+  },
+  async trim({
+    claims,
+    customer,
+    model: slot = "kb",
+    question,
+    reply,
+    signal,
+  }) {
+    const model = await checkModel(slot);
+    const { object } = await hedged("trim", signal, (abortSignal) =>
+      generateObject({
+        abortSignal,
+        maxRetries: 0,
+        model: modelFor(model),
+        prompt: JSON.stringify({
+          conversation: question,
+          nextStep: nextStep(customer),
+          reply,
+          unsupported: claims,
+        }),
+        ...fastCallOptions(model),
+        schema: trimSchema,
+        system: TRIM_PROMPT,
       })
     );
     return object;

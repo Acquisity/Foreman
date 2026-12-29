@@ -3,6 +3,11 @@ import { test } from "node:test";
 import { grounded } from "./widget-ground.js";
 import type { KbDeps } from "./widget-kb.js";
 
+const ALL_CLEARED = /^ms=\d+ unsupported=0 cleared=2$/u;
+const ONE_CLEARED = /^ms=\d+ unsupported=1 cleared=1$/u;
+const NONE_CLEARED = /unsupported=2 cleared=0$/u;
+const NO_SECOND_LOOK = /^ms=\d+ unsupported=2$/u;
+
 const DRAFT =
   "Open the task and choose High. Click Save. Type High Priority in the title.";
 const FIRST_TRIM = "I'm not sure how to set a task's priority.";
@@ -62,7 +67,7 @@ test("a flagged claim the second look finds stated on the page is sent as writte
   });
   assert.deepEqual(result, { replaced: false, reply: DRAFT });
   assert.equal(event.outcome, "cleared");
-  assert.match(event.message, /^ms=\d+ unsupported=0 cleared=2$/u);
+  assert.match(event.message, ALL_CLEARED);
 });
 
 test("only the claims the second look keeps are trimmed", async (t) => {
@@ -85,7 +90,7 @@ test("only the claims the second look keeps are trimmed", async (t) => {
     reply: "Open the task and choose High. Click Save.",
   });
   assert.equal(event.outcome, "changed");
-  assert.match(event.message, /^ms=\d+ unsupported=1 cleared=1$/u);
+  assert.match(event.message, ONE_CLEARED);
 });
 
 test("a verdict of stated with no quote does not clear the claim", async (t) => {
@@ -110,7 +115,7 @@ test("when the second look or its trim fails, the check's own trim is sent", asy
     trim: () => assert.fail("no second look, so no second trim"),
   });
   assert.deepEqual(failedLook.result, { replaced: false, reply: FIRST_TRIM });
-  assert.match(failedLook.event.message, /unsupported=2 cleared=0$/u);
+  assert.match(failedLook.event.message, NONE_CLEARED);
   const failedTrim = await check(t, {
     confirm: () => Promise.resolve({ verdicts: [stated, notStated] }),
     ground,
@@ -122,5 +127,5 @@ test("when the second look or its trim fails, the check's own trim is sent", asy
 test("with no second look the check's trim stands, as before", async (t) => {
   const { event, result } = await check(t, { ground });
   assert.deepEqual(result, { replaced: false, reply: FIRST_TRIM });
-  assert.match(event.message, /^ms=\d+ unsupported=2$/u);
+  assert.match(event.message, NO_SECOND_LOOK);
 });
