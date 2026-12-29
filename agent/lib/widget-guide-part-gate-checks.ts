@@ -57,6 +57,11 @@ export const RENAMED_AGENT_SETTINGS = [
   /\b(?:scroll(?:s|ing)? (?:down )?to|click(?:s|ing)?|open(?:s|ing)?|go(?:es)? to)(?: the)? "(?:Cold Email Agent|Agent permissions)"/iu,
   /\b(?:in|under|on) (?:the )?"Agent permissions"/iu,
   /\btab"?\s*(?:>|→)\s*"?Cold Email Agent\b|"Cold Email Agent" and "Approvals"/iu,
+  // A workspace "Settings" > "Acquisity Agent" path that goes on to anything
+  // but one of the page's four tabs, such as "Usage", which is a section of
+  // the "Cold email" tab: a campaign's "Settings" tab, which comes after a
+  // ">", has an "Acquisity Agent" section of its own (ENG-26103).
+  /(?<![>→]\s*"?)\bSettings"?\s*(?:>|→)\s*"?Acquisity Agent"?\s*(?:>|→)(?!\s*"?(?:Permissions|Skills|Cold email|Blocklist)\b)/iu,
 ];
 
 export const AGENT_SETTINGS_NOTE =

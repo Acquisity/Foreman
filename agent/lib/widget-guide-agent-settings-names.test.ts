@@ -190,6 +190,8 @@ test("a pinned Settings path the app or its page no longer has stops the run, na
 // Foreman#900's credits Get here line at d0cc0855 skipped the "Cold email"
 // tab, which has the "Usage" section (credits.mdx:75, 82, 89; ENG-26103).
 const CREDITS = "cold-email-agent/concepts/credits";
+const USAGE_ON_COLD_EMAIL_TAB =
+  /"Settings" > "Acquisity Agent" > "Cold email"[^.]*"Usage"/u;
 
 test("a path into the agent settings must name one of its four tabs", () => {
   for (const line of [
@@ -215,8 +217,5 @@ test("a path into the agent settings must name one of its four tabs", () => {
 
 test("the credits correction tells the model the Usage section is on the Cold email tab", () => {
   const note = GUIDE_CORRECTIONS.find((c) => c.slugs.includes(CREDITS))?.note;
-  assert.match(
-    note ?? "",
-    /"Settings" > "Acquisity Agent" > "Cold email"[^.]*"Usage"/u
-  );
+  assert.match(note ?? "", USAGE_ON_COLD_EMAIL_TAB);
 });

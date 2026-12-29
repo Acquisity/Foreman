@@ -566,7 +566,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["workspace-settings/billing"],
   },
   {
-    note: CREDITS_NOTE,
+    note: `${CREDITS_NOTE} Credits and "Campaign leads" are in the "Usage" section of "Settings" > "Acquisity Agent" > "Cold email": keep "Cold email" in that path, since the agent's settings have no "Usage" tab (ENG-26103).`,
     ...CREDITS_CHECKS,
     slugs: [
       "cold-email-agent/concepts/credits",
