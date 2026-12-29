@@ -62,7 +62,7 @@ const alternation = (labels: readonly string[]) =>
   labels.map(escapeRegExp).join("|");
 
 /**
- * Not on a line about one campaign: a campaign's "Settings" tab has an
+ * Not in a clause about one campaign: a campaign's "Settings" tab has an
  * "Acquisity Agent" section of its own, with its own settings under it.
  * "campaigns" and "campaign-specific" are about the workspace's defaults.
  */
@@ -72,15 +72,24 @@ const STEP = "(?:>|→|,? then)";
 
 const AGENT_SETTINGS_PATH = String.raw`${NOT_ONE_CAMPAIGN}\bSettings"?\s*${STEP}\s*"?Acquisity Agent"?`;
 
+/** Words between a step and the label it opens: `then open the "Skills" tab`. */
+const OPENS = String.raw`\s*(?:(?:click|open|go to|choose|select)\s+)?(?:the\s+)?`;
+
+/**
+ * The step after the page: an arrow, or "then" when a label it opens comes
+ * next, not `then turn on "…"`.
+ */
+const NEXT_STEP = String.raw`(?:\s*(?:>|→)|,? then(?=${OPENS}"))`;
+
 /**
  * A path into "Settings" > "Acquisity Agent" that skips its tab, such as
  * "Usage", a section of the "Cold email" tab (ENG-26103): a next step that
  * isn't one of the four tabs, or a tab named after the path that isn't one of
  * them or the "Permissions" tab's own.
  */
-export const AGENT_SETTINGS_SKIPPED_TAB = [
+const AGENT_SETTINGS_SKIPPED_TAB = [
   new RegExp(
-    String.raw`${AGENT_SETTINGS_PATH}\s*${STEP}(?!\s*"?(?:${alternation(AGENT_SETTINGS_TABS)})\b)`,
+    String.raw`${AGENT_SETTINGS_PATH}${NEXT_STEP}(?!${OPENS}"?(?:${alternation(AGENT_SETTINGS_TABS)})\b)`,
     "iu"
   ),
   new RegExp(

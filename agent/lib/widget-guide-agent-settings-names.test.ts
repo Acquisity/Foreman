@@ -203,6 +203,7 @@ test("a path into the agent settings must name one of its four tabs", () => {
     'Get here: Click your workspace name in the top-left corner > "Settings" > "Acquisity Agent" > "Usage"',
     '- Click "Settings", then "Acquisity Agent" > "Usage".',
     '- In "Settings" > "Acquisity Agent", open the "Usage" tab.',
+    '- Open "Settings" > "Acquisity Agent", then click "Usage".',
     '- Defaults for future campaigns: "Settings" > "Acquisity Agent" > "Usage".',
     '- "Campaign leads" ("Settings" > "Acquisity Agent" > "Usage" > "Campaign leads"): how many people your plan lets you keep in campaigns at once.',
   ]) {
@@ -219,6 +220,11 @@ test("a path into the agent settings must name one of its four tabs", () => {
     '- Until you save campaign-specific settings, the page may show workspace defaults from "Settings" > "Acquisity Agent" > "Cold email". Once you save this tab, the campaign\'s own settings win.',
     'Get here: In the chat, click the permissions button in the message box, next to the attach button. Or click "Settings", then "Acquisity Agent"; the "Permissions" tab opens first.',
     '- "Campaign" > "Settings" > "Acquisity Agent" > "Agent mode".',
+    // skills.mdx:21's wording, and Foreman#900's ", then click" steps.
+    'Get here: "Settings" > "Acquisity Agent", then open the "Skills" tab.',
+    '- Click "Settings", then "Acquisity Agent", then click "Cold email".',
+    '- Click "Settings", then "Acquisity Agent", then the "Cold email" tab.',
+    '- Open "Settings" > "Acquisity Agent", then click "Blocklist".',
     '- The campaign\'s "Settings" > "Acquisity Agent" > "Agent mode".',
     '- One existing campaign: open it, go to "Settings" > "Acquisity Agent" > "AI campaign management".',
   ]) {
