@@ -625,11 +625,11 @@ async function workspaceFacts(
 
 /** Whether a cancel really went through: not refused, and no provider error inside. */
 const cancelSucceeded = (outcome: ExecutorOutcome): boolean => {
-  if (!outcome.ok) {
+  if (!outcome.ok || refusalOf(outcome)) {
     return false;
   }
-  const data = outcome.data as { errors?: unknown[]; isError?: boolean } | null;
-  return !(data?.isError || data?.errors?.length);
+  const data = outcome.data as { errors?: unknown[] } | null;
+  return !data?.errors?.length;
 };
 
 /**

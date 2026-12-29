@@ -39,9 +39,9 @@ export type ExecutorOutcome = Awaited<
 >;
 
 /**
- * The code a call came back refused with, or null when it ran. An MCP app's
- * tool error, a rule's refusal among them, comes back as a result with
- * `isError` rather than a failed outcome (ENG-25864).
+ * The code a call came back refused with, or null when it ran. A refusal can
+ * be a failed outcome, or an MCP app's tool error returned as a result with
+ * `isError`, the way a rule's refusal may arrive (ENG-25864).
  */
 export const refusalOf = (outcome: ExecutorOutcome): string | null => {
   if (!outcome.ok) {
