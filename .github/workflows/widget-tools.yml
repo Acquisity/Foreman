@@ -74,8 +74,8 @@ jobs:
           bun install --frozen-lockfile --ignore-scripts
           node apps/web/scripts/print-foreman-manifest.mjs > "$RUNNER_TEMP/manifest.json"
       # Compared with the pending PR's file when one exists, so a later commit
-      # with the same manifest pushes nothing, and one that matches main again
-      # closes the PR it made.
+      # with the same manifest pushes nothing while the branch includes main,
+      # and one that matches main again closes the PR it made.
       - name: Regenerate the tools and open, update or close the PR
         id: regenerate-the-tools
         env:
@@ -107,8 +107,11 @@ jobs:
             exit 0
           fi
           if [[ "$previous" != "$file" ]] && cmp -s "$file" "$previous"; then
-            echo "Pending tools PR already has this manifest; no commit or push."
-            exit 0
+            current=$(scripts/generated-pr.sh contains-main bot/widget-tools)
+            if [[ "$current" == yes ]]; then
+              echo "Pending tools PR already has this manifest and includes main; no commit or push."
+              exit 0
+            fi
           fi
           cat > "$RUNNER_TEMP/body.md" <<EOF_BODY
           Regenerated from Acquisity [${commit:0:12}](https://github.com/Acquisity/Acquisity/commit/$commit) by [this run]($RUN_URL), with no model: \`$file\` is Acquisity's \`serializeForemanManifest()\` at that commit.
