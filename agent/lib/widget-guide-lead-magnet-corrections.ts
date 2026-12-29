@@ -26,6 +26,10 @@ const SECTION_TITLE_AND_TEXT = /\bsections?\b[^.\n]*\btitle\b[^.\n]*\btext\b/iu;
  */
 const HTTPS_VIDEO_HOSTS = /\bhttps\s+(?:Loom|YouTube|Vimeo)\b/iu;
 
+/** The video link rule in the Help Centre's terms, asked for again when a summary drops it. */
+const VIDEO_LINK_RULE =
+  /\bstart(?:s|ing)? with https\b[^.\n]*\b(?:Loom|YouTube|Vimeo)\b|\b(?:Loom|YouTube|Vimeo)\b[^.\n]*\bstart(?:s|ing)? with https\b/iu;
+
 export const LEAD_MAGNET_CORRECTIONS: GuideCorrection[] = [
   {
     note: 'In the workflows part\'s own lines, never in the page\'s own section: a lead magnet page is ready when it has a headline, a promise, at least one section, and a button with a link, and each section has a title and text. Say "at least one section", never "one section": a past version dropped "at least", which reads as a limit of one. A "Video URL" link must start with https and point to Loom, YouTube or Vimeo: write it that way in any summary line, never "https Loom, YouTube or Vimeo links".',
@@ -33,6 +37,7 @@ export const LEAD_MAGNET_CORRECTIONS: GuideCorrection[] = [
     reject: [ONE_SECTION],
     rejectSummary: [HTTPS_VIDEO_HOSTS],
     require: [SECTION_MINIMUM, SECTION_TITLE_AND_TEXT],
+    requireSummary: { cannot: [VIDEO_LINK_RULE] },
     slugs: ["cold-email-agent/campaigns/lead-magnet-campaigns"],
   },
 ];

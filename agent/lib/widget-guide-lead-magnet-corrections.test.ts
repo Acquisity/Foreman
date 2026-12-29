@@ -5,9 +5,11 @@ import {
   section,
   wrongClaims,
 } from "./widget-guide-corrections.fixture.js";
+import { joinGuideLimits } from "./widget-guide-cache.js";
 import {
   correctionKeyInputs,
   refuseSummaryLines,
+  summaryOutcome,
 } from "./widget-guide-corrections.js";
 
 const LEAD_MAGNETS = "cold-email-agent/campaigns/lead-magnet-campaigns";
@@ -115,4 +117,29 @@ test("a summary line calling video links https Loom, YouTube or Vimeo links is d
   );
   const [key] = correctionKeyInputs(LEAD_MAGNETS);
   assert.ok(key?.includes("must start with https"));
+});
+
+test("a summary that drops the video link rule is asked again, and the section's own wording stays allowed", () => {
+  const missing = (...cannot: string[]) =>
+    summaryOutcome(joinGuideLimits([{ cannot, who: [] }]), [LEAD_MAGNETS])
+      .missing.length;
+  assert.equal(
+    missing(
+      `- Video URL resources must be https Loom, YouTube or Vimeo links. {${LEAD_MAGNETS}}`
+    ),
+    1
+  );
+  assert.equal(
+    missing(
+      `- Video links must start with https and point to Loom, YouTube or Vimeo. {${LEAD_MAGNETS}}`
+    ),
+    0
+  );
+  // Main's and Foreman#890's section line, which the summary-only check leaves alone.
+  assert.deepEqual(
+    claims([
+      '- "Lead magnet resource": "Upload" (PDF, PNG, JPG, JPEG, 25 MB max) or "Video URL" (https Loom, YouTube, Vimeo).',
+    ]),
+    []
+  );
 });
