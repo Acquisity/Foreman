@@ -46,7 +46,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # Compared with the pending PR's copy when one is open, so an unchanged
-      # skill pushes nothing, and a copy that matches main again closes the PR.
+      # skill pushes nothing while the branch includes main, and a copy that
+      # matches main again closes the PR.
       - name: Sync the skill and open, update or close the PR
         id: sync-the-skill
         env:

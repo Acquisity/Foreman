@@ -74,8 +74,8 @@ jobs:
           bun install --frozen-lockfile --ignore-scripts
           node apps/web/scripts/print-foreman-manifest.mjs > "$RUNNER_TEMP/manifest.json"
       # Compared with the pending PR's file when one exists, so a later commit
-      # with the same manifest pushes nothing, and one that matches main again
-      # closes the PR it made.
+      # with the same manifest pushes nothing while the branch includes main,
+      # and one that matches main again closes the PR it made.
       - name: Regenerate the tools and open, update or close the PR
         id: regenerate-the-tools
         env:
