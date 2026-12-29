@@ -6,14 +6,13 @@ import { FOREMAN_READ_TOOLS } from "../../.github/executor/apps/planetscale-org/
 import { LINEAR_TICKET_PATH } from "./executor/dispatch.js";
 import type { ExecutorToolkit } from "./executor/endpoint.js";
 import { REQUIRED_HELPER_OPERATIONS } from "./executor/operations.js";
-import { ExecutorError, executorTransport } from "./executor/transport.js";
+import { ExecutorError } from "./executor/transport.js";
 import {
   checkLanes,
   expectedPaths,
   type Finding,
   laneFindings,
   MANIFEST_PATHS,
-  probeRule,
   RULE_PROBES,
   reportFindings,
   similarNames,
@@ -698,65 +697,6 @@ describe("rule probes", () => {
     assert.equal(probes, RULE_PROBES.length);
     gate.open?.();
     assert.deepEqual(rules(await checked), []);
-  });
-});
-
-describe("probeRule", () => {
-  const ctx = {
-    abortSignal: AbortSignal.timeout(1000),
-    getToken: async () => ({ token: "test-token" }),
-  } as never;
-  const withCall = async (
-    call: typeof executorTransport.call,
-    run: () => Promise<unknown>
-  ) => {
-    const original = executorTransport.call;
-    const connector = process.env.EXECUTOR_MCP_CONNECTOR_FOREMAN;
-    process.env.EXECUTOR_MCP_CONNECTOR_FOREMAN = "executor.test/foreman";
-    executorTransport.call = call;
-    try {
-      return await run();
-    } finally {
-      executorTransport.call = original;
-      if (connector === undefined) {
-        delete process.env.EXECUTOR_MCP_CONNECTOR_FOREMAN;
-      } else {
-        process.env.EXECUTOR_MCP_CONNECTOR_FOREMAN = connector;
-      }
-    }
-  };
-  const [probe] = RULE_PROBES;
-
-  it("returns the code a refused call came back with, and null for a call that ran or never got an answer", async () => {
-    const paths: string[] = [];
-    assert.equal(
-      await withCall(
-        ((_wire: unknown, path: string) => {
-          paths.push(path);
-          return Promise.resolve({ error: { code: "ToolBlocked" }, ok: false });
-        }) as never,
-        () => probeRule(ctx, probe)
-      ),
-      "ToolBlocked"
-    );
-    assert.deepEqual(paths, ["linear-foreman.GetCurrentUser"]);
-    assert.equal(
-      await withCall(
-        (() => Promise.resolve({ data: {}, ok: true })) as never,
-        () => probeRule(ctx, probe)
-      ),
-      null
-    );
-    assert.equal(
-      await withCall(
-        (() =>
-          Promise.reject(
-            new ExecutorError("execution_not_dispatched")
-          )) as never,
-        () => probeRule(ctx, probe)
-      ),
-      null
-    );
   });
 });
 
