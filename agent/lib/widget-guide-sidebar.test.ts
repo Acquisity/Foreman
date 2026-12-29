@@ -235,6 +235,11 @@ test("a heading written as a click is taken out of the path", () => {
     withoutHeadings(sidebar, 'Open "Cold Email" and click "Email accounts"'),
     'Open "Email accounts"'
   );
+  const settingsTab =
+    '"Settings" > "Acquisity Agent" > "Cold email" > "Usage" > "Credits"';
+  assert.equal(withoutHeadings(sidebar, settingsTab), settingsTab);
+  const notAPage = 'Open "Cold Email" > "Usage"';
+  assert.equal(withoutHeadings(sidebar, notAPage), notAPage);
 });
 
 test("no line of the guide tells a customer to click a sidebar heading", () => {
@@ -244,14 +249,22 @@ test("no line of the guide tells a customer to click a sidebar heading", () => {
     )
   );
   assert.ok(headings.has("Cold Email") && headings.has("CRM"));
+  const pages = [
+    ...PRODUCT_GUIDE.matchAll(/^- Under the "[^"]+" heading: (.*)$/gmu),
+  ].flatMap((m) => [...m[1].matchAll(/"([^"]+)"/gu)].map((p) => p[1]));
   const heading = `"(?:${[...headings].join("|")})"`;
+  const page = `"(?:${pages.join("|")})"`;
   // Written apart from withoutHeadings, so a form it misses still fails here.
+  // Labels match case: the "Cold email" tab in Settings is not the heading.
   const click = new RegExp(
-    `(?<!\\bunder )(?:\\b(?:click|open|go to|select|tap)(?: the)? ${heading}|${heading}(?: >|, then| and (?:click|open|then)\\b))`,
-    "iu"
+    `(?<!\\bunder )(?:\\b(?:[Cc]lick|[Oo]pen|[Gg]o to|[Ss]elect|[Tt]ap)(?: the)? ${heading}|${heading}(?: >|, then| and (?:click|open|then)) ${page})`,
+    "u"
   );
   assert.ok(click.test('Open "Cold Email" and click "Email accounts"'));
   assert.ok(!click.test('Click "Phone & dialling" under "CRM" > "Numbers"'));
+  assert.ok(
+    !click.test('"Settings" > "Acquisity Agent" > "Cold email" > "Usage"')
+  );
   assert.deepEqual(
     PRODUCT_GUIDE.split("\n").filter((line) => click.test(line)),
     []
