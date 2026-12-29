@@ -253,11 +253,11 @@ test("no line of the guide tells a customer to click a sidebar heading", () => {
     ...PRODUCT_GUIDE.matchAll(/^- Under the "[^"]+" heading: (.*)$/gmu),
   ].flatMap((m) => [...m[1].matchAll(/"([^"]+)"/gu)].map((p) => p[1]));
   const heading = `"(?:${[...headings].join("|")})"`;
-  const page = `"(?:${pages.join("|")})"`;
+  const sidebarPage = `"(?:${pages.join("|")})"`;
   // Written apart from withoutHeadings, so a form it misses still fails here.
   // Labels match case: the "Cold email" tab in Settings is not the heading.
   const click = new RegExp(
-    `(?<!\\bunder )(?:\\b(?:[Cc]lick|[Oo]pen|[Gg]o to|[Ss]elect|[Tt]ap)(?: the)? ${heading}|${heading}(?: >|, then| and (?:click|open|then)) ${page})`,
+    `(?<!\\bunder )(?:\\b(?:[Cc]lick|[Oo]pen|[Gg]o to|[Ss]elect|[Tt]ap)(?: the)? ${heading}|${heading}(?: >|, then| and (?:click|open|then)) ${sidebarPage})`,
     "u"
   );
   assert.ok(click.test('Open "Cold Email" and click "Email accounts"'));

@@ -519,35 +519,38 @@ const headings = (sidebar: GuideSidebar) =>
   [...sidebar.headings].map(escapeRegExp).join("|");
 
 /**
- * A path with a sidebar heading taken out where it is written as a click:
- * before " > " unless "under" comes right before it, before ", then " at
- * the start of the path or right after "click" or "open", or between "click"
- * or "open" and " and click" or " and open". A heading after
- * "under" says where a page sits and stays, as in "Phone & dialling" under
- * "CRM" > "Team calls" in Settings.
+ * A path with a sidebar heading taken out where it is written as a click on
+ * the way to one of the sidebar's pages: before " > ", before ", then " at the
+ * start of the path or right after "click" or "open", or between "click" or
+ * "open" and " and click" or " and open". Labels match case, so the "Cold
+ * email" tab in Settings is not the "Cold Email" heading, and a heading
+ * followed by anything but a sidebar page stays. A heading after "under" says
+ * where a page sits and stays too.
  */
-export const withoutHeadings = (sidebar: GuideSidebar, path: string) =>
-  sidebar.headings.size
-    ? path
-        .replace(
-          new RegExp(`(?<!\\bunder )"(?:${headings(sidebar)})" > `, "giu"),
-          ""
-        )
-        .replace(
-          new RegExp(
-            `(^|\\b(?:click|open) )"(?:${headings(sidebar)})", then `,
-            "giu"
-          ),
-          "$1"
-        )
-        .replace(
-          new RegExp(
-            `(\\b(?:click|open) )"(?:${headings(sidebar)})" and (?:click|open) `,
-            "giu"
-          ),
-          "$1"
-        )
-    : path;
+export const withoutHeadings = (sidebar: GuideSidebar, path: string) => {
+  if (!sidebar.headings.size) {
+    return path;
+  }
+  const heading = `"(?:${headings(sidebar)})"`;
+  const toPage = (match: string, lead: string, page: string) =>
+    sidebar.pages.has(page) ? `${lead}"${page}"` : match;
+  return path
+    .replace(new RegExp(`(?<!\\bunder )()${heading} > "([^"]+)"`, "gu"), toPage)
+    .replace(
+      new RegExp(
+        `(^|\\b[Cc]lick |\\b[Oo]pen )${heading}, then "([^"]+)"`,
+        "gu"
+      ),
+      toPage
+    )
+    .replace(
+      new RegExp(
+        `(\\b[Cc]lick |\\b[Oo]pen )${heading} and (?:click|open) "([^"]+)"`,
+        "gu"
+      ),
+      toPage
+    );
+};
 
 /**
  * Every line of a guide text with its heading clicks taken out (ENG-25271):
