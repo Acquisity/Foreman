@@ -1,3 +1,4 @@
+import { escapeRegExp } from "./widget-guide-sidebar.js";
 import { WITHOUT_IT } from "./widget-guide-zoom-recording-corrections.js";
 
 // Facts the guide stated outside the feature gate the Help Centre puts them
@@ -35,6 +36,59 @@ export const AGENT_PERMISSIONS_UNSCOPED = new RegExp(
   "imu"
 );
 
+/** The agent settings page's tabs, as apps/web/lib/agent-settings/tabs.ts in Acquisity shows them. */
+const AGENT_SETTINGS_TABS = [
+  "Permissions",
+  "Skills",
+  "Cold email",
+  "Blocklist",
+];
+
+/** The "Permissions" tab's own tabs. */
+const PERMISSIONS_TABS = [
+  "Everywhere",
+  "In chat",
+  "On your campaigns",
+  "AI SDR",
+];
+
+const quotedList = (labels: readonly string[]) =>
+  `${labels
+    .slice(0, -1)
+    .map((label) => `"${label}"`)
+    .join(", ")} and "${labels.at(-1)}"`;
+
+const alternation = (labels: readonly string[]) =>
+  labels.map(escapeRegExp).join("|");
+
+/**
+ * Not on a line about one campaign: a campaign's "Settings" tab has an
+ * "Acquisity Agent" section of its own, with its own settings under it.
+ * "campaigns" and "campaign-specific" are about the workspace's defaults.
+ */
+const NOT_ONE_CAMPAIGN = String.raw`(?<!(?:\b(?:the|a|an|your|one|each|that|this)(?: existing)? campaign(?:['’]s)?\b(?!-)|"Campaigns?"\s*(?:>|→))[^\n.;]*)`;
+
+const STEP = "(?:>|→|,? then)";
+
+const AGENT_SETTINGS_PATH = String.raw`${NOT_ONE_CAMPAIGN}\bSettings"?\s*${STEP}\s*"?Acquisity Agent"?`;
+
+/**
+ * A path into "Settings" > "Acquisity Agent" that skips its tab, such as
+ * "Usage", a section of the "Cold email" tab (ENG-26103): a next step that
+ * isn't one of the four tabs, or a tab named after the path that isn't one of
+ * them or the "Permissions" tab's own.
+ */
+export const AGENT_SETTINGS_SKIPPED_TAB = [
+  new RegExp(
+    String.raw`${AGENT_SETTINGS_PATH}\s*${STEP}(?!\s*"?(?:${alternation(AGENT_SETTINGS_TABS)})\b)`,
+    "iu"
+  ),
+  new RegExp(
+    String.raw`${AGENT_SETTINGS_PATH}[^"\n.;]{0,30}"(?!(?:${alternation([...AGENT_SETTINGS_TABS, ...PERMISSIONS_TABS])})")[^"\n]+" tab\b`,
+    "iu"
+  ),
+];
+
 /**
  * The agent settings' menus, tabs and sections Acquisity#13345 renamed on 29
  * Dec 2026, which no Help Centre page names since (ENG-26088): "Agent
@@ -46,10 +100,8 @@ export const AGENT_PERMISSIONS_UNSCOPED = new RegExp(
  * not, is still the Help Centre's name for the setting (its guide's title, and
  * connect-claude-or-chatgpt.mdx's "your Agent Permissions setting"), so only
  * a path to it, opening it, or the quoted name as a place ("in", "under",
- * "on") is refused. So is a "Settings" > "Acquisity Agent" path whose next
- * step isn't one of those four tabs, such as "Usage", a section of the "Cold
- * email" tab (ENG-26103); a campaign's "Settings" tab, which follows another
- * step, has its own "Acquisity Agent" section and is left alone.
+ * "on") is refused. So is a path into the page that skips its tab
+ * (AGENT_SETTINGS_SKIPPED_TAB).
  */
 export const RENAMED_AGENT_SETTINGS = [
   /"All agents"|\bAll agents"? tab\b/iu,
@@ -60,11 +112,10 @@ export const RENAMED_AGENT_SETTINGS = [
   /\b(?:scroll(?:s|ing)? (?:down )?to|click(?:s|ing)?|open(?:s|ing)?|go(?:es)? to)(?: the)? "(?:Cold Email Agent|Agent permissions)"/iu,
   /\b(?:in|under|on) (?:the )?"Agent permissions"/iu,
   /\btab"?\s*(?:>|→)\s*"?Cold Email Agent\b|"Cold Email Agent" and "Approvals"/iu,
-  /(?<![>→]\s*"?)\bSettings"?\s*(?:>|→)\s*"?Acquisity Agent"?\s*(?:>|→)(?!\s*"?(?:Permissions|Skills|Cold email|Blocklist)\b)/iu,
+  ...AGENT_SETTINGS_SKIPPED_TAB,
 ];
 
-export const AGENT_SETTINGS_NOTE =
-  'The agent\'s settings are one page, "Settings" > "Acquisity Agent", with "Permissions", "Skills", "Cold email" and "Blocklist" tabs. The "Permissions" tab has "Everywhere", "In chat", "On your campaigns" and "AI SDR" tabs, and "Permissions" and "Skills" are only on workspaces where the Acquisity Agent has been turned on. A campaign\'s "Settings" tab has an "Acquisity Agent" section. Never name "Agent permissions", "Cold Email Agent" or "All agents" as a page, menu item, tab or section: the app renamed them.';
+export const AGENT_SETTINGS_NOTE = `The agent's settings are one page, "Settings" > "Acquisity Agent", with ${quotedList(AGENT_SETTINGS_TABS)} tabs. The "Permissions" tab has ${quotedList(PERMISSIONS_TABS)} tabs, and "Permissions" and "Skills" are only on workspaces where the Acquisity Agent has been turned on. A campaign's "Settings" tab has an "Acquisity Agent" section. Never name "Agent permissions", "Cold Email Agent" or "All agents" as a page, menu item, tab or section: the app renamed them.`;
 
 /** A "Teach it something new" lesson line with no Acquisity Agent condition. */
 export const LESSON_UNSCOPED = new RegExp(
