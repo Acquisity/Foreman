@@ -4,6 +4,7 @@ import { executorClient } from "./executor/client.js";
 import {
   createWidgetTicket,
   type ProviderContext,
+  refusalOf,
 } from "./executor/dispatch.js";
 import { ExecutorError } from "./executor/transport.js";
 import {
@@ -369,11 +370,9 @@ async function createTicket(
     kind,
     title: withoutIds(input.title),
   });
-  if (!result.ok) {
-    logOpsEvent("widget.ticket.unfiled", {
-      code: result.error.code,
-      ...log,
-    });
+  const refusal = refusalOf(result);
+  if (!result.ok || refusal) {
+    logOpsEvent("widget.ticket.unfiled", { code: refusal, ...log });
     return { error: "Linear did not accept the ticket." };
   }
   try {
