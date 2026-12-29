@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, test } from "node:test";
@@ -25,7 +25,7 @@ const setup = () => {
   const root = mkdtempSync(join(tmpdir(), "generated-pr-"));
   roots.push(root);
   const bin = join(root, "bin");
-  execFileSync("mkdir", [bin]);
+  mkdirSync(bin);
   writeFileSync(
     join(bin, "gh"),
     '#!/usr/bin/env bash\n[[ "$*" == *POST* ]] && echo https://example.test/pull/1\nexit 0\n'
