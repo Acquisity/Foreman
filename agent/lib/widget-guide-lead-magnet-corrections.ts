@@ -5,7 +5,7 @@ import type { GuideCorrection } from "./widget-guide-correction-type.js";
  * "a single section". The article says "at least one section", and Foreman#888
  * wrote "one section", which reads as a limit (ENG-26047).
  */
-const ONE_SECTION = /(?<!\bat least\s)\b(?:one|1|a single)\s+section\b(?!s)/iu;
+const ONE_SECTION = /(?<!\bat least\s)\b(?:one|1|a single)\s+section\b/iu;
 
 export const LEAD_MAGNET_CORRECTIONS: GuideCorrection[] = [
   {
