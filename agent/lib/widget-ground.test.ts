@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { NO_ENABLE_ASK } from "./help-center.js";
+import { confirmRequest } from "./widget-check-calls.js";
 import {
   CONFIRM_PROMPT,
   confirmPrompt,
@@ -224,4 +225,30 @@ test("with no trim to call, a partly cleared reply still gets the check's own tr
   });
   assert.deepEqual(result, { replaced: false, reply: FIRST_TRIM });
   assert.match(event.message, TRIM_FAILED);
+});
+
+test("the second look's request carries the conversation and the reply its prompt names", () => {
+  const sent = JSON.parse(
+    confirmRequest({
+      articles: page,
+      claims: flagged,
+      question: "Customer: how do I make a task high priority?",
+      reply: DRAFT,
+      signal: new AbortController().signal,
+    })
+  );
+  assert.equal(
+    sent.conversation,
+    "Customer: how do I make a task high priority?"
+  );
+  assert.equal(sent.reply, DRAFT);
+  assert.deepEqual(sent.claims, flagged);
+  assert.equal(sent.articles[0].content, page[0].content);
+  for (const field of Object.keys(sent)) {
+    assert.ok(
+      CONFIRM_PROMPT.includes(`${field},`) ||
+        CONFIRM_PROMPT.includes(`and ${field},`),
+      field
+    );
+  }
 });

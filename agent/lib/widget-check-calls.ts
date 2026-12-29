@@ -26,36 +26,42 @@ const checkModel = async (slot: "kb" | "kbChat") =>
   (slot === "kbChat" && process.env.WIDGET_CHAT_MODEL) ||
   (await resolveModel(slot));
 
+/** What the second look reads: CONFIRM_PROMPT names each field. */
+export const confirmRequest = ({
+  articles,
+  claims,
+  customer,
+  facts = [],
+  question,
+  reply,
+}: Parameters<NonNullable<KbDeps["confirm"]>>[0]) =>
+  JSON.stringify({
+    articles: articleInput(articles),
+    claims,
+    conversation: question,
+    nextStep: nextStep(customer),
+    promptFacts: [...promptFacts(customer), ...facts],
+    reply,
+  });
+
 export const checkCalls: Required<Pick<KbDeps, "confirm" | "ground" | "trim">> =
   {
-    async confirm({
-      articles,
-      claims,
-      customer,
-      facts = [],
-      model: slot = "kb",
-      signal,
-    }) {
-      const model = await checkModel(slot);
+    async confirm(input) {
+      const model = await checkModel(input.model ?? "kb");
       const options = fastCallOptions(model);
-      const { object } = await hedged("confirm", signal, (abortSignal) =>
+      const { object } = await hedged("confirm", input.signal, (abortSignal) =>
         generateObject({
           abortSignal,
           maxRetries: 0,
           model: modelFor(model),
-          prompt: JSON.stringify({
-            articles: articleInput(articles),
-            claims,
-            nextStep: nextStep(customer),
-            promptFacts: [...promptFacts(customer), ...facts],
-          }),
+          prompt: confirmRequest(input),
           // Low: minimal cleared more wrong claims, and medium took up to 15s (ENG-26084).
           providerOptions: {
             ...options.providerOptions,
             google: { thinkingConfig: { thinkingLevel: "low" } },
           },
           schema: confirmSchema,
-          system: confirmPrompt(customer),
+          system: confirmPrompt(input.customer),
         })
       );
       return object;
