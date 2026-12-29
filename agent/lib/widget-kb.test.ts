@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GROUND_PROMPT, nextStep } from "./widget-ground.js";
+import { hedged } from "./widget-hedged.js";
 import {
   activeArticleHits,
   answerFromHelpCenter,
   defaultKbDeps,
-  hedged,
   indexLine,
   type KbDeps,
   loadImages,

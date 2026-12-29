@@ -20,7 +20,7 @@ import {
   GUIDE_CITATION,
   splitGuideSections,
 } from "./widget-guide-cache.js";
-import type { KbDeps } from "./widget-kb.js";
+import { defaultKbDeps, type KbDeps } from "./widget-kb.js";
 import { PRODUCT_GUIDE } from "./widget-product-guide.js";
 import type { GoogleSuspended } from "./widget-suspended-inboxes.js";
 
@@ -140,6 +140,29 @@ test("the conversation reaches the model as chat turns after the app's note", ()
   assert.equal(
     messages.at(-1)?.content,
     "and the second one?\n\nScreenshot reading: Screen: Members page"
+  );
+});
+
+test("an earlier reply reaches the writer without the [n] numbers it was sent with", () => {
+  const messages = chatMessages(
+    {
+      latest: "and on Monday?",
+      turns: [
+        { role: "customer", text: "is step [2] right?" },
+        {
+          role: "assistant",
+          text: "Open Availability [1]. Busy events block booking [1, 2].\n[2] Click Save [3].",
+        },
+      ],
+    },
+    { canInvestigate: false, role: "owner", workspace: "w" }
+  );
+  assert.deepEqual(
+    messages.slice(1, 3).map((m) => m.content),
+    [
+      "is step [2] right?",
+      "Open Availability. Busy events block booking.\n Click Save.",
+    ]
   );
 });
 
@@ -784,6 +807,50 @@ test("the written reply is checked against what the guide says on the pages it c
   );
   assert.ok(input?.facts?.includes("ASKED AT: Monday, 15 December 2026"));
   assert.ok(input?.facts?.some((fact) => fact.startsWith("Left sidebar")));
+});
+
+test("a flagged claim the second look quotes from its page reaches the customer as written, with its citation", async () => {
+  const looked: Parameters<NonNullable<KbDeps["confirm"]>>[0][] = [];
+  const answer = await answerFromGuide(
+    { latest: "what happens when I pause an inbox?" },
+    { conversationId: "c", runId: "r" },
+    owner,
+    undefined,
+    {
+      confirm: (look) => {
+        looked.push(look);
+        return Promise.resolve({
+          verdicts: [
+            { quote: `### Overview {slug: ${INBOXES}}`, stated: true },
+          ],
+        });
+      },
+      generate: () => Promise.resolve(attempt(PAUSED)),
+      ground: () =>
+        Promise.resolve({
+          notSure: "",
+          reply: `Click "Email accounts" [1].`,
+          stillAnswers: true,
+          unsupported: ["A paused inbox keeps warming up"],
+        }),
+      trim: () => assert.fail("nothing is left to trim"),
+    }
+  );
+  assert.equal(
+    answer.message,
+    `Click "Email accounts". A paused inbox keeps warming up.`
+  );
+  assert.equal(answer.citations.length, 1);
+  const [input] = looked;
+  assert.equal(input?.model, "kbChat");
+  assert.deepEqual(input?.claims, ["A paused inbox keeps warming up"]);
+  assert.ok(input?.facts?.some((fact) => fact.startsWith("Left sidebar")));
+});
+
+test("the guide chat's default check runs the second look and its trim", () => {
+  assert.equal(defaultChatDeps.confirm, defaultKbDeps.confirm);
+  assert.equal(defaultChatDeps.trim, defaultKbDeps.trim);
+  assert.ok(defaultKbDeps.confirm && defaultKbDeps.trim);
 });
 
 test("a check that fails sends the writer's reply, and one that finds nothing left sends its short honest reply with no sources", async () => {

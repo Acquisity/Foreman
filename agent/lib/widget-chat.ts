@@ -15,10 +15,10 @@ import { offeredGlass, PERSON_HERE_RULE } from "./widget-escalation.js";
 import { grounded } from "./widget-ground.js";
 import { GUIDE_CITATION, splitGuideSections } from "./widget-guide-cache.js";
 import { PART_SUFFIX, partOf, withFeaturesOff } from "./widget-guide-gates.js";
+import { hedged } from "./widget-hedged.js";
 import { WIDGET_VOICE } from "./widget-instructions.js";
 import {
   defaultKbDeps,
-  hedged,
   type KbAnswer,
   type KbArticle,
   type KbCustomer,
@@ -67,6 +67,10 @@ const MAX_CITED_CHARS = 40_000;
 // {slug}, {slug: slug} or a comma-separated list of them, as the prompt and the guide write them.
 const TRAILING_SLASH = /\/+$/u;
 const SLUG = `[a-z0-9][a-z0-9/_-]*(?:${PART_SUFFIX})?`;
+// An earlier reply reaches the writer as sent, with [1] where it cited a
+// page. A draft that copied those cited nothing, so its check had no page to
+// read and trimmed true steps (3 of 10 drafts of one chat, ENG-26084).
+const SENT_MARKER = /[ \t]?\[\d{1,2}(?:\s*,\s*\d{1,2})*\]/gu;
 const SLUG_MARKER = new RegExp(
   String.raw`\{\s*(?:slug:\s*)?(${SLUG}(?:\s*,\s*(?:slug:\s*)?${SLUG})*)\s*\}`,
   "gu"
@@ -114,6 +118,8 @@ Plain text only: no markdown, no headings, no asterisks, no em dashes. A numbere
 ${PRODUCT_GUIDE}`;
 
 export interface ChatDeps {
+  /** The second look at the claims the check flags; see CONFIRM_PROMPT. Absent, every flagged claim stands. */
+  confirm?: KbDeps["confirm"];
   /** One model attempt: the streamed reply and when its first text arrived. */
   generate: (input: {
     escalates?: true;
@@ -124,6 +130,8 @@ export interface ChatDeps {
   }) => Promise<ChatAttempt>;
   /** The check of the written reply against what it cites; see GROUND_PROMPT. Absent, the reply goes as written. */
   ground?: KbDeps["ground"];
+  /** The trim of only the claims the second look kept; see TRIM_PROMPT. */
+  trim?: KbDeps["trim"];
 }
 
 const ARTICLES = "\n## Articles\n";
@@ -328,11 +336,20 @@ export function chatMessages(
   const turns = (ask.turns ?? [])
     .filter((turn) => turn.text.trim())
     .slice(-MAX_TURNS)
-    .map((turn) => ({
-      content: turn.text.trim().slice(0, MAX_TURN_CHARS),
-      role:
-        turn.role === "customer" ? ("user" as const) : ("assistant" as const),
-    }));
+    .map((turn) =>
+      turn.role === "customer"
+        ? {
+            content: turn.text.trim().slice(0, MAX_TURN_CHARS),
+            role: "user" as const,
+          }
+        : {
+            content: turn.text
+              .replace(SENT_MARKER, "")
+              .trim()
+              .slice(0, MAX_TURN_CHARS),
+            role: "assistant" as const,
+          }
+    );
   const featuresOff = featuresOffNames(customer?.helpCenter);
   const limits = roleLimits(customer?.helpCenter);
   const note = {
@@ -480,6 +497,7 @@ const chatFailure = (error: unknown) => {
 };
 
 export const defaultChatDeps = {
+  confirm: defaultKbDeps.confirm,
   async generate(
     {
       escalates,
@@ -550,6 +568,7 @@ export const defaultChatDeps = {
     };
   },
   ground: defaultKbDeps.ground,
+  trim: defaultKbDeps.trim,
 } satisfies ChatDeps;
 
 /**
@@ -566,7 +585,7 @@ function checkReply(
   view: GuideView,
   reader: KbCustomer | undefined,
   run: {
-    ground: KbDeps["ground"];
+    deps: Pick<ChatDeps, "confirm" | "trim"> & { ground: KbDeps["ground"] };
     log: { conversationId: string; runId: string };
     signal?: AbortSignal;
   }
@@ -581,7 +600,7 @@ function checkReply(
     ),
     reader,
     run.signal ?? new AbortController().signal,
-    { ground: run.ground },
+    run.deps,
     run.log,
     {
       event: "widget.chat.ground",
@@ -634,7 +653,7 @@ export async function answerFromGuide(
     );
     const checked = deps.ground
       ? await checkReply(numbered, ask, articles, slugs, view, reader, {
-          ground: deps.ground,
+          deps: { confirm: deps.confirm, ground: deps.ground, trim: deps.trim },
           log,
           signal,
         })
