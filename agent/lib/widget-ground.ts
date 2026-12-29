@@ -154,6 +154,9 @@ export const groundSchema = z.object({
 
 export const trimSchema = groundSchema.omit({ unsupported: true });
 
+const CURLY_DOUBLE = /[\u201c\u201d]/gu;
+const CURLY_SINGLE = /[\u2018\u2019]/gu;
+const SPACES = /\s+/gu;
 const normal = (text: string) =>
   text
     .toLowerCase()
@@ -161,9 +164,6 @@ const normal = (text: string) =>
     .replace(CURLY_SINGLE, "'")
     .replace(SPACES, " ")
     .trim();
-const CURLY_DOUBLE = /[\u201c\u201d]/gu;
-const CURLY_SINGLE = /[\u2018\u2019]/gu;
-const SPACES = /\s+/gu;
 // A bullet, quote marks or a closing full stop the model adds around a line it copied.
 const QUOTE_EDGES = /^[-*"\s]+|["\s.]+$/gu;
 
