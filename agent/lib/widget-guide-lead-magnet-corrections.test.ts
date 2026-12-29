@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { joinGuideLimits } from "./widget-guide-cache.js";
 import {
   missingFacts,
   section,
@@ -8,6 +9,7 @@ import {
 import {
   correctionKeyInputs,
   refuseSummaryLines,
+  summaryOutcome,
 } from "./widget-guide-corrections.js";
 
 const LEAD_MAGNETS = "cold-email-agent/campaigns/lead-magnet-campaigns";
@@ -103,4 +105,41 @@ test("the correction goes into the page's and its part's cache keys, so the next
     const [key] = correctionKeyInputs(slug);
     assert.ok(key?.includes("at least one section"), slug);
   }
+});
+
+test("a summary line calling video links https Loom, YouTube or Vimeo links is dropped for the Help Centre's wording", () => {
+  // Main's line at Foreman 8eb03afa, from the Foreman#888 review.
+  const wrong = `- Video URL resources must be https Loom, YouTube or Vimeo links. {${LEAD_MAGNETS}}`;
+  const right = `- Video links must start with https and point to Loom, YouTube or Vimeo. {${LEAD_MAGNETS}}`;
+  assert.deepEqual(
+    refuseSummaryLines({ cannot: [wrong, right], who: [] }).refused,
+    [wrong]
+  );
+  const [key] = correctionKeyInputs(LEAD_MAGNETS);
+  assert.ok(key?.includes("must start with https"));
+});
+
+test("a summary that drops the video link rule is asked again, and the section's own wording stays allowed", () => {
+  const missing = (...cannot: string[]) =>
+    summaryOutcome(joinGuideLimits([{ cannot, who: [] }]), [LEAD_MAGNETS])
+      .missing.length;
+  assert.equal(
+    missing(
+      `- Video URL resources must be https Loom, YouTube or Vimeo links. {${LEAD_MAGNETS}}`
+    ),
+    1
+  );
+  assert.equal(
+    missing(
+      `- Video links must start with https and point to Loom, YouTube or Vimeo. {${LEAD_MAGNETS}}`
+    ),
+    0
+  );
+  // Main's and Foreman#890's section line, which the summary-only check leaves alone.
+  assert.deepEqual(
+    claims([
+      '- "Lead magnet resource": "Upload" (PDF, PNG, JPG, JPEG, 25 MB max) or "Video URL" (https Loom, YouTube, Vimeo).',
+    ]),
+    []
+  );
 });
