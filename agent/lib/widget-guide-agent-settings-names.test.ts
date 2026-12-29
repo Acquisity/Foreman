@@ -1,0 +1,133 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { section, wrongClaims } from "./widget-guide-corrections.fixture.js";
+import {
+  refuseSummaryLines,
+  staleSettingsPaths,
+} from "./widget-guide-corrections.js";
+
+// Acquisity#13345 (808d2324dd73, 29 Dec 2026) folded "Agent permissions" and
+// the Cold Email Agent settings into "Settings" > "Acquisity Agent" (ENG-26088).
+const DEALS = "crm/deals";
+const PERMISSIONS = "ai-consultant/acquisity-agent/permissions";
+const SETTINGS = "cold-email-agent/settings";
+const OPTIONS = "cold-email-agent/campaigns/managing-campaigns/options";
+const CONNECT = "ai-consultant/acquisity-agent/connect-claude-or-chatgpt";
+
+// Foreman#900's lines at 1be3563, which the guide review refused.
+const OLD = [
+  'Get here: "Settings" > "Cold Email Agent"',
+  '- Defaults for future campaigns: "Settings" > "Cold Email Agent".',
+  '- Only where the Acquisity Agent is turned on: "Settings" > "Agent permissions" sets all your agents at once.',
+  '- Only on workspaces where the Acquisity Agent has been turned on, everyone sees the "Acquisity Agent" tab; its row on "All agents" says "Only you".',
+  '- Only Owners and Admins see the "Cold Email Agent" tab.',
+  '- Only where the Acquisity Agent is turned on, Owners and Admins also see an "Undo in Agent permissions" link on the "Agent activity" page.',
+  '- Only owners and admins see the campaign\'s "Cold Email Agent" section.',
+  "- Settings → Cold Email Agent → Usage shows your credits.",
+];
+
+// The same facts in the Help Centre's words at 808d2324dd73.
+const NEW = [
+  'Get here: "Settings" > "Acquisity Agent" > "Cold email"',
+  '- Defaults for future campaigns: "Settings" > "Acquisity Agent" > "Cold email".',
+  '- Only where the Acquisity Agent is turned on: "Settings" > "Acquisity Agent" > "Permissions" sets chat and your campaigns at once.',
+  '- Only on workspaces where the Acquisity Agent has been turned on, everyone sees the "In chat" tab; its row on "Everywhere" says "Only you".',
+  '- Only Owners and Admins see the "On your campaigns" tab.',
+  '- Only where the Acquisity Agent is turned on, Owners and Admins also see an "Undo in Permissions" link on the "Agent activity" page.',
+  '- Only owners and admins see the campaign\'s "Acquisity Agent" section.',
+  '- The blocklist is the "Blocklist" tab of "Settings" > "Acquisity Agent".',
+];
+
+test("the agent settings' old menus, tabs and sections are refused on any page, and the new names pass", () => {
+  for (const line of OLD) {
+    assert.notDeepEqual(wrongClaims(DEALS, section(DEALS, line)), [], line);
+    const cited = `${line.replace("Get here: ", "- ")} {${DEALS}}`;
+    assert.deepEqual(
+      refuseSummaryLines({ cannot: [cited], who: [] }).refused,
+      [cited],
+      line
+    );
+  }
+  for (const line of NEW) {
+    assert.deepEqual(wrongClaims(DEALS, section(DEALS, line)), [], line);
+  }
+});
+
+test("Agent Permissions as the setting's name still passes, as the Help Centre writes it", () => {
+  for (const [slug, line] of [
+    // connect-claude-or-chatgpt.mdx:120 and the last good section's line.
+    [
+      CONNECT,
+      '- "Full access" never includes payments; ignores "Agent Permissions". Neither level reads texts; needs API key with "Text conversations".',
+    ],
+    [
+      CONNECT,
+      "- Your assistant doesn't follow your Agent Permissions setting.",
+    ],
+    [PERMISSIONS, "- Agent permissions set how much the Acquisity Agent does."],
+    // The workspace's own roles page is not the agent's Permissions tab.
+    [
+      DEALS,
+      '- Owners set who sees deals in "Settings" > "Roles & Permissions".',
+    ],
+  ]) {
+    assert.deepEqual(wrongClaims(slug, section(slug, line)), [], line);
+  }
+});
+
+test("the cold email settings and campaign settings pass in the Help Centre's words", () => {
+  assert.deepEqual(
+    wrongClaims(
+      SETTINGS,
+      section(
+        `${SETTINGS}@cold_email_engine`,
+        'Get here: "Settings" > "Acquisity Agent" > "Cold email"',
+        '- Only on workspaces where the Acquisity Agent has been turned on, the same settings are on "Settings" > "Acquisity Agent" > "Permissions", on the "On your campaigns" tab. Its "Everywhere" tab sets one preset for your campaigns and your chats together, with an "Undo".'
+      )
+    ),
+    []
+  );
+  assert.notDeepEqual(
+    wrongClaims(
+      SETTINGS,
+      section(
+        `${SETTINGS}@cold_email_engine`,
+        '- The same settings are on the "On your campaigns" tab. Its "Everywhere" tab sets one preset for your campaigns and your chats together.'
+      )
+    ),
+    []
+  );
+  assert.deepEqual(
+    wrongClaims(
+      OPTIONS,
+      section(
+        OPTIONS,
+        'Get here: In the left sidebar, click "Campaigns", open the campaign, click the "Settings" tab, scroll to the "Acquisity Agent" section.'
+      )
+    ),
+    []
+  );
+});
+
+const MENU =
+  '"Workspace": "General", "Members"; "CRM": "Phone & dialling"; "Agents": "Acquisity Agent", "AI SDR Agent" [feature: ai_sdr]';
+
+test("a pinned Settings path to a page the menu doesn't have stops the run, naming its correction", () => {
+  assert.deepEqual(staleSettingsPaths(MENU), []);
+  assert.deepEqual(
+    staleSettingsPaths(MENU, [
+      { path: '"Settings" > "Cold Email Agent"', slugs: [SETTINGS] },
+      {
+        partPaths: { cold_email_engine: '"Settings" > "Agent permissions"' },
+        slugs: [PERMISSIONS, OPTIONS],
+      },
+      // Paths that don't open at a Settings page aren't judged here.
+      { path: '"Chat" in the "Home" / "Chat" toggle', slugs: [CONNECT] },
+      { path: '"Settings" > "Members"', slugs: [DEALS] },
+    ]),
+    [
+      `the correction for ${SETTINGS} pins "Settings" > "Cold Email Agent", which the settings menu doesn't have`,
+      `the correction for ${PERMISSIONS}, ${OPTIONS} pins "Settings" > "Agent permissions", which the settings menu doesn't have`,
+    ]
+  );
+});
