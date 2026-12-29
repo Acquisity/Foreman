@@ -59,33 +59,13 @@ const REFERENCE = String.raw`(?:(?:ENG|SAN)-\d[\d_]*|(?:Acquisity|Foreman)#\d+)`
  * said not to be usable while it shows "Warming up" (ENG-25964), and the
  * agent settings menus, tabs and sections the app renamed (ENG-26088).
  */
-const GUIDE_WIDE_REJECT = [
+export const GUIDE_WIDE_REJECT = [
   new RegExp(String.raw`\b${REFERENCE}`, "u"),
   /\bAcquisition\b/u,
   OWNER_COUNT_NARROWED,
   ...DFY_USABLE_WHILE_WARMING,
   ...RENAMED_AGENT_SETTINGS,
 ];
-
-const GUIDE_SECTION = /^#{2,4} .*\{slug: ([^}\n]+)\}$/u;
-const FINAL_GET_HERE = /^Get here: (.*)$/u;
-
-/**
- * Each finished guide's "Get here:" path a guide-wide check refuses, as
- * "<section>: <path>" (ENG-26119). The checks read the model's text, and the
- * generator rewrites each path after them: in ENG-26112 the heading rewrite
- * dropped "Cold email" and left "Settings" > "Acquisity Agent" > "Usage".
- */
-export const refusedGetHerePaths = (guide: string): string[] => {
-  let section = "";
-  return guide.split("\n").flatMap((line) => {
-    section = line.match(GUIDE_SECTION)?.[1] ?? section;
-    const path = line.match(FINAL_GET_HERE)?.[1];
-    return path && GUIDE_WIDE_REJECT.some((pattern) => pattern.test(line))
-      ? [`${section}: ${path}`]
-      : [];
-  });
-};
 
 /**
  * A note's references: bracketed, such as " (ENG-24353, Foreman#442)", or

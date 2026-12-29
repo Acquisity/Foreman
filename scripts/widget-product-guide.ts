@@ -61,12 +61,15 @@ import {
   describeCheck,
   featureRuleOnPage,
   refuseBatch,
-  refusedGetHerePaths,
   reusableSummary,
   storedArticleSection,
   withoutRefusedLines,
 } from "../agent/lib/widget-guide-corrections.js";
 import { droppedReport } from "../agent/lib/widget-guide-dropped-rules.js";
+import {
+  GET_HERE,
+  refuseGetHerePaths,
+} from "../agent/lib/widget-guide-final-paths.js";
 import {
   foldParts,
   GATED_NOTE,
@@ -764,7 +767,6 @@ const linked = distilledText();
  * written as a click is dropped from the path.
  */
 const SECTION_HEAD = /^### .*\{slug: ([^}]+)\}$/u;
-const GET_HERE = /^Get here: (.*)$/u;
 const MAIN_GET_HERE = /^Get here: (.*)$/mu;
 const HELP_CENTER_PATH =
   /\bnot stated\b|\bFAQ\b|\bhelp center\b|"Getting Started"|\bsee (?:the )?\S+ section\b/iu;
@@ -845,12 +847,8 @@ const headed = new Set(
   [...body.matchAll(/^#{2,4} .*\{slug: ([^}]+)\}/gmu)].map((m) => m[1])
 );
 assertGuideSections(body, slugs);
-const brokenPaths = refusedGetHerePaths(body);
-if (brokenPaths.length) {
-  throw new Error(
-    `Get here paths refused after the rewrites: ${brokenPaths.join("; ")}`
-  );
-}
+// Before the summary's model calls; checked again on the text written.
+refuseGetHerePaths(body);
 /**
  * The role and limit summary is stored per article as well, under that
  * article's finished section, so only the lines of changed sections are
@@ -971,6 +969,7 @@ if (vendors.length) {
 }
 
 assertGuideSections(plain, slugs);
+refuseGetHerePaths(plain);
 
 const escaped = plain
   .replace(/\\/gu, "\\\\")

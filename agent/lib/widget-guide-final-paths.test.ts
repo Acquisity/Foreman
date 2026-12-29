@@ -1,38 +1,66 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { refusedGetHerePaths } from "./widget-guide-corrections.js";
+import {
+  refusedGetHerePaths,
+  refuseGetHerePaths,
+} from "./widget-guide-final-paths.js";
+import { guideLogFailure } from "./workflow-failure-ticket.js";
 
-const CREDITS = "lead-generation/understanding-credits";
+const CREDITS = "cold-email-agent/concepts/credits";
+const RIGHT = '"Settings" > "Acquisity Agent" > "Cold email" > "Usage"';
 
 const guide = (getHere: string) =>
   [
-    "## Leads {slug: lead-generation}",
+    "### Leads {slug: lead-generation}",
     'Get here: In the left sidebar, click "Leads".',
     "",
-    `### Understanding credits {slug: ${CREDITS}}`,
+    `### Credits {slug: ${CREDITS}}`,
     `Get here: ${getHere}`,
     "- Credits reset each billing period.",
   ].join("\n");
 
-// ENG-26112: the model wrote the right path; the heading rewrite dropped
-// "Cold email", and the guide-wide check had already run on the model's text.
-test("a final Get here path a rewrite broke is refused, with its section", () => {
-  assert.deepEqual(
-    refusedGetHerePaths(
-      guide('"Settings" > "Acquisity Agent" > "Cold email" > "Usage"')
-    ),
-    []
+const COLD_EMAIL_STEP = /^(Get here: .*) > "Cold email"/mu;
+
+/** What ENG-26112's heading rewrite did: "Cold email" matched the sidebar's "Cold Email" heading. */
+const droppingTheTab = (text: string) => text.replace(COLD_EMAIL_STEP, "$1");
+
+/** The run's log as the failure step reads it: what refuseGetHerePaths logged, then the error. */
+const failedRun = (text: string): string => {
+  const logged: string[] = [];
+  const { log } = console;
+  console.log = (line: string) => logged.push(line);
+  try {
+    refuseGetHerePaths(text);
+  } catch (error) {
+    logged.push(String(error));
+  } finally {
+    console.log = log;
+  }
+  return logged.join("\n");
+};
+
+test("a stored section with the right path fails the run once a rewrite skips the tab", () => {
+  const stored = guide(RIGHT);
+  assert.doesNotThrow(() => refuseGetHerePaths(stored));
+  const rewritten = droppingTheTab(stored);
+  assert.throws(
+    () => refuseGetHerePaths(rewritten),
+    new RegExp(`${CREDITS} Get here: "Settings" > "Acquisity Agent" > "Usage"`)
   );
+  const { page, refusals } = guideLogFailure(failedRun(rewritten));
+  assert.equal(page, CREDITS);
   assert.deepEqual(
-    refusedGetHerePaths(guide('"Settings" > "Acquisity Agent" > "Usage"')),
-    [`${CREDITS}: "Settings" > "Acquisity Agent" > "Usage"`]
+    refusals.map((r) => r.lines),
+    [['Get here: "Settings" > "Acquisity Agent" > "Usage"']]
   );
 });
 
 test("a final path naming a renamed agent settings page is refused", () => {
   assert.deepEqual(
-    refusedGetHerePaths(guide('"Settings" > "Cold Email Agent"')),
-    [`${CREDITS}: "Settings" > "Cold Email Agent"`]
+    refusedGetHerePaths(guide('"Settings" > "Cold Email Agent"')).map(
+      (r) => r.slug
+    ),
+    [CREDITS]
   );
 });
 
