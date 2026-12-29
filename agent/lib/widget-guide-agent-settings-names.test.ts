@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { guideArticleKey, storedSection } from "./widget-guide-cache.js";
 import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
 import { section, wrongClaims } from "./widget-guide-corrections.fixture.js";
 import {
   refuseSummaryLines,
+  reusableSection,
   staleSettingsPaths,
 } from "./widget-guide-corrections.js";
 import {
@@ -184,5 +186,66 @@ test("a pinned Settings path the app or its page no longer has stops the run, na
       `the correction for ${PERMISSIONS}, ${OPTIONS} pins "Settings" > "Agent permissions", but the settings menu has no "Agent permissions"`,
       `the correction for ${SETTINGS} pins "Settings" > "Acquisity Agent" > "Cold mail", but its Help Centre page never names "Cold mail"`,
     ]
+  );
+});
+
+// Foreman#900's credits Get here line at d0cc0855 skipped the "Cold email"
+// tab, which has the "Usage" section (credits.mdx:75, 82, 89; ENG-26103).
+const CREDITS = "cold-email-agent/concepts/credits";
+const SKIPPED_TAB =
+  'Get here: "Settings" > "Billing" > "Credits", or "Settings" > "Acquisity Agent" > "Usage" (in your agent\'s settings).';
+
+test("a path into the agent settings must name one of its four tabs", () => {
+  for (const line of [
+    SKIPPED_TAB,
+    "- Top up in Settings → Acquisity Agent → Usage.",
+    '- Credits show in "Settings" > "Acquisity Agent" > "Credits".',
+    'Get here: Click your workspace name in the top-left corner > "Settings" > "Acquisity Agent" > "Usage"',
+    '- Click "Settings", then "Acquisity Agent" > "Usage".',
+    '- In "Settings" > "Acquisity Agent", open the "Usage" tab.',
+    '- Open "Settings" > "Acquisity Agent", then click "Usage".',
+    '- Defaults for future campaigns: "Settings" > "Acquisity Agent" > "Usage".',
+    '- "Campaign leads" ("Settings" > "Acquisity Agent" > "Usage" > "Campaign leads"): how many people your plan lets you keep in campaigns at once.',
+  ]) {
+    assert.notDeepEqual(wrongClaims(CREDITS, section(CREDITS, line)), [], line);
+  }
+  // Foreman#900's lines at f9b6a7c6, and a campaign's own Acquisity Agent section.
+  for (const line of [
+    'Get here: "Settings" > "Billing" > "Credits", or "Settings" > "Acquisity Agent" > "Cold email" > "Usage" (in your agent\'s settings).',
+    "- Top up in Settings → Acquisity Agent → Cold email → Usage.",
+    'Get here: Click your workspace name in the top-left corner > "Settings" > "Acquisity Agent" > "Cold email"',
+    '- "Settings" > "Acquisity Agent" > "Permissions", on its "On your campaigns" tab.',
+    '- "Settings" > "Acquisity Agent" > "Skills" tab',
+    '- Add an address in "Settings" > "Acquisity Agent" > "Blocklist".',
+    '- Until you save campaign-specific settings, the page may show workspace defaults from "Settings" > "Acquisity Agent" > "Cold email". Once you save this tab, the campaign\'s own settings win.',
+    'Get here: In the chat, click the permissions button in the message box, next to the attach button. Or click "Settings", then "Acquisity Agent"; the "Permissions" tab opens first.',
+    '- "Campaign" > "Settings" > "Acquisity Agent" > "Agent mode".',
+    // skills.mdx:21's wording, and Foreman#900's ", then click" steps.
+    'Get here: "Settings" > "Acquisity Agent", then open the "Skills" tab.',
+    '- Click "Settings", then "Acquisity Agent", then click "Cold email".',
+    '- Click "Settings", then "Acquisity Agent", then the "Cold email" tab.',
+    '- Open "Settings" > "Acquisity Agent", then click "Blocklist".',
+    '- The campaign\'s "Settings" > "Acquisity Agent" > "Agent mode".',
+    '- One existing campaign: open it, go to "Settings" > "Acquisity Agent" > "AI campaign management".',
+  ]) {
+    assert.deepEqual(wrongClaims(CREDITS, section(CREDITS, line)), [], line);
+  }
+});
+
+test("a stored credits section that skips the Cold email tab is distilled again", () => {
+  const call = {
+    article: { slug: CREDITS, text: "credits", title: "Credits" },
+    corrections: [],
+    model: "m",
+    prompt: "p",
+  };
+  const stored = (distilled: string) => ({
+    [guideArticleKey(call)]: storedSection(distilled, ""),
+  });
+  const right = SKIPPED_TAB.replace('"Usage"', '"Cold email" > "Usage"');
+  assert.equal(reusableSection(stored(right), call, "", false), right);
+  assert.equal(
+    reusableSection(stored(SKIPPED_TAB), call, "", false),
+    undefined
   );
 });
