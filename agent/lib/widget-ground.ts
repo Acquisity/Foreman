@@ -157,3 +157,35 @@ export async function grounded(
     return done("fallback", reply);
   }
 }
+
+const checked = groundSchema.partial({
+  notSure: true,
+  stillAnswers: true,
+  unsupported: true,
+});
+
+/**
+ * Two checks of the same reply at once, trimming only what both find. In the
+ * week to 28 Dec one check hedged a fact the cited page gave in about 1 run in
+ * 4, at random, while a real wrong fact was flagged nearly every run
+ * (ENG-25313). A check that finds nothing, or fails, sends the reply as written.
+ */
+export const agreeing =
+  (ground: KbDeps["ground"]): KbDeps["ground"] =>
+  async (input) => {
+    const results = (await Promise.all([ground(input), ground(input)])).map(
+      (result) => checked.parse(result)
+    );
+    const [fewest, other] = results.sort(
+      (a, b) => (a.unsupported?.length ?? 0) - (b.unsupported?.length ?? 0)
+    );
+    if (!(fewest.unsupported?.length && other.unsupported?.length)) {
+      return {
+        notSure: "",
+        reply: input.reply,
+        stillAnswers: true,
+        unsupported: [],
+      };
+    }
+    return fewest;
+  };

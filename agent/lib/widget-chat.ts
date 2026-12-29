@@ -12,7 +12,7 @@ import {
 import { fastCallOptions, modelFor, resolveModel } from "./models.js";
 import { logOpsEvent } from "./ops-log.js";
 import { offeredGlass, PERSON_HERE_RULE } from "./widget-escalation.js";
-import { grounded } from "./widget-ground.js";
+import { agreeing, grounded } from "./widget-ground.js";
 import { GUIDE_CITATION, splitGuideSections } from "./widget-guide-cache.js";
 import { PART_SUFFIX, partOf, withFeaturesOff } from "./widget-guide-gates.js";
 import { WIDGET_VOICE } from "./widget-instructions.js";
@@ -581,7 +581,7 @@ function checkReply(
     ),
     reader,
     run.signal ?? new AbortController().signal,
-    { ground: run.ground },
+    { ground: agreeing(run.ground) },
     run.log,
     {
       event: "widget.chat.ground",
