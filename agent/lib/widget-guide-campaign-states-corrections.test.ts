@@ -155,7 +155,7 @@ const SCOPED_REVIEW_CARD_CANNOT = [
 const OTHER_STATES_LINES = [
   '- A "Finishing setup" campaign won\'t send until you launch it. {cold-email-agent/concepts/campaign-states}',
   '- An "Attention Needed" campaign (a safety pause) never auto-resumes; "Resume campaign" asks for confirmation first, and the campaign sometimes still sends. {cold-email-agent/concepts/campaign-states}',
-  "- Without \"Cold Email Engine\" turned on, the agent never pauses a campaign by itself. {cold-email-agent/concepts/campaign-states}",
+  '- Without "Cold Email Engine" turned on, the agent never pauses a campaign by itself. {cold-email-agent/concepts/campaign-states}',
 ];
 
 const summary = (who: string[], cannot: string[]) =>
