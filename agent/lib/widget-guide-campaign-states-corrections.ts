@@ -49,7 +49,6 @@ const REVIEW_CARD_UNSCOPED = new RegExp(
   "imu"
 );
 
-/** The role summary's owner-or-admin approval line, scoped to some workspaces. */
 const OWNER_ADMIN_APPROVES_SCOPED = new RegExp(
   String.raw`^(?=[^\n]*${SOME_WORKSPACES})(?=[^\n]*\bowners? or admins?\b)[^\n]*\bapprov`,
   "imu"
