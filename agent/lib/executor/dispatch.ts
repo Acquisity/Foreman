@@ -38,6 +38,19 @@ export type ExecutorOutcome = Awaited<
   ReturnType<typeof executorTransport.call>
 >;
 
+/**
+ * The code a call came back refused with, or null when it ran. An MCP app's
+ * tool error, a rule's refusal among them, comes back as a result with
+ * `isError` rather than a failed outcome (ENG-25864).
+ */
+export const refusalOf = (outcome: ExecutorOutcome): string | null => {
+  if (!outcome.ok) {
+    return outcome.error.code;
+  }
+  const result = outcome.data as { isError?: unknown } | null;
+  return result?.isError === true ? "tool_error" : null;
+};
+
 export const LINEAR_TICKET_PATH = "linear-foreman.CreateIssue";
 export const LINEAR_ISSUE_UPDATE_PATH = "linear-foreman.UpdateIssue";
 const LINEAR_TICKET_MAX_BYTES = 64 * 1024;

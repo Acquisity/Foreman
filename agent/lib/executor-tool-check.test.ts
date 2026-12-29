@@ -758,6 +758,47 @@ describe("probeRule", () => {
       null
     );
   });
+
+  it("counts an MCP tool error the app returned as a refusal, and logs every probe's outcome (ENG-25864)", async (t) => {
+    const logged = t.mock.method(console, "info", () => undefined);
+    assert.equal(
+      await withCall(
+        (() =>
+          Promise.resolve({
+            data: {
+              content: [{ text: "denied", type: "text" }],
+              isError: true,
+            },
+            ok: true,
+          })) as never,
+        () => probeRule(ctx, probe)
+      ),
+      "tool_error"
+    );
+    assert.equal(
+      await withCall(
+        (() =>
+          Promise.reject(new ExecutorError("execution_unavailable"))) as never,
+        () => probeRule(ctx, probe)
+      ),
+      null
+    );
+    const probeLines = logged.mock.calls
+      .map(({ arguments: [text] }) => String(text))
+      .filter((text) => text.includes("executor_tool_check.probe"));
+    assert.equal(probeLines.length, 2);
+    assert.ok(probeLines[0]?.includes('"outcome":"refused"'), probeLines[0]);
+    assert.ok(probeLines[0]?.includes('"code":"tool_error"'), probeLines[0]);
+    assert.ok(
+      probeLines[0]?.includes("linear-foreman.GetCurrentUser"),
+      probeLines[0]
+    );
+    assert.ok(probeLines[1]?.includes('"outcome":"no_answer"'), probeLines[1]);
+    assert.ok(
+      probeLines[1]?.includes('"code":"execution_unavailable"'),
+      probeLines[1]
+    );
+  });
 });
 
 describe("reportFindings", () => {

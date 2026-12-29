@@ -27,6 +27,7 @@ import {
   LINEAR_ISSUE_UPDATE_PATH,
   LINEAR_TICKET_PATH,
   type ProviderContext,
+  refusalOf,
 } from "./executor/dispatch.js";
 import {
   type ExecutorToolkit,
@@ -45,6 +46,7 @@ import {
   type SavedFields,
   stillWrong,
 } from "./linear-issue-fields.js";
+import { logOpsEvent } from "./ops-log.js";
 import { BUG_LABEL, SUPPORT_OWNER } from "./owner-map.js";
 import { WIDGET_PATHS } from "./widget-catalog.js";
 import {
@@ -101,15 +103,28 @@ export type RuleProbe = (typeof RULE_PROBES)[number];
 /** Executor's code for a call an app's rule refused (EXECUTOR-CONTRACT.md). */
 export const TOOL_BLOCKED = "ToolBlocked";
 
-/** Calls one probe as the context's lane: the code it came back refused with, or null when it ran or never got an answer. */
+/** Calls one probe as the context's lane: the code it came back refused with, or null when it ran or never got an answer. Every outcome is logged, so a probe that misses a refusal shows why. */
 export const probeRule = async (
   ctx: ProviderContext,
   { app, tool }: RuleProbe
 ): Promise<string | null> => {
-  const outcome = await invokeProvider(ctx, `${app}.${tool}`, {}).catch(
-    () => null
-  );
-  return outcome?.ok === false ? outcome.error.code : null;
+  const path = `${app}.${tool}`;
+  try {
+    const refusal = refusalOf(await invokeProvider(ctx, path, {}));
+    logOpsEvent("executor_tool_check.probe", {
+      ...(refusal ? { code: refusal } : {}),
+      outcome: refusal ? "refused" : "ok",
+      tool: path,
+    });
+    return refusal;
+  } catch (error) {
+    logOpsEvent("executor_tool_check.probe", {
+      code: error instanceof ExecutorError ? error.code : "probe_failed",
+      outcome: "no_answer",
+      tool: path,
+    });
+    return null;
+  }
 };
 
 export type Finding =

@@ -7,6 +7,7 @@ import {
   createMigrationTicket,
   type ExecutorOutcome,
   type ProviderContext,
+  refusalOf,
 } from "./executor/dispatch.js";
 import {
   type LinearGraphqlOptions,
@@ -816,8 +817,9 @@ export async function fileMigrationTicket(
       link,
       title: clean(complete.title).slice(0, 160),
     });
-    if (!result.ok) {
-      logOpsEvent("migration.ticket.unfiled", { code: result.error.code });
+    const refusal = refusalOf(result);
+    if (!result.ok || refusal) {
+      logOpsEvent("migration.ticket.unfiled", { code: refusal });
       return { error: "Linear did not accept the ticket." };
     }
     let issue: { identifier: string; url: string };

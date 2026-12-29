@@ -838,3 +838,34 @@ test("a filing that throws logs it as unconfirmed, not unfiled, since a ticket m
   const line = lines.find((text) => text.includes("widget.ticket.unconfirmed"));
   assert.ok(line?.includes('"code":"rpc_error"'), line);
 });
+
+test("a create the Linear app answers with an MCP tool error logs it as unfiled (ENG-25864)", async (t) => {
+  t.mock.method(globalThis, "fetch", () =>
+    Promise.reject(new Error("unexpected transport"))
+  );
+  const logged = t.mock.method(console, "info", () => undefined);
+  const { signal } = new AbortController();
+  const filed = await fileTicketFor(
+    scope,
+    ask("The customer asked for a person."),
+    signal,
+    "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+    {
+      ...noLinks,
+      create: () =>
+        Promise.resolve({
+          data: { content: [{ text: "denied", type: "text" }], isError: true },
+          ok: true as const,
+        }),
+      readReceipt: async () => null,
+      refund: () => Promise.resolve(false),
+      search: () =>
+        Promise.resolve({ createdAfter: null, issues: [], truncated: false }),
+    }
+  );
+  assert.deepEqual(filed, { error: "Linear did not accept the ticket." });
+  const line = logged.mock.calls
+    .map(({ arguments: [text] }) => String(text))
+    .find((text) => text.includes("widget.ticket.unfiled"));
+  assert.ok(line?.includes('"code":"tool_error"'), line);
+});
