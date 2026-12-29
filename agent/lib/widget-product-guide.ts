@@ -1810,7 +1810,8 @@ Each article below opens with "Get here:", the path to the page it describes.
 - "Lead Magnet" is not offered as a campaign type in the campaign creation wizard. {cold-email-agent/campaigns/lead-magnet-campaigns}
 - A Lead Magnet campaign cannot be activated without a lead magnet resource, and removing the resource pauses an active campaign. {cold-email-agent/campaigns/lead-magnet-campaigns}
 - Uploaded lead magnet resources must be PDF, PNG, JPG or JPEG, with a 25 MB maximum. {cold-email-agent/campaigns/lead-magnet-campaigns}
-- Video URL resources must be https Loom, YouTube or Vimeo links. {cold-email-agent/campaigns/lead-magnet-campaigns}
+- A "Video URL" lead magnet resource must start with https and point to Loom, YouTube or Vimeo. {cold-email-agent/campaigns/lead-magnet-campaigns}
+- "Lead magnet context" is limited to 1,000 characters. {cold-email-agent/campaigns/lead-magnet-campaigns}
 - "Follow-up delay" can only be set between 1 and 30 days. {cold-email-agent/campaigns/lead-magnet-campaigns}
 - The "Workflows" > "Lead magnets" tab is only available on workspaces where it has been turned on. {cold-email-agent/campaigns/lead-magnet-campaigns@workflows}
 - Local Business Leads is available in every workspace unless a white-label partner hides it. {cold-email-agent/campaigns/local-business-leads}
