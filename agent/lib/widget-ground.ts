@@ -98,6 +98,12 @@ export const groundSchema = z.object({
   notSure: z.string(),
 });
 
+const groundResult = groundSchema.partial({
+  notSure: true,
+  stillAnswers: true,
+  unsupported: true,
+});
+
 /**
  * The writer's reply after the check. It trims, never blocks: a check that
  * fails, times out or comes back empty sends the writer's reply as written.
@@ -125,22 +131,20 @@ export async function grounded(
     return { replaced: outcome === "replaced", reply: text };
   };
   try {
-    const result = groundSchema
-      .partial({ notSure: true, stillAnswers: true, unsupported: true })
-      .parse(
-        await deps.ground({
-          articles,
-          customer,
-          ...(lane.facts?.length ? { facts: lane.facts } : {}),
-          ...(lane.model ? { model: lane.model } : {}),
-          question,
-          reply,
-          signal: AbortSignal.any([
-            signal,
-            AbortSignal.timeout(GROUND_TIMEOUT_MS),
-          ]),
-        })
-      );
+    const result = groundResult.parse(
+      await deps.ground({
+        articles,
+        customer,
+        ...(lane.facts?.length ? { facts: lane.facts } : {}),
+        ...(lane.model ? { model: lane.model } : {}),
+        question,
+        reply,
+        signal: AbortSignal.any([
+          signal,
+          AbortSignal.timeout(GROUND_TIMEOUT_MS),
+        ]),
+      })
+    );
     unsupported = result.unsupported?.length ?? 0;
     const checked = result.reply.trim();
     const notSure = result.notSure?.trim();
@@ -158,23 +162,18 @@ export async function grounded(
   }
 }
 
-const checked = groundSchema.partial({
-  notSure: true,
-  stillAnswers: true,
-  unsupported: true,
-});
-
 /**
- * Two checks of the same reply at once, trimming only what both find. In the
- * week to 28 Dec one check hedged a fact the cited page gave in about 1 run in
- * 4, at random, while a real wrong fact was flagged nearly every run
- * (ENG-25313). A check that finds nothing, or fails, sends the reply as written.
+ * Two checks of the same reply at once, trimming only when both find an
+ * unsupported claim. In the week to 28 Dec one check hedged a fact the cited
+ * page gave in about 1 run in 4, while a real wrong fact was flagged nearly
+ * every run (ENG-25313). A check that finds nothing, or fails, sends the reply
+ * as written.
  */
 export const agreeing =
   (ground: KbDeps["ground"]): KbDeps["ground"] =>
   async (input) => {
     const results = (await Promise.all([ground(input), ground(input)])).map(
-      (result) => checked.parse(result)
+      (result) => groundResult.parse(result)
     );
     const [fewest, other] = results.sort(
       (a, b) => (a.unsupported?.length ?? 0) - (b.unsupported?.length ?? 0)
