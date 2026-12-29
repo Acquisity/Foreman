@@ -522,18 +522,22 @@ const headings = (sidebar: GuideSidebar) =>
  * A path with a sidebar heading taken out where it is written as a click on
  * the way to one of the sidebar's pages: before " > ", before ", then " at the
  * start of the path or right after "click" or "open", or between "click" or
- * "open" and " and click" or " and open". Labels match case, so the "Cold
+ * "open" and " and click" or " and open". Headings match case, so the "Cold
  * email" tab in Settings is not the "Cold Email" heading, and a heading
- * followed by anything but a sidebar page stays. A heading after "under" says
- * where a page sits and stays too.
+ * followed by anything but a sidebar page stays. Pages don't, since the Help
+ * Centre writes "Email Accounts" as well as the sidebar's "Email accounts".
+ * A heading after "under" says where a page sits and stays too.
  */
 export const withoutHeadings = (sidebar: GuideSidebar, path: string) => {
   if (!sidebar.headings.size) {
     return path;
   }
   const heading = `"(?:${headings(sidebar)})"`;
+  const pages = new Set([...sidebar.pages].map((page) => page.toLowerCase()));
   const toPage = (match: string, lead: string, page: string) =>
-    sidebar.pages.has(page) ? `${lead}"${page}"` : match;
+    pages.has(page.replace(LABEL_EDGE, "").toLowerCase())
+      ? `${lead}"${page}"`
+      : match;
   return path
     .replace(new RegExp(`(?<!\\bunder )()${heading} > "([^"]+)"`, "gu"), toPage)
     .replace(
