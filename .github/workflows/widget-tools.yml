@@ -109,7 +109,7 @@ jobs:
           if [[ "$previous" != "$file" ]] && cmp -s "$file" "$previous"; then
             current=$(scripts/generated-pr.sh contains-main bot/widget-tools)
             if [[ "$current" == yes ]]; then
-              echo "Pending manifest matches, and the branch includes main."
+              echo "Pending tools PR already has this manifest and includes main; no commit or push."
               exit 0
             fi
           fi

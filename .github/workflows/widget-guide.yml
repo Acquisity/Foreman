@@ -110,7 +110,7 @@ jobs:
             if [[ "$unchanged" == true ]]; then
               current=$(scripts/generated-pr.sh contains-main bot/widget-guide)
               if [[ "$current" == yes ]]; then
-                echo "Pending guide and cache match, and the branch includes main."
+                echo "Pending guide and cache unchanged, and the branch includes main; no commit or push."
                 exit 0
               fi
             fi
