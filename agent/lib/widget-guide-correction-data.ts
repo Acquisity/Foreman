@@ -13,6 +13,7 @@ import {
   INBOX_PRICES_CORRECTIONS,
 } from "./widget-guide-inbox-prices-corrections.js";
 import { KNOWLEDGE_BASE_CORRECTIONS } from "./widget-guide-knowledge-base-corrections.js";
+import { LEAD_MAGNET_CORRECTIONS } from "./widget-guide-lead-magnet-corrections.js";
 import { LEAD_TEST_SIZE_CORRECTIONS } from "./widget-guide-lead-test-size-corrections.js";
 import { NARROWED_CORRECTIONS } from "./widget-guide-narrowed-corrections.js";
 import {
@@ -929,4 +930,5 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   ...INBOX_PRICES_CORRECTIONS,
   ...SENDING_ORDER_CORRECTIONS,
   ...SHARED_DOMAIN_CORRECTIONS,
+  ...LEAD_MAGNET_CORRECTIONS,
 ];

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { section, wrongClaims } from "./widget-guide-corrections.fixture.js";
+import {
+  missingFacts,
+  section,
+  wrongClaims,
+} from "./widget-guide-corrections.fixture.js";
 import {
   correctionKeyInputs,
   correctionPath,
@@ -235,4 +239,65 @@ test("both articles' cache keys carry the new checks, so the next run redoes the
       JSON.stringify(String(MEETING_LINK_CRM))
     )
   );
+});
+
+const SHORT_PROJECT =
+  "workspace-settings/faq/billing-subscriptions/can-i-pay-monthly-for-a-short-project";
+
+/** The page's own text at Acquisity dd76a654895f. */
+const SHORT_PROJECT_SOURCE =
+  "You can pay monthly, but there isn't a true \"one month and out\" option. A subscription stays active until you cancel it, and cancelling stops future charges but doesn't refund the current period.\n\nFor a short project, budget for at least one full billing period even if you finish early.\n\n| **Finish in 5 weeks, cancel in week 5** | Two months of subscription. The second bills as soon as month one ends. |";
+
+test("a short project told to budget one period, not at least one, is refused (ENG-26047)", () => {
+  const wrong = [
+    // Foreman#888's line.
+    '- No "one month and out". Cancelling stops future charges, no refund of the current period; budget a full period.',
+    "- For a short project, budget one month.",
+    "- Budget for a full billing cycle.",
+  ];
+  for (const line of wrong) {
+    assert.equal(
+      wrongClaims(SHORT_PROJECT, section(SHORT_PROJECT, line)).length,
+      1,
+      line
+    );
+  }
+  const right = [
+    SHORT_PROJECT_SOURCE,
+    '- No "one month and out". Cancelling stops future charges, no refund of the current period; budget at least one full billing period.',
+    "- Budget a minimum of one full period; a 5-week project pays two months.",
+    '- There is no "one month and out" option; cancelling gives no refund of the current period.',
+  ];
+  for (const line of right) {
+    assert.deepEqual(
+      wrongClaims(SHORT_PROJECT, section(SHORT_PROJECT, line)),
+      [],
+      line
+    );
+  }
+});
+
+test("the short-project page keeps its minimum, and a summary line dropping it is refused", () => {
+  assert.deepEqual(
+    missingFacts(SHORT_PROJECT, section(SHORT_PROJECT, SHORT_PROJECT_SOURCE)),
+    []
+  );
+  assert.equal(
+    missingFacts(
+      SHORT_PROJECT,
+      section(
+        SHORT_PROJECT,
+        "- Cancelling gives no refund of the current period."
+      )
+    ).length,
+    1
+  );
+  const wrong = `- Budget a full period for a short project. {${SHORT_PROJECT}}`;
+  const right = `- Budget at least one full billing period for a short project. {${SHORT_PROJECT}}`;
+  assert.deepEqual(
+    refuseSummaryLines({ cannot: [wrong, right], who: [] }).refused,
+    [wrong]
+  );
+  const [key] = correctionKeyInputs(SHORT_PROJECT);
+  assert.ok(key?.includes("at least one full billing period"));
 });
