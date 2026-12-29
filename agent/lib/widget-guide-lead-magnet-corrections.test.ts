@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { joinGuideLimits } from "./widget-guide-cache.js";
 import {
   missingFacts,
   section,
   wrongClaims,
 } from "./widget-guide-corrections.fixture.js";
-import { joinGuideLimits } from "./widget-guide-cache.js";
 import {
   correctionKeyInputs,
   refuseSummaryLines,
