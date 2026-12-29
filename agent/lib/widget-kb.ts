@@ -460,7 +460,7 @@ export const defaultKbDeps: KbDeps = {
           nextStep: nextStep(customer),
           promptFacts: [...promptFacts(customer), ...facts],
         }),
-        // Low thinking: minimal kept 7 of 30 false flags, medium took 16s (ENG-26084).
+        // Low: minimal cleared more wrong claims, and medium took up to 15s (ENG-26084).
         providerOptions: {
           ...options.providerOptions,
           google: { thinkingConfig: { thinkingLevel: "low" } },

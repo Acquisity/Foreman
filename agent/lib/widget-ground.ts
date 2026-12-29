@@ -16,7 +16,7 @@ import type { KbArticle, KbCustomer, KbDeps } from "./widget-kb.js";
  */
 const GROUND_TIMEOUT_MS = 8000;
 
-/** How the check trims a reply, shared by the check and the trim after its second look. */
+/** Shared by the check and the trim after its second look. */
 const TRIM_RULE =
   "the reply with each unsupported claim removed, or replaced by a short sentence saying you are not sure about that specific thing, and edit only as much of the surrounding sentence as it needs to still read naturally. Keep every supported sentence and step. When nothing the customer can do is left, no step, question or referral, add nextStep in one short sentence. Change nothing else: keep the tone, wording, questions, numbered steps, line breaks, referrals and bracketed article numbers such as [1] exactly as they are, and never add a bracketed number.";
 
@@ -204,23 +204,20 @@ export async function grounded(
     ...(lane.model ? { model: lane.model } : {}),
     signal: deadline,
   };
+  const sources = {
+    articles,
+    ...(lane.facts?.length ? { facts: lane.facts } : {}),
+  };
   try {
     let result = checkResult.parse(
-      await deps.ground({
-        ...shared,
-        articles,
-        ...(lane.facts?.length ? { facts: lane.facts } : {}),
-        question,
-        reply,
-      })
+      await deps.ground({ ...shared, ...sources, question, reply })
     );
     const flagged = result.unsupported ?? [];
     unsupported = flagged.length;
     if (flagged.length > 0 && deps.confirm) {
       const stands = await standing(flagged, deps.confirm, {
         ...shared,
-        articles,
-        ...(lane.facts?.length ? { facts: lane.facts } : {}),
+        ...sources,
       });
       cleared = flagged.length - stands.length;
       unsupported = stands.length;
