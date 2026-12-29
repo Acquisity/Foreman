@@ -143,6 +143,29 @@ test("the conversation reaches the model as chat turns after the app's note", ()
   );
 });
 
+test("an earlier reply reaches the writer without the [n] numbers it was sent with", () => {
+  const messages = chatMessages(
+    {
+      latest: "and on Monday?",
+      turns: [
+        { role: "customer", text: "is step [2] right?" },
+        {
+          role: "assistant",
+          text: "Open Availability [1]. Busy events block booking [1, 2].\n\n1. Click Save [3].",
+        },
+      ],
+    },
+    { canInvestigate: false, role: "owner", workspace: "w" }
+  );
+  assert.deepEqual(
+    messages.slice(1, 3).map((m) => m.content),
+    [
+      "is step [2] right?",
+      "Open Availability. Busy events block booking.\n\n1. Click Save.",
+    ]
+  );
+});
+
 test("the team's schedule reaches the guide writer in the app's note only when the server sent one", () => {
   const customer = { canInvestigate: false, role: "owner", workspace: "w" };
   const note =
