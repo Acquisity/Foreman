@@ -36,7 +36,7 @@ const DELETE_AND_ADD_AGAIN = new RegExp(
   "imu"
 );
 
-const REVIEW_CARD_FACT = String.raw`(?:\breview card\b|"Approve emails"|"Start campaign"|"Waiting for approval"|\bapprov\w* (?:(?:the|its|an?|agent-built|AI-built)\s)*(?:campaign|emails?)\b|\bafter (?:you )?approv|\bwait(?:s|ing)? for (?:your )?review\b|\b(?:in|under) review\b)`;
+const REVIEW_CARD_FACT = String.raw`(?:\breview card\b|"Approve emails"|"Start campaign"|"Waiting for approval"|(?<!\bpaus[^\n.;]*)\bapprov(?![^\n.;]*\bpaus)|\bwait(?:s|ing)? for (?:your )?review\b|\b(?:in|under) review\b)`;
 const SOME_WORKSPACES = String.raw`(?:\b(?:some|certain) workspaces\b|\bnot (?:every|all) workspaces?\b|\bworkspaces? (?:that|where|which|with) [^\n{]*\breview card\b|\bif (?:your|the) workspace has\b[^\n{]*\breview card\b|\bwhere\b[^\n{]*\bopens? (?:with )?(?:a |the )?review card\b)`;
 
 /**
