@@ -141,14 +141,28 @@ const PR_895_REVIEW_CARD_CANNOT = [
   "- While an agent-built campaign waits for review, the agent can't change its emails and adds leads only from your enrichment list. {cold-email-agent/concepts/campaign-states}",
 ];
 
+/** Unscoped rewordings a retry could write instead (ENG-26081 review). */
+const UNSCOPED_REWORDINGS = [
+  "- While an agent-built campaign is waiting for review, the agent can't change its emails. {cold-email-agent/concepts/campaign-states}",
+  "- While an agent-built campaign is in review, the agent can't change its emails and adds leads only from your enrichment list. {cold-email-agent/concepts/campaign-states}",
+  "- While an agent-built campaign is under review, the agent can't change its emails. {cold-email-agent/concepts/campaign-states}",
+  '- Only owners and admins can click "Approve emails" on an agent-built campaign. {cold-email-agent/concepts/campaign-states}',
+];
+
 /** The same facts scoped to the workspaces that get the review card, as the page says. */
 const SCOPED_REVIEW_CARD_WHO = [
+  '- In some workspaces, only owners and admins can approve an agent-built campaign\'s emails in the review card; others see "Waiting for approval". {cold-email-agent/concepts/campaign-states}',
+  '- In some workspaces, only an owner or an admin can approve an agent-built campaign\'s emails in the review card; others see "Waiting for approval". {cold-email-agent/concepts/campaign-states}',
   '- In some workspaces, only an owner or admin can approve an agent-built campaign\'s emails in the review card; others see "Waiting for approval". {cold-email-agent/concepts/campaign-states}',
   '- Only an owner or admin can approve an agent-built campaign\'s emails in the review card, which only some workspaces get; others see "Waiting for approval". {cold-email-agent/concepts/campaign-states}',
 ];
 const SCOPED_REVIEW_CARD_CANNOT = [
   '- In some workspaces, changing emails, inboxes, leads, schedule or settings after approval turns "Start campaign" off, so you must review and approve again. {cold-email-agent/concepts/campaign-states}',
   "- In workspaces where an agent-built campaign opens a review card, the agent can't change its emails while it waits for review and adds leads only from your enrichment list. {cold-email-agent/concepts/campaign-states}",
+  '- In workspaces with the review card, changing emails after approval turns "Start campaign" off. {cold-email-agent/concepts/campaign-states}',
+  "- If your workspace has the review card, the agent can't change emails while it waits for review. {cold-email-agent/concepts/campaign-states}",
+  '- Where a campaign opens with a review card, changing emails after approval turns "Start campaign" off. {cold-email-agent/concepts/campaign-states}',
+  "- Not every workspace gets the review card; where it does, the agent can't change a campaign's emails while it is waiting for review. {cold-email-agent/concepts/campaign-states}",
 ];
 
 /** main's other Campaign states summary lines, which say nothing of the review card. */
@@ -156,6 +170,7 @@ const OTHER_STATES_LINES = [
   '- A "Finishing setup" campaign won\'t send until you launch it. {cold-email-agent/concepts/campaign-states}',
   '- An "Attention Needed" campaign (a safety pause) never auto-resumes; "Resume campaign" asks for confirmation first, and the campaign sometimes still sends. {cold-email-agent/concepts/campaign-states}',
   '- Without "Cold Email Engine" turned on, the agent never pauses a campaign by itself. {cold-email-agent/concepts/campaign-states}',
+  "- In Agent mode, if pausing needs your approval, the agent asks you before it pauses a campaign. {cold-email-agent/concepts/campaign-states}",
 ];
 
 const summary = (who: string[], cannot: string[]) =>
@@ -172,6 +187,16 @@ test("Foreman#895's review card lines, which drop 'in some workspaces', are refu
     }).refused,
     wrong
   );
+});
+
+test("unscoped rewordings of the review card lines are refused", () => {
+  for (const line of UNSCOPED_REWORDINGS) {
+    assert.deepEqual(
+      refuseSummaryLines({ cannot: [line], who: [] }).refused,
+      [line],
+      line
+    );
+  }
 });
 
 test("review card lines scoped to some workspaces, and the page's other lines, pass", () => {
