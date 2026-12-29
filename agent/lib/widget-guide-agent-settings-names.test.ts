@@ -186,3 +186,37 @@ test("a pinned Settings path the app or its page no longer has stops the run, na
     ]
   );
 });
+
+// Foreman#900's credits Get here line at d0cc0855 skipped the "Cold email"
+// tab, which has the "Usage" section (credits.mdx:75, 82, 89; ENG-26103).
+const CREDITS = "cold-email-agent/concepts/credits";
+
+test("a path into the agent settings must name one of its four tabs", () => {
+  for (const line of [
+    'Get here: "Settings" > "Billing" > "Credits", or "Settings" > "Acquisity Agent" > "Usage" (in your agent\'s settings).',
+    "- Top up in Settings → Acquisity Agent → Usage.",
+    '- Credits show in "Settings" > "Acquisity Agent" > "Credits".',
+  ]) {
+    assert.notDeepEqual(wrongClaims(CREDITS, section(CREDITS, line)), [], line);
+  }
+  for (const line of [
+    'Get here: "Settings" > "Billing" > "Credits", or "Settings" > "Acquisity Agent" > "Cold email" > "Usage" (in your agent\'s settings).',
+    "- Top up in Settings → Acquisity Agent → Cold email → Usage.",
+    '- "Settings" > "Acquisity Agent" > "Permissions", on its "On your campaigns" tab.',
+    '- "Settings" > "Acquisity Agent" > "Skills" tab',
+    '- Add an address in "Settings" > "Acquisity Agent" > "Blocklist".',
+    '- Defaults: "Settings" > "Acquisity Agent" > "Cold email".',
+    // A campaign's own "Settings" tab has an "Acquisity Agent" section.
+    '- "Campaign" > "Settings" > "Acquisity Agent" > "Agent mode".',
+  ]) {
+    assert.deepEqual(wrongClaims(CREDITS, section(CREDITS, line)), [], line);
+  }
+});
+
+test("the credits correction tells the model the Usage section is on the Cold email tab", () => {
+  const note = GUIDE_CORRECTIONS.find((c) => c.slugs.includes(CREDITS))?.note;
+  assert.match(
+    note ?? "",
+    /"Settings" > "Acquisity Agent" > "Cold email"[^.]*"Usage"/u
+  );
+});
