@@ -15,10 +15,10 @@ import { offeredGlass, PERSON_HERE_RULE } from "./widget-escalation.js";
 import { grounded } from "./widget-ground.js";
 import { GUIDE_CITATION, splitGuideSections } from "./widget-guide-cache.js";
 import { PART_SUFFIX, partOf, withFeaturesOff } from "./widget-guide-gates.js";
+import { hedged } from "./widget-hedged.js";
 import { WIDGET_VOICE } from "./widget-instructions.js";
 import {
   defaultKbDeps,
-  hedged,
   type KbAnswer,
   type KbArticle,
   type KbCustomer,
@@ -70,7 +70,7 @@ const SLUG = `[a-z0-9][a-z0-9/_-]*(?:${PART_SUFFIX})?`;
 // An earlier reply reaches the writer as sent, with [1] where it cited a
 // page. A draft that copied those cited nothing, so its check had no page to
 // read and trimmed true steps (3 of 10 drafts of one chat, ENG-26084).
-const SENT_MARKER = /\s?\[\d{1,2}(?:\s*,\s*\d{1,2})*\]/gu;
+const SENT_MARKER = /[ \t]?\[\d{1,2}(?:\s*,\s*\d{1,2})*\]/gu;
 const SLUG_MARKER = new RegExp(
   String.raw`\{\s*(?:slug:\s*)?(${SLUG}(?:\s*,\s*(?:slug:\s*)?${SLUG})*)\s*\}`,
   "gu"

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GROUND_PROMPT, nextStep } from "./widget-ground.js";
+import { hedged } from "./widget-hedged.js";
 import {
   activeArticleHits,
   answerFromHelpCenter,
   defaultKbDeps,
-  hedged,
   indexLine,
   type KbDeps,
   loadImages,
@@ -18,7 +18,7 @@ import {
 } from "./widget-kb.js";
 
 const TRY_AGAIN = /try your message again/u;
-const GROUND_MS = /^ms=\d+ unsupported=\d+(?: cleared=\d+)?$/u;
+const GROUND_MS = /^ms=\d+ unsupported=\d+$/u;
 const GENERATE_529 =
   /^step=generate attempt=1 reason=AI_APICallError:529 ms=\d+$/;
 

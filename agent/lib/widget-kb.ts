@@ -1,4 +1,3 @@
-import { setTimeout as sleep } from "node:timers/promises";
 import { generateObject } from "ai";
 import { z } from "zod";
 import {
@@ -15,18 +14,10 @@ import {
 import { sniffImage } from "./image.js";
 import { fastCallOptions, modelFor, resolveModel } from "./models.js";
 import { logOpsEvent } from "./ops-log.js";
+import { articleInput, checkCalls } from "./widget-check-calls.js";
 import { offeredGlass, PERSON_HERE_RULE } from "./widget-escalation.js";
-import {
-  confirmPrompt,
-  confirmSchema,
-  grounded,
-  groundPrompt,
-  groundSchema,
-  nextStep,
-  promptFacts,
-  TRIM_PROMPT,
-  trimSchema,
-} from "./widget-ground.js";
+import { grounded } from "./widget-ground.js";
+import { hedged } from "./widget-hedged.js";
 import {
   DECISION_CONTEXT,
   RECORDING_RULE,
@@ -65,14 +56,6 @@ const MAX_ARTICLE_CHARS = 8000;
 // Article selection and answer generation are sequential model calls. Live
 // selection alone can take 15s; leave time for the grounded answer as well.
 const KB_TIMEOUT_MS = 45_000;
-/**
- * gemini-3.5-flash through the gateway is bimodal, about 2s or a 15 to 20s
- * stall (widget-screenshot.ts), and a failed call used to wait 2 then 4s for
- * the SDK's unlogged retries: the help-center lane took 15 to 45s and chat
- * replies timed out on "Delay was aborted" (2026-09-28). So a call still
- * running after this is raced by a second identical one.
- */
-export const HEDGE_AFTER_MS = 4000;
 
 const MAX_ANSWER_CHARS = 4000;
 const MAX_DESCRIPTION_CHARS = 160;
@@ -266,63 +249,6 @@ export const SELECT_PROMPT = `You pick help-center articles for a customer's sup
 // message is turned into keyword queries first.
 const REWRITE_PROMPT = `You turn a customer's support message into search queries for a help-center search engine that matches short keywords against article titles. ${LATEST_SUBJECT} Return 1 to ${MAX_QUERIES} queries of 1 to 3 words each, most specific first. Use the product nouns the customer means, and include the likely title wording as well as their wording, for example "buy inboxes" and "email accounts" for someone asking how to add inboxes. No filler words, no punctuation, no questions.`;
 
-/** The failure as a fixed code: the error class and any HTTP status, never a body. */
-const modelFailure = (error: unknown) => {
-  if (!(error instanceof Error)) {
-    return "unknown";
-  }
-  const status = (error as { statusCode?: unknown }).statusCode;
-  return typeof status === "number" ? `${error.name}:${status}` : error.name;
-};
-
-/**
- * One help-center model call, hedged like the screenshot read: a call still
- * running after {@link HEDGE_AFTER_MS}, or one that fails, starts a second
- * identical call, and the first to finish wins. Every failed try is logged
- * with its reason, which the SDK's in-place retries used to hide.
- */
-export async function hedged<T>(
-  step: string,
-  signal: AbortSignal,
-  call: (signal: AbortSignal) => Promise<T>,
-  hedgeAfterMs = HEDGE_AFTER_MS
-): Promise<T> {
-  const settled = new AbortController();
-  const scoped = AbortSignal.any([signal, settled.signal]);
-  const startedAt = Date.now();
-  const attempt = (n: number) =>
-    call(scoped).catch((error: unknown) => {
-      if (!settled.signal.aborted) {
-        logOpsEvent("widget.kb.model", {
-          message: `step=${step} attempt=${n} reason=${modelFailure(error)} ms=${Date.now() - startedAt}`,
-          outcome: "error",
-        });
-      }
-      throw error;
-    });
-  const primary = attempt(1);
-  const backup = (async () => {
-    await Promise.race([
-      sleep(hedgeAfterMs, undefined, { signal: scoped }),
-      // A failed primary starts the backup at once; a successful one never
-      // does, since the abort below ends the wait first.
-      primary.then(
-        () => new Promise<never>(() => undefined),
-        () => undefined
-      ),
-    ]);
-    return attempt(2);
-  })();
-  try {
-    return await Promise.any([primary, backup]);
-  } catch (error) {
-    // Both failed: surface the last reason, not "All promises were rejected".
-    throw error instanceof AggregateError ? error.errors.at(-1) : error;
-  } finally {
-    settled.abort();
-  }
-}
-
 /** Who is writing in, from the verified widget scope: never from the message. */
 export interface KbCustomer {
   /** When the customer asked, in their time zone; see askedAtLine. Absent, the writer has no date. */
@@ -358,6 +284,9 @@ export interface KbDeps {
     customer?: KbCustomer;
     facts?: string[];
     model?: "kb" | "kbChat";
+    /** The conversation and the whole reply, so a claim is read as the reply means it. */
+    question: string;
+    reply: string;
     signal: AbortSignal;
   }) => Promise<unknown>;
   generate: (input: {
@@ -426,51 +355,8 @@ export const writerCustomer = (customer: KbCustomer | undefined) => {
   return featuresOff.length > 0 ? { ...rest, featuresOff } : rest;
 };
 
-const articleInput = (articles: KbArticle[]) =>
-  articles.map((article, index) => ({
-    content: article.content,
-    number: index + 1,
-    title: article.title,
-  }));
-
-// The guide chat's check runs on whatever model its writer does.
-const checkModel = async (slot: "kb" | "kbChat") =>
-  (slot === "kbChat" && process.env.WIDGET_CHAT_MODEL) ||
-  (await resolveModel(slot));
-
 export const defaultKbDeps: KbDeps = {
-  async confirm({
-    articles,
-    claims,
-    customer,
-    facts = [],
-    model: slot = "kb",
-    signal,
-  }) {
-    const model = await checkModel(slot);
-    const options = fastCallOptions(model);
-    const { object } = await hedged("confirm", signal, (abortSignal) =>
-      generateObject({
-        abortSignal,
-        maxRetries: 0,
-        model: modelFor(model),
-        prompt: JSON.stringify({
-          articles: articleInput(articles),
-          claims,
-          nextStep: nextStep(customer),
-          promptFacts: [...promptFacts(customer), ...facts],
-        }),
-        // Low: minimal cleared more wrong claims, and medium took up to 15s (ENG-26084).
-        providerOptions: {
-          ...options.providerOptions,
-          google: { thinkingConfig: { thinkingLevel: "low" } },
-        },
-        schema: confirmSchema,
-        system: confirmPrompt(customer),
-      })
-    );
-    return object;
-  },
+  confirm: checkCalls.confirm,
   async generate({
     articles,
     customer,
@@ -502,35 +388,7 @@ export const defaultKbDeps: KbDeps = {
     );
     return object;
   },
-  async ground({
-    articles,
-    customer,
-    facts = [],
-    model: slot = "kb",
-    question,
-    reply,
-    signal,
-  }) {
-    const model = await checkModel(slot);
-    const { object } = await hedged("ground", signal, (abortSignal) =>
-      generateObject({
-        abortSignal,
-        maxRetries: 0,
-        model: modelFor(model),
-        prompt: JSON.stringify({
-          articles: articleInput(articles),
-          conversation: question,
-          nextStep: nextStep(customer),
-          promptFacts: [...promptFacts(customer), ...facts],
-          reply,
-        }),
-        ...fastCallOptions(model),
-        schema: groundSchema,
-        system: groundPrompt(customer),
-      })
-    );
-    return object;
-  },
+  ground: checkCalls.ground,
   images: loadImages,
   index: readHelpIndex,
   async read(url, signal, view) {
@@ -580,33 +438,8 @@ export const defaultKbDeps: KbDeps = {
     );
     return object;
   },
-  async trim({
-    claims,
-    customer,
-    model: slot = "kb",
-    question,
-    reply,
-    signal,
-  }) {
-    const model = await checkModel(slot);
-    const { object } = await hedged("trim", signal, (abortSignal) =>
-      generateObject({
-        abortSignal,
-        maxRetries: 0,
-        model: modelFor(model),
-        prompt: JSON.stringify({
-          conversation: question,
-          nextStep: nextStep(customer),
-          reply,
-          unsupported: claims,
-        }),
-        ...fastCallOptions(model),
-        schema: trimSchema,
-        system: TRIM_PROMPT,
-      })
-    );
-    return object;
-  },
+
+  trim: checkCalls.trim,
 };
 
 /** One article as the selector reads it; the web app's metadata is the retrieval language. */

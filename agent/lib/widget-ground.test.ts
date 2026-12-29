@@ -1,11 +1,21 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { grounded } from "./widget-ground.js";
+import { NO_ENABLE_ASK } from "./help-center.js";
+import {
+  CONFIRM_PROMPT,
+  confirmPrompt,
+  GROUND_PROMPT,
+  grounded,
+  groundPrompt,
+  TRIM_PROMPT,
+  trimPrompt,
+} from "./widget-ground.js";
 import type { KbDeps } from "./widget-kb.js";
 
 const ALL_CLEARED = /^ms=\d+ unsupported=0 cleared=2$/u;
 const ONE_CLEARED = /^ms=\d+ unsupported=1 cleared=1$/u;
-const NONE_CLEARED = /unsupported=2 cleared=0$/u;
+const LOOK_FAILED = /^ms=\d+ unsupported=2 look=failed$/u;
+const TRIM_FAILED = /^ms=\d+ unsupported=2 trim=failed$/u;
 const NO_SECOND_LOOK = /^ms=\d+ unsupported=2$/u;
 
 const DRAFT =
@@ -60,11 +70,22 @@ const check = async (
 };
 
 test("a flagged claim the second look finds stated on the page is sent as written", async (t) => {
+  const seen: unknown[] = [];
   const { event, result } = await check(t, {
-    confirm: () => Promise.resolve({ verdicts: [stated, stated] }),
+    confirm: ({ claims, question, reply }) => {
+      seen.push({ claims, question, reply });
+      return Promise.resolve({ verdicts: [stated, stated] });
+    },
     ground,
     trim: () => assert.fail("nothing is left to trim"),
   });
+  assert.deepEqual(seen, [
+    {
+      claims: flagged,
+      question: "Customer: how do I make a task high priority?",
+      reply: DRAFT,
+    },
+  ]);
   assert.deepEqual(result, { replaced: false, reply: DRAFT });
   assert.equal(event.outcome, "cleared");
   assert.match(event.message, ALL_CLEARED);
@@ -115,17 +136,83 @@ test("when the second look or its trim fails, the check's own trim is sent", asy
     trim: () => assert.fail("no second look, so no second trim"),
   });
   assert.deepEqual(failedLook.result, { replaced: false, reply: FIRST_TRIM });
-  assert.match(failedLook.event.message, NONE_CLEARED);
+  assert.match(failedLook.event.message, LOOK_FAILED);
   const failedTrim = await check(t, {
     confirm: () => Promise.resolve({ verdicts: [stated, notStated] }),
     ground,
     trim: () => Promise.reject(new Error("timeout")),
   });
   assert.deepEqual(failedTrim.result, { replaced: false, reply: FIRST_TRIM });
+  assert.match(failedTrim.event.message, TRIM_FAILED);
+});
+
+test("a quote that is not in what the writer was given clears nothing", async (t) => {
+  const { result } = await check(t, {
+    confirm: () =>
+      Promise.resolve({
+        verdicts: [
+          stated,
+          { quote: "Type High Priority in the task title.", stated: true },
+        ],
+      }),
+    ground,
+    trim: ({ claims }) => {
+      assert.deepEqual(claims, ["Type High Priority in the title."]);
+      return Promise.resolve({
+        notSure: "",
+        reply: "Open the task and choose High. Click Save.",
+        stillAnswers: true,
+      });
+    },
+  });
+  assert.equal(result.reply, "Open the task and choose High. Click Save.");
+});
+
+test("a quote counts with other spacing, curly quotes or a bullet, and from the facts", async (t) => {
+  const { result } = await check(t, {
+    confirm: () =>
+      Promise.resolve({
+        verdicts: [
+          {
+            quote:
+              "- to change the priority of an existing task,  click the task to open it, choose the priority and click \u201cSave\u201d.",
+            stated: true,
+          },
+          {
+            quote:
+              "Foreman cannot see the customer's account and cannot make changes",
+            stated: true,
+          },
+        ],
+      }),
+    ground,
+    trim: () => assert.fail("nothing is left to trim"),
+  });
+  assert.equal(result.reply, DRAFT);
 });
 
 test("with no second look the check's trim stands, as before", async (t) => {
   const { event, result } = await check(t, { ground });
   assert.deepEqual(result, { replaced: false, reply: FIRST_TRIM });
   assert.match(event.message, NO_SECOND_LOOK);
+});
+
+test("with escalation on, the second look and the trim keep the check's route-out rule", () => {
+  const customer = {
+    canInvestigate: true,
+    escalates: true as const,
+    role: "owner",
+    workspace: "w",
+  };
+  for (const prompt of [confirmPrompt, trimPrompt]) {
+    assert.ok(!prompt(undefined).includes("human agent"));
+    assert.ok(prompt(customer).includes('a set phrase such as "human agent"'));
+  }
+  assert.ok(
+    groundPrompt(customer).includes('a set phrase such as "human agent"')
+  );
+  for (const prompt of [CONFIRM_PROMPT, TRIM_PROMPT, GROUND_PROMPT]) {
+    assert.ok(prompt.includes(NO_ENABLE_ASK));
+    assert.ok(prompt.includes("anyone will look, check, see or follow up"));
+  }
 });
