@@ -35,6 +35,8 @@ const OLD = [
   '- One existing campaign: its "Cold Email Agent" and "Approvals" sections.',
   '- One campaign: its "Settings" tab > "Cold Email Agent".',
   '- In "Settings", click "Cold Email Agent".',
+  // Main's Get here line at 5493.
+  'Get here: Click "Settings", then "Agent permissions" under "Agents".',
   // Foreman#900's ai-agent lines at 1be3563.
   '- Only where Cold Email Engine and the Acquisity Agent are both turned on, only Owners and Admins can use "Undo" in "Agent permissions".',
 ];

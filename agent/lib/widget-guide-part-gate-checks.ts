@@ -45,12 +45,13 @@ export const AGENT_PERMISSIONS_UNSCOPED = new RegExp(
  * "Cold email" and "Blocklist" tabs. "Agent Permissions" alone, quoted or
  * not, is still the Help Centre's name for the setting (its guide's title, and
  * connect-claude-or-chatgpt.mdx's "your Agent Permissions setting"), so only
- * a path to it, or opening it, is refused.
+ * a path to it, opening it, or the quoted name as a place ("in", "under",
+ * "on") is refused.
  */
 export const RENAMED_AGENT_SETTINGS = [
   /"All agents"|\bAll agents"? tab\b/iu,
   /"?\b(?:Cold Email Agent|Acquisity Agent)"? tab\b/iu,
-  /\bSettings"?\s*(?:>|→)\s*"?(?:Cold Email Agent|Agent permissions)\b/iu,
+  /\bSettings"?\s*(?:>|→|,? then)\s*"?(?:Cold Email Agent|Agent permissions)\b/iu,
   /"?\bCold Email Agent"? section\b/iu,
   /\bUndo in Agent permissions\b/iu,
   /\b(?:scroll(?:s|ing)? (?:down )?to|click(?:s|ing)?|open(?:s|ing)?|go(?:es)? to)(?: the)? "(?:Cold Email Agent|Agent permissions)"/iu,
