@@ -216,3 +216,12 @@ test("with escalation on, the second look and the trim keep the check's route-ou
     assert.ok(prompt.includes("anyone will look, check, see or follow up"));
   }
 });
+
+test("with no trim to call, a partly cleared reply still gets the check's own trim", async (t) => {
+  const { event, result } = await check(t, {
+    confirm: () => Promise.resolve({ verdicts: [stated, notStated] }),
+    ground,
+  });
+  assert.deepEqual(result, { replaced: false, reply: FIRST_TRIM });
+  assert.match(event.message, TRIM_FAILED);
+});
