@@ -104,3 +104,15 @@ test("the correction goes into the page's and its part's cache keys, so the next
     assert.ok(key?.includes("at least one section"), slug);
   }
 });
+
+test("a summary line calling video links https Loom, YouTube or Vimeo links is dropped for the Help Centre's wording", () => {
+  // Main's line at Foreman 8eb03afa, from the Foreman#888 review.
+  const wrong = `- Video URL resources must be https Loom, YouTube or Vimeo links. {${LEAD_MAGNETS}}`;
+  const right = `- Video links must start with https and point to Loom, YouTube or Vimeo. {${LEAD_MAGNETS}}`;
+  assert.deepEqual(
+    refuseSummaryLines({ cannot: [wrong, right], who: [] }).refused,
+    [wrong]
+  );
+  const [key] = correctionKeyInputs(LEAD_MAGNETS);
+  assert.ok(key?.includes("must start with https"));
+});
