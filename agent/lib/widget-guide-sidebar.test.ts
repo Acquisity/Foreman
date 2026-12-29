@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  escapeRegExp,
   fromFirstSidebarPage,
   getHereFor,
   parseFeatureTitles,
@@ -240,6 +241,15 @@ test("a heading written as a click is taken out of the path", () => {
   assert.equal(withoutHeadings(sidebar, settingsTab), settingsTab);
   const notAPage = 'Open "Cold Email" > "Usage"';
   assert.equal(withoutHeadings(sidebar, notAPage), notAPage);
+  // The Help Centre also writes the page "Email Accounts" (ENG-26112).
+  assert.equal(
+    withoutHeadings(sidebar, '"Cold Email" > "Email Accounts"'),
+    '"Email Accounts"'
+  );
+  assert.equal(
+    withoutHeadings(sidebar, 'Click "CRM", then "deals."'),
+    'Click "deals."'
+  );
 });
 
 test("no line of the guide tells a customer to click a sidebar heading", () => {
@@ -252,15 +262,17 @@ test("no line of the guide tells a customer to click a sidebar heading", () => {
   const pages = [
     ...PRODUCT_GUIDE.matchAll(/^- Under the "[^"]+" heading: (.*)$/gmu),
   ].flatMap((m) => [...m[1].matchAll(/"([^"]+)"/gu)].map((p) => p[1]));
-  const heading = `"(?:${[...headings].join("|")})"`;
-  const sidebarPage = `"(?:${pages.join("|")})"`;
+  const heading = `"(?:${[...headings].map(escapeRegExp).join("|")})"`;
+  const sidebarPage = `(?i:"(?:${pages.map(escapeRegExp).join("|")})")`;
   // Written apart from withoutHeadings, so a form it misses still fails here.
-  // Labels match case: the "Cold email" tab in Settings is not the heading.
+  // Headings match case: the "Cold email" tab in Settings is not the heading.
+  // Pages don't: the Help Centre writes "Email Accounts" too.
   const click = new RegExp(
     `(?<!\\bunder )(?:\\b(?:[Cc]lick|[Oo]pen|[Gg]o to|[Ss]elect|[Tt]ap)(?: the)? ${heading}|${heading}(?: >|, then| and (?:click|open|then)) ${sidebarPage})`,
     "u"
   );
   assert.ok(click.test('Open "Cold Email" and click "Email accounts"'));
+  assert.ok(click.test('"Cold Email" > "Email Accounts"'));
   assert.ok(!click.test('Click "Phone & dialling" under "CRM" > "Numbers"'));
   assert.ok(
     !click.test('"Settings" > "Acquisity Agent" > "Cold email" > "Usage"')
