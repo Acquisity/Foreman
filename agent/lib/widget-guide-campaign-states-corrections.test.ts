@@ -158,6 +158,7 @@ const UNSCOPED_REWORDINGS = [
 
 /** The same facts scoped to the workspaces that get the review card, as the page says. */
 const SCOPED_REVIEW_CARD_WHO = [
+  '- In some workspaces, only an owner or administrator can approve an agent-built campaign\'s emails in the review card; others see "Waiting for approval". {cold-email-agent/concepts/campaign-states}',
   '- In some workspaces, only owners and admins can approve an agent-built campaign\'s emails in the review card; others see "Waiting for approval". {cold-email-agent/concepts/campaign-states}',
   '- In some workspaces, only an owner or an admin can approve an agent-built campaign\'s emails in the review card; others see "Waiting for approval". {cold-email-agent/concepts/campaign-states}',
   '- In some workspaces, only an owner or admin can approve an agent-built campaign\'s emails in the review card; others see "Waiting for approval". {cold-email-agent/concepts/campaign-states}',

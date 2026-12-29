@@ -50,7 +50,7 @@ const REVIEW_CARD_UNSCOPED = new RegExp(
 );
 
 const OWNER_ADMIN_APPROVES_SCOPED = new RegExp(
-  String.raw`^(?=[^\n]*${SOME_WORKSPACES})(?=[^\n]*\bowners?\b)(?=[^\n]*\badmins?\b)[^\n]*\bapprov`,
+  String.raw`^(?=[^\n]*${SOME_WORKSPACES})(?=[^\n]*\bowners?\b)(?=[^\n]*\badmin(?:istrator)?s?\b)[^\n]*\bapprov`,
   "imu"
 );
 
