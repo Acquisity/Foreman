@@ -893,3 +893,29 @@ test("the suspension note says when the domains were cancelled, and only for a q
     )
   );
 });
+
+test("the chat trims only when both of its two checks flag the claim", async () => {
+  const replies = [
+    {
+      notSure: "",
+      reply: `Click "Email accounts" [1]. I'm not sure whether a paused inbox keeps warming up.`,
+      stillAnswers: true,
+      unsupported: ["A paused inbox keeps warming up"],
+    },
+    { notSure: "", reply: "", stillAnswers: true, unsupported: [] },
+  ];
+  const answer = await answerFromGuide(
+    "pause?",
+    { conversationId: "c", runId: "r" },
+    owner,
+    undefined,
+    {
+      generate: () => Promise.resolve(attempt(PAUSED)),
+      ground: () => Promise.resolve(replies.shift()),
+    }
+  );
+  assert.equal(
+    answer.message,
+    `Click "Email accounts". A paused inbox keeps warming up.`
+  );
+});

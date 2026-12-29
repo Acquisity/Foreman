@@ -98,11 +98,9 @@ export const groundSchema = z.object({
   notSure: z.string(),
 });
 
-const groundResult = groundSchema.partial({
-  notSure: true,
-  stillAnswers: true,
-  unsupported: true,
-});
+const groundResult = groundSchema
+  .partial({ notSure: true, stillAnswers: true, unsupported: true })
+  .extend({ disagreed: z.literal(true).optional() });
 
 /**
  * The writer's reply after the check. It trims, never blocks: a check that
@@ -146,6 +144,9 @@ export async function grounded(
       })
     );
     unsupported = result.unsupported?.length ?? 0;
+    if (result.disagreed) {
+      return done("disagreed", reply);
+    }
     const checked = result.reply.trim();
     const notSure = result.notSure?.trim();
     // Trimming that removed the answer itself sends the check's short honest
@@ -162,29 +163,66 @@ export async function grounded(
   }
 }
 
+const WORD = /[a-z0-9$]+/gu;
+const MARKERS = /\[\d+\]/gu;
+const words = (claim: string) =>
+  new Set(claim.toLowerCase().replace(MARKERS, "").match(WORD) ?? []);
+
+/** The same claim in both lists: one quotes the other, or most of their words are shared. */
+const sameClaim = (a: string, b: string) => {
+  const [x, y] = [words(a), words(b)];
+  const shared = [...x].filter((word) => y.has(word)).length;
+  return shared / Math.max(1, Math.min(x.size, y.size)) >= 0.8;
+};
+
+type Checked = z.infer<typeof groundResult>;
+const flagged = (result: Checked) => result.unsupported ?? [];
+
 /**
- * Two checks of the same reply at once, trimming only when both find an
- * unsupported claim. In the week to 28 Dec one check hedged a fact the cited
- * page gave in about 1 run in 4, while a real wrong fact was flagged nearly
- * every run (ENG-25313). A check that finds nothing, or fails, sends the reply
- * as written.
+ * Two checks of the same reply at once. In the week to 28 Dec one check hedged
+ * a fact the cited page gave in about 1 run in 4 (ENG-25313). The reply is sent
+ * as written as soon as either check finds nothing or fails, and the other is
+ * stopped. When both flag claims, a result is used only when the other check
+ * flagged every claim it trims (and one that drops the whole answer only when
+ * the other does too), preferring the one that trims less; otherwise the
+ * checks disagree and the reply goes as written.
  */
 export const agreeing =
   (ground: KbDeps["ground"]): KbDeps["ground"] =>
   async (input) => {
-    const results = (await Promise.all([ground(input), ground(input)])).map(
-      (result) => groundResult.parse(result)
+    const pair = new AbortController();
+    const signal = AbortSignal.any([input.signal, pair.signal]);
+    const calls = [0, 1].map(() =>
+      ground({ ...input, signal }).then((result) => groundResult.parse(result))
     );
-    const [fewest, other] = results.sort(
-      (a, b) => (a.unsupported?.length ?? 0) - (b.unsupported?.length ?? 0)
-    );
-    if (!(fewest.unsupported?.length && other.unsupported?.length)) {
-      return {
-        notSure: "",
-        reply: input.reply,
-        stillAnswers: true,
-        unsupported: [],
-      };
+    // The stopped call rejects once aborted; nothing is left to read it.
+    for (const call of calls) {
+      call.catch(() => undefined);
     }
-    return fewest;
+    const asWritten = { notSure: "", reply: input.reply, stillAnswers: true };
+    try {
+      if (flagged(await Promise.race(calls)).length === 0) {
+        return { ...asWritten, unsupported: [] };
+      }
+      const results = await Promise.all(calls);
+      if (results.some((result) => flagged(result).length === 0)) {
+        return { ...asWritten, unsupported: [] };
+      }
+      const [first, second] = results;
+      const agreed = results
+        .filter((result) => {
+          const other = result === first ? second : first;
+          // Giving up on the whole answer trims more than any listed claim.
+          if (result.stillAnswers === false && other.stillAnswers !== false) {
+            return false;
+          }
+          return flagged(result).every((claim) =>
+            flagged(other).some((seen) => sameClaim(claim, seen))
+          );
+        })
+        .sort((a, b) => flagged(a).length - flagged(b).length);
+      return agreed[0] ?? { ...asWritten, disagreed: true, unsupported: [] };
+    } finally {
+      pair.abort();
+    }
   };
