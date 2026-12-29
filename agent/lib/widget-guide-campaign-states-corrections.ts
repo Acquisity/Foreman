@@ -36,8 +36,8 @@ const DELETE_AND_ADD_AGAIN = new RegExp(
   "imu"
 );
 
-const REVIEW_CARD_FACT = String.raw`(?:\breview card\b|\bapprov|"Start campaign"|\bwaits? for (?:your )?review\b)`;
-const SOME_WORKSPACES = String.raw`(?:\b(?:some|certain) workspaces\b|\bworkspaces? (?:that|where|which) [^\n{]*\breview card\b)`;
+const REVIEW_CARD_FACT = String.raw`(?:\breview card\b|"Approve emails"|"Start campaign"|"Waiting for approval"|\bapprov\w* (?:(?:the|its|an?|agent-built|AI-built)\s)*(?:campaign|emails?)\b|\bafter (?:you )?approv|\bwait(?:s|ing)? for (?:your )?review\b|\b(?:in|under) review\b)`;
+const SOME_WORKSPACES = String.raw`(?:\b(?:some|certain) workspaces\b|\bnot (?:every|all) workspaces?\b|\bworkspaces? (?:that|where|which|with) [^\n{]*\breview card\b|\bif (?:your|the) workspace has\b[^\n{]*\breview card\b|\bwhere\b[^\n{]*\bopens? (?:with )?(?:a |the )?review card\b)`;
 
 /**
  * A summary line on the review card with no word that only some workspaces
@@ -50,7 +50,7 @@ const REVIEW_CARD_UNSCOPED = new RegExp(
 );
 
 const OWNER_ADMIN_APPROVES_SCOPED = new RegExp(
-  String.raw`^(?=[^\n]*${SOME_WORKSPACES})(?=[^\n]*\bowners? or admins?\b)[^\n]*\bapprov`,
+  String.raw`^(?=[^\n]*${SOME_WORKSPACES})(?=[^\n]*\bowners?\b)(?=[^\n]*\badmins?\b)[^\n]*\bapprov`,
   "imu"
 );
 
