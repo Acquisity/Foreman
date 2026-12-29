@@ -61,6 +61,7 @@ import {
   featureRuleOnPage,
   refuseBatch,
   reusableSummary,
+  staleSettingsPaths,
   storedArticleSection,
   withoutRefusedLines,
 } from "../agent/lib/widget-guide-corrections.js";
@@ -268,6 +269,12 @@ const SETTINGS_MENU = parseSettingsMenu(
   git("show", `${sha}:${CRM_SETTINGS_ROUTES}`),
   git("show", `${sha}:${FEATURES}`)
 );
+const staleSettings = staleSettingsPaths(SETTINGS_MENU);
+if (staleSettings.length) {
+  throw new Error(
+    `Correction paths name Settings pages the app no longer has: ${staleSettings.join("; ")}`
+  );
+}
 
 /**
  * The guide's navigation, each gated entry marked with the features it needs

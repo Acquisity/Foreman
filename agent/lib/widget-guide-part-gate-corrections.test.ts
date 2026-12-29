@@ -96,7 +96,7 @@ test("Keep going is refused on the Agent Permissions page and kept in its cold_e
 // (ENG-25711).
 test("an onlyInPart fact passes on a line whose group names its feature", () => {
   const keepGoing =
-    '"Keep going if I\'m busy" sits on the "All agents" tab. Owners and Admins can change it.';
+    '"Keep going if I\'m busy" sits on the "Everywhere" tab. Owners and Admins can change it.';
   const bounce =
     "Bounce alert: when 8% or more of a campaign's new leads bounce on their first email, the agent pauses that campaign.";
   const right = [
@@ -120,7 +120,10 @@ test("an onlyInPart fact passes on a line whose group names its feature", () => 
   }
   const wrong = [
     [PERMISSIONS, `- ${keepGoing}`],
-    [PERMISSIONS, `Get here: "Settings" > "Agent permissions". ${keepGoing}`],
+    [
+      PERMISSIONS,
+      `Get here: "Settings" > "Acquisity Agent" > "Permissions". ${keepGoing}`,
+    ],
     [
       PERMISSIONS,
       `- Only on workspaces where Cold Email Engine has not been turned on: ${keepGoing}`,
@@ -153,10 +156,11 @@ test("an onlyInPart fact passes on a line whose group names its feature", () => 
   );
 });
 
-test("Agent permissions on the Cold Email Agent's settings carries its Acquisity Agent condition", () => {
+// In the tab names of Acquisity 808d2324dd73 (ENG-26088).
+test("the Permissions tab on the cold email settings carries its Acquisity Agent condition", () => {
   const wrong = [
-    'Get here: "Settings" > "Cold Email Agent" (the same settings are at "Settings" > "Agent permissions", "Cold Email Agent" tab)',
-    '- The "Agent permissions" page\'s "All agents" tab sets one preset for the Cold Email Agent and your Acquisity Agent together, with an "Undo" if you change your mind.',
+    'Get here: "Settings" > "Acquisity Agent" > "Cold email" (the same settings are at "Settings" > "Acquisity Agent" > "Permissions", "On your campaigns" tab)',
+    '- The "Permissions" tab\'s "Everywhere" tab sets one preset for your campaigns and your chats together, with an "Undo" if you change your mind.',
   ];
   for (const line of wrong) {
     assert.notDeepEqual(
@@ -170,8 +174,8 @@ test("Agent permissions on the Cold Email Agent's settings carries its Acquisity
       SETTINGS,
       section(
         `${SETTINGS}@cold_email_engine`,
-        'Get here: "Settings" > "Cold Email Agent"',
-        '- Only on workspaces where the Acquisity Agent has been turned on: the same settings are on "Settings" > "Agent permissions", on the "Cold Email Agent" tab. Its "All agents" tab sets one preset for the Cold Email Agent and your Acquisity Agent together.'
+        'Get here: "Settings" > "Acquisity Agent" > "Cold email"',
+        '- Only on workspaces where the Acquisity Agent has been turned on: the same settings are on "Settings" > "Acquisity Agent" > "Permissions", on the "On your campaigns" tab. Its "Everywhere" tab sets one preset for your campaigns and your chats together.'
       )
     ),
     []
@@ -180,14 +184,14 @@ test("Agent permissions on the Cold Email Agent's settings carries its Acquisity
 
 // The wrong lines are main's at 11f889d1 and Foreman#807's at 0340685a
 // (ENG-25501); the Help Centre puts the Undo text in an acquisity_agent gate
-// at Acquisity fe8065e91530.
-test("Agent permissions on the AI Agent tab carries its Acquisity Agent condition", () => {
+// at Acquisity fe8065e91530, in the names of 808d2324dd73 (ENG-26088).
+test("the Permissions tab on the AI Agent tab carries its Acquisity Agent condition", () => {
   const part = `${AI_AGENT}@cold_email_engine`;
   const undo =
-    'open "Settings" > "Agent permissions" and click "Undo" next to it in the activity list.';
+    'open "Settings" > "Acquisity Agent" > "Permissions" and click "Undo" next to it in the activity list.';
   for (const line of [
     `- To undo a change the agent made without asking, ${undo}`,
-    '- Owners and admins also see an "Undo in Agent permissions" link on that page.',
+    '- Owners and admins also see an "Undo in Permissions" link on that page.',
   ]) {
     assert.notDeepEqual(wrongClaims(AI_AGENT, section(part, line)), [], line);
   }
@@ -209,31 +213,32 @@ test("Agent permissions on the AI Agent tab carries its Acquisity Agent conditio
       section(
         part,
         `- Only on workspaces where the Acquisity Agent has been turned on: to undo a change the agent made without asking, ${undo}`,
-        '- When the Acquisity Agent is turned on, Owners and admins also see an "Undo in Agent permissions" link on the "Agent activity" page.'
+        '- When the Acquisity Agent is turned on, Owners and admins also see an "Undo in Permissions" link on the "Agent activity" page.'
       )
     ),
     []
   );
   const wrong = [
-    `- Only Owners and Admins can use "Undo" for agent actions in "Settings" > "Agent permissions". {${AI_AGENT}}`,
-    `- Owners and Admins also see an "Undo in Agent permissions" link on the "Agent activity" page. {${part}}`,
+    `- Only Owners and Admins can use "Undo" for agent actions in "Settings" > "Acquisity Agent" > "Permissions". {${AI_AGENT}}`,
+    `- Owners and Admins also see an "Undo in Permissions" link on the "Agent activity" page. {${part}}`,
   ];
   const right = [
-    `- Only on workspaces where the Acquisity Agent has been turned on, only Owners and Admins can use "Undo" in "Settings" > "Agent permissions". {${AI_AGENT}}`,
+    `- Only on workspaces where the Acquisity Agent has been turned on, only Owners and Admins can use "Undo" in "Settings" > "Acquisity Agent" > "Permissions". {${AI_AGENT}}`,
   ];
   assert.deepEqual(refused(...wrong, ...right), wrong);
 });
 
-// The right lines are main's at 11f889d1; each page shows to workspaces
-// without the Acquisity Agent (ENG-25501).
+// The right lines are main's at 11f889d1, with the Settings names of
+// Acquisity 808d2324dd73 (ENG-26088); each page shows to workspaces without
+// the Acquisity Agent (ENG-25501).
 test("Agent permissions carries its Acquisity Agent condition on every page shown without it", () => {
   const pages = [
     {
       right:
-        '- Where Acquisity Agent has been turned on, the permissions button in the message box sets how much the agent does before it checks with you. Set all your agents at once in "Settings" > "Agent permissions".',
+        '- Where Acquisity Agent has been turned on, the permissions button in the message box sets how much the agent does before it checks with you. Set chat and your campaigns at once in "Settings" > "Acquisity Agent" > "Permissions".',
       slug: "ai-consultant",
       wrong:
-        '- Set all your agents at once in "Settings" > "Agent permissions".',
+        '- Set chat and your campaigns at once in "Settings" > "Acquisity Agent" > "Permissions".',
     },
     {
       right:
@@ -251,10 +256,10 @@ test("Agent permissions carries its Acquisity Agent condition on every page show
     },
     {
       right:
-        '- "Agent permissions" (only where the Acquisity Agent is turned on): how much your agents do before they check with you.',
+        '- "Acquisity Agent": its "Permissions" tab (only where the Acquisity Agent is turned on) sets how much your agent does before it checks with you.',
       slug: "workspace-settings",
       wrong:
-        '- "Agent permissions": how much your agents do before they check with you.',
+        '- "Acquisity Agent": its "Permissions" tab sets how much your agent does before it checks with you.',
     },
   ];
   for (const { right, slug, wrong } of pages) {
@@ -298,7 +303,7 @@ test("asking in chat to change a Never action carries its Acquisity Agent condit
   ];
   const right = [
     `- Only on workspaces where the Acquisity Agent has been turned on, an owner or admin who asks it in chat to change a "Never" action is offered "Ask me first", and it changes after confirmation; others are told to ask an owner or admin. {${part}}`,
-    `- Only on workspaces where the Cold Email Agent settings are turned on, only owners and admins see and change the "Cold Email Agent" section on the campaign "Settings" tab; other members see a note saying so. {${part}}`,
+    `- Only on workspaces where the Cold Email Agent settings are turned on, only owners and admins see and change the "Acquisity Agent" section on the campaign "Settings" tab; other members see a note saying so. {${part}}`,
   ];
   assert.deepEqual(refused(...wrong, ...right), wrong);
 });
@@ -312,7 +317,7 @@ test("a line naming Cold Email Engine and the Acquisity Agent together carries t
   const never =
     'the Acquisity Agent follows these settings too. If a workspace owner or admin asks it in chat to change an action set to "Never", it asks whether to set that action to "Ask me first". Other members are told to ask an owner or admin.';
   const undo =
-    'Owners and Admins also see an "Undo in Agent permissions" link on the "Agent activity" page.';
+    'Owners and Admins also see an "Undo in Permissions" link on the "Agent activity" page.';
   const right = [
     `- Only on workspaces where both "Cold Email Engine" and "Acquisity Agent" have been turned on: ${never}`,
     `- Only on workspaces where both Cold Email Engine and Acquisity Agent have been turned on: ${never}`,
@@ -358,7 +363,7 @@ test("summary lines that drop their gate's condition are refused", () => {
     `- When Contact hours is on, the Power Dialer only calls inside them, in the person's own time zone. {${CALLING}}`,
     // The opposite condition, or "Acquisity Agent on" with no gate.
     "- Only on workspaces where the Acquisity Agent has not been turned on: lessons apply only to the AI SDR. {ai-sdr/knowledge-base}",
-    '- "Agent permissions" sets the Acquisity Agent on Autopilot from its "All agents" tab. {cold-email-agent/settings}',
+    '- "Permissions" sets the Acquisity Agent on Autopilot from its "Everywhere" tab. {cold-email-agent/settings}',
   ];
   const right = [
     '- On workspaces without Phone Calling, "Write it for me" is limited to 20 drafts an hour. {crm/sequences}',

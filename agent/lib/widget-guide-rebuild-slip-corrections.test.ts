@@ -308,19 +308,22 @@ test("ENG-24397 summary lines that cite the guide or widen a scope are refused",
   );
 });
 
-// Foreman#577's two muddled role lines, from Acquisity e5e3fbf37165 (ENG-24404).
+// Foreman#577's two muddled role lines, from Acquisity e5e3fbf37165
+// (ENG-24404), in the words of Acquisity 808d2324dd73, where one agent has a
+// chat setting and a campaign setting (ENG-26088).
 test("ENG-24404 role lines that muddle who changes an agent setting are refused", () => {
   const wrong = [
-    `- The Acquisity Agent and the Cold Email Agent "Agent is on" and related settings are shared with your team, while the Acquisity Agent's own setting is yours alone. {${PERMISSIONS}}`,
-    `- The Acquisity Agent's setting is shared with your team. {${PERMISSIONS}}`,
+    `- Your "In chat" setting and "Agent is on" are shared with your team. {${PERMISSIONS}}`,
+    `- The chat setting is shared with your team. {${PERMISSIONS}}`,
     `- With "Backup call host" on, Owners and Admins set it in "Settings" > "AI SDR Agent". {${CALENDAR}}`,
     `- When "Backup call host" is on, Owners and Admins change it in "Settings" > "AI SDR Agent". {${CALENDAR}}`,
   ];
   const right = [
-    `- The "Acquisity Agent" preset is each person's own; the "Cold Email Agent" setting is shared with your team, and only Owners and Admins see its tab and change it. {${PERMISSIONS}}`,
-    `- The Acquisity Agent's setting is yours alone, while the Cold Email Agent's is shared with your team. {${PERMISSIONS}}`,
-    `- The Acquisity Agent preset is each person's own, and the Cold Email Agent setting is one setting shared with your team that only Owners and Admins change. {${PERMISSIONS}}`,
-    `- Everyone sees the "Acquisity Agent" tab, and the "Cold Email Agent" tab's setting is shared with your team. {${PERMISSIONS}}`,
+    `- The "In chat" preset is each person's own; the campaign setting is shared with your team, and only Owners and Admins see its tab and change it. {${PERMISSIONS}}`,
+    `- Your chat setting is yours alone, while the campaign setting is shared with your team. {${PERMISSIONS}}`,
+    `- In chat your preset is your own, but on your campaigns it's one setting shared with your team that only Owners and Admins change. {${PERMISSIONS}}`,
+    `- Everyone sees the "In chat" tab, and the "On your campaigns" tab's setting is shared with your team. {${PERMISSIONS}}`,
+    `- The Acquisity Agent's campaign setting is shared with your team. {${PERMISSIONS}}`,
     `- Owners and Admins switch "Backup call host" on in "Settings" > "AI SDR Agent". {${CALENDAR}}`,
     `- If "Backup call host" is on, the AI SDR tries the first owner, admin or member with a calendar set up. {${CALENDAR}}`,
     `- With "Backup call host" on, the AI SDR falls back to the first owner, admin or member whose calendar is set to take bookings. {${CALENDAR}}`,
@@ -333,44 +336,48 @@ test("ENG-24404 role lines that muddle who changes an agent setting are refused"
 
 test("ENG-24404 who lines must say whose each agent setting is and who switches the backup host on", () => {
   // Required since ENG-24548; these fixtures predate it.
-  const allAgents =
-    "- The \"All agents\" preset leaves the Cold Email Agent alone when it isn't set up yet, is off or paused, isn't in your plan, or you're a Member.";
+  const everywhere =
+    "- The \"Everywhere\" tab leaves the campaign setting alone when it isn't set up yet, is off or paused, isn't in your plan, or you're a Member.";
   const short = (slug: string, who: string[]) =>
     summaryOutcome(
       [
         "## Who can do what",
-        ...[...who, ...(slug === PERMISSIONS ? [allAgents] : [])].map(
+        ...[...who, ...(slug === PERMISSIONS ? [everywhere] : [])].map(
           (l) => `${l} {${slug}}`
         ),
       ].join("\n"),
       [slug]
     ).missing.filter((gap) => gap.includes('("who")'));
-  const clients = '- Client users don\'t see "Agent permissions".';
-  const cold =
-    '- The "Cold Email Agent" setting is one setting shared with your team; only Owners and Admins see its tab and change it.';
-  const own = "- The Acquisity Agent's setting is yours alone.";
+  const clients = '- Client users don\'t see the "Permissions" tab.';
+  const campaigns =
+    '- The "On your campaigns" setting is one setting shared with your team; only Owners and Admins see its tab and change it.';
+  const own = "- Your chat setting is yours alone.";
   for (const preset of [
-    "- The Acquisity Agent's setting is yours alone.",
+    "- Your chat setting is yours alone.",
     "- The Acquisity Agent setting is personal to you.",
-    "- Each person sets their own Acquisity Agent preset.",
+    "- Each person sets their own chat preset.",
   ]) {
-    assert.deepEqual(short(PERMISSIONS, [cold, preset, clients]), [], preset);
+    assert.deepEqual(
+      short(PERMISSIONS, [campaigns, preset, clients]),
+      [],
+      preset
+    );
   }
   assert.deepEqual(
     short(PERMISSIONS, [
-      '- The "Cold Email Agent" tab on "Agent permissions" is seen and changed by Owners and Admins only.',
-      "- The Cold Email Agent setting is shared with your team.",
+      '- The "On your campaigns" tab of "Permissions" is seen and changed by Owners and Admins only.',
+      "- The campaign setting is shared with your team.",
       own,
       clients,
     ]),
     []
   );
-  assert.equal(short(PERMISSIONS, [cold, clients]).length, 1);
+  assert.equal(short(PERMISSIONS, [campaigns, clients]).length, 1);
   for (const partial of [
-    '- The "Cold Email Agent" tab on "Agent permissions" is seen and changed by Owners and Admins only.',
-    '- The "Cold Email Agent" setting is shared with your team; only Owners and Admins see its tab.',
-    '- The "Cold Email Agent" setting is shared with your team; Owners and Admins see its tab and change it.',
-    '- The "Cold Email Agent" setting is shared with your team. Only Owners and Admins see its tab and Members change it.',
+    '- The "On your campaigns" tab of "Permissions" is seen and changed by Owners and Admins only.',
+    '- The "On your campaigns" setting is shared with your team; only Owners and Admins see its tab.',
+    '- The "On your campaigns" setting is shared with your team; Owners and Admins see its tab and change it.',
+    '- The "On your campaigns" setting is shared with your team. Only Owners and Admins see its tab and Members change it.',
   ]) {
     assert.equal(
       short(PERMISSIONS, [partial, own, clients]).length,

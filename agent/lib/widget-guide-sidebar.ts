@@ -614,6 +614,14 @@ const QUOTED_SEGMENT = /'([^']+)'/gu;
 const FALLBACK = /FALLBACK_GROUP = '([^']+)'/u;
 const MENU_ITEM =
   /label: '([^']+)',\s*href: `\$\{settingsBasePath\}\/([a-z0-9-]+)`/gu;
+/**
+ * The agent page's label, which the app writes as a constant in the nav row
+ * and as `agentName(...)` in the menu item (Acquisity#13345). Both give the
+ * Help Centre's "Acquisity Agent" (lib/partner/agent-name.ts) outside
+ * white-label partner workspaces.
+ */
+const AGENT_LABEL = /label: (?:ACQUISITY_AGENT_NAME|agentName\([^)]*\))/gu;
+const NAMED_AGENT_LABEL = "label: 'Acquisity Agent'";
 /** The kit leaves Calendly out of the menu (settings-menu-items.tsx). */
 const NOT_IN_MENU = new Set(["calendly"]);
 const LEGACY_BLOCK = /LEGACY_CRM_SETTINGS_TARGETS = \{([\s\S]*?)\n\}/u;
@@ -656,11 +664,13 @@ function segmentFeatures(menu: string, keyOf: (name: string) => string) {
  * list that case; each page's own article says how to reach it.
  */
 export function parseSettingsMenu(
-  nav: string,
-  menu: string,
+  navSource: string,
+  menuSource: string,
   crmRoutes: string,
   features: string
 ): string {
+  const nav = navSource.replace(AGENT_LABEL, NAMED_AGENT_LABEL);
+  const menu = menuSource.replace(AGENT_LABEL, NAMED_AGENT_LABEL);
   const needs = segmentFeatures(menu, parseOptIn(features).keyOf);
   const marked = (segment: string) => featureMark(needs.get(segment) ?? []);
   const legacy = new Set(

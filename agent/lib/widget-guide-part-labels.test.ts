@@ -62,7 +62,7 @@ const own = (text: string) => splitGuideSections(text).get(SLUG) ?? "";
 
 /** Foreman#811's page section, which every workspace sees. */
 const LEAKED = `### Overview {slug: ${SLUG}}
-Get here: "Settings" > "Cold Email Agent"
+Get here: "Settings" > "Acquisity Agent" > "Cold email"
 - "Agent automation": "AI campaign management" is the master switch.
 
 **"What goes in your emails"**
@@ -71,18 +71,18 @@ Get here: "Settings" > "Cold Email Agent"
 - "Guarantee and other customers": "Your guarantee" and "Other customers you can name".
 
 ### Agent mode {slug: ${PART}}
-Get here: "Settings" > "Cold Email Agent"
+Get here: "Settings" > "Acquisity Agent" > "Cold email"
 - The page shows "Agent mode" instead of "Agent automation".`;
 
 /** The same facts with the part's labels in the part's section, as main's guide has them. */
 const KEPT = `### Overview {slug: ${SLUG}}
-Get here: "Settings" > "Cold Email Agent"
+Get here: "Settings" > "Acquisity Agent" > "Cold email"
 - "Agent automation": "AI campaign management" is the master switch.
 - Without Agent mode, the page shows "Agent automation".
 - If you changed anything in "What goes in your emails", click "Save changes".
 
 ### Agent mode {slug: ${PART}}
-Get here: "Settings" > "Cold Email Agent"
+Get here: "Settings" > "Acquisity Agent" > "Cold email"
 - The page shows "Agent mode" instead of "Agent automation".
 - "What goes in your emails" sits under "What it knows about you".
 - "Email sign-off": how every email ends.

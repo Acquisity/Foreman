@@ -25,14 +25,17 @@ import {
 import { droppedGateNotes } from "./widget-guide-gate-notes.js";
 import { foldParts, partOf } from "./widget-guide-gates.js";
 import { OWNER_COUNT_NARROWED } from "./widget-guide-narrowed-corrections.js";
-import { SCOPED_TO } from "./widget-guide-part-gate-checks.js";
+import {
+  RENAMED_AGENT_SETTINGS,
+  SCOPED_TO,
+} from "./widget-guide-part-gate-checks.js";
 import {
   leakedLabels,
   leakedPartLabels,
   leakProblem,
 } from "./widget-guide-part-labels.js";
 import { droppedPrices } from "./widget-guide-prices.js";
-import { escapeRegExp } from "./widget-guide-sidebar.js";
+import { escapeRegExp, labelsIn } from "./widget-guide-sidebar.js";
 import { droppedRoles, withoutRoles } from "./widget-guide-validation.js";
 
 const bySlug = new Map(
@@ -53,13 +56,15 @@ const REFERENCE = String.raw`(?:(?:ENG|SAN)-\d[\d_]*|(?:Acquisity|Foreman)#\d+)`
  * internal ticket or PR reference, which the model copied out of a review
  * note into a customer answer, the company name misspelt "Acquisition", and
  * a workspace limited to one Owner (ENG-25334), and a done-for-you inbox
- * said not to be usable while it shows "Warming up" (ENG-25964).
+ * said not to be usable while it shows "Warming up" (ENG-25964), and the
+ * agent settings menus, tabs and sections the app renamed (ENG-26088).
  */
 const GUIDE_WIDE_REJECT = [
   new RegExp(String.raw`\b${REFERENCE}`, "u"),
   /\bAcquisition\b/u,
   OWNER_COUNT_NARROWED,
   ...DFY_USABLE_WHILE_WARMING,
+  ...RENAMED_AGENT_SETTINGS,
 ];
 
 /**
@@ -157,6 +162,32 @@ export const correctionPath = (slug: string): string | undefined => {
   const c = pageCorrection(slug);
   const feature = partOf(slug)?.feature;
   return (feature && c?.partPaths?.[feature]) || c?.path;
+};
+
+const SETTINGS_PAGE_PATH = /^"Settings" > "([^"]+)"/u;
+
+/**
+ * Each correction whose pinned "Get here:" path opens a Settings page the
+ * app's settings menu no longer has. A pinned path is set with no model call,
+ * so a renamed page stays in the guide until someone spots it: the app
+ * renamed "Cold Email Agent" to "Acquisity Agent" and only the guide review
+ * caught it (ENG-26088). The run stops on any, naming the correction.
+ */
+export const staleSettingsPaths = (
+  menu: string,
+  corrections: readonly GuideCorrection[] = GUIDE_CORRECTIONS
+): string[] => {
+  const pages = new Set(labelsIn(menu).map(({ label }) => label));
+  return corrections.flatMap((c) =>
+    [c.path, ...Object.values(c.partPaths ?? {})].flatMap((path) => {
+      const page = path && SETTINGS_PAGE_PATH.exec(path)?.[1];
+      return page && !pages.has(page)
+        ? [
+            `the correction for ${c.slugs.join(", ")} pins "Settings" > "${page}", which the settings menu doesn't have`,
+          ]
+        : [];
+    })
+  );
 };
 
 const DOCS_PAGE = /^apps\/web\/content\/docs\/(.+)\.mdx$/u;

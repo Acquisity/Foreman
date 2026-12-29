@@ -562,6 +562,31 @@ test("the settings menu follows the app's grouping, with alternate slots and its
   });
 });
 
+/** The agent page's row and menu item as Acquisity 808d2324dd73 writes them, its label a constant. */
+const AGENT_ROW =
+  "  {\n    segment: 'agent',\n    group: 'Agents',\n    label: ACQUISITY_AGENT_NAME,\n    namedAfterAgent: true,\n    icon: Bot,\n  },";
+const AGENT_ITEM = menuItem(
+  "Acquisity Agent",
+  "agent",
+  "agentSettingsTabs({ allowedFeatures: orgAllowedFeatures }).length > 0"
+).replace(
+  "label: 'Acquisity Agent'",
+  "label: agentName(organization?.partnerId)"
+);
+const AGENTS_GROUP_LAST = /; "Agents": "Acquisity Agent"$/u;
+const UNREAD_LABEL = /agentName|ACQUISITY_AGENT_NAME/u;
+
+test("the agent settings page is named though the app labels it with a constant (ENG-26088)", () => {
+  const menu = parseSettingsMenu(
+    `${SETTINGS_NAV}\n${AGENT_ROW}`,
+    `${SETTINGS_MENU}\n${AGENT_ITEM}`,
+    CRM_ROUTES,
+    FEATURES
+  );
+  assert.match(menu, AGENTS_GROUP_LAST);
+  assert.doesNotMatch(menu, UNREAD_LABEL);
+});
+
 const INTEGRATIONS_ENTRY = /"Integrations"(?: \[feature: [a-z_, ]+\])?/u;
 
 test("a one-feature helper marks its feature, an any-of helper the docs gate it opens, and an unknown list stops the parse (ENG-25108)", () => {

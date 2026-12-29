@@ -19,15 +19,44 @@ const WITH_ANOTHER_FEATURE = String.raw`\b(?:with|where) (?:both )?"?[^"\n:;,.]{
 const WITH_ACQUISITY_AGENT = String.raw`(?:\b(?:(?<!\bstart(?:s|ed|ing)? )with|where|that have|has) (?:the |your )?Acquisity Agent\b(?! (?:has not|hasn['’]t|is not|isn['’]t|was not|wasn['’]t)\b)|\bAcquisity Agent (?:is |has been )?(?:turned|switched) on\b|${WITH_ANOTHER_FEATURE})`;
 
 /**
- * "Agent permissions" or its "All agents" tab with no Acquisity Agent
- * condition on the line: on the Cold Email Agent's settings page and the AI
- * Agent tab they sit in an acquisity_agent gate inside the cold_email_engine
- * one (ENG-25501).
+ * Agent permissions, the Help Centre's name for the feature, or the agent
+ * settings' "Permissions" tab, one of its own tabs or its Undo link, but not
+ * the workspace's "Roles & Permissions" page.
+ */
+const PERMISSIONS_TAB = String.raw`(?:\bAgent permissions\b|(?<!Roles & )"Permissions"|(?<!Roles & )\bPermissions"? tab\b|"Everywhere"|"On your campaigns"|\bUndo in Permissions\b)`;
+
+/**
+ * PERMISSIONS_TAB with no Acquisity Agent condition on the line: the cold
+ * email settings page, the AI Agent tab and the workspace settings list put
+ * it in an acquisity_agent gate (ENG-25501, ENG-26088).
  */
 export const AGENT_PERMISSIONS_UNSCOPED = new RegExp(
-  String.raw`^(?![^\n]*${WITH_ACQUISITY_AGENT})[^\n]*(?:\bAgent permissions\b|"All agents")`,
+  String.raw`^(?![^\n]*${WITH_ACQUISITY_AGENT})[^\n]*${PERMISSIONS_TAB}`,
   "imu"
 );
+
+/**
+ * The agent settings' menus, tabs and sections Acquisity#13345 renamed on 29
+ * Dec 2026, which no Help Centre page names since (ENG-26088): "Agent
+ * permissions" and "Cold Email Agent" as Settings pages, the "All agents",
+ * "Acquisity Agent" and "Cold Email Agent" permission tabs, the campaign's
+ * "Cold Email Agent" section and the "Undo in Agent permissions" link. The
+ * page is now "Settings" > "Acquisity Agent", with "Permissions", "Skills",
+ * "Cold email" and "Blocklist" tabs. "Agent Permissions" alone, quoted or
+ * not, is still the Help Centre's name for the setting (its guide's title, and
+ * connect-claude-or-chatgpt.mdx's "your Agent Permissions setting"), so only
+ * a Settings path to it is refused.
+ */
+export const RENAMED_AGENT_SETTINGS = [
+  /"All agents"|\bAll agents"? tab\b/iu,
+  /"?\b(?:Cold Email Agent|Acquisity Agent)"? tab\b/iu,
+  /\bSettings"?\s*(?:>|→)\s*"?(?:Cold Email Agent|Agent permissions)\b/iu,
+  /"?\bCold Email Agent"? section\b/iu,
+  /\bUndo in Agent permissions\b/iu,
+];
+
+export const AGENT_SETTINGS_NOTE =
+  'The agent\'s settings are one page, "Settings" > "Acquisity Agent", with "Permissions", "Skills", "Cold email" and "Blocklist" tabs. The "Permissions" tab has "Everywhere", "In chat", "On your campaigns" and "AI SDR" tabs, and "Permissions" and "Skills" are only on workspaces where the Acquisity Agent has been turned on. A campaign\'s "Settings" tab has an "Acquisity Agent" section. Never name "Agent permissions", "Cold Email Agent" or "All agents" as a page, menu item, tab or section: the app renamed them.';
 
 /** A "Teach it something new" lesson line with no Acquisity Agent condition. */
 export const LESSON_UNSCOPED = new RegExp(

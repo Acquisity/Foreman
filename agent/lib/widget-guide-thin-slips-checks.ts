@@ -71,32 +71,42 @@ export const SIGN_OFF_WAITS = waitsForSave("How your emails sign off");
 /** Changes in "What goes in your emails" wait for "Save changes" (ENG-25714). */
 export const WHAT_GOES_WAITS = waitsForSave("What goes in your emails");
 
-/** Another agent named as sharing a setting, not excluded from it. */
-const OTHER_AGENT = String.raw`(?:(?<!\b(?:not|never) the )Cold Email Agent|neither|both)`;
+/**
+ * The campaigns, or both places, named as sharing a setting, not excluded from
+ * it. The Cold Email Agent is the campaigns' old name (Acquisity#13345).
+ */
+const CAMPAIGNS_TOO = String.raw`(?:(?<!\b(?:not|never) (?:the |on |on your )?)(?:campaigns?|Cold Email Agent)|neither|both)`;
 const SEVEN_DAYS = String.raw`\b(?:7|seven) days\b`;
 
 /**
- * A sentence giving the 7-day limit to the Acquisity Agent and no other agent:
- * Acquisity's engineMayAct drops a Cold Email Agent ask nobody answered for
- * 7 days too (ENG-25710).
+ * A sentence giving the 7-day limit to chat and not the campaigns:
+ * Acquisity's engineMayAct drops a campaign ask nobody answered for 7 days
+ * too (ENG-25710). Since Acquisity#13345 one agent works in both places, so
+ * a line naming only the Acquisity Agent is right (ENG-26088).
  */
-export const SEVEN_DAYS_ACQUISITY_AGENT_ALONE = new RegExp(
-  String.raw`(?:^|[.;])(?=[^.;\n]*\bAcquisity Agent\b[^.;\n]*${SEVEN_DAYS})(?![^.;\n]*\b${OTHER_AGENT}\b[^.;\n]*${SEVEN_DAYS})`,
+export const SEVEN_DAYS_CHAT_ALONE = new RegExp(
+  String.raw`(?:^|[.;])(?=[^.;\n]*\bchat\b[^.;\n]*${SEVEN_DAYS})(?![^.;\n]*\b${CAMPAIGNS_TOO}\b)`,
   "imu"
 );
 
+/** Chat, or the agent named as its own subject, as the guide wrote it before Acquisity#13345. */
+const CHAT = String.raw`\b(?:chat|Acquisity Agent)\b`;
+
 /**
- * "Ask every time" given to the Cold Email Agent or to both agents: it is only
- * the Acquisity Agent's setting (Acquisity#13174, ENG-25710). Within one
- * sentence, or on a line whose subject is the Cold Email Agent and which names
- * the Acquisity Agent nowhere before it.
+ * "Ask every time" given to the campaigns or to both places: it is only the
+ * chat setting (Acquisity#13174, ENG-25710, ENG-26088). Within one sentence,
+ * or on a line whose subject is the campaigns and which names chat nowhere
+ * before it.
  */
-export const ASK_EVERY_TIME_NOT_ACQUISITY_AGENT = [
+export const ASK_EVERY_TIME_NOT_CHAT = [
   new RegExp(
-    String.raw`(?:^|[.;])[^.;\n]*\b${OTHER_AGENT}\b(?:(?!\bAcquisity Agent\b)[^.;\n])*\bAsk every time\b`,
+    String.raw`(?:^|[.;])[^.;\n]*\b${CAMPAIGNS_TOO}\b(?:(?!${CHAT})[^.;\n])*\bAsk every time\b`,
     "imu"
   ),
-  /^(?:(?!\bAcquisity Agent\b)[^\n])*\bCold Email Agent\b(?:(?!\bAcquisity Agent\b)[^\n])*\bAsk every time\b/imu,
+  new RegExp(
+    String.raw`^(?:(?!${CHAT})[^\n])*(?:"On your campaigns"|\bCold Email Agent\b)(?:(?!${CHAT})[^\n])*\bAsk every time\b`,
+    "imu"
+  ),
 ];
 
 /** High-volume calling's first step names the whole click path. */
