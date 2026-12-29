@@ -805,7 +805,7 @@ test("correct clear-out wordings pass, so a regeneration can finish", () => {
     section(
       CLEAR_OUT,
       '- Leads go only when someone in your workspace deletes them (e.g. "Delete all" on the "Leads" tab), or when the Cold Email Agent\'s "Clear out old leads" action runs.',
-      '- "Clear out old leads" exists where "Settings" > "Cold Email Agent" shows "Agent mode":',
+      '- "Clear out old leads" exists where "Settings" > "Acquisity Agent" > "Cold email" shows "Agent mode":',
       '  - "Clearing space:" with under 2,000 free lead slots, it can queue removal of leads who got every email or bounced, from paused or completed campaigns at least 90 days old and unchanged for 30 days, oldest first.',
       '  - "Pausing a campaign:" it can also remove that campaign\'s bounced leads, whatever your space.',
       '  - "Never removed:" repliers, leads mid-sequence, leads not yet emailed.'

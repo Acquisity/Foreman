@@ -1,5 +1,6 @@
 import { CLAUSE, IN_CLAUSE, NOT } from "./widget-guide-clause.js";
 import type { GuideCorrection } from "./widget-guide-correction-type.js";
+import { WARMING_UP_CAN_SEND } from "./widget-guide-dfy-corrections.js";
 import { DOMAIN_18_NOT_PRE_WARMED } from "./widget-guide-inbox-prices-corrections.js";
 import {
   DO_NOT_CONTACT_NOTE,
@@ -7,6 +8,7 @@ import {
 } from "./widget-guide-label-checks.js";
 import {
   AGENT_PERMISSIONS_UNSCOPED,
+  AGENT_SETTINGS_NOTE,
   ZOOM_RECORDING_OFF_UNSCOPED,
 } from "./widget-guide-part-gate-checks.js";
 import {
@@ -519,11 +521,11 @@ const ACCOUNT_MANAGER_ONLY_AI =
   /^(?![^\n]*\bChat\b)[^\n]*\b(?:no (?:other )?AI tools?|only AI tool)\b/iu;
 
 /**
- * "Agent permissions" is in an acquisity_agent gate on every page that is
- * shown without that feature (ENG-25501).
+ * The "Permissions" tab of "Settings" > "Acquisity Agent" is in an
+ * acquisity_agent gate on every page that is shown without that feature
+ * (ENG-25501, ENG-26088).
  */
-const AGENT_PERMISSIONS_NOTE =
-  '"Agent permissions" is only on workspaces where the Acquisity Agent has been turned on: say that condition on every line naming it, sub-points included, never only on a heading above them (ENG-25501).';
+const AGENT_PERMISSIONS_NOTE = `${AGENT_SETTINGS_NOTE} The "Permissions" tab is only on workspaces where the Acquisity Agent has been turned on: say that condition on every line naming it or its tabs, sub-points included, never only on a heading above them (ENG-25501).`;
 
 /**
  * "I don't know yet" tied to the Acquisity Brain in one clause: the button
@@ -622,7 +624,9 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     ],
   },
   {
-    note: "The 100-person minimum is only for people you describe or find with filters. A CSV upload (name, email and industry for each person) has no minimum and uses no credits. Put the minimum beside described people, never after both sources.",
+    note:
+      "The 100-person minimum is only for people you describe or find with filters. A CSV upload (name, email and industry for each person) has no minimum and uses no credits. Put the minimum beside described people, never after both sources. " +
+      WARMING_UP_CAN_SEND,
     reject: [
       /^(?![^\n]*\b(?:no minimum|free)\b)[^\n]*\bCSV\b[^\n]*\bor\b[^\n(]*,\s*(?:minimum|min\.?|at least) 100\b/imu,
     ],
@@ -681,11 +685,11 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 60,
-    note: `Keep: if nobody answers a question within 24 hours, the agent goes ahead with its plan only in "Autopilot" and only when that kind of change is set to "Run automatically", in one sentence. "Run actions when approvals expire" acts only when that switch is on. A new rule in "What you've taught it" is followed by the Cold Email Agent only by default, until you change "Who follows it". ${AGENT_PERMISSIONS_NOTE} There, only Owners and Admins can use "Undo", and only they see the "Undo in Agent permissions" link on the "Agent activity" page.`,
+    note: `Keep: if nobody answers a question within 24 hours, the agent goes ahead with its plan only in "Autopilot" and only when that kind of change is set to "Run automatically", in one sentence. "Run actions when approvals expire" acts only when that switch is on. A new rule in "What you've taught it" is for your campaigns only by default, until you change who follows it. ${AGENT_PERMISSIONS_NOTE} There, only Owners and Admins can use "Undo" in "Settings" > "Acquisity Agent" > "Permissions", and only they see the "Undo in Permissions" link on the "Agent activity" page.`,
     reject: [
       AGENT_PERMISSIONS_UNSCOPED,
       /^(?![^\n]*Run automatically)[^\n]*\bonly in "?Autopilot\b/imu,
-      /^(?![^\n]*\b(?:until|by default|unless)\b)[^\n]*\bnew rules?\b[^.;\n]*\bonly\b[^.;\n]*\bCold Email Agent\b/imu,
+      /^(?![^\n]*\b(?:until|by default|unless)\b)[^\n]*\bnew rules?\b[^.;\n]*\bonly\b[^.;\n]*\b(?:Cold Email Agent|campaigns?)\b/imu,
     ],
     require: [
       /\bAutopilot\b[^\n]*\bRun automatically\b|\bRun automatically\b[^\n]*\bAutopilot\b/u,
@@ -904,7 +908,9 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 20,
-    note: 'When the warm-up score drops, pause the inbox from all campaigns and leave warmup running. Never say to pause the inbox itself: a paused inbox stops warmup too. On the "Error" step: "Reconnect"; if it has none, a platform-managed inbox goes to a person in the support chat, and an inbox from your own email provider is fixed in that provider. Never send every inbox without "Reconnect" to the support chat (ENG-24522).',
+    note:
+      'When the warm-up score drops, pause the inbox from all campaigns and leave warmup running. Never say to pause the inbox itself: a paused inbox stops warmup too. On the "Error" step: "Reconnect"; if it has none, a platform-managed inbox goes to a person in the support chat, and an inbox from your own email provider is fixed in that provider. Never send every inbox without "Reconnect" to the support chat (ENG-24522). ' +
+      WARMING_UP_CAN_SEND,
     reject: PAUSE_INBOX_ITSELF,
     require: [OWN_PROVIDER_FIXED],
     slugs: ["cold-email-agent/email-accounts/warmup"],

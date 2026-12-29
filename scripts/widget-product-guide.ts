@@ -54,6 +54,7 @@ import {
 } from "../agent/lib/widget-guide-cache.js";
 import {
   articleChecks,
+  checkSettingsPaths,
   correctionKeyInputs,
   correctionNotes,
   correctionPath,
@@ -267,7 +268,8 @@ const SETTINGS_MENU = parseSettingsMenu(
   git("show", `${sha}:${SETTINGS_NAV}`),
   git("show", `${sha}:${SETTINGS_MENU_ITEMS}`),
   git("show", `${sha}:${CRM_SETTINGS_ROUTES}`),
-  git("show", `${sha}:${FEATURES}`)
+  git("show", `${sha}:${FEATURES}`),
+  git("show", `${sha}:apps/web/lib/partner/agent-name.ts`)
 );
 
 /**
@@ -285,9 +287,11 @@ console.log(NAVIGATION);
 const pagePaths = guidePageOrder(root, root);
 /**
  * Names, as the Help Centre gives them, for features whose FEATURE_DESCRIPTIONS
- * label a customer wouldn't know (ENG-25087) or that only docs gate (ENG-25107).
+ * label a customer wouldn't know (ENG-25087) or that only docs gate (ENG-25107,
+ * and ENG-25829 for features PostHog turns on per workspace).
  */
 const CUSTOMER_FEATURE_NAMES: Record<string, string> = {
+  ai_sdr_always_invite: "Always invite",
   integrations_page: "Calendly, Meeting Recorders or the Acquisity Agent",
   zoom_cloud_recording_sync: "Zoom Cloud Recordings",
 };
@@ -323,6 +327,7 @@ const articles: GuideArticle[] = pagePaths.map((path) => {
   };
 });
 
+checkSettingsPaths(SETTINGS_MENU, articles);
 const available = articles;
 const namesOfParts = new Map(
   articles.flatMap((a) => Object.entries(a.partNames))

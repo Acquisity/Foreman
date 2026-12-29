@@ -104,12 +104,23 @@ jobs:
           GH_TOKEN: ${{ secrets.WIDGET_GUIDE_TOKEN }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          rebuilt=
           if [[ -f "$RUNNER_TEMP/bot-guide.ts" ]]; then
             # tsx directly, not pnpm exec, so only "true" or "false" is captured (ENG-25144).
             unchanged=$(node_modules/.bin/tsx --eval 'import { readFileSync } from "node:fs"; import { guideArtifactsEqual } from "./agent/lib/widget-guide-cache.ts"; const before = { guide: readFileSync(`${process.env.RUNNER_TEMP}/bot-guide.ts`, "utf8"), cache: readFileSync(`${process.env.RUNNER_TEMP}/bot-cache.json`, "utf8") }; const after = { guide: readFileSync("agent/lib/widget-product-guide.ts", "utf8"), cache: readFileSync("scripts/widget-product-guide.cache.json", "utf8") }; console.log(guideArtifactsEqual(before, after));')
             if [[ "$unchanged" == true ]]; then
-              echo "Pending guide and cache unchanged; no commit or push."
-              exit 0
+              # A merged or closed PR leaves its branch behind, so only an open
+              # PR is rebuilt on main; the branch's cache is still reused above.
+              rebuilt=$(scripts/generated-pr.sh open bot/widget-guide)
+              if [[ -z "$rebuilt" ]]; then
+                echo "Guide and cache match the bot branch, which has no open PR; no commit or push."
+                exit 0
+              fi
+              current=$(scripts/generated-pr.sh contains-main bot/widget-guide)
+              if [[ "$current" == yes ]]; then
+                echo "Pending guide and cache unchanged, and the branch includes main; no commit or push."
+                exit 0
+              fi
             fi
           fi
           if git diff --quiet -- agent/lib/widget-product-guide.ts scripts/widget-product-guide.cache.json; then
@@ -154,6 +165,11 @@ jobs:
 
           Fixy reviews this PR against that Acquisity commit and merges it once the review-bot loop clears, from the fixy-labelled Linear ticket the next step files.
           EOF_BODY
+          # This run regenerated nothing, so keep the notes of the run that did.
+          if [[ -n "$rebuilt" ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/pulls/$rebuilt" --jq .body | sed '/^Rebuilt on the latest main /{N;d;}' > "$RUNNER_TEMP/notes.md"
+            { echo "Rebuilt on the latest main by [this run]($RUN_URL) with the same guide and cache; the notes below are from the run that generated them."; echo; cat "$RUNNER_TEMP/notes.md"; } > "$RUNNER_TEMP/body.md"
+          fi
           scripts/generated-pr.sh publish bot/widget-guide foreman-widget-guide "$title" "$RUNNER_TEMP/body.md" agent/lib/widget-product-guide.ts scripts/widget-product-guide.cache.json
       # Runs on every pass, unchanged ones too, so an open guide PR always has its Fixy ticket.
       - name: File or reuse the Fixy ticket

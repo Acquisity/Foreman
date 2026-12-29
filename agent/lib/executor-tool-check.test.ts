@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, describe, it } from "node:test";
+import { FOREMAN_LINEAR_TOOLS } from "../../.github/executor/apps/linear-foreman/policy.js";
+import { FOREMAN_READ_TOOLS } from "../../.github/executor/apps/planetscale-org/policy.js";
 import { LINEAR_TICKET_PATH } from "./executor/dispatch.js";
 import type { ExecutorToolkit } from "./executor/endpoint.js";
 import { REQUIRED_HELPER_OPERATIONS } from "./executor/operations.js";
@@ -11,6 +13,7 @@ import {
   type Finding,
   laneFindings,
   MANIFEST_PATHS,
+  RULE_PROBES,
   reportFindings,
   similarNames,
   TICKET_TITLE,
@@ -50,6 +53,12 @@ const GROUPED_LINE =
 const LINEAR_MANIFEST_LINE =
   /^- `foreman` lane, the lane's toolkit manifest \(its models find these by search\): calls 5 tools `linear-foreman` no longer has \(of its 6\): `get_issue` \(closest: /u;
 const OLD_NAME = /`old_\d+`/gu;
+const OTHER_REFUSAL_LINE =
+  /`planetscale-org`: Foreman's call to `list_organizations`, which `\.github\/executor\/apps\/planetscale-org\/policy\.ts` allows, came back refused \(`tool_error`\)/u;
+const RULE_LINE =
+  /`linear-foreman`: the rule live in Executor refused Foreman's call to `GetCurrentUser` \(`ToolBlocked`\), which `\.github\/executor\/apps\/linear-foreman\/policy\.ts` allows, so the deployed rule is older than the repo's/u;
+const RULE_FIX =
+  /deploy `index\.ts` and `policy\.ts` from `\.github\/executor\/apps\/<app>\/`/u;
 const NOT_CONFIRMED = /did not confirm the ticket's creation/u;
 const LABEL_UNSAVED = /ENG-1 was saved without its label\./u;
 const HEALTHY_ROOT = {
@@ -598,6 +607,96 @@ describe("checkLanes", () => {
       { code: "operation_bindings_missing", kind: "bindings" },
       { code: "OAuthReconnectRequired", kind: "lane", lane: SUPPORT },
     ]);
+  });
+});
+
+describe("rule probes", () => {
+  const listsEverything = () => {
+    const tools: Record<string, { tools: string[] }> = {};
+    for (const lane of [ROOT, SUPPORT] as ExecutorToolkit[]) {
+      for (const path of [...MANIFEST_PATHS[lane], LINEAR_TICKET_PATH]) {
+        const [app = ""] = path.split(".");
+        tools[app] ??= { tools: [] };
+        tools[app].tools.push(path.slice(app.length + 1));
+      }
+    }
+    return Promise.resolve(tools);
+  };
+  const rules = (findings: Finding[]) =>
+    findings.filter(({ kind }) => kind === "rule");
+
+  it("probes only tools each app's repo rule allows", () => {
+    const allowed: Record<string, ReadonlySet<string>> = {
+      "linear-foreman": FOREMAN_LINEAR_TOOLS,
+      "planetscale-org": FOREMAN_READ_TOOLS,
+    };
+    for (const { app, tool } of RULE_PROBES) {
+      assert.ok(allowed[app]?.has(tool), `${app}.${tool}`);
+    }
+  });
+
+  it("reports a copy whose live rule refuses a tool the repo's rule allows, though its tools list", async () => {
+    deploy(BINDINGS);
+    const probed: string[] = [];
+    const findings = await checkLanes(listsEverything, (target) => {
+      probed.push(`${target.app}.${target.tool}`);
+      return Promise.resolve(
+        target.app === "linear-foreman" ? "ToolBlocked" : null
+      );
+    });
+    assert.deepEqual(probed, [
+      "linear-foreman.GetCurrentUser",
+      "planetscale-org.list_organizations",
+    ]);
+    assert.deepEqual(rules(findings), [
+      {
+        app: "linear-foreman",
+        code: "ToolBlocked",
+        kind: "rule",
+        tool: "GetCurrentUser",
+      },
+    ]);
+    const description = ticketDescription(
+      rules(findings),
+      new Date("2026-12-28T06:20:00Z")
+    );
+    assert.match(description, RULE_LINE);
+    assert.match(description, RULE_FIX);
+  });
+
+  it("names any other refusal's code without calling the rule stale", async () => {
+    deploy(BINDINGS);
+    const findings = await checkLanes(listsEverything, (target) =>
+      Promise.resolve(target.app === "planetscale-org" ? "tool_error" : null)
+    );
+    const description = ticketDescription(rules(findings), NOW);
+    assert.match(description, OTHER_REFUSAL_LINE);
+    assert.ok(
+      !description.includes("deployed rule is older than the repo's and")
+    );
+  });
+
+  it("starts the probes beside the listing, so a slow listing can't run them out of time", async () => {
+    deploy(BINDINGS);
+    let probes = 0;
+    const gate: { open?: () => void } = {};
+    const listed = new Promise<void>((resolve) => {
+      gate.open = resolve;
+    });
+    const checked = checkLanes(
+      async () => {
+        await listed;
+        return listsEverything();
+      },
+      () => {
+        probes += 1;
+        return Promise.resolve(null);
+      }
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(probes, RULE_PROBES.length);
+    gate.open?.();
+    assert.deepEqual(rules(await checked), []);
   });
 });
 

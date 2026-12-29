@@ -636,6 +636,14 @@ const QUOTED_SEGMENT = /'([^']+)'/gu;
 const FALLBACK = /FALLBACK_GROUP = '([^']+)'/u;
 const MENU_ITEM =
   /label: '([^']+)',\s*href: `\$\{settingsBasePath\}\/([a-z0-9-]+)`/gu;
+/**
+ * The agent page's label, which the app writes as a constant in the nav row
+ * and as `agentName(...)` in the menu item (Acquisity#13345). Both give
+ * ACQUISITY_AGENT_NAME from lib/partner/agent-name.ts outside white-label
+ * partner workspaces, which the widget doesn't serve.
+ */
+const AGENT_LABEL = /label: (?:ACQUISITY_AGENT_NAME|agentName\([^)]*\))/gu;
+const AGENT_NAME = /ACQUISITY_AGENT_NAME = '([^']+)'/u;
 /** The kit leaves Calendly out of the menu (settings-menu-items.tsx). */
 const NOT_IN_MENU = new Set(["calendly"]);
 const LEGACY_BLOCK = /LEGACY_CRM_SETTINGS_TARGETS = \{([\s\S]*?)\n\}/u;
@@ -678,11 +686,19 @@ function segmentFeatures(menu: string, keyOf: (name: string) => string) {
  * list that case; each page's own article says how to reach it.
  */
 export function parseSettingsMenu(
-  nav: string,
-  menu: string,
+  navSource: string,
+  menuSource: string,
   crmRoutes: string,
-  features: string
+  features: string,
+  agentNames: string
 ): string {
+  const agentName = AGENT_NAME.exec(agentNames)?.[1];
+  if (!agentName) {
+    throw new Error("agent-name.ts has no ACQUISITY_AGENT_NAME to read");
+  }
+  const named = `label: '${agentName}'`;
+  const nav = navSource.replace(AGENT_LABEL, named);
+  const menu = menuSource.replace(AGENT_LABEL, named);
   const needs = segmentFeatures(menu, parseOptIn(features).keyOf);
   const marked = (segment: string) => featureMark(needs.get(segment) ?? []);
   const legacy = new Set(
@@ -714,8 +730,13 @@ export function parseSettingsMenu(
     groups.set(group, [...(groups.get(group) ?? []), entry]);
   const claimed = new Set<string>();
   for (const route of routes) {
-    if (!(route.group && route.label)) {
+    if (!route.group) {
       continue;
+    }
+    // A label the parse can't read would drop the page from the menu, as
+    // the agent page's constant did (ENG-26088).
+    if (!route.label) {
+      throw new Error(`settings nav row ${route.segment} has no label to read`);
     }
     claimed.add(route.segment);
     const alternatives = route.alts.flatMap((alt) => {
@@ -780,7 +801,7 @@ const CLAUSE_END = /[.;:](?:\s|$)/u;
  * pages that replaced the retired one (in the sidebar's own spelling), or at
  * the first of those pages. A later label is never promoted otherwise, so a
  * campaign's "Sequences" tab never becomes the CRM's "Sequences" page.
- * "Cold Email Agent" is also a Settings page and a section of a campaign's
+ * "Cold Email Agent" was also a Settings page and a section of a campaign's
  * Settings tab, so a path that names Settings before the retired label, or in
  * the same clause, stays as it was, unless it says it starts in the sidebar.
  */

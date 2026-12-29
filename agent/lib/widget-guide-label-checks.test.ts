@@ -43,7 +43,7 @@ test("summary lines that drop a version feature's condition, or quote a label th
     `- Owners and Admins can see "Phone costs", only where calling is turned on. {${BILLING}}`,
     `- In "Acquisity Brain", every agent shares who you sell to and what you sell, only on workspaces with the Cold Email Agent. {${KNOWLEDGE_BASE}}`,
     `- Only on workspaces with the Cold Email Agent: who you sell to and what you sell are shared in "Acquisity Brain". {${KNOWLEDGE_BASE}}`,
-    `- Only owners and admins can see and change the campaign's "Cold Email Agent" section; other members see a note saying so. {${OPTIONS}@cold_email_engine}`,
+    `- Only owners and admins can see and change the campaign's "Acquisity Agent" section; other members see a note saying so. {${OPTIONS}@cold_email_engine}`,
     `- An email to a person marked Do not contact after it was scheduled doesn't go out and shows under "Failed". {${CONVERSATIONS}}`,
     `- With "Attach payment details" ticked, the buyer's name and email are never added to the after-payment web address. {${PAYMENTS}}`,
     `- High-volume calling cannot be added until calls are approved to show your business name ("Signed calls not approved"). {${HIGH_VOLUME}}`,
@@ -88,7 +88,7 @@ test("sections with ENG-25111's slips are refused, and the Help Centre's wording
     ],
     [
       OPTIONS,
-      'Get here: In the left sidebar, click "Campaigns", open the campaign, click the "Settings" tab, scroll to the "Cold Email Agent" section.',
+      'Get here: In the left sidebar, click "Campaigns", open the campaign, click the "Settings" tab, scroll to the "Acquisity Agent" section.',
     ],
     [
       PAYMENTS,

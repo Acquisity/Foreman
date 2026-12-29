@@ -70,6 +70,19 @@ export const HIGH_VOLUME_TAB = /\bHigh-volume calling"?\s+tab\b/iu;
 export const MEETING_LINK_CRM = /\bCRM\b(?!\/)/iu;
 
 /**
+ * A short project told to budget one period, where the Help Centre says at
+ * least one full billing period: Foreman#888's guide has "budget a full
+ * period", and the page's table bills a 5-week project for two months
+ * (ENG-26047). A clause that says "at least" or "minimum" passes.
+ */
+const BUDGET_ONE_PERIOD =
+  /\bbudget\b(?![^.;\n]*\b(?:at least|minimum)\b)[^.;\n]*\b(?:a|one|1)\s+(?:full\s+)?(?:billing\s+)?(?:period|month|cycle)\b/iu;
+
+/** The page's minimum, kept in its section. */
+const AT_LEAST_ONE_PERIOD =
+  /\b(?:at least|a minimum of)\s+(?:one|1)\s+(?:full\s+)?(?:billing\s+)?(?:period|month|cycle)\b/iu;
+
+/**
  * The role-change page carries the guide-wide Owner check as its own too, so
  * its cache keys change and its stored section ("Always one Owner.") is
  * written again (ENG-25334).
@@ -86,5 +99,13 @@ export const NARROWED_CORRECTIONS: GuideCorrection[] = [
     note: 'The person who takes the calls ("Call host", or a campaign\'s "Who takes the calls") must be a workspace member, invited from "Settings" > "Members" if they aren\'t in yet. The page says nothing about the CRM: never add a CRM check or say what to do when the CRM is missing (ENG-25337).',
     reject: [MEETING_LINK_CRM],
     slugs: ["crm/faq/which-meeting-link-should-i-configure-mine-or-my-clients"],
+  },
+  {
+    note: 'For a short project, budget for at least one full billing period, even if you finish early: a project that runs past the first month pays for a second, which bills as soon as the first ends. Write "at least one full billing period"; never "budget a full period" or "one month".',
+    reject: [BUDGET_ONE_PERIOD],
+    require: [AT_LEAST_ONE_PERIOD],
+    slugs: [
+      "workspace-settings/faq/billing-subscriptions/can-i-pay-monthly-for-a-short-project",
+    ],
   },
 ];

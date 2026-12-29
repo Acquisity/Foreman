@@ -136,6 +136,7 @@ const recorder = (
     cancelOutcome?: (
       identifier: string
     ) => { data?: { isError?: boolean } | null; ok: boolean } | undefined;
+    createOutcome?: { data: { isError: true }; ok: true };
     existing?: Omit<StoredTicket, "createdAt">[];
     memberOf?: Record<string, string[]>;
     records?: Record<string, string>;
@@ -173,6 +174,9 @@ const recorder = (
     },
     create: async (_ctx, input) => {
       rec.created.push(input);
+      if (options.createOutcome) {
+        return options.createOutcome as never;
+      }
       const identifier = `ENG-${next}`;
       next += 1;
       // Yield first, so two racing filers both read before either writes.
@@ -394,6 +398,28 @@ describe("file_migration_ticket affected user", () => {
 });
 
 describe("file_migration_ticket filing", () => {
+  it("logs a create the Linear app answers with an MCP tool error as unfiled (ENG-25864)", async (t) => {
+    const logged = t.mock.method(console, "info", () => undefined);
+    const rec = recorder({
+      createOutcome: { data: { isError: true }, ok: true },
+      memberOf: member,
+    });
+    const result = await fileMigrationTicket(
+      ctxFor(slackAuth(MIGRATION)),
+      {
+        ...complete,
+        classification: "workaround",
+        workaroundGiven: "Send the text from the person's record page.",
+      },
+      rec.deps
+    );
+    assert.deepEqual(result, { error: "Linear did not accept the ticket." });
+    const line = logged.mock.calls
+      .map(({ arguments: [text] }) => String(text))
+      .find((text) => text.includes("migration.ticket.unfiled"));
+    assert.ok(line?.includes('"code":"tool_error"'), line);
+  });
+
   it("files a form-shaped ticket linked to the thread", async () => {
     const rec = recorder({ memberOf: member });
     const result = await fileMigrationTicket(

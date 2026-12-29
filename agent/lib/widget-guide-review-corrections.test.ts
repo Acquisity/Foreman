@@ -29,8 +29,14 @@ const BREAKDOWN =
   "cold-email-agent/faq/lead-search/what-does-the-local-search-breakdown-card-mean";
 const MESSAGING = "workspace-settings/messaging";
 
-/** Main's sections the ENG-24353, ENG-24553, ENG-24594, ENG-25228 and ENG-25718 corrections refuse until the next rebuild. */
+/**
+ * Main's sections the ENG-24353, ENG-24553, ENG-24594, ENG-25228 and
+ * ENG-25718 corrections refuse until the next rebuild, and the two naming the
+ * agent settings Acquisity#13345 renamed (ENG-26088).
+ */
 const STILL_WRONG_ON_MAIN = [
+  "ai-consultant",
+  "cold-email-agent/campaigns/managing-campaigns/ai-agent",
   "crm/keeping-your-numbers-healthy",
   "crm/watching-calls-live",
   "ai-consultant/acquisity-agent/automations",

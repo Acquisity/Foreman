@@ -42,16 +42,20 @@ const missing = (
     previousSummary("", slugs, new Map(slugs.map((s) => [s, ""])))
   ).missing.filter((m) => m.startsWith(`${slug} `));
 
-test("Cold Email Agent settings gets the Get here every workspace has", () => {
-  assert.equal(correctionPath(SETTINGS), '"Settings" > "Cold Email Agent"');
+test("the cold email settings get the Get here the app shows (ENG-26088)", () => {
+  assert.equal(
+    correctionPath(SETTINGS),
+    '"Settings" > "Acquisity Agent" > "Cold email"'
+  );
 });
 
-// Foreman#839's "who" lines for Agent permissions.
+// Foreman#839's "who" lines for Agent permissions, in the tab names of
+// Acquisity 808d2324dd73 (ENG-26088).
 const PERMISSIONS_WHO = [
-  `- Owners, Admins and Members can open "Agent permissions". Client users don't see it. {${PERMISSIONS}}`,
-  `- The Acquisity Agent preset is each person's own. Everyone in the workspace picks theirs. {${PERMISSIONS}}`,
-  `- The Cold Email Agent setting is one setting shared with your team. Only Owners and Admins can see and change it, and only they see the "Cold Email Agent" tab. {${PERMISSIONS}}`,
-  `- "All agents" leaves the Cold Email Agent alone when it isn't set up yet, is off or paused, isn't in your plan, or you're a Member (only Owners and Admins can change it). {${PERMISSIONS}}`,
+  `- Owners, Admins and Members can open the "Permissions" tab. Client users don't see it. {${PERMISSIONS}}`,
+  `- The Acquisity Agent's chat preset is each person's own. Everyone in the workspace picks theirs. {${PERMISSIONS}}`,
+  `- The campaign setting is one setting shared with your team. Only Owners and Admins can see and change it, and only they see the "On your campaigns" tab. {${PERMISSIONS}}`,
+  `- "Everywhere" leaves the campaign setting alone when it isn't set up yet, is off or paused, isn't in your plan, or you're a Member (only Owners and Admins can change it). {${PERMISSIONS}}`,
 ];
 const KEEP_GOING_WHO =
   /^ai-consultant\/acquisity-agent\/permissions summary \("who"\) lacks .*Keep going/u;
@@ -244,7 +248,7 @@ test("campaign settings keep that default changes reach only campaigns created a
       OPTIONS,
       [
         ...thin,
-        `- Saved campaign-specific settings win over the "Settings" > "Cold Email Agent" defaults, and changes to those defaults affect only campaigns created afterward. {${OPTIONS}}`,
+        `- Saved campaign-specific settings win over the "Settings" > "Acquisity Agent" > "Cold email" defaults, and changes to those defaults affect only campaigns created afterward. {${OPTIONS}}`,
       ],
       DEFAULTS_NEW_CAMPAIGNS_ONLY
     )

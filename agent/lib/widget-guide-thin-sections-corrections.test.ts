@@ -81,7 +81,7 @@ test("Inbox warmup asks for the own-provider fix until a line says it", () => {
 });
 
 const SETTINGS_KEPT = [
-  '- "Agent mode" is also at "Settings" > "Agent permissions", on its "Cold Email Agent" tab; its "All agents" tab sets one preset.',
+  '- Only where the Acquisity Agent has been turned on, "Agent mode" is also at "Settings" > "Acquisity Agent" > "Permissions", on its "On your campaigns" tab; its "Everywhere" tab sets one preset.',
   '- "How your emails sign off": job title and company under the inbox\'s name.',
   '- "Guarantee and other customers" ("Your guarantee", "Other customers you can name").',
   '- "Agent activity" > "Email templates": "Blocked"; "Original"; "Keep edits and refresh version" or "Discard edits". Asks appear under "Waiting for you".',
@@ -89,7 +89,7 @@ const SETTINGS_KEPT = [
   '- "Show 7 actions" (or however many a group has) sets each action on its own.',
 ];
 
-test("Cold Email Agent settings asks for its labels, all three Ask first actions and Enter", () => {
+test("the cold email settings ask for their labels, all three Ask first actions and Enter", () => {
   const thin = missing(
     SETTINGS,
     '- "Approvals" ("Run automatically", "Ask first", "Off"): "Optimize email variants" (recommended Run automatically), "Add more leads", "Start new campaigns", "Pause underperforming campaigns" (recommended Ask first).',

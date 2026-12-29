@@ -4,6 +4,11 @@
 // every app it reaches and anything gone files or updates one fixy ticket (ENG-24466).
 // The manifests' search-only tools count too: Foreman's copies of apps refuse
 // any name off their own list, so Linear's rename cut the models off (ENG-25445).
+// Listing can't see a copy whose live rule refuses names the repo's rule
+// allows, so one read per repo-kept rule is called too: after Linear's rename
+// linear-foreman refused every widget ticket for a week while its tools listed
+// fine (ENG-25864). A probe only shows its own name is allowed, which catches a
+// whole-connector rename like that one, not every stale rule.
 import supportManifest from "../../.github/executor/support-toolkit-manifest.json" with {
   type: "json",
 };
@@ -18,8 +23,11 @@ import {
   unboundOperations,
 } from "./executor/catalog-check.js";
 import {
+  invokeProvider,
   LINEAR_ISSUE_UPDATE_PATH,
   LINEAR_TICKET_PATH,
+  type ProviderContext,
+  refusalOf,
 } from "./executor/dispatch.js";
 import {
   type ExecutorToolkit,
@@ -38,6 +46,7 @@ import {
   type SavedFields,
   stillWrong,
 } from "./linear-issue-fields.js";
+import { logOpsEvent } from "./ops-log.js";
 import { BUG_LABEL, SUPPORT_OWNER } from "./owner-map.js";
 import { WIDGET_PATHS } from "./widget-catalog.js";
 import {
@@ -80,8 +89,47 @@ export interface Expected {
   source: string;
 }
 
+/**
+ * One harmless read each Foreman copy's repo-kept rule allows
+ * (`.github/executor/apps/<app>/policy.ts`; its test fails when the rule stops
+ * allowing it). A call that comes back refused is a finding; one that never
+ * ran (a timeout, Executor down) is not, since the listing reports those.
+ */
+export const RULE_PROBES = [
+  { app: "linear-foreman", tool: "GetCurrentUser" },
+  { app: "planetscale-org", tool: "list_organizations" },
+] as const;
+export type RuleProbe = (typeof RULE_PROBES)[number];
+/** Executor's code for a call an app's rule refused (EXECUTOR-CONTRACT.md). */
+export const TOOL_BLOCKED = "ToolBlocked";
+
+/** Calls one probe as the context's lane: the code it came back refused with, or null when it ran or never got an answer. Every outcome is logged, so a probe that misses a refusal shows why. */
+export const probeRule = async (
+  ctx: ProviderContext,
+  { app, tool }: RuleProbe
+): Promise<string | null> => {
+  const path = `${app}.${tool}`;
+  try {
+    const refusal = refusalOf(await invokeProvider(ctx, path, {}));
+    logOpsEvent("executor_tool_check.probe", {
+      ...(refusal ? { code: refusal } : {}),
+      outcome: refusal ? "refused" : "ok",
+      tool: path,
+    });
+    return refusal;
+  } catch (error) {
+    logOpsEvent("executor_tool_check.probe", {
+      code: error instanceof ExecutorError ? error.code : "probe_failed",
+      outcome: "no_answer",
+      tool: path,
+    });
+    return null;
+  }
+};
+
 export type Finding =
   | { kind: "lane"; lane: ExecutorToolkit; code: string }
+  | { kind: "rule"; app: string; tool: string; code: string }
   | { kind: "bindings"; code: string }
   | { kind: "unbound"; operation: string }
   | {
@@ -259,9 +307,19 @@ const APP_PROBLEMS: Record<string, string> = {
     "the lane's bot's last read of its tools or sign-in state timed out, after one earlier failed read when the check had time to read it again, so Foreman's calls to it are likely timing out too",
 };
 
+const ruleLine = (finding: Extract<Finding, { kind: "rule" }>) => {
+  const allowed = `\`.github/executor/apps/${finding.app}/policy.ts\``;
+  return finding.code === TOOL_BLOCKED
+    ? `- ${code(finding.app)}: the rule live in Executor refused Foreman's call to ${code(finding.tool)} (${code(TOOL_BLOCKED)}), which ${allowed} allows, so the deployed rule is older than the repo's and refuses every name it doesn't list, though its tools still list.`
+    : `- ${code(finding.app)}: Foreman's call to ${code(finding.tool)}, which ${allowed} allows, came back refused (${code(finding.code)}). If the app's Tools tab says "denied" for it, the deployed rule is older than the repo's; otherwise the code names what failed.`;
+};
+
 const findingLine = (finding: Finding): string => {
   if (finding.kind === "bindings") {
     return `- \`EXECUTOR_OPERATION_BINDINGS\` couldn't be read (${code(finding.code)}), so no helper binding was checked and every helper call fails.`;
+  }
+  if (finding.kind === "rule") {
+    return ruleLine(finding);
   }
   if (finding.kind === "unbound") {
     return `- ${code(finding.operation)} has no deployed binding in \`EXECUTOR_OPERATION_BINDINGS\`, though Foreman's code calls it.`;
@@ -368,6 +426,8 @@ const impact = (findings: Finding[]) =>
         !WILDCARD_APPS.has(finding.app)
     ) &&
       "A model that finds a tool by search finds the new name, but Foreman's copies of apps refuse any name off their own list, so the model loses that data with no error anyone sees. Linear's rename in Dec 2026 left triage and critic with no Linear reads or writes this way (ENG-25443).",
+    findings.some(({ kind }) => kind === "rule") &&
+      "A copy whose live rule refuses a tool Foreman calls fails that call every time, though its tools still list. For example, Linear's rename left `linear-foreman` on its old rule from 21 to 28 Dec 2026, so the support widget filed no ticket (ENG-25864).",
     findings.some(({ kind }) => kind === "app") &&
       "An app whose tools won't list, or whose account needs reconnecting, is likely to refuse Foreman's calls the same way; that's inferred from the listing, not from a failed call.",
     findings.some(({ kind }) => kind === "lane") &&
@@ -378,17 +438,18 @@ const impact = (findings: Finding[]) =>
 
 export const ticketDescription = (findings: Finding[], checkedAt: Date) =>
   [
-    "**Background:** Foreman calls company tools through fixed Executor names: the deployed `EXECUTOR_OPERATION_BINDINGS`, its ticket write, and the support widget's catalog, ticket write and bug-report reads. Its models find the rest by search, among the tools its toolkit manifests list, and Foreman's copies of apps allow only the tools on their own lists. Its daily `executor-tool-check` schedule lists, as each lane's own bot, the tools of every app that lane reaches, and compares (ENG-24466, ENG-25445).",
+    "**Background:** Foreman calls company tools through fixed Executor names: the deployed `EXECUTOR_OPERATION_BINDINGS`, its ticket write, and the support widget's catalog, ticket write and bug-report reads. Its models find the rest by search, among the tools its toolkit manifests list, and Foreman's copies of apps allow only the tools on their own lists. Its daily `executor-tool-check` schedule lists, as each lane's own bot, the tools of every app that lane reaches, and compares (ENG-24466, ENG-25445); it also calls one read each repo-kept app rule allows, to catch a live rule older than the repo's (ENG-25864).",
     `**What's happening:** on ${checkedAt.toISOString().slice(0, 10)} the check found:\n\n${findingLines(findings).join("\n")}`,
-    "**What should happen:** every name Foreman calls or its manifests list is installed and bound, and every app each lane's bot reaches lists its tools.",
+    "**What should happen:** every name Foreman calls or its manifests list is installed and bound, every app each lane's bot reaches lists its tools, and each app's live rule is the one in `.github/executor/apps/` when the repo keeps it.",
     `**Who it hits and how bad:** ${impact(findings)}`,
-    "**How to see it:** open the app's Tools tab in Executor (a lapsed sign-in shows there as a reconnect prompt), or run `pnpm executor:readiness --live` on an operator machine. The schedule logs one line at 06:20 UTC in Foreman's Vercel logs.",
+    "**How to see it:** open the app's Tools tab in Executor (a lapsed sign-in shows there as a reconnect prompt), or run `pnpm executor:readiness --live` on an operator machine. A refused rule doesn't show in either, since the tools still list: run the named tool from the app's Tools tab, or read the app's active version source, and look for \"denied\". The schedule logs one line at 06:20 UTC in Foreman's Vercel logs.",
     "**What we know so far:** found by the daily check; this description is rewritten with each day's findings while the ticket is open.",
     [
       "+++ For whoever builds it",
       "",
       "* A renamed tool: point its binding at the new name in Vercel's `EXECUTOR_OPERATION_BINDINGS` for Production (and `.github/executor/operation-bindings.json`), or update the path in `agent/lib/widget-catalog.ts`, `agent/lib/widget-policy.ts` and the manifests.",
       "* A renamed tool the models find by search, or an app that offers none of Foreman's names: update the names in `.github/executor/toolkit-manifest.json` (or the support manifest); when the app's copy allows only its own list, also in its rule, which lives in `.github/executor/apps/<app>/policy.ts` when the repo keeps it (else in the app's source in Executor); then in the tool guides that name them. Publishing the app's rule to Executor is a `Needs ticket owner: ` step when the run can't publish it.",
+      "* A refused call to a tool the repo's rule allows: deploy `index.ts` and `policy.ts` from `.github/executor/apps/<app>/` to that app in Executor and make it the active version (a `Needs ticket owner: ` step when the run can't deploy apps).",
       "* A lapsed sign-in: reconnect the account in the app's Accounts tab in Executor. Only a person can (a `Needs ticket owner: ` step).",
       "* Close this ticket once a run finds nothing; the next finding files a new one.",
       "",
@@ -396,9 +457,10 @@ export const ticketDescription = (findings: Finding[], checkedAt: Date) =>
     ].join("\n"),
   ].join("\n\n");
 
-/** Reads every lane as its own bot. A lane that can't be read, or root's missing bindings, is itself a finding. */
+/** Reads every lane as its own bot, and calls each rule probe beside them. A lane that can't be read, or root's missing bindings, is itself a finding. */
 export const checkLanes = async (
-  read: (lane: ExecutorToolkit) => Promise<AppTools>
+  read: (lane: ExecutorToolkit) => Promise<AppTools>,
+  refused?: (target: RuleProbe) => Promise<string | null>
 ): Promise<Finding[]> => {
   const findings: Finding[] = [];
   let bindings: Record<string, string> = {};
@@ -416,6 +478,12 @@ export const checkLanes = async (
     });
   }
   const expected = expectedPaths(bindings);
+  const rules = Promise.all(
+    RULE_PROBES.map(async (target): Promise<Finding[]> => {
+      const refusal = await refused?.(target);
+      return refusal ? [{ ...target, code: refusal, kind: "rule" }] : [];
+    })
+  );
   const lanes = await Promise.all(
     (Object.keys(expected) as ExecutorToolkit[]).map(
       async (lane): Promise<Finding[]> => {
@@ -434,7 +502,7 @@ export const checkLanes = async (
       }
     )
   );
-  return [...findings, ...lanes.flat()];
+  return [...findings, ...lanes.flat(), ...(await rules).flat()];
 };
 
 /** Where the ticket goes. Production files the real one; tests and the sandbox proof pass their own. */

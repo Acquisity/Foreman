@@ -46,7 +46,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # Compared with the pending PR's copy when one is open, so an unchanged
-      # skill pushes nothing, and a copy that matches main again closes the PR.
+      # skill pushes nothing while the branch includes main, and a copy that
+      # matches main again closes the PR.
       - name: Sync the skill and open, update or close the PR
         id: sync-the-skill
         env:
@@ -75,8 +76,11 @@ jobs:
             # so a pending PR that deletes a file compares as it is.
             git restore --source=origin/bot/linear-issue-skill --staged --worktree -- "$dir"
             if pnpm sync:linear-issue-skill --source acquisity --check; then
-              echo "The pending PR already has this skill; no commit or push."
-              exit 0
+              current=$(scripts/generated-pr.sh contains-main bot/linear-issue-skill)
+              if [[ "$current" == yes ]]; then
+                echo "The pending PR already has this skill and includes main; no commit or push."
+                exit 0
+              fi
             fi
             git restore --source=HEAD --staged --worktree -- "$dir"
           fi

@@ -10,7 +10,7 @@
 export const AGENT_MODE_HEADING_AS_LABEL = /"Agent mode on this campaign"/u;
 
 export const AGENT_MODE_NOTE =
-  '"Agent mode on this campaign" is the Help Centre\'s heading, not a label in the app: never quote it. On the campaign\'s "Settings" tab the section is titled "Cold Email Agent" ("Acquisity Agent" when that agent runs the campaign). Only workspace owners and admins can see and change it; other members see a note saying so: say both in the role summary.';
+  '"Agent mode on this campaign" is the Help Centre\'s heading, not a label in the app: never quote it. On the campaign\'s "Settings" tab the section is titled "Acquisity Agent". Only workspace owners and admins can see and change it; other members see a note saying so: say both in the role summary.';
 
 /** The members' note in the Agent mode part's role summary. */
 export const MEMBERS_SEE_NOTE = /\bmembers?\b[^\n]*\bnote\b/iu;

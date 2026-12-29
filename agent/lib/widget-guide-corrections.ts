@@ -16,6 +16,7 @@ import {
 import { NOT } from "./widget-guide-clause.js";
 import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
 import type { GuideCorrection } from "./widget-guide-correction-type.js";
+import { DFY_USABLE_WHILE_WARMING } from "./widget-guide-dfy-corrections.js";
 import {
   lineContexts,
   partShorthand,
@@ -24,14 +25,17 @@ import {
 import { droppedGateNotes } from "./widget-guide-gate-notes.js";
 import { foldParts, partOf } from "./widget-guide-gates.js";
 import { OWNER_COUNT_NARROWED } from "./widget-guide-narrowed-corrections.js";
-import { SCOPED_TO } from "./widget-guide-part-gate-checks.js";
+import {
+  RENAMED_AGENT_SETTINGS,
+  SCOPED_TO,
+} from "./widget-guide-part-gate-checks.js";
 import {
   leakedLabels,
   leakedPartLabels,
   leakProblem,
 } from "./widget-guide-part-labels.js";
 import { droppedPrices } from "./widget-guide-prices.js";
-import { escapeRegExp } from "./widget-guide-sidebar.js";
+import { escapeRegExp, labelsIn } from "./widget-guide-sidebar.js";
 import { droppedRoles, withoutRoles } from "./widget-guide-validation.js";
 
 const bySlug = new Map(
@@ -51,12 +55,16 @@ const REFERENCE = String.raw`(?:(?:ENG|SAN)-\d[\d_]*|(?:Acquisity|Foreman)#\d+)`
  * Words no article's section or summary line may hold (ENG-25105): an
  * internal ticket or PR reference, which the model copied out of a review
  * note into a customer answer, the company name misspelt "Acquisition", and
- * a workspace limited to one Owner (ENG-25334).
+ * a workspace limited to one Owner (ENG-25334), and a done-for-you inbox
+ * said not to be usable while it shows "Warming up" (ENG-25964), and the
+ * agent settings menus, tabs and sections the app renamed (ENG-26088).
  */
 const GUIDE_WIDE_REJECT = [
   new RegExp(String.raw`\b${REFERENCE}`, "u"),
   /\bAcquisition\b/u,
   OWNER_COUNT_NARROWED,
+  ...DFY_USABLE_WHILE_WARMING,
+  ...RENAMED_AGENT_SETTINGS,
 ];
 
 /**
@@ -154,6 +162,58 @@ export const correctionPath = (slug: string): string | undefined => {
   const c = pageCorrection(slug);
   const feature = partOf(slug)?.feature;
   return (feature && c?.partPaths?.[feature]) || c?.path;
+};
+
+const SETTINGS_PATH_START = '"Settings" > ';
+
+/**
+ * Each correction whose pinned "Get here:" path opens a Settings page the
+ * app's settings menu no longer has, or names a tab or section further along
+ * that its Help Centre page no longer names. A pinned path is set with no
+ * model call, so a renamed page stays in the guide until someone spots it:
+ * the app renamed "Cold Email Agent" to "Acquisity Agent" and only the guide
+ * review caught it (ENG-26088).
+ */
+export const staleSettingsPaths = (
+  menu: string,
+  pages: readonly { slug: string; text: string }[],
+  corrections: readonly GuideCorrection[] = GUIDE_CORRECTIONS
+): string[] => {
+  const menuPages = new Set(labelsIn(menu).map(({ label }) => label));
+  const textOf = new Map(pages.map((p) => [p.slug, p.text.toLowerCase()]));
+  return corrections.flatMap((c) =>
+    [c.path, ...Object.values(c.partPaths ?? {})].flatMap((path) => {
+      if (!path?.startsWith(SETTINGS_PATH_START)) {
+        return [];
+      }
+      const [, page, ...further] = labelsIn(path).map(({ label }) => label);
+      const pinned = `the correction for ${c.slugs.join(", ")} pins ${path}`;
+      if (!menuPages.has(page)) {
+        return [`${pinned}, but the settings menu has no "${page}"`];
+      }
+      const texts = c.slugs.flatMap((slug) => textOf.get(slug) ?? []);
+      return texts.length
+        ? further
+            .filter(
+              (label) => !texts.some((t) => t.includes(label.toLowerCase()))
+            )
+            .map(
+              (label) =>
+                `${pinned}, but its Help Centre page never names "${label}"`
+            )
+        : [];
+    })
+  );
+};
+
+/** Stops the run on any stale pinned Settings path, naming its correction. */
+export const checkSettingsPaths = (
+  ...args: Parameters<typeof staleSettingsPaths>
+) => {
+  const stale = staleSettingsPaths(...args);
+  if (stale.length) {
+    throw new Error(`Stale correction paths: ${stale.join("; ")}`);
+  }
 };
 
 const DOCS_PAGE = /^apps\/web\/content\/docs\/(.+)\.mdx$/u;
