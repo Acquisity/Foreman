@@ -74,10 +74,12 @@ jobs:
             # restore, unlike checkout, also removes files the other tree lacks,
             # so a pending PR that deletes a file compares as it is.
             git restore --source=origin/bot/linear-issue-skill --staged --worktree -- "$dir"
-            if pnpm sync:linear-issue-skill --source acquisity --check &&
-              [[ "$(scripts/generated-pr.sh contains-main bot/linear-issue-skill)" == yes ]]; then
-              echo "The pending PR already has this skill and includes main; no commit or push."
-              exit 0
+            if pnpm sync:linear-issue-skill --source acquisity --check; then
+              current=$(scripts/generated-pr.sh contains-main bot/linear-issue-skill)
+              if [[ "$current" == yes ]]; then
+                echo "The pending PR already has this skill and includes main; no commit or push."
+                exit 0
+              fi
             fi
             git restore --source=HEAD --staged --worktree -- "$dir"
           fi
