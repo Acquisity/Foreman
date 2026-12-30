@@ -51,10 +51,29 @@ export const CLEAR_OUT_EXCEPTION = new RegExp(
   "imu"
 );
 
-const AFTERWARD = String.raw`\b(?:created after(?:wards?)?|campaigns (?:you )?create (?:later|afterwards?)|new campaigns)\b`;
-/** Changes to the workspace defaults reach only campaigns created afterward (ENG-25714). */
-export const DEFAULTS_NEW_CAMPAIGNS_ONLY = new RegExp(
-  String.raw`^(?![^\n]*\b${NEGATED}\b[^\n]*${AFTERWARD})[^\n]*\bdefaults?\b[^\n]*${AFTERWARD}`,
+const LATER_CAMPAIGNS = String.raw`\b(?:created after(?:wards?)?|campaigns (?:you )?create (?:later|afterwards?)|(?:new|future) campaigns)\b`;
+const ONLY = String.raw`\bonly\b(?! on workspaces\b)`;
+/**
+ * Changes to the workspace defaults reaching only campaigns created afterward:
+ * true when ENG-25714 required it, reversed by Acquisity bd054bdf6f0a, where a
+ * campaign follows the defaults until it has settings of its own (ENG-26245).
+ * Email templates' new-campaigns-only rule is another page's fact.
+ */
+export const DEFAULTS_ONLY_NEW_CAMPAIGNS = new RegExp(
+  String.raw`^(?=[^\n]*\bdefaults?\b)(?![^\n]*\btemplates?\b)[^\n]*(?:${ONLY}[^.;\n]*${LATER_CAMPAIGNS}|${LATER_CAMPAIGNS}[^.;\n]*${ONLY})`,
+  "imu"
+);
+
+/** A campaign follows the defaults until it has settings of its own (ENG-26245). */
+export const DEFAULTS_UNTIL_OWN_SETTINGS =
+  /\bfollows? (?:the |these |your )?(?:workspace )?defaults?\b[^.;\n]*\buntil\b[^.;\n]*\b(?:(?:its|their) own settings|settings of (?:its|their) own)\b/iu;
+
+/**
+ * Once a campaign has its own settings, its "Run automatically" and "Ask
+ * first" choices still follow the defaults until it saves them (ENG-26245).
+ */
+export const APPROVALS_FOLLOW_DEFAULTS = new RegExp(
+  String.raw`^(?=[^\n]*\bRun automatically\b)(?=[^\n]*\bAsk first\b)(?![^\n]*\b${NEGATED} follow)[^\n]*\bstill follows?\b[^.;\n]*\bdefaults?\b`,
   "imu"
 );
 

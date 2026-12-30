@@ -29,7 +29,9 @@ import {
   TRY_LATER_LABEL,
 } from "./widget-guide-said-once-checks.js";
 import {
-  DEFAULTS_NEW_CAMPAIGNS_ONLY,
+  APPROVALS_FOLLOW_DEFAULTS,
+  DEFAULTS_ONLY_NEW_CAMPAIGNS,
+  DEFAULTS_UNTIL_OWN_SETTINGS,
   HIGH_VOLUME_FIRST_STEP,
   OFFER_NEVER_MADE_UP,
   SIGN_OFF_WAITS,
@@ -455,7 +457,12 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     // Cold Email Engine workspaces (ENG-25714).
     path: '"Settings" > "Acquisity Agent" > "Cold email"',
     reject: [AGENT_PERMISSIONS_UNSCOPED, AGENT_PERMISSIONS_WITHOUT_ENGINE],
-    rejectSummary: [AGENT_MODE_ONLY, NEVER_PAUSES_ITSELF, ONLY_THESE_WAIT],
+    rejectSummary: [
+      AGENT_MODE_ONLY,
+      DEFAULTS_ONLY_NEW_CAMPAIGNS,
+      NEVER_PAUSES_ITSELF,
+      ONLY_THESE_WAIT,
+    ],
     require: [
       /"On your campaigns"/u,
       /"Everywhere"/u,
@@ -614,16 +621,21 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 40,
-    note: `Changing "Who takes the calls" only moves future bookings: a meeting already booked stays on the old salesperson's calendar, and you reassign it yourself in your calendar tool. Never say booked meetings can't be moved at all. With "Add a clickable unsubscribe link" on, each email the campaign sends ends with an "Unsubscribe" link: say so first, then that the "Sequence" preview shows it too and test emails leave it out. Never say it shows in the preview only. Keep both exceptions: an email that already has your own unsubscribe link gets no second one, and a campaign switched on before the line existed shows the switch on without it until you turn it off and on again (ENG-24706). Keep a "What Acquisity cannot do" line saying changes to the "Settings" > "Acquisity Agent" > "Cold email" defaults affect only campaigns created afterward (ENG-25714), and one saying that in Agent mode (Cold Email Engine turned on) "How quickly it acts" has no setting (ENG-26189). ${AGENT_MODE_NOTE} ${NEVER_ACTION_CHAT_NOTE}`,
+    note: `Changing "Who takes the calls" only moves future bookings: a meeting already booked stays on the old salesperson's calendar, and you reassign it yourself in your calendar tool. Never say booked meetings can't be moved at all. With "Add a clickable unsubscribe link" on, each email the campaign sends ends with an "Unsubscribe" link: say so first, then that the "Sequence" preview shows it too and test emails leave it out. Never say it shows in the preview only. Keep both exceptions: an email that already has your own unsubscribe link gets no second one, and a campaign switched on before the line existed shows the switch on without it until you turn it off and on again (ENG-24706). Keep "What Acquisity cannot do" lines saying a campaign follows the "Settings" > "Acquisity Agent" > "Cold email" defaults until it has settings of its own (saved, or set when Acquisity syncs it), and that once it has them a default change doesn't change its "AI campaign management" switch, actions or speed, but its "Run automatically" and "Ask first" choices still follow the defaults until that campaign's settings are saved. Never say default changes affect only campaigns created afterward: the page dropped that (ENG-26245). Keep one saying that in Agent mode (Cold Email Engine turned on) "How quickly it acts" has no setting (ENG-26189). ${AGENT_MODE_NOTE} ${NEVER_ACTION_CHAT_NOTE}`,
     reject: [
       UNSUBSCRIBE_PREVIEW_ONLY,
       UNSUBSCRIBE_PREVIEW_WITHOUT_SENT,
       AGENT_MODE_HEADING_AS_LABEL,
       NEVER_ACTION_CHAT_UNSCOPED,
+      DEFAULTS_ONLY_NEW_CAMPAIGNS,
     ],
     require: [/\bcalendar tool\b/iu, UNSUBSCRIBE_ON_SENT_EMAILS],
     requireSummary: {
-      cannot: [DEFAULTS_NEW_CAMPAIGNS_ONLY, HOW_QUICKLY_NO_SETTING],
+      cannot: [
+        DEFAULTS_UNTIL_OWN_SETTINGS,
+        APPROVALS_FOLLOW_DEFAULTS,
+        HOW_QUICKLY_NO_SETTING,
+      ],
     },
     requireSummaryInPart: {
       cold_email_engine: { who: [MEMBERS_SEE_NOTE] },
