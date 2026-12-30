@@ -6,8 +6,11 @@ import { section, wrongClaims } from "./widget-guide-corrections.fixture.js";
 import {
   refuseSummaryLines,
   reusableSection,
-  staleSettingsPaths,
 } from "./widget-guide-corrections.js";
+import {
+  staleSettingsPaths,
+  uncheckedColdEmailTabPages,
+} from "./widget-guide-page-checks.js";
 import {
   AGENT_SETTINGS_NOTE,
   COLD_EMAIL_TABS_UNSCOPED,
@@ -292,4 +295,98 @@ test("a line naming the Cold email or Blocklist tab says the Cold Email Agent co
   ]) {
     assert.doesNotMatch(line, COLD_EMAIL_TABS_UNSCOPED, line);
   }
+});
+
+// The three Help Centre pages outside cold-email-agent/ that send a customer to
+// either tab, at Acquisity 6ad65dcbdd6 (ai-sdr/index.mdx:114,
+// what-is-add-to-dnc-in-the-ai-sdr-inbox.mdx:37,
+// how-do-i-disconnect-my-own-sending-account-from-acquisity.mdx:12; ENG-26201).
+const OUTSIDE_COLD_EMAIL = [
+  [
+    "ai-sdr",
+    '- Reply syncing on your own sending account: an owner or admin finds its card under "Settings" > "Acquisity Agent" > "Cold email", in the "Email sending" section.',
+  ],
+  [
+    "crm/faq/what-is-add-to-dnc-in-the-ai-sdr-inbox",
+    '- Confirmation required. Unblock in "Settings" > "Acquisity Agent" > "Blocklist".',
+  ],
+  [
+    "workspace-settings/faq/billing-subscriptions/how-do-i-disconnect-my-own-sending-account-from-acquisity",
+    '- For most workspaces, "Settings" > "Acquisity Agent" > "Cold email" controls the sending schedule and credits.',
+  ],
+];
+
+test("the pages outside the Cold Email section refuse a Cold email or Blocklist tab line without its Cold Email Agent condition (ENG-26201)", () => {
+  for (const [slug, line] of OUTSIDE_COLD_EMAIL) {
+    assert.notDeepEqual(wrongClaims(slug, section(slug, line)), [], slug);
+    const scoped = line.replace(
+      "- ",
+      "- Only on workspaces with the Cold Email Agent: "
+    );
+    assert.deepEqual(wrongClaims(slug, section(slug, scoped)), [], slug);
+  }
+});
+
+const [, , [DISCONNECT]] = OUTSIDE_COLD_EMAIL;
+
+test("the disconnect FAQ's own plain Get here line is read as its pinned path, which says the condition (ENG-26201)", () => {
+  const distilled = section(
+    DISCONNECT,
+    'Get here: "Settings" > "Acquisity Agent" > "Cold email"',
+    "- Ask support. Don't disconnect or replace it yourself."
+  );
+  assert.deepEqual(wrongClaims(DISCONNECT, distilled), []);
+  assert.notDeepEqual(
+    wrongClaims(
+      DISCONNECT,
+      `${distilled}\n- Default sending schedule: "Settings" > "Acquisity Agent" > "Cold email".`
+    ),
+    []
+  );
+});
+
+test("a page outside the Cold Email section naming either tab with no Cold Email Agent check stops the run (ENG-26201)", () => {
+  const pages = [
+    ...OUTSIDE_COLD_EMAIL.map(([slug]) => ({
+      slug,
+      text: "open **Settings → Acquisity Agent → Cold email**",
+    })),
+    // Inside the sidebar's gated Cold Email section, its index included.
+    {
+      slug: SETTINGS,
+      text: "Reach it from **Settings → Acquisity Agent → Blocklist**.",
+    },
+    { slug: "cold-email-agent", text: "Open the **Blocklist** tab." },
+    // Home's "Cold email" view and the workspace blocklist aren't the tabs.
+    {
+      slug: "dashboard",
+      text: "1. **Views**: **Cold email**, **Sales** and **Owner**.",
+    },
+    { slug: "crm/people", text: "added to the workspace blocklist" },
+    // A spelled-out gate already holds its lines to the condition.
+    {
+      slug: "crm/gated",
+      text: "Intro.\nNote: Only on workspaces with Cold Email Agent.\nOpen **Settings → Acquisity Agent → Blocklist**.\n(End of the part that is only on workspaces with Cold Email Agent.)\nOutro.",
+    },
+    {
+      slug: "crm/new-page",
+      text: "Go to **Settings > Acquisity Agent > Blocklist**.",
+    },
+    { slug: "crm/bare-tab", text: "Members can open the **Blocklist** tab." },
+    {
+      slug: "crm/without-gate",
+      text: "Note: Only on workspaces without Cold Email Agent.\nOpen the **Cold email** tab.\n(End of the part that is only on workspaces without Cold Email Agent.)",
+    },
+  ];
+  assert.deepEqual(uncheckedColdEmailTabPages(pages), [
+    "crm/new-page",
+    "crm/bare-tab",
+    "crm/without-gate",
+  ]);
+  assert.deepEqual(uncheckedColdEmailTabPages(pages, []), [
+    ...OUTSIDE_COLD_EMAIL.map(([slug]) => slug),
+    "crm/new-page",
+    "crm/bare-tab",
+    "crm/without-gate",
+  ]);
 });

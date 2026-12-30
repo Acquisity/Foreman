@@ -159,9 +159,20 @@ test("an onlyInPart fact passes on a line whose group names its feature", () => 
 // In the tab names of Acquisity 808d2324dd73 (ENG-26088).
 test("the Permissions tab on the cold email settings carries its Acquisity Agent condition", () => {
   const wrong = [
-    'Get here: "Settings" > "Acquisity Agent" > "Cold email" (the same settings are at "Settings" > "Acquisity Agent" > "Permissions", "On your campaigns" tab)',
     '- The "Permissions" tab\'s "Everywhere" tab sets one preset for your campaigns and your chats together, with an "Undo" if you change your mind.',
   ];
+  // The page's pinned path replaces the model's own "Get here:" line, so that
+  // line is never published and isn't refused (ENG-26201).
+  assert.deepEqual(
+    wrongClaims(
+      SETTINGS,
+      section(
+        `${SETTINGS}@cold_email_engine`,
+        'Get here: "Settings" > "Acquisity Agent" > "Cold email" (the same settings are at "Settings" > "Acquisity Agent" > "Permissions", "On your campaigns" tab)'
+      )
+    ),
+    []
+  );
   for (const line of wrong) {
     assert.notDeepEqual(
       wrongClaims(SETTINGS, section(`${SETTINGS}@cold_email_engine`, line)),

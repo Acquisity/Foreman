@@ -54,7 +54,6 @@ import {
 } from "../agent/lib/widget-guide-cache.js";
 import {
   articleChecks,
-  checkSettingsPaths,
   correctionKeyInputs,
   correctionNotes,
   correctionPath,
@@ -74,6 +73,7 @@ import {
   versionFeatures,
   withFeaturesOff,
 } from "../agent/lib/widget-guide-gates.js";
+import { checkGuidePages } from "../agent/lib/widget-guide-page-checks.js";
 import {
   type MainReference,
   previousNote,
@@ -326,7 +326,7 @@ const articles: GuideArticle[] = pagePaths.map((path) => {
   };
 });
 
-checkSettingsPaths(SETTINGS_MENU, articles);
+checkGuidePages(SETTINGS_MENU, articles);
 const available = articles;
 const namesOfParts = new Map(
   articles.flatMap((a) => Object.entries(a.partNames))
