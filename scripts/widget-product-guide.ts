@@ -640,8 +640,8 @@ await inPool(batches, async (batch, index) => {
  * ground against main's: it dropped a UI label main's section quotes and the
  * page still names, a part the page gained (ENG-25142), a plain fact it still
  * states (ENG-25782), a number it still gives (ENG-21957), or most of main's
- * words. That retry is asked for at least
- * main's length, with main's section as a reference (ENG-21319) and what it
+ * words. That retry is asked for at least main's length, with main's section
+ * as a reference (ENG-21319) and what it
  * left out (ENG-25781), and at most RETRY_LIMIT of them run, worst first
  * (lossOrder), so a run that rewrites every section stays inside the
  * workflow's time limit. A retry's section replaces the earlier one when it
