@@ -126,6 +126,18 @@ export const guideLogFailure = (
   return { error, page, refusals };
 };
 
+/** One failure per page its forced rules name, so each correction keeps one ticket however the set of pages changes. */
+export const failuresByPage = (failure: WorkflowFailure): WorkflowFailure[] => {
+  const { forced } = failure;
+  return forced?.length
+    ? [...new Set(forced.map((rule) => rule.page))].map((page) => ({
+        ...failure,
+        forced: forced.filter((rule) => rule.page === page),
+        page,
+      }))
+    : [failure];
+};
+
 /** The title, which is also how a later failure finds the open ticket for the same page or step. */
 export const failureTitle = ({
   forced,
@@ -176,7 +188,7 @@ const forcedBullets = (forced: readonly ForcedRule[]): string[] =>
 const happening = (failure: WorkflowFailure) => {
   const { forced, refusals, error } = failure;
   if (forced?.length) {
-    return `${run(failure)}: the correction for the ${failure.page} page requires a fact its page no longer states, so the guide PR keeps a line repeating a sentence the page dropped. The PR lists it as a hard error, and the guide must not merge with it.`;
+    return `${run(failure)}: the correction for the ${failure.page} page requires a fact its page no longer states, so the guide keeps a line repeating a sentence the page dropped. The run's log lists it under \`forced:\`, and the guide PR's body lists it as a hard error when this run wrote that body. The guide must not merge with it.`;
   }
   if (refusals.length) {
     return `${run(failure)}: Foreman's correction rules refused ${refusals.length === 1 ? "a line" : "lines"} on the ${failure.page} page on every try.`;

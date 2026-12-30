@@ -31,7 +31,7 @@ export const GENERATED_PR_KINDS = {
     name: "widget guide",
     project: WIDGET_FEEDBACK_PROJECT_ID,
     review:
-      "check its whole guide change against the Help Centre docs at the Acquisity commit its guide header names",
+      "check its whole guide change against the Help Centre docs at the Acquisity commit its guide header names, and its body lists no hard errors",
     source: "the Help Centre docs",
   },
   skill: {

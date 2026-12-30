@@ -5,6 +5,7 @@ import {
   failedStep,
   failureComment,
   failureDescription,
+  failuresByPage,
   failureTitle,
   fileOrCommentFailure,
   guideLogFailure,
@@ -201,6 +202,32 @@ test("a correction keeping a dropped rule files a ticket to fix that correction,
     failureComment(failure).includes(`* ${OPTIONS}: \`${FORCED.check}\``)
   );
   assert.equal(guideLogFailure(REFUSED_LOG).forced, undefined);
+});
+
+test("forced rules on two pages file one ticket per page, each titled for its own correction", () => {
+  const other = { ...FORCED, page: "crm/people" };
+  const failures = failuresByPage({
+    kind: "guide",
+    runUrl: RUN,
+    step: "fail on a correction keeping a dropped rule",
+    ...guideLogFailure(
+      `forced=${JSON.stringify([FORCED, other, { ...FORCED, line: "- Another." }])}`
+    ),
+  });
+  assert.deepEqual(
+    failures.map((failure) => [failureTitle(failure), failure.forced?.length]),
+    [
+      [
+        `The support widget guide keeps a rule its Help Centre page dropped: fix the ${OPTIONS} correction`,
+        2,
+      ],
+      [
+        "The support widget guide keeps a rule its Help Centre page dropped: fix the crm/people correction",
+        1,
+      ],
+    ]
+  );
+  assert.equal(failuresByPage(refusedFailure)[0], refusedFailure);
 });
 
 test("a refused line holding backticks keeps its code span whole", () => {

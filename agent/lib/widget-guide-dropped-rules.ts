@@ -1,5 +1,6 @@
 import { type GuideLimits, wordShare, wordsOf } from "./widget-guide-cache.js";
 import {
+  factLines,
   requiredSectionFacts,
   requiredSummaryFacts,
 } from "./widget-guide-corrections.js";
@@ -84,7 +85,7 @@ const changedPage = (
   return after && before && before !== after ? { after, before } : undefined;
 };
 
-/** Each summary line droppedRules reports, by the article or part it cites and its part of the summary. */
+/** Each summary line droppedRules reports, with the article or part it cites, its part of the summary and that article's lines. */
 const droppedSummaryLines = (
   summaries: ReadonlyMap<string, GuideLimits>,
   pages: Pages,
@@ -96,7 +97,7 @@ const droppedSummaryLines = (
     return changed
       ? (["who", "cannot"] as const).flatMap((part) =>
           droppedRules(limits[part], changed.before, changed.after).map(
-            (rule) => ({ ...rule, page, part, slug })
+            (rule) => ({ ...rule, limits, page, part, slug })
           )
         )
       : [];
@@ -123,16 +124,32 @@ export interface ForcedRule extends DroppedRule {
 }
 
 /**
- * Each line droppedRules reports that also satisfies a fact its page's
- * correction requires, of a summary line (requireSummary, or
- * requireSummaryInPart for a gated part) or of the page's section with its
- * parts (require). A correction keeps the fact its page had when it was
- * written, so a page that drops or reverses it leaves the correction forcing
- * a wrong line on every rebuild: ENG-23028's "Keep going if I'm busy" rule
- * and ENG-26245's "defaults affect only new campaigns", which Foreman#917
- * kept though its PR body already listed the line as dropped (ENG-26248).
- * The checks are written for guide wording, so they're matched against the
- * guide's lines, never the page's.
+ * Lines any check passes on, such as one that a fact is said at most once or
+ * that the section has a bullet: they require no fact a line could hold.
+ */
+const TRIVIAL = ["", "- ."];
+
+/**
+ * Whether `pattern`, read over `lines` as the correction's check reads them,
+ * keeps `line`: the line states the fact itself, or the lines stop stating
+ * it without the line, as a fact split over two lines does.
+ */
+const keeps = (pattern: RegExp, line: string, lines: readonly string[]) =>
+  pattern.test(lines.join("\n")) &&
+  ((pattern.test(line) && !TRIVIAL.some((text) => pattern.test(text))) ||
+    !pattern.test(lines.filter((other) => other !== line).join("\n")));
+
+/**
+ * Each line droppedRules reports that a fact its page's correction requires
+ * keeps (`keeps`): of a summary line (requiredSummaryFacts, gone parts'
+ * facts included) or of the page's section with its parts (require). A
+ * correction keeps the fact its page had when it was written, so a page that
+ * drops or reverses it leaves the correction forcing a wrong line on every
+ * rebuild: ENG-23028's "Keep going if I'm busy" rule and ENG-26245's
+ * "defaults affect only new campaigns", which Foreman#917 kept though its PR
+ * body already listed the line as dropped (ENG-26248). The checks are
+ * written for guide wording, so they're read on the guide's lines, never the
+ * page's.
  */
 export const forcedRules = (
   summaries: ReadonlyMap<string, GuideLimits>,
@@ -141,20 +158,19 @@ export const forcedRules = (
   onMain: ReadonlyMap<string, string | undefined>
 ): ForcedRule[] => {
   const fromSummary = droppedSummaryLines(summaries, pages, onMain).flatMap(
-    ({ line, page, part, sentence, slug }) => {
-      const feature = partOf(slug)?.feature;
-      const key = feature
-        ? `requireSummaryInPart.${feature}`
-        : "requireSummary";
-      return (requiredSummaryFacts(slug)[part] ?? [])
-        .filter((pattern) => pattern.test(line))
-        .map((pattern) => ({
-          check: `${key}.${part} ${pattern}`,
+    ({ limits, line, page, part, sentence, slug }) =>
+      requiredSummaryFacts(slug, sections)
+        .filter((fact) => fact.part === part)
+        .filter((fact) => {
+          const lines = factLines(fact, limits);
+          return lines.includes(line) && keeps(fact.pattern, line, lines);
+        })
+        .map((fact) => ({
+          check: `${fact.check}.${part} ${fact.pattern}`,
           line,
           page,
           sentence,
-        }));
-    }
+        }))
   );
   const pagesWithSections = new Set(
     [...sections.keys()].map((slug) => partOf(slug)?.page ?? slug)
@@ -173,17 +189,34 @@ export const forcedRules = (
           .flatMap(([, text]) => text.split("\n"))
       ),
     ];
-    return required.flatMap((pattern) =>
-      droppedRules(
-        lines.filter((line) => pattern.test(line)),
-        changed.before,
-        changed.after
-      ).map((rule) => ({ ...rule, check: `require ${pattern}`, page }))
+    return droppedRules(lines, changed.before, changed.after).flatMap((rule) =>
+      required
+        .filter((pattern) => keeps(pattern, rule.line, lines))
+        .map((pattern) => ({ ...rule, check: `require ${pattern}`, page }))
     );
   });
   return [...fromSummary, ...fromSections];
 };
 
-/** The guide log's line for a forced rule, which the PR body and the failure ticket read. */
+/** The guide log's line for a forced rule, which the PR body reads. */
 export const forcedLine = ({ check, line, page, sentence }: ForcedRule) =>
   `forced: ${page}'s correction (\`${check}\`) keeps ${JSON.stringify(line)}, though the page dropped "${sentence}"`;
+
+/**
+ * The guide log's dropped and forced lines, and the forced rules as one
+ * `forced=` record for the failure ticket. The workflow lists the forced
+ * lines in the PR body as hard errors, then fails the run (ENG-26248).
+ */
+export function droppedRulesLog(
+  summaries: ReadonlyMap<string, GuideLimits>,
+  sections: ReadonlyMap<string, string>,
+  pages: Pages,
+  onMain: ReadonlyMap<string, string | undefined>
+): string[] {
+  const forced = forcedRules(summaries, sections, pages, onMain);
+  return [
+    ...droppedReport(summaries, pages, onMain),
+    ...forced.map(forcedLine),
+    ...(forced.length ? [`forced=${JSON.stringify(forced)}`] : []),
+  ];
+}

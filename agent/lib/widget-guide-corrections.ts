@@ -881,11 +881,11 @@ export function summaryOutcome(
     if (losses.length) {
       outcome.short.add(slug);
     }
-    const gated = partOf(slug);
-    const lacking = [
-      { lines: kept, wanted: requiredSummaryFacts(slug) },
-      ...(gated || !previous ? [] : goneParts(slug, previous.sections, kept)),
-    ].flatMap((check) => lackedFacts(slug, check.lines, check.wanted));
+    const lacking = requiredSummaryFacts(slug, previous?.sections)
+      .filter((fact) => !fact.pattern.test(factLines(fact, kept).join("\n")))
+      .map(
+        ({ part, pattern }) => `${slug} summary ("${part}") lacks ${pattern}`
+      );
     outcome.missing.push(...lacking);
     if (lacking.length) {
       outcome.short.add(slug);
@@ -894,60 +894,68 @@ export function summaryOutcome(
   return outcome;
 }
 
-/** The facts a correction requires of an article's, or a gated part's, summary lines. */
-export const requiredSummaryFacts = (
-  slug: string
-): Partial<Record<keyof GuideLimits, RegExp[]>> => {
-  const gated = partOf(slug);
-  return (
-    (gated
-      ? pageCorrection(slug)?.requireSummaryInPart?.[gated.feature]
-      : bySlug.get(slug)?.requireSummary) ?? {}
+/** One fact a correction requires of an article's or gated part's summary lines. */
+export interface SummaryFact {
+  /** Where the correction keeps it, as `requireSummary` or `requireSummaryInPart.<feature>`. */
+  check: string;
+  part: keyof GuideLimits;
+  pattern: RegExp;
+  /** Asked only of the lines matching this: a gone part's facts, on its page's lines. */
+  scope?: RegExp;
+}
+
+const factsOf = (
+  check: string,
+  wanted: Partial<Record<keyof GuideLimits, RegExp[]>>,
+  scope?: RegExp
+): SummaryFact[] =>
+  (["who", "cannot"] as const).flatMap((part) =>
+    (wanted[part] ?? []).map((pattern) => ({ check, part, pattern, scope }))
   );
-};
+
+/**
+ * The facts a correction requires of `slug`'s summary lines: its
+ * requireSummary, or a gated part's requireSummaryInPart, and, for a page,
+ * the requireSummaryInPart facts of each part this run's finished `sections`
+ * give none of, asked of the page's lines that say the part's condition: a
+ * version feature's gates stay in their page, so its facts go on the page's
+ * lines (ENG-25714).
+ */
+export function requiredSummaryFacts(
+  slug: string,
+  sections?: ReadonlyMap<string, string>
+): SummaryFact[] {
+  const gated = partOf(slug);
+  if (gated) {
+    return factsOf(
+      `requireSummaryInPart.${gated.feature}`,
+      pageCorrection(slug)?.requireSummaryInPart?.[gated.feature] ?? {}
+    );
+  }
+  const c = bySlug.get(slug);
+  const gone = Object.entries(c?.requireSummaryInPart ?? {}).filter(
+    ([feature]) => sections?.has(slug) && !sections.has(`${slug}@${feature}`)
+  );
+  return [
+    ...factsOf("requireSummary", c?.requireSummary ?? {}),
+    ...gone.flatMap(([feature, wanted]) =>
+      factsOf(
+        `requireSummaryInPart.${feature}`,
+        wanted,
+        saysPartCondition(feature)
+      )
+    ),
+  ];
+}
+
+export const factLines = (fact: SummaryFact, limits: GuideLimits): string[] =>
+  fact.scope
+    ? limits[fact.part].filter((line) => fact.scope?.test(line))
+    : limits[fact.part];
 
 /** The facts a correction requires of a page's section, read with its parts' sections. */
 export const requiredSectionFacts = (page: string): RegExp[] =>
   bySlug.get(page)?.require ?? [];
-
-/** Each of `wanted`'s facts `lines` lack, as summaryOutcome reports it. */
-const lackedFacts = (
-  slug: string,
-  lines: GuideLimits,
-  wanted: Partial<Record<keyof GuideLimits, RegExp[]>>
-): string[] =>
-  (["who", "cannot"] as const).flatMap((part) =>
-    (wanted[part] ?? [])
-      .filter((pattern) => !pattern.test(lines[part].join("\n")))
-      .map((pattern) => `${slug} summary ("${part}") lacks ${pattern}`)
-  );
-
-/**
- * The requireSummaryInPart facts of each part this run's finished `sections`
- * give `page` none of, asked of the page's lines that say the part's
- * condition: a version feature's gates stay in their page, so its facts go on
- * the page's lines (ENG-25714).
- */
-const goneParts = (
-  page: string,
-  sections: ReadonlyMap<string, string>,
-  kept: GuideLimits
-): {
-  lines: GuideLimits;
-  wanted: Partial<Record<keyof GuideLimits, RegExp[]>>;
-}[] =>
-  Object.entries(bySlug.get(page)?.requireSummaryInPart ?? {})
-    .filter(
-      ([feature]) => sections.has(page) && !sections.has(`${page}@${feature}`)
-    )
-    .map(([feature, wanted]) => {
-      const scoped = saysPartCondition(feature);
-      const said = (lines: string[]) => lines.filter((l) => scoped.test(l));
-      return {
-        lines: { cannot: said(kept.cannot), who: said(kept.who) },
-        wanted,
-      };
-    });
 
 /**
  * A summary refused for what its lines lack, each as summaryOutcome reports
