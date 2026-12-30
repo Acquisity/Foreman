@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
+import type { GuideCorrection } from "./widget-guide-correction-type.js";
+import {
+  requiredSectionFacts,
+  requiredSummaryFacts,
+} from "./widget-guide-corrections.js";
 import {
   droppedReport,
   droppedRules,
@@ -113,6 +119,41 @@ Get here: In the left sidebar, click "Chat".
 ${OWN_CHATS}
 - Each reply uses AI credits.`;
 
+// The forced-rule tests pass their own corrections, so a PR changing a live
+// correction can't break them: Foreman#919 changed the options correction
+// while Foreman#920 tested it, and main failed once both merged (ENG-26254).
+// Each check is the live correction's at Foreman#920, but the options one,
+// which is its check before Foreman#919.
+const CLIENTS_OWN_CHATS =
+  /(?:^|[.;])(?=[^.;\n]*\bClients?\b)(?=[^.;\n]*\bonly (?:their |its )?own\b)(?=[^.;\n]*\bshar)/imu;
+const CLIENTS_READ_ONLY =
+  /(?:^|[.;])(?=[^.;\n]*\bClients?\b)(?=[^.;\n]*\bread[- ]only\b)/imu;
+const POWER_DIALER_IN_HOURS =
+  /^(?=[^\n]*\bContact hours\b)[^\n]*\bPower Dialer\b[^\n]*\bonly (?:calls|dials)\b[^\n]*\b(?:inside|within|during)\b/imu;
+const KEEP_GOING_OWNERS =
+  /\bKeep going if I['’]m busy\b[^\n]*\b(?:Owners?|Admins?)\b|\b(?:Owners?|Admins?)\b[^\n]*\bKeep going if I['’]m busy\b/iu;
+const BELOW_80_ONCE = /^(?![\s\S]*\bbelow 80%[^\n]*\bbelow 80%)/iu;
+const CAMPAIGN_NOT_BILLED =
+  /^### [^\n]*\n(?:Get here:[^\n]*\n)?(?=[^\n]*\bcampaign\b)[^\n]*\b(?:doesn['’]?t|does not|won['’]?t|never)\b[^\n]*\b(?:bill|billing|charges?)\b/iu;
+const DEFAULTS_NEW_ONLY =
+  /^(?![^\n]*\b(?:never|not|no need to|[a-z]+n['’]t)\b[^\n]*\b(?:created after(?:wards?)?|campaigns (?:you )?create (?:later|afterwards?)|new campaigns)\b)[^\n]*\bdefaults?\b[^\n]*\b(?:created after(?:wards?)?|campaigns (?:you )?create (?:later|afterwards?)|new campaigns)\b/imu;
+const AGENT_CORRECTIONS = new Map<string, GuideCorrection>([
+  [
+    AGENT,
+    {
+      require: [CLIENTS_OWN_CHATS, /\bAI credits\b/iu],
+      requireSummary: {
+        who: [
+          /(?:^|[.;])(?=[^.;\n]*\bOwners?\b)(?=[^.;\n]*\bAdmins?\b)(?=[^.;\n]*\bMembers?\b)(?=[^.;\n]*\bchat)/imu,
+          CLIENTS_READ_ONLY,
+          CLIENTS_OWN_CHATS,
+        ],
+      },
+      slugs: [AGENT],
+    },
+  ],
+]);
+
 test("a dropped line a correction's required fact keeps is a forced rule, and other dropped lines aren't", () => {
   const summaries = new Map([
     [
@@ -127,7 +168,8 @@ test("a dropped line a correction's required fact keeps is a forced rule, and ot
     summaries,
     new Map([[AGENT, AGENT_SECTION]]),
     pages,
-    onMain
+    onMain,
+    AGENT_CORRECTIONS
   );
   assert.deepEqual(
     forced.map(({ check, line }) => [check.split(" ")[0], line]),
@@ -154,13 +196,23 @@ test("a forced rule needs its page changed since main's guide", () => {
   const sections = new Map([[AGENT, AGENT_SECTION]]);
   const pages = [{ slug: AGENT, text: AGENT_BEFORE }];
   assert.deepEqual(
-    forcedRules(summaries, sections, pages, new Map([[AGENT, AGENT_BEFORE]])),
+    forcedRules(
+      summaries,
+      sections,
+      pages,
+      new Map([[AGENT, AGENT_BEFORE]]),
+      AGENT_CORRECTIONS
+    ),
     []
   );
-  assert.deepEqual(forcedRules(summaries, sections, pages, new Map()), []);
+  assert.deepEqual(
+    forcedRules(summaries, sections, pages, new Map(), AGENT_CORRECTIONS),
+    []
+  );
 });
 
 const forcedChecks = (
+  correction: Omit<GuideCorrection, "slugs">,
   summaries: Map<string, { cannot: string[]; who: string[] }>,
   sections: Map<string, string>,
   page: string,
@@ -171,7 +223,8 @@ const forcedChecks = (
     summaries,
     sections,
     [{ slug: page, text: after }],
-    new Map([[page, before]])
+    new Map([[page, before]]),
+    new Map([[page, { ...correction, slugs: [page] }]])
   ).map(({ check, line }) => [check.split(" ")[0], line]);
 
 test("a gated part's line its requireSummaryInPart fact keeps is forced", () => {
@@ -180,6 +233,13 @@ test("a gated part's line its requireSummaryInPart fact keeps is forced", () => 
   const line = `- When Contact hours is on, the Power Dialer only calls inside them, in the person's own time zone. {${page}@power_dialer}`;
   assert.deepEqual(
     forcedChecks(
+      {
+        requireSummaryInPart: {
+          power_dialer: {
+            cannot: [POWER_DIALER_IN_HOURS],
+          },
+        },
+      },
       new Map([[`${page}@power_dialer`, { cannot: [line], who: [] }]]),
       new Map(),
       page,
@@ -196,6 +256,13 @@ test("a version feature's fact kept on its page's own lines is forced, as ENG-23
   const line = `- Only on workspaces where "Cold Email Engine" has been turned on, Owners and Admins can change "Keep going if I'm busy". {${page}}`;
   assert.deepEqual(
     forcedChecks(
+      {
+        requireSummaryInPart: {
+          cold_email_engine: {
+            who: [KEEP_GOING_OWNERS],
+          },
+        },
+      },
       new Map([[page, { cannot: [], who: [line] }]]),
       new Map([[page, `### Agent permissions {${page}}`]]),
       page,
@@ -211,6 +278,7 @@ test("a check that a fact is said at most once forces no line", () => {
   const line = "- You can export the inbox report from the Inboxes page.";
   assert.deepEqual(
     forcedChecks(
+      { require: [BELOW_80_ONCE] },
       new Map(),
       new Map([
         [
@@ -232,6 +300,9 @@ test("a section fact read over two lines forces the line holding it", () => {
   const line = "- Pausing a campaign does not change your bill.";
   assert.deepEqual(
     forcedChecks(
+      {
+        require: [CAMPAIGN_NOT_BILLED],
+      },
       new Map(),
       new Map([[page, `### Pausing a campaign {${page}}\n${line}`]]),
       page,
@@ -242,12 +313,17 @@ test("a section fact read over two lines forces the line holding it", () => {
   );
 });
 
-test("on Foreman#917, the options correction forces its old defaults line (ENG-26245)", () => {
+test("a summary fact its page reversed forces its line, as the options correction's defaults rule did on Foreman#917 (ENG-26245)", () => {
   const page = "cold-email-agent/campaigns/managing-campaigns/options";
   // Foreman#917's line, and options.mdx at Acquisity 521500be7d66 and bd054bdf6f0a.
   const line = `- Changes to the "Settings" > "Acquisity Agent" > "Cold email" defaults affect only campaigns created afterward. Existing campaigns keep their setup until you open the campaign's "Settings" tab and save campaign-specific settings. {${page}}`;
   assert.deepEqual(
     forcedChecks(
+      {
+        requireSummary: {
+          cannot: [DEFAULTS_NEW_ONLY],
+        },
+      },
       new Map([[page, { cannot: [line], who: [] }]]),
       new Map(),
       page,
@@ -264,8 +340,20 @@ test("the log has the dropped and forced lines, and a forced= record the failure
   ]);
   const pages = [{ slug: AGENT, text: AGENT_AFTER }];
   const onMain = new Map([[AGENT, AGENT_BEFORE]]);
-  const log = droppedRulesLog(summaries, new Map(), pages, onMain);
-  const forced = forcedRules(summaries, new Map(), pages, onMain);
+  const log = droppedRulesLog(
+    summaries,
+    new Map(),
+    pages,
+    onMain,
+    AGENT_CORRECTIONS
+  );
+  const forced = forcedRules(
+    summaries,
+    new Map(),
+    pages,
+    onMain,
+    AGENT_CORRECTIONS
+  );
   assert.equal(forced.length, 1);
   assert.deepEqual(log, [
     ...droppedReport(summaries, pages, onMain),
@@ -273,5 +361,22 @@ test("the log has the dropped and forced lines, and a forced= record the failure
     `forced=${JSON.stringify(forced)}`,
   ]);
   assert.equal(log.length, 4);
-  assert.deepEqual(droppedRulesLog(summaries, new Map(), pages, new Map()), []);
+  assert.deepEqual(
+    droppedRulesLog(summaries, new Map(), pages, new Map(), AGENT_CORRECTIONS),
+    []
+  );
+});
+
+test("without a fixture, the forced-rule checks read the guide's own corrections", () => {
+  for (const c of GUIDE_CORRECTIONS) {
+    for (const slug of c.slugs) {
+      assert.deepEqual(requiredSectionFacts(slug), c.require ?? []);
+      assert.deepEqual(
+        requiredSummaryFacts(slug)
+          .filter(({ check }) => check === "requireSummary")
+          .map(({ pattern }) => pattern),
+        [...(c.requireSummary?.who ?? []), ...(c.requireSummary?.cannot ?? [])]
+      );
+    }
+  }
 });
