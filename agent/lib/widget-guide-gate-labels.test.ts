@@ -252,3 +252,59 @@ test("a Brain summary line about How you write needs no Agent layout condition",
     { kept: { cannot: kept, who: [] }, refused: wrong }
   );
 });
+
+// ai-consultant/acquisity-agent/permissions.mdx at Acquisity 51879fd78c18
+// names the "Cold email" tab only in its cold_email_engine gate, but the tab
+// is on the agent settings page without that feature
+// (apps/web/lib/agent-settings/tabs.ts). Run 52679411290 refused this line,
+// which AGENT_SETTINGS_NOTE asks for (ENG-26195).
+const AGENT_SETTINGS_TABS_LINE =
+  '- The agent\'s settings are one page, "Settings" > "Acquisity Agent", with "Permissions", "Skills", "Cold email" and "Blocklist" tabs.';
+
+test("the agent settings tab list needs no condition from the page's gate", () => {
+  const gates = {
+    optIn: new Set(["cold_email_engine"]),
+    titles: new Map([["cold_email_engine", "Cold Email Engine"]]),
+    version: new Set(["cold_email_engine"]),
+  };
+  const slug = "help/permissions";
+  const page = {
+    slug,
+    text: stripGuideMdx(
+      [
+        "---",
+        "title: Agent Permissions",
+        "---",
+        "",
+        "Agent permissions set how much the agent does on its own.",
+        "",
+        '<FeatureGate feature="cold_email_engine">',
+        "",
+        "The same switch shows on the **Cold email** tab.",
+        "",
+        "</FeatureGate>",
+      ].join("\n"),
+      slug,
+      gates.optIn,
+      gates
+    ).body,
+  };
+  const withLine = (line: string) =>
+    [
+      `### Agent Permissions {slug: ${slug}}`,
+      'Get here: "Settings" > "Acquisity Agent" > "Permissions".',
+      "- Agent permissions set how much the agent does on its own.",
+      line,
+      "",
+      "**Only on workspaces where Cold Email Engine has been turned on**",
+      '- The same switch shows on the "Cold email" tab.',
+    ].join("\n");
+  assert.equal(refused(page, withLine(AGENT_SETTINGS_TABS_LINE)), "");
+  assert.match(
+    refused(
+      page,
+      withLine('- The same switch shows on the "Cold email" tab.')
+    ),
+    /"Cold email" needs with Cold Email Engine/u
+  );
+});

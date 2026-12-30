@@ -994,3 +994,27 @@ test("a summary line making the AI Account Manager a Client's only AI tool must 
     alone
   );
 });
+
+// Run 52679411290's second try at Acquisity 51879fd78c18, both right: the
+// "never asks" it denies, and the mailbox item before "always asks first"
+// on its own My Day line (ENG-26195).
+test("a denied never asks and an item before always asks first pass", () => {
+  const [presets, , ...rest] = PERMISSIONS_RIGHT;
+  const text = section(
+    PERMISSIONS,
+    presets,
+    '- No preset skips everything. On "Ask me first", "Co-pilot" and "Autopilot" alike, the agent always asks first before: a meeting that invites a guest, a bug report to the Acquisity team, an answer to a question a lead asked the AI SDR. "Autopilot" does not mean it never asks.',
+    '- Only on workspaces where "My Day" has been turned on: an email from your own mailbox also always asks first, on every preset.',
+    ...rest
+  );
+  assert.deepEqual(sectionProblems(PERMISSIONS, text), []);
+  for (const wrong of [
+    text.replace("does not mean it never asks", "means it never asks"),
+    text.replace(
+      "an email from your own mailbox also always asks first",
+      "an email from your own mailbox goes ahead, though the rest always asks first"
+    ),
+  ]) {
+    assert.notDeepEqual(sectionProblems(PERMISSIONS, wrong), [], wrong);
+  }
+});
