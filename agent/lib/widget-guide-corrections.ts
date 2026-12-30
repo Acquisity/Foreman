@@ -38,7 +38,10 @@ import { droppedPrices } from "./widget-guide-prices.js";
 import { escapeRegExp } from "./widget-guide-sidebar.js";
 import { droppedRoles, withoutRoles } from "./widget-guide-validation.js";
 
-const bySlug = new Map(
+/** Each correction by its slugs: the guide's own, or a test's fixture. */
+export type CorrectionsBySlug = ReadonlyMap<string, GuideCorrection>;
+
+const bySlug: CorrectionsBySlug = new Map(
   GUIDE_CORRECTIONS.flatMap((c) => c.slugs.map((slug) => [slug, c] as const))
 );
 
@@ -923,16 +926,17 @@ const factsOf = (
  */
 export function requiredSummaryFacts(
   slug: string,
-  sections?: ReadonlyMap<string, string>
+  sections?: ReadonlyMap<string, string>,
+  corrections = bySlug
 ): SummaryFact[] {
   const gated = partOf(slug);
   if (gated) {
     return factsOf(
       `requireSummaryInPart.${gated.feature}`,
-      pageCorrection(slug)?.requireSummaryInPart?.[gated.feature] ?? {}
+      corrections.get(gated.page)?.requireSummaryInPart?.[gated.feature] ?? {}
     );
   }
-  const c = bySlug.get(slug);
+  const c = corrections.get(slug);
   const gone = Object.entries(c?.requireSummaryInPart ?? {}).filter(
     ([feature]) => sections?.has(slug) && !sections.has(`${slug}@${feature}`)
   );
@@ -954,8 +958,8 @@ export const factLines = (fact: SummaryFact, limits: GuideLimits): string[] =>
     : limits[fact.part];
 
 /** The facts a correction requires of a page's section, read with its parts' sections. */
-export const requiredSectionFacts = (page: string): RegExp[] =>
-  bySlug.get(page)?.require ?? [];
+export const requiredSectionFacts = (page: string, corrections = bySlug) =>
+  corrections.get(page)?.require ?? [];
 
 /**
  * A summary refused for what its lines lack, each as summaryOutcome reports
