@@ -882,12 +882,8 @@ export function summaryOutcome(
       outcome.short.add(slug);
     }
     const gated = partOf(slug);
-    const wanted =
-      (gated
-        ? pageCorrection(slug)?.requireSummaryInPart?.[gated.feature]
-        : bySlug.get(slug)?.requireSummary) ?? {};
     const lacking = [
-      { lines: kept, wanted },
+      { lines: kept, wanted: requiredSummaryFacts(slug) },
       ...(gated || !previous ? [] : goneParts(slug, previous.sections, kept)),
     ].flatMap((check) => lackedFacts(slug, check.lines, check.wanted));
     outcome.missing.push(...lacking);
@@ -897,6 +893,22 @@ export function summaryOutcome(
   }
   return outcome;
 }
+
+/** The facts a correction requires of an article's, or a gated part's, summary lines. */
+export const requiredSummaryFacts = (
+  slug: string
+): Partial<Record<keyof GuideLimits, RegExp[]>> => {
+  const gated = partOf(slug);
+  return (
+    (gated
+      ? pageCorrection(slug)?.requireSummaryInPart?.[gated.feature]
+      : bySlug.get(slug)?.requireSummary) ?? {}
+  );
+};
+
+/** The facts a correction requires of a page's section, read with its parts' sections. */
+export const requiredSectionFacts = (page: string): RegExp[] =>
+  bySlug.get(page)?.require ?? [];
 
 /** Each of `wanted`'s facts `lines` lack, as summaryOutcome reports it. */
 const lackedFacts = (

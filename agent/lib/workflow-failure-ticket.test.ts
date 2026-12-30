@@ -155,6 +155,54 @@ test("the description quotes each rule and the line it refused", () => {
   );
 });
 
+// A rebuild that finished, then failed on a correction keeping a line its
+// page dropped (ENG-26248), as Foreman#917 would have.
+const OPTIONS = "cold-email-agent/campaigns/managing-campaigns/options";
+const FORCED = {
+  check: "requireSummary.cannot /defaults?.*created after/imu",
+  line: `- Changes to the "Cold email" defaults affect only campaigns created afterward. {${OPTIONS}}`,
+  page: OPTIONS,
+  sentence:
+    "Existing campaigns keep their current setup until you open the campaign, go to its Settings tab, and save a new campaign-specific setup.",
+};
+const FORCED_LOG = [
+  "regenerated=crm/people",
+  `forced: ${OPTIONS}'s correction (...) keeps ...`,
+  `forced=${JSON.stringify([FORCED])}`,
+  "successful_calls=8 attempts=8",
+].join("\n");
+
+test("a correction keeping a dropped rule files a ticket to fix that correction, quoting its check and the page's dropped sentence", () => {
+  const failure: WorkflowFailure = {
+    commit: "bd054bdf6f0af1baff35",
+    kind: "guide",
+    runUrl: RUN,
+    step: "fail on a correction keeping a dropped rule",
+    ...guideLogFailure(FORCED_LOG),
+  };
+  assert.equal(failure.page, OPTIONS);
+  assert.deepEqual(failure.forced, [FORCED]);
+  assert.equal(
+    failureTitle(failure),
+    `The support widget guide keeps a rule its Help Centre page dropped: fix the ${OPTIONS} correction`
+  );
+  const description = failureDescription(failure);
+  assert.ok(
+    description.includes(
+      `failed at its "fail on a correction keeping a dropped rule" step: the correction for the ${OPTIONS} page requires a fact its page no longer states`
+    )
+  );
+  assert.ok(
+    description.includes(
+      `* ${OPTIONS}: \`${FORCED.check}\` keeps \`${FORCED.line}\`\n  * The page dropped: \`${FORCED.sentence}\``
+    )
+  );
+  assert.ok(
+    failureComment(failure).includes(`* ${OPTIONS}: \`${FORCED.check}\``)
+  );
+  assert.equal(guideLogFailure(REFUSED_LOG).forced, undefined);
+});
+
 test("a refused line holding backticks keeps its code span whole", () => {
   const description = failureDescription({
     ...refusedFailure,

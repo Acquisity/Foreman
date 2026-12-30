@@ -1,4 +1,8 @@
 import { type GuideLimits, wordShare, wordsOf } from "./widget-guide-cache.js";
+import {
+  requiredSectionFacts,
+  requiredSummaryFacts,
+} from "./widget-guide-corrections.js";
 import { partOf } from "./widget-guide-gates.js";
 
 /**
@@ -67,23 +71,116 @@ export function droppedRules(
   });
 }
 
+type Pages = readonly { slug: string; text: string }[];
+
+/** A page's text now and at main's guide commit, when it changed since. */
+const changedPage = (
+  page: string,
+  pages: Pages,
+  onMain: ReadonlyMap<string, string | undefined>
+) => {
+  const after = pages.find((p) => p.slug === page)?.text;
+  const before = onMain.get(page);
+  return after && before && before !== after ? { after, before } : undefined;
+};
+
+/** Each summary line droppedRules reports, by the article or part it cites and its part of the summary. */
+const droppedSummaryLines = (
+  summaries: ReadonlyMap<string, GuideLimits>,
+  pages: Pages,
+  onMain: ReadonlyMap<string, string | undefined>
+) =>
+  [...summaries].flatMap(([slug, limits]) => {
+    const page = partOf(slug)?.page ?? slug;
+    const changed = changedPage(page, pages, onMain);
+    return changed
+      ? (["who", "cannot"] as const).flatMap((part) =>
+          droppedRules(limits[part], changed.before, changed.after).map(
+            (rule) => ({ ...rule, page, part, slug })
+          )
+        )
+      : [];
+  });
+
 /**
  * The report for every summarised article or gated part whose page changed
  * since main's guide, stored or rewritten this run, so a rerun keeps it.
  */
 export const droppedReport = (
   summaries: ReadonlyMap<string, GuideLimits>,
-  pages: readonly { slug: string; text: string }[],
+  pages: Pages,
   onMain: ReadonlyMap<string, string | undefined>
 ): string[] =>
-  [...summaries].flatMap(([slug, { cannot, who }]) => {
-    const page = partOf(slug)?.page ?? slug;
-    const after = pages.find((p) => p.slug === page)?.text;
-    const before = onMain.get(page);
-    return after && before && before !== after
-      ? droppedRules([...who, ...cannot], before, after).map(
-          ({ line, sentence }) =>
-            `dropped: ${line} (page dropped: "${sentence}")`
-        )
-      : [];
+  droppedSummaryLines(summaries, pages, onMain).map(
+    ({ line, sentence }) => `dropped: ${line} (page dropped: "${sentence}")`
+  );
+
+/** A dropped rule a correction forces the guide to keep. */
+export interface ForcedRule extends DroppedRule {
+  /** The correction's check the line satisfies, as `requireSummary.cannot /…/u`. */
+  check: string;
+  page: string;
+}
+
+/**
+ * Each line droppedRules reports that also satisfies a fact its page's
+ * correction requires, of a summary line (requireSummary, or
+ * requireSummaryInPart for a gated part) or of the page's section with its
+ * parts (require). A correction keeps the fact its page had when it was
+ * written, so a page that drops or reverses it leaves the correction forcing
+ * a wrong line on every rebuild: ENG-23028's "Keep going if I'm busy" rule
+ * and ENG-26245's "defaults affect only new campaigns", which Foreman#917
+ * kept though its PR body already listed the line as dropped (ENG-26248).
+ * The checks are written for guide wording, so they're matched against the
+ * guide's lines, never the page's.
+ */
+export const forcedRules = (
+  summaries: ReadonlyMap<string, GuideLimits>,
+  sections: ReadonlyMap<string, string>,
+  pages: Pages,
+  onMain: ReadonlyMap<string, string | undefined>
+): ForcedRule[] => {
+  const fromSummary = droppedSummaryLines(summaries, pages, onMain).flatMap(
+    ({ line, page, part, sentence, slug }) => {
+      const key = partOf(slug) ? "requireSummaryInPart" : "requireSummary";
+      return (requiredSummaryFacts(slug)[part] ?? [])
+        .filter((pattern) => pattern.test(line))
+        .map((pattern) => ({
+          check: `${key}.${part} ${pattern}`,
+          line,
+          page,
+          sentence,
+        }));
+    }
+  );
+  const pagesWithSections = new Set(
+    [...sections.keys()].map((slug) => partOf(slug)?.page ?? slug)
+  );
+  const fromSections = [...pagesWithSections].flatMap((page) => {
+    const changed = changedPage(page, pages, onMain);
+    const required = requiredSectionFacts(page);
+    if (!(changed && required.length)) {
+      return [];
+    }
+    // A part's section can repeat its page's line.
+    const lines = [
+      ...new Set(
+        [...sections]
+          .filter(([slug]) => (partOf(slug)?.page ?? slug) === page)
+          .flatMap(([, text]) => text.split("\n"))
+      ),
+    ];
+    return required.flatMap((pattern) =>
+      droppedRules(
+        lines.filter((line) => pattern.test(line)),
+        changed.before,
+        changed.after
+      ).map((rule) => ({ ...rule, check: `require ${pattern}`, page }))
+    );
   });
+  return [...fromSummary, ...fromSections];
+};
+
+/** The guide log's line for a forced rule, which the PR body and the failure ticket read. */
+export const forcedLine = ({ check, line, page, sentence }: ForcedRule) =>
+  `forced: ${page}'s correction (\`${check}\`) keeps ${JSON.stringify(line)}, though the page dropped "${sentence}"`;
