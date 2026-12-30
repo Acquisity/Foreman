@@ -142,7 +142,10 @@ export const forcedRules = (
 ): ForcedRule[] => {
   const fromSummary = droppedSummaryLines(summaries, pages, onMain).flatMap(
     ({ line, page, part, sentence, slug }) => {
-      const key = partOf(slug) ? "requireSummaryInPart" : "requireSummary";
+      const feature = partOf(slug)?.feature;
+      const key = feature
+        ? `requireSummaryInPart.${feature}`
+        : "requireSummary";
       return (requiredSummaryFacts(slug)[part] ?? [])
         .filter((pattern) => pattern.test(line))
         .map((pattern) => ({
