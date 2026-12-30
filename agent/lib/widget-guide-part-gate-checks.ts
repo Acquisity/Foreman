@@ -36,6 +36,16 @@ export const AGENT_PERMISSIONS_UNSCOPED = new RegExp(
   "imu"
 );
 
+/**
+ * PERMISSIONS_TAB with no Cold Email Engine condition on the line: the cold
+ * email settings page puts it in an acquisity_agent gate inside its
+ * cold_email_engine one, so it needs both (ENG-26189).
+ */
+export const AGENT_PERMISSIONS_WITHOUT_ENGINE = new RegExp(
+  String.raw`^(?![^\n]*\b(?:Cold Email Engine|Agent mode)\b)[^\n]*${PERMISSIONS_TAB}`,
+  "imu"
+);
+
 /** The agent settings page's tabs, as apps/web/lib/agent-settings/tabs.ts in Acquisity shows them. */
 const AGENT_SETTINGS_TABS = [
   "Permissions",
@@ -68,7 +78,7 @@ const alternation = (labels: readonly string[]) =>
  */
 const NOT_ONE_CAMPAIGN = String.raw`(?<!(?:\b(?:the|a|an|your|one|each|that|this)(?: existing)? campaign(?:['’]s)?\b(?!-)|"Campaigns?"\s*(?:>|→))[^\n.;]*)`;
 
-const STEP = "(?:>|→|,? then)";
+export const STEP = "(?:>|→|,? then)";
 
 const AGENT_SETTINGS_PATH = String.raw`${NOT_ONE_CAMPAIGN}\bSettings"?\s*${STEP}\s*"?Acquisity Agent"?`;
 

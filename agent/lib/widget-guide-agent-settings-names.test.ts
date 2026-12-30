@@ -108,7 +108,7 @@ test("the cold email settings and campaign settings pass in the Help Centre's wo
       section(
         `${SETTINGS}@cold_email_engine`,
         'Get here: "Settings" > "Acquisity Agent" > "Cold email"',
-        '- Only on workspaces where the Acquisity Agent has been turned on, the same settings are on "Settings" > "Acquisity Agent" > "Permissions", on the "On your campaigns" tab. Its "Everywhere" tab sets one preset for your campaigns and your chats together, with an "Undo".'
+        '- Only on workspaces where Cold Email Engine and the Acquisity Agent have both been turned on, the same settings are on "Settings" > "Acquisity Agent" > "Permissions", on the "On your campaigns" tab. Its "Everywhere" tab sets one preset for your campaigns and your chats together, with an "Undo".'
       )
     ),
     []
