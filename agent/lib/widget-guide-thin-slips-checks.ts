@@ -51,22 +51,40 @@ export const CLEAR_OUT_EXCEPTION = new RegExp(
   "imu"
 );
 
-const LATER_CAMPAIGNS = String.raw`\b(?:created after(?:wards?)?|campaigns (?:you )?create (?:later|afterwards?)|(?:new|future) campaigns)\b`;
-const ONLY = String.raw`\bonly\b(?! on workspaces\b)`;
+const LATER_CAMPAIGNS = String.raw`(?:(?:new|future) campaigns|campaigns (?:(?:that )?(?:are |were )?(?:created|started|launched|made)|you (?:create|start|launch|make)) (?:later|after that|after(?:wards?)?))\b`;
+const TAKES_EFFECT = String.raw`(?:affect|apply|reach|change|count)\w*`;
+const OWN_SETTINGS = String.raw`\b(?:(?:its|their) own settings|settings of (?:its|their) own)\b`;
 /**
- * Changes to the workspace defaults reaching only campaigns created afterward:
- * true when ENG-25714 required it, reversed by Acquisity bd054bdf6f0a, where a
+ * A default change taking effect only on campaigns created afterward: true
+ * when ENG-25714 required it, reversed by Acquisity bd054bdf6f0a, where a
  * campaign follows the defaults until it has settings of its own (ENG-26245).
- * Email templates' new-campaigns-only rule is another page's fact.
+ * "Only" must limit the change's effect, so "Only owners and admins change
+ * the defaults for future campaigns" passes. The settings page's email
+ * templates do apply to new campaigns only, and stay allowed.
  */
 export const DEFAULTS_ONLY_NEW_CAMPAIGNS = new RegExp(
-  String.raw`^(?=[^\n]*\bdefaults?\b)(?![^\n]*\btemplates?\b)[^\n]*(?:${ONLY}[^.;\n]*${LATER_CAMPAIGNS}|${LATER_CAMPAIGNS}[^.;\n]*${ONLY})`,
+  String.raw`^(?=[^\n]*\bdefaults?\b)(?![^\n]*\btemplates?\b)[^\n]*(?:\b${TAKES_EFFECT}(?: to| for)? only (?:to |for )?(?:the )?${LATER_CAMPAIGNS}|\bonly ${TAKES_EFFECT}(?: to| for)? (?:the )?${LATER_CAMPAIGNS}|${LATER_CAMPAIGNS} only\b)`,
   "imu"
 );
 
-/** A campaign follows the defaults until it has settings of its own (ENG-26245). */
-export const DEFAULTS_UNTIL_OWN_SETTINGS =
-  /\bfollows? (?:the |these |your )?(?:workspace )?defaults?\b[^.;\n]*\buntil\b[^.;\n]*\b(?:(?:its|their) own settings|settings of (?:its|their) own)\b/iu;
+/**
+ * A campaign follows the defaults until it has settings of its own: said of
+ * the campaign, not only of its "Run automatically" and "Ask first" choices
+ * (ENG-26245).
+ */
+export const DEFAULTS_UNTIL_OWN_SETTINGS = new RegExp(
+  String.raw`\bcampaigns?\b(?![^.;\n]*\b(?:choices|Run automatically|Ask first)\b)[^.;\n]*\bfollows?\b[^.;\n]*\bdefaults?\b[^.;\n]*\buntil\b[^.;\n]*${OWN_SETTINGS}`,
+  "iu"
+);
+
+/**
+ * Once a campaign has its own settings, a default change leaves its "AI
+ * campaign management" switch, actions and speed alone (ENG-26245).
+ */
+export const OWN_SETTINGS_KEPT = new RegExp(
+  String.raw`^(?=[^\n]*${OWN_SETTINGS})(?=[^\n]*\b(?:(?:doesn['’]t|does not|won['’]t|never) change|keeps?)\b)[^\n]*\bAI campaign management\b[^.;\n]*\bspeed\b`,
+  "imu"
+);
 
 /**
  * Once a campaign has its own settings, its "Run automatically" and "Ask
