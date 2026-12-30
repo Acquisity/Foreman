@@ -64,7 +64,7 @@ import {
   storedArticleSection,
   withoutRefusedLines,
 } from "../agent/lib/widget-guide-corrections.js";
-import { droppedReport } from "../agent/lib/widget-guide-dropped-rules.js";
+import { droppedRulesLog } from "../agent/lib/widget-guide-dropped-rules.js";
 import {
   foldParts,
   GATED_NOTE,
@@ -908,7 +908,7 @@ for (const [slug, kept] of outcome.kept) {
   summarised.set(slug, kept);
 }
 const limits = finishedSummary(slugs, summarised, finished, namesOfParts);
-const droppedLines = droppedReport(summarised, available, mainPages);
+const droppedLog = droppedRulesLog(summarised, finished, available, mainPages);
 const thinnedLines = thinnedSummaryLines(summarised, onMain);
 for (const article of available) {
   if (!(retryFailed.has(article.slug) || unsettled.has(article.slug))) {
@@ -996,7 +996,7 @@ const getHere = (body.match(/^Get here:/gmu) ?? []).length;
 console.log(`regenerated=${regenerated.join(",") || "none"}`);
 console.log(`lost=${lostReport.join("; ")}`);
 console.log(`reused=${reusedUnderNewCorrection.join(",")}`);
-console.log(droppedLines.join("\n"));
+console.log(droppedLog.join("\n"));
 if (thinnedLines.length) {
   console.log(thinnedLines.join("\n"));
 }
