@@ -486,14 +486,71 @@ test("a section that drops a number its page still gives has lost ground (ENG-21
     "- The first two cards are What it knows and Rules for this campaign.",
   ].join("\n");
   const [loss] = answerLosses(regenerated, main, sources);
-  assert.deepEqual(loss.dropped, ["number: 8,000"]);
+  assert.deepEqual(loss.dropped, ["number: 8,000 characters"]);
   assert.ok(lostGround(loss));
   // Written without its comma, or as a numbered step, the limit is kept.
   const kept = `${regenerated}\n1. Each holds up to 8000 characters.`;
+  // Written with a sign main's lacked, it is kept too (Foreman#882's "2%").
+  const signed = regenerated.replace("this campaign.", "this campaign. 8,000%");
+  assert.deepEqual(answerLosses(signed, main, sources)[0].dropped, []);
+  // The page may count it with a hyphen.
+  const hyphen = new Map([[slug, "Each card has an 8,000-character limit."]]);
+  assert.deepEqual(answerLosses(regenerated, main, hyphen)[0].dropped, [
+    "number: 8,000 characters",
+  ]);
   assert.deepEqual(answerLosses(kept, main, sources)[0].dropped, []);
   // A number the page no longer gives is the page's change, not a drop.
   const changed = new Map([[slug, page.replace("8,000", "10,000")]]);
   assert.deepEqual(answerLosses(regenerated, main, changed)[0].dropped, []);
+});
+
+test("a number only a page's markup or another unit holds is not a dropped number (ENG-21957)", () => {
+  // Foreman#882: the Home page dropped its 1% target, but its screenshot URLs
+  // still hold a 1, and a "30 days" doesn't state a "30 inboxes".
+  const slug = "dashboard";
+  const main = [
+    `### Home {slug: ${slug}}`,
+    '- "Positive reply rate": positive replies per leads contacted; target 1%.',
+    "- Start with 30 inboxes.",
+  ].join("\n");
+  const regenerated = [
+    `### Home {slug: ${slug}}`,
+    '- "Positive reply rate": positive replies per leads contacted.',
+  ].join("\n");
+  const page = [
+    'Open a campaign to check the healthy rate for its email method. "Positive reply rate" counts positive replies.',
+    '<img src="https://pub-9c9c5d1bdc02.r2.dev/home-1.png" width={1200} />',
+    "[Inboxes](/docs/cold-email-agent/email-accounts/30) Data covers 30 days.",
+  ].join("\n");
+  const [loss] = answerLosses(regenerated, main, new Map([[slug, page]]));
+  assert.deepEqual(
+    loss.dropped.filter((d) => d.startsWith("number: ")),
+    []
+  );
+  // A number main's copy of the page didn't give is not main's to keep.
+  const brief = "cold-email-agent/campaigns/managing-campaigns/campaign-brief";
+  const [added] = answerLosses(
+    `### Campaign brief {slug: ${brief}}\n- Cards hold text.`,
+    `### Campaign brief {slug: ${brief}}\n- Cards hold 8,000 characters.`,
+    new Map([[brief, "Cards hold 8,000 characters."]]),
+    new Map(),
+    new Map([[brief, "Cards hold text."]])
+  );
+  assert.deepEqual(added.dropped, []);
+});
+
+test("a lost role is retried before a section that only dropped numbers (ENG-21957)", () => {
+  const numbers = {
+    dropped: ["number: 8,000 characters", "number: 20 colleagues"],
+    now: 10,
+    slug: "numbers",
+    was: 10,
+  };
+  const role = { dropped: ["role: Client"], now: 10, slug: "role", was: 10 };
+  assert.deepEqual(
+    [numbers, role].sort(lossOrder).map((loss) => loss.slug),
+    ["role", "numbers"]
+  );
 });
 
 test("a lost label is retried before a section that only dropped plain facts (ENG-25782)", () => {

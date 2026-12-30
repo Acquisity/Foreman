@@ -641,11 +641,11 @@ await inPool(batches, async (batch, index) => {
  * page still names, a part the page gained (ENG-25142), a plain fact it still
  * states (ENG-25782), a number it still gives (ENG-21957), or most of main's
  * words. That retry is asked for at least main's length, with main's section
- * as a reference (ENG-21319) and what it
- * left out (ENG-25781), and at most RETRY_LIMIT of them run, worst first
- * (lossOrder), so a run that rewrites every section stays inside the
- * workflow's time limit. A retry's section replaces the earlier one when it
- * drops less of main's, or drops none the earlier one kept in more words
+ * as a reference (ENG-21319) and what it left out (ENG-25781), and at most
+ * RETRY_LIMIT of them run, worst first (lossOrder), so a run that rewrites
+ * every section stays inside the workflow's time limit. A retry's section
+ * replaces the earlier one when it drops less of main's, or drops none the
+ * earlier one kept in more words
  * (retryKeeps). While the section stays behind main its retry output is stored
  * under its own call and reused without counting toward RETRY_LIMIT, so a
  * rerun with the same docs makes no call for it and leaves its section as it
