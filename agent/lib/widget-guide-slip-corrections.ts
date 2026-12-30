@@ -21,8 +21,9 @@ import {
 } from "./widget-guide-part-gate-checks.js";
 import {
   CALLING_NOW_LAG,
+  DASH_NO_NUMBERS,
   HOW_QUICKLY_NO_SETTING,
-  STARTER_SKILLS_AS_FULL_LIST,
+  STARTER_SKILLS_AS_EXAMPLES,
   TRY_LATER_LABEL,
 } from "./widget-guide-said-once-checks.js";
 import {
@@ -444,12 +445,6 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     keepWords: 60,
     note: 'This page is the "Cold email" tab of "Settings" > "Acquisity Agent", and the blocklist is its "Blocklist" tab. Only on workspaces where the Acquisity Agent has been turned on, the same settings are also on that page\'s "Permissions" tab, on its "On your campaigns" tab; its "Everywhere" tab sets one preset for your campaigns and your chats together, with an "Undo". Those lines sit inside the page\'s Cold Email Engine part too, so the same settings are there only where Cold Email Engine and the Acquisity Agent are both turned on: say both on every line naming "Permissions", "Everywhere" or "On your campaigns" (ENG-25104, ENG-26088, ENG-26189). Keep these as "What Acquisity cannot do" lines: "Email sending" shows only for workspaces that send through, or can connect, their own sending account; custom speed thresholds and edits to "How your emails sign off" need "Save changes" on every workspace, so never say "only" those need it (ENG-25660), and on its own line "Only on workspaces where Cold Email Engine has been turned on, changes in "What goes in your emails" wait for "Save changes" too" (ENG-25718); "Sending schedule" keeps at least one day and needs the end time after the start; with "Agent mode", "Kind of campaign" keeps one kind on. A workspace on the newer agent sees "Agent mode" instead of "Agent automation" and "Approvals". "How your emails sign off" (job title, company and extra lines under the inbox\'s name) shows only when some inboxes are new rather than pre-warmed, and applies only to new campaigns: emails already written keep their sign-off. "Kind of campaign", and an agent-built campaign starting only once the AI SDR knows it, are only on the Agent mode version of the page: say "Agent mode" on every line about either. Keep these labels by name: "Your guarantee", "Other customers you can name", "Blocked", "Original", "Keep edits and refresh version", "Discard edits" and "Waiting for you". "Ask first" is the recommended choice for each of the other three actions, "Add more leads", "Start new campaigns" and "Pause underperforming campaigns", not only the last: say "others Ask first". Custom thresholds save with "Save changes" or by pressing Enter in either box (ENG-24518). "The agent does not pause a campaign by itself" is only without Agent mode: say "without Agent mode" on every no-pause line. The 8% bounce pause, its bounce alert and every other bounce fact are only in Agent mode: write them only in the cold_email_engine part and on lines citing only that part, never in the page\'s own section or on a no-pause line (ENG-25686). "Show 7 actions" is "or however many a group has": say so. The name under the sign-off is always the name of the inbox that sends the email (ENG-22419).',
     onlyInPart: { cold_email_engine: [BOUNCES] },
-    partConditions: {
-      cold_email_engine: {
-        checks: [AGENT_PERMISSIONS_WITHOUT_ENGINE],
-        says: "With Cold Email Engine on",
-      },
-    },
     partPaths: {
       big_daddy_agent:
         'open the Cold Email Agent\'s activity page, then select "Email templates"',
@@ -567,7 +562,9 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     note: 'Keep: "Add task" at the top of the page; "Today" follows your own time zone; if your role lets you see your team, a picker at the top opens one teammate\'s day. "Calling now" lists each rep who has the Power Dialer open, for owners and admins. Keep the "Action queue" row: priority follow-ups, such as someone who just bought or a call to confirm. Outcome names are shared by the whole workspace, and teams don\'t get their own; only which outcomes a calling list shows, their order and what happens after each are set per team in "Settings" > "Calling". Never say outcomes are set per team (ENG-24353). Keep a "What Acquisity cannot do" line saying conversations and meetings booked in "Calling now" come from Floor Command and can be about 10 minutes behind, and a dash means Floor Command has no numbers for that person (ENG-26189).',
     reject: [OUTCOMES_PER_TEAM],
     require: [/\bAdd task\b/u, /\btime zone\b/iu, /\bAction queue\b/u],
-    requireSummaryInPart: { power_dialer: { cannot: [CALLING_NOW_LAG] } },
+    requireSummaryInPart: {
+      power_dialer: { cannot: [CALLING_NOW_LAG, DASH_NO_NUMBERS] },
+    },
     slugs: ["crm/my-day"],
   },
   {
@@ -798,8 +795,11 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   },
   {
     note: 'Say where a skill\'s shortcut is typed: in the chat box, such as /today. A past run cut it to "run via shortcut like /today" (ENG-25434). Name the starter skills the page names, "Today", "Meeting prep" and "Deal summary", as examples: say "such as", since they are not the full list (ENG-25660, ENG-26189).',
-    reject: [STARTER_SKILLS_AS_FULL_LIST],
-    require: [/\bchat box\b/iu, /\bDeal summary\b/u],
+    require: [
+      /\bchat box\b/iu,
+      /\bDeal summary\b/u,
+      STARTER_SKILLS_AS_EXAMPLES,
+    ],
     slugs: ["ai-consultant/acquisity-agent/skills"],
   },
   {

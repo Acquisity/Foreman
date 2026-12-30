@@ -22,7 +22,7 @@ import {
   RECORDS_FIELDS_SHAPE_NOTE,
 } from "./widget-guide-records-fields-checks.js";
 import {
-  BELOW_80_TWICE,
+  BELOW_80_ONCE,
   CONSULTANT_HEADER,
 } from "./widget-guide-said-once-checks.js";
 import {
@@ -579,9 +579,9 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   {
     keepWords: 100,
     note: 'Keep the burnt-inbox steps in order: remove the inbox from active campaigns (switching "Enabled" off also stops warmup); check the list, the copy, whether it sent before it was ready, and SPF, DKIM and DMARC; buy a pre-warmed inbox (fastest) or a DFY inbox; swap the inboxes on each affected campaign\'s "Settings" tab; let the old inbox rest for weeks, or cancel its domain in "Settings" > "Billing" > "Email domains and inboxes". Keep the whole cold email agent pause rule: only if the cold email agent is on, while a third or more inboxes can\'t send it stops adding leads and building new campaigns; leads or a new campaign you ask the agent for aren\'t held back; it starts again after a daily check finds fewer than a third not sending, or when you mark the alert as fixed. Keep one line in the limits list with the whole pause rule: the agent on, a third or more, leads and new campaigns stopped, asked-for leads and campaigns going through, and both ways it starts again. On "Error" with no "Reconnect": an inbox you connected from your own email provider is fixed in that provider; otherwise ask for a person in the support chat. Never "fix it in your email provider or ask support" for every inbox (ENG-24587). Say "Replace if it drops below 80%" once, not again as its own "Below 80%" rule (ENG-26189).',
-    reject: [BELOW_80_TWICE],
     rejectSummary: [AGENT_PAUSE_PARTIAL, PROVIDER_OR_SUPPORT],
     require: [
+      BELOW_80_ONCE,
       /\bSettings"?\s+tab\b/iu,
       /\bweeks\b/iu,
       OWN_PROVIDER_FIXED,

@@ -78,7 +78,7 @@ const alternation = (labels: readonly string[]) =>
  */
 const NOT_ONE_CAMPAIGN = String.raw`(?<!(?:\b(?:the|a|an|your|one|each|that|this)(?: existing)? campaign(?:['’]s)?\b(?!-)|"Campaigns?"\s*(?:>|→))[^\n.;]*)`;
 
-const STEP = "(?:>|→|,? then)";
+export const STEP = "(?:>|→|,? then)";
 
 const AGENT_SETTINGS_PATH = String.raw`${NOT_ONE_CAMPAIGN}\bSettings"?\s*${STEP}\s*"?Acquisity Agent"?`;
 

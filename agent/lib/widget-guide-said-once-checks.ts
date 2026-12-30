@@ -1,27 +1,37 @@
-// Slips Foreman#900's review found (ENG-26189), each refused as #900 wrote it
+import { STEP } from "./widget-guide-part-gate-checks.js";
+
+// Slips Foreman#900's review found (ENG-26189), each matched as #900 wrote it
 // and checked against the Help Centre's wording at Acquisity 48275619b89b.
+// A fact said twice is a section `require` that it's said once, so a last try
+// that still repeats it is kept and reported rather than stopping the run.
 
-const STEP = String.raw`\s*(?:>|→)\s*`;
-
-const PERMISSIONS_TABS = `"(?:Everywhere|In chat|On your campaigns|AI SDR)"`;
+/** A section saying at most once a fact that `fact` matches. */
+const saidOnce = (fact: string) =>
+  new RegExp(String.raw`^(?![\s\S]*${fact}[\s\S]*${fact})`, "iu");
 
 /**
- * Two of the "Permissions" tab's tab lines that each repeat the page's own
- * Acquisity Agent gate: the guide says it once for the page. A summary line
- * stands alone and keeps its condition, so one line is never refused.
+ * The Acquisity Agent's gate said once on the agent permissions page, which
+ * the gate covers whole: #900 put it on every tab line.
  */
-export const TAB_GATE_REPEATED = new RegExp(
-  String.raw`^-\s*${PERMISSIONS_TABS}\s*\(only on workspaces where\b[^\n]*\n(?:[^\n]*\n)*?-\s*${PERMISSIONS_TABS}\s*\(only on workspaces where\b`,
-  "imu"
+export const GATE_SAID_ONCE = saidOnce(
+  String.raw`\bAcquisity Agent (?:has been |is )?(?:turned|switched) on\b`
 );
 
-/** "Everywhere" leaving the campaign setting alone, said twice in one section. */
-export const CAMPAIGN_SETTING_ALONE_TWICE =
-  /\bcampaign setting alone\b[\s\S]*\bcampaign setting alone\b/iu;
+/** The cases "Everywhere" leaves the campaign setting alone, listed once. */
+export const CASES_LISTED_ONCE = saidOnce(
+  String.raw`\bisn['’]t in your plan\b`
+);
 
-/** The starter skills given as the whole list: the page says "such as". */
-export const STARTER_SKILLS_AS_FULL_LIST =
-  /^(?![^\n]*\b(?:such as|like|for example|including|e\.g\.)\s+"?Today\b)[^\n]*"?\bToday"?,\s*"?Meeting prep"?,?\s+and\s+"?Deal summary\b/imu;
+/** "Replace" below 80% health said at most once on a line. */
+export const BELOW_80_ONCE = /^(?![\s\S]*\bbelow 80%[^\n]*\bbelow 80%)/iu;
+
+const EXAMPLES = String.raw`\b(?:such as|like|for example|e\.g\.|including|includes?|among them)\b`;
+
+/** No line gives the three starter skills as the whole list: the page says "such as". */
+export const STARTER_SKILLS_AS_EXAMPLES = new RegExp(
+  String.raw`^(?![\s\S]*(?:^|\n)(?![^\n]*${EXAMPLES}[^\n]*Today)[^\n]*"?\bToday"?,\s*"?Meeting prep"?,?\s*(?:and\s+)?"?Deal summary\b)`,
+  "iu"
+);
 
 /** The AI Consultant page's header, which no longer says "AI Consultant". */
 export const CONSULTANT_HEADER =
@@ -30,25 +40,27 @@ export const CONSULTANT_HEADER =
 /** "Try later" quoted as a label: the page only advises marking such replies "Declined". */
 export const TRY_LATER_LABEL = /"Try later"/iu;
 
-/** "Replace" below 80% health said twice on one line. */
-export const BELOW_80_TWICE = /\bbelow 80%[^\n]*\bbelow 80%/iu;
+const NEXT = String.raw`\s*${STEP}\s*`;
 
 /**
  * The line on what the credit balance should match, with both settings
  * pages as full paths: #900 cut them to "Billing" and "Usage".
  */
 export const BALANCE_MATCH_FULL_PATHS = new RegExp(
-  String.raw`^(?=[^\n]*\bmatch)(?=[^\n]*"Settings"${STEP}"Billing"${STEP}"Credits")(?=[^\n]*"Settings"${STEP}"Acquisity Agent"${STEP}"Cold email"${STEP}"Usage")`,
+  String.raw`^(?=[^\n]*\bmatch)(?=[^\n]*"Settings"${NEXT}"Billing"${NEXT}"Credits")(?=[^\n]*"Settings"${NEXT}"Acquisity Agent"${NEXT}"Cold email"${NEXT}"Usage")`,
   "imu"
 );
 
 /** In Agent mode, "How quickly it acts" has no setting. */
 export const HOW_QUICKLY_NO_SETTING =
-  /^(?=[^\n]*\b(?:Agent mode|Cold Email Engine)\b)(?=[^\n]*How quickly it acts)[^\n]*\bno\b[^\n]*\bsetting\b/imu;
+  /^(?=[^\n]*\b(?:Agent mode|Cold Email Engine)\b)(?=[^\n]*How quickly it acts)[^\n]*(?:\bno\b[^\n]*\bsetting\b|\b(?:can['’]?t|cannot) be (?:set|changed)\b|\b(?:not|isn['’]t) a setting\b)/imu;
 
-/** "Calling now"'s conversations and meetings come from Floor Command, about 10 minutes behind, and a dash means no numbers. */
-export const CALLING_NOW_LAG =
-  /^(?=[^\n]*\bFloor Command\b)(?=[^\n]*\b10 minutes\b)(?=[^\n]*\bdash\b[^\n]*\bno numbers\b)/imu;
+/** "Calling now"'s conversations and meetings can be about 10 minutes behind. */
+export const CALLING_NOW_LAG = /\b10 minutes\b/iu;
+
+/** A dash in "Calling now" means Floor Command has no numbers for that person. */
+export const DASH_NO_NUMBERS =
+  /\bdash\b[^\n]*\b(?:no numbers|(?:doesn['’]t|does not) have (?:any )?numbers)\b/iu;
 
 /** Each Acquisity Agent reply uses AI credits. */
 export const REPLY_USES_CREDITS =

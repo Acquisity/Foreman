@@ -68,7 +68,7 @@ test("the skills section lists Deal summary among the starter skills", () => {
       SKILLS,
       section(
         SKILLS,
-        '- Starter skills (Today, Meeting prep, Deal summary): switch off, can\'t delete; "Reset to ours" restores ours for everyone.'
+        '- Starter skills, such as Today, Meeting prep and Deal summary: switch off, can\'t delete; "Reset to ours" restores ours for everyone.'
       ),
       DEAL
     ),
