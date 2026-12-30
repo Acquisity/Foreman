@@ -242,9 +242,11 @@ test("a section fact read over two lines forces the line holding it", () => {
   );
 });
 
-test("on Foreman#917, the options correction forces its old defaults line (ENG-26245)", () => {
+test("on Foreman#917, the options correction ENG-26245 fixed no longer forces its old defaults line", () => {
   const page = "cold-email-agent/campaigns/managing-campaigns/options";
   // Foreman#917's line, and options.mdx at Acquisity 521500be7d66 and bd054bdf6f0a.
+  // Before ENG-26245 the correction required this line (forcedRules reported
+  // it); it now requires the page's new rule instead.
   const line = `- Changes to the "Settings" > "Acquisity Agent" > "Cold email" defaults affect only campaigns created afterward. Existing campaigns keep their setup until you open the campaign's "Settings" tab and save campaign-specific settings. {${page}}`;
   assert.deepEqual(
     forcedChecks(
@@ -254,7 +256,7 @@ test("on Foreman#917, the options correction forces its old defaults line (ENG-2
       "Use **Settings > Acquisity Agent > Cold email** to set workspace defaults for future campaigns.\n\nThis only affects campaigns created after you change the default. Existing campaigns keep their current setup until you open the campaign, go to its **Settings** tab, and save a new campaign-specific setup.",
       "Use **Settings > Acquisity Agent > Cold email** to set workspace defaults for future campaigns.\n\nA campaign follows these defaults until it has settings of its own. It can get its own settings in several ways, such as when you save them or when Acquisity syncs the campaign, and those settings may not match the defaults. For example, a synced campaign can have AI campaign management off even when the default is on.\n\nOnce a campaign has its own settings, changing a default doesn't change its AI campaign management switch, actions or speed. Its **Run automatically** and **Ask first** choices still follow the workspace defaults until you save that campaign's own settings.\n\nTo check or set one campaign's setup, open the campaign, go to its **Settings** tab, and click **Save settings**."
     ),
-    [["requireSummary.cannot", line]]
+    []
   );
 });
 
