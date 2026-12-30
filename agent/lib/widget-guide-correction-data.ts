@@ -95,6 +95,11 @@ const NEVER_ENDS = String.raw`(?:\b${NEVER} (?:reset (?:or|and) )?expire|(?<!${R
 
 /** Pro's included credits are plan credits. */
 const ONLY_PLAN_AND_ONE_TIME = String.raw`\b(?:plan(?:-included)? credits|Pro['â€™]s (?:[\d,]+ )?credits|plan and one-time|one-time|one-off|top-?ups?)\b`;
+/**
+ * A plan's "Credits included" row, whose sentence goes on through commas
+ * ("10,000 credits, once, when the plan starts") before its "they" (ENG-26238).
+ */
+const PLAN_INCLUDED = String.raw`\b(?:credits included|included credits)\b`;
 
 /**
  * Each claim is judged by its own clause, or by the clause whose subject its
@@ -103,7 +108,7 @@ const ONLY_PLAN_AND_ONE_TIME = String.raw`\b(?:plan(?:-included)? credits|Pro['â
 const CREDITS_CHECKS = {
   reject: [
     new RegExp(
-      String.raw`(?<!^#[^\n]*)(?<!${ONLY_PLAN_AND_ONE_TIME}[^.;,\n]*${THEY_GO_ON(".;,")})${NEVER_ENDS}`,
+      String.raw`(?<!^#[^\n]*)(?<!(?:${ONLY_PLAN_AND_ONE_TIME}[^.;,\n]*|${PLAN_INCLUDED}[^.;\n]*)${THEY_GO_ON(".;,")})${NEVER_ENDS}`,
       "imu"
     ),
     new RegExp(
