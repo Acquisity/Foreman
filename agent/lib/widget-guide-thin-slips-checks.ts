@@ -73,7 +73,7 @@ export const DEFAULTS_ONLY_NEW_CAMPAIGNS = new RegExp(
  * (ENG-26245).
  */
 export const DEFAULTS_UNTIL_OWN_SETTINGS = new RegExp(
-  String.raw`\bcampaigns?\b(?![^.;\n]*\b(?:choices|Run automatically|Ask first|${NEGATED} follow)\b)[^.;\n]*\bfollows?\b[^.;\n]*\bdefaults?\b[^.;\n]*\buntil\b[^.;\n]*${OWN_SETTINGS}`,
+  String.raw`\bcampaigns?\b(?:(?!\b(?:choices|Run automatically|Ask first|${NEGATED})\b)[^.;\n])*?\bfollows?\b[^.;\n]*\bdefaults?\b[^.;\n]*\buntil\b[^.;\n]*${OWN_SETTINGS}`,
   "iu"
 );
 
@@ -82,7 +82,7 @@ export const DEFAULTS_UNTIL_OWN_SETTINGS = new RegExp(
  * campaign management" switch, actions and speed alone (ENG-26245).
  */
 export const OWN_SETTINGS_KEPT = new RegExp(
-  String.raw`^(?=[^\n]*${OWN_SETTINGS})(?=[^\n]*\b(?:(?:doesn['’]t|does not|won['’]t|never) change|keeps?)\b)[^\n]*\bAI campaign management\b[^.;\n]*\bactions\b[^.;\n]*\bspeed\b`,
+  String.raw`^(?=[^\n]*${OWN_SETTINGS})(?![^\n]*\b${NEGATED} keeps?\b)(?=[^\n]*\b(?:(?:doesn['’]t|does not|won['’]t|never) change|keeps?)\b)[^\n]*\bAI campaign management\b[^.;\n]*\bactions\b[^.;\n]*\bspeed\b`,
   "imu"
 );
 

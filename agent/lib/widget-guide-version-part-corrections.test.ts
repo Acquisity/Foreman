@@ -256,6 +256,8 @@ const FOLLOWS_UNTIL_OWN =
 const OWN_SETTINGS_SAY = `- Once a campaign has its own settings, changing a default doesn't change its "AI campaign management" switch, actions or speed.`;
 const APPROVALS_STILL_FOLLOW = `- That campaign's "Run automatically" and "Ask first" choices still follow the workspace defaults until you save its own settings.`;
 const cited = (line: string, slug: string) => `${line} {${slug}}`;
+/** The note's rule written as one sentence. */
+const NOTE_RULE = `- A campaign follows the "Settings" > "Acquisity Agent" > "Cold email" defaults until it has settings of its own, and once a campaign has its own settings, a default change doesn't change its "AI campaign management" switch, actions or speed, but its "Run automatically" and "Ask first" choices still follow the defaults.`;
 const DEFAULT_CHANGE_FACTS = [
   DEFAULTS_UNTIL_OWN_SETTINGS,
   OWN_SETTINGS_KEPT,
@@ -333,6 +335,12 @@ test("the note's and the FAQ's wording meet the facts the note asks for (ENG-262
       '- A campaign follows the "Settings" > "Acquisity Agent" > "Cold email" defaults until it has settings of its own (saved, or set when Acquisity syncs it).',
     ],
     [
+      DEFAULTS_UNTIL_OWN_SETTINGS,
+      "- A campaign follows the defaults until it has settings of its own, and after that its switch, actions and speed don't follow them.",
+    ],
+    [DEFAULTS_UNTIL_OWN_SETTINGS, NOTE_RULE],
+    [OWN_SETTINGS_KEPT, NOTE_RULE],
+    [
       OWN_SETTINGS_KEPT,
       "- Existing campaigns: one with its own settings keeps its AI campaign management switch, actions and speed.",
     ],
@@ -371,6 +379,18 @@ test("a line saying the opposite doesn't count as the required fact", () => {
     [
       DEFAULTS_UNTIL_OWN_SETTINGS,
       "- A campaign does not follow the defaults until it has settings of its own.",
+    ],
+    [
+      DEFAULTS_UNTIL_OWN_SETTINGS,
+      "- A campaign never follows the defaults until it has settings of its own.",
+    ],
+    [
+      DEFAULTS_UNTIL_OWN_SETTINGS,
+      "- Existing campaigns don't automatically follow the defaults until they have their own settings.",
+    ],
+    [
+      OWN_SETTINGS_KEPT,
+      '- A campaign with its own settings doesn\'t keep its "AI campaign management" switch, actions and speed.',
     ],
     [
       OWN_SETTINGS_KEPT,
