@@ -369,6 +369,14 @@ test("a line saying the opposite doesn't count as the required fact", () => {
       '- Its "Run automatically" and "Ask first" choices don\'t follow the defaults any more, and it still follows its own settings.',
     ],
     [
+      DEFAULTS_UNTIL_OWN_SETTINGS,
+      "- A campaign does not follow the defaults until it has settings of its own.",
+    ],
+    [
+      OWN_SETTINGS_KEPT,
+      '- Existing campaigns with settings of their own keep their "AI campaign management" switch and speed.',
+    ],
+    [
       SIGN_OFF_WAITS,
       '- Edits to "How your emails sign off" don\'t wait for "Save changes".',
     ],
