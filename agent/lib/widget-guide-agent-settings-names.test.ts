@@ -6,9 +6,11 @@ import { section, wrongClaims } from "./widget-guide-corrections.fixture.js";
 import {
   refuseSummaryLines,
   reusableSection,
+} from "./widget-guide-corrections.js";
+import {
   staleSettingsPaths,
   uncheckedColdEmailTabPages,
-} from "./widget-guide-corrections.js";
+} from "./widget-guide-page-checks.js";
 import {
   AGENT_SETTINGS_NOTE,
   COLD_EMAIL_TABS_UNSCOPED,
@@ -325,28 +327,66 @@ test("the pages outside the Cold Email section refuse a Cold email or Blocklist 
   }
 });
 
+const [, , [DISCONNECT]] = OUTSIDE_COLD_EMAIL;
+
+test("the disconnect FAQ's own plain Get here line is read as its pinned path, which says the condition (ENG-26201)", () => {
+  const distilled = section(
+    DISCONNECT,
+    'Get here: "Settings" > "Acquisity Agent" > "Cold email"',
+    "- Ask support. Don't disconnect or replace it yourself."
+  );
+  assert.deepEqual(wrongClaims(DISCONNECT, distilled), []);
+  assert.notDeepEqual(
+    wrongClaims(
+      DISCONNECT,
+      `${distilled}\n- Default sending schedule: "Settings" > "Acquisity Agent" > "Cold email".`
+    ),
+    []
+  );
+});
+
 test("a page outside the Cold Email section naming either tab with no Cold Email Agent check stops the run (ENG-26201)", () => {
   const pages = [
     ...OUTSIDE_COLD_EMAIL.map(([slug]) => ({
       slug,
       text: "open **Settings → Acquisity Agent → Cold email**",
     })),
-    // Inside the sidebar's gated Cold Email section.
+    // Inside the sidebar's gated Cold Email section, its index included.
     {
       slug: SETTINGS,
       text: "Reach it from **Settings → Acquisity Agent → Blocklist**.",
     },
+    { slug: "cold-email-agent", text: "Open the **Blocklist** tab." },
     // Home's "Cold email" view and the workspace blocklist aren't the tabs.
-    { slug: "dashboard", text: "Switch to the **Cold email** view." },
+    {
+      slug: "dashboard",
+      text: "1. **Views**: **Cold email**, **Sales** and **Owner**.",
+    },
     { slug: "crm/people", text: "added to the workspace blocklist" },
+    // A spelled-out gate already holds its lines to the condition.
+    {
+      slug: "crm/gated",
+      text: "Intro.\nNote: Only on workspaces with Cold Email Agent.\nOpen **Settings → Acquisity Agent → Blocklist**.\n(End of the part that is only on workspaces with Cold Email Agent.)\nOutro.",
+    },
     {
       slug: "crm/new-page",
       text: "Go to **Settings > Acquisity Agent > Blocklist**.",
     },
+    { slug: "crm/bare-tab", text: "Members can open the **Blocklist** tab." },
+    {
+      slug: "crm/without-gate",
+      text: "Note: Only on workspaces without Cold Email Agent.\nOpen the **Cold email** tab.\n(End of the part that is only on workspaces without Cold Email Agent.)",
+    },
   ];
-  assert.deepEqual(uncheckedColdEmailTabPages(pages), ["crm/new-page"]);
+  assert.deepEqual(uncheckedColdEmailTabPages(pages), [
+    "crm/new-page",
+    "crm/bare-tab",
+    "crm/without-gate",
+  ]);
   assert.deepEqual(uncheckedColdEmailTabPages(pages, []), [
     ...OUTSIDE_COLD_EMAIL.map(([slug]) => slug),
     "crm/new-page",
+    "crm/bare-tab",
+    "crm/without-gate",
   ]);
 });

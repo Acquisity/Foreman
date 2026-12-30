@@ -26,8 +26,6 @@ import { droppedGateNotes } from "./widget-guide-gate-notes.js";
 import { foldParts, partOf } from "./widget-guide-gates.js";
 import { OWNER_COUNT_NARROWED } from "./widget-guide-narrowed-corrections.js";
 import {
-  COLD_EMAIL_TAB_PATH,
-  COLD_EMAIL_TABS_UNSCOPED,
   RENAMED_AGENT_SETTINGS,
   SCOPED_TO,
 } from "./widget-guide-part-gate-checks.js";
@@ -37,7 +35,7 @@ import {
   leakProblem,
 } from "./widget-guide-part-labels.js";
 import { droppedPrices } from "./widget-guide-prices.js";
-import { escapeRegExp, labelsIn } from "./widget-guide-sidebar.js";
+import { escapeRegExp } from "./widget-guide-sidebar.js";
 import { droppedRoles, withoutRoles } from "./widget-guide-validation.js";
 
 const bySlug = new Map(
@@ -166,95 +164,6 @@ export const correctionPath = (slug: string): string | undefined => {
   return (feature && c?.partPaths?.[feature]) || c?.path;
 };
 
-const SETTINGS_PATH_START = '"Settings" > ';
-
-/**
- * Each correction whose pinned "Get here:" path opens a Settings page the
- * app's settings menu no longer has, or names a tab or section further along
- * that its Help Centre page no longer names. A pinned path is set with no
- * model call, so a renamed page stays in the guide until someone spots it:
- * the app renamed "Cold Email Agent" to "Acquisity Agent" and only the guide
- * review caught it (ENG-26088).
- */
-export const staleSettingsPaths = (
-  menu: string,
-  pages: readonly { slug: string; text: string }[],
-  corrections: readonly GuideCorrection[] = GUIDE_CORRECTIONS
-): string[] => {
-  const menuPages = new Set(labelsIn(menu).map(({ label }) => label));
-  const textOf = new Map(pages.map((p) => [p.slug, p.text.toLowerCase()]));
-  return corrections.flatMap((c) =>
-    [c.path, ...Object.values(c.partPaths ?? {})].flatMap((path) => {
-      if (!path?.startsWith(SETTINGS_PATH_START)) {
-        return [];
-      }
-      const [, page, ...further] = labelsIn(path).map(({ label }) => label);
-      const pinned = `the correction for ${c.slugs.join(", ")} pins ${path}`;
-      if (!menuPages.has(page)) {
-        return [`${pinned}, but the settings menu has no "${page}"`];
-      }
-      const texts = c.slugs.flatMap((slug) => textOf.get(slug) ?? []);
-      return texts.length
-        ? further
-            .filter(
-              (label) => !texts.some((t) => t.includes(label.toLowerCase()))
-            )
-            .map(
-              (label) =>
-                `${pinned}, but its Help Centre page never names "${label}"`
-            )
-        : [];
-    })
-  );
-};
-
-/** Stops the run on any stale pinned Settings path, naming its correction. */
-export const checkSettingsPaths = (
-  ...args: Parameters<typeof staleSettingsPaths>
-) => {
-  const stale = staleSettingsPaths(...args);
-  if (stale.length) {
-    throw new Error(`Stale correction paths: ${stale.join("; ")}`);
-  }
-};
-
-/**
- * Each Help Centre page outside the Cold Email section, whose sidebar gate
- * already holds the condition, that names the agent settings' "Cold email" or
- * "Blocklist" tab while no correction refuses that tab without its Cold Email
- * Agent condition. Three such pages went unchecked after ENG-26198 covered the
- * rest (ENG-26201).
- */
-export const uncheckedColdEmailTabPages = (
-  pages: readonly { slug: string; text: string }[],
-  corrections: readonly GuideCorrection[] = GUIDE_CORRECTIONS
-): string[] => {
-  const checked = new Set(
-    corrections
-      .filter((c) => c.reject?.includes(COLD_EMAIL_TABS_UNSCOPED))
-      .flatMap((c) => c.slugs)
-  );
-  return pages
-    .filter(
-      ({ slug, text }) =>
-        !(slug.startsWith("cold-email-agent/") || checked.has(slug)) &&
-        COLD_EMAIL_TAB_PATH.test(text)
-    )
-    .map(({ slug }) => slug);
-};
-
-/** Stops the run on any page uncheckedColdEmailTabPages finds, naming it. */
-export const checkColdEmailTabPages = (
-  pages: readonly { slug: string; text: string }[]
-) => {
-  const unchecked = uncheckedColdEmailTabPages(pages);
-  if (unchecked.length) {
-    throw new Error(
-      `Pages naming the "Cold email" or "Blocklist" tab with no correction rejecting COLD_EMAIL_TABS_UNSCOPED: ${unchecked.join(", ")}`
-    );
-  }
-};
-
 const DOCS_PAGE = /^apps\/web\/content\/docs\/(.+)\.mdx$/u;
 const INDEX_PAGE = /(^|\/)index$/u;
 
@@ -370,14 +279,34 @@ const ownSections = (slug: string, section: string) => {
   return own.size ? own : new Map([[slug, section]]);
 };
 
+const SECTION_SLUG = /^#+ .*\{slug: ([^}]+)\}/u;
+
+/**
+ * The section with each "Get here:" line a correction pins read as that
+ * path, which replaces it in the guide: the model's own line is never
+ * published, so a check must not refuse it (ENG-26201).
+ */
+const withPinnedPaths = (section: string) => {
+  let slug: string | undefined;
+  return section
+    .split("\n")
+    .map((line) => {
+      slug = SECTION_SLUG.exec(line)?.[1] ?? slug;
+      const path = line.startsWith("Get here:") && slug && correctionPath(slug);
+      return path ? `Get here: ${path}` : line;
+    })
+    .join("\n");
+};
+
 /**
  * The checks an article's distilled section fails; empty when it passes.
  * `section` is the page's with its parts' sections, headings and all: the
  * rejects and requires read them as one page, and an onlyInPart fact is
  * looked for in every section but its own part's.
  */
-export function failedChecks(slug: string, section: string): SectionCheck[] {
+export function failedChecks(slug: string, distilled: string): SectionCheck[] {
   const c = bySlug.get(slug);
+  const section = withPinnedPaths(distilled);
   const sections = ownSections(slug, section);
   const reads = (pattern: RegExp) =>
     pattern.test(checkedPage(c, section, sections, pattern));
@@ -513,8 +442,9 @@ export const matchedLines = (pattern: RegExp, text: string): string[] => {
  * may not appear in for an onlyInPart pattern, otherwise the page as the
  * check reads it, a part's lines opening with their condition.
  */
-const claimLines = (slug: string, section: string, pattern: RegExp) => {
+const claimLines = (slug: string, distilled: string, pattern: RegExp) => {
   const c = bySlug.get(slug);
+  const section = withPinnedPaths(distilled);
   const sections = ownSections(slug, section);
   const part = Object.entries(c?.onlyInPart ?? {}).find(([, patterns]) =>
     patterns.includes(pattern)

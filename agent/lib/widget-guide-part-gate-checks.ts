@@ -163,12 +163,22 @@ export const COLD_EMAIL_TABS_UNSCOPED = new RegExp(
   "mu"
 );
 
-/** The Cold Email Agent condition for a page that names either tab alone (ENG-26201). */
-export const COLD_EMAIL_TABS_NOTE = `"Cold email" and "Blocklist" in "Settings" > "Acquisity Agent" are only on workspaces where the Cold Email Agent has been turned on: say so on every line naming either tab.`;
+const COLD_EMAIL_TABS = AGENT_SETTINGS_TAB_FEATURES.filter(
+  ({ feature }) => feature === "Cold Email Agent"
+).flatMap(({ tabs }) => tabs);
 
-/** A Help Centre page's path into the agent settings' "Cold email" or "Blocklist" tab. */
-export const COLD_EMAIL_TAB_PATH =
-  /\bAcquisity Agent\W{1,8}(?:Cold email|Blocklist)\b/u;
+/** The Cold Email Agent condition for a page that names either tab alone (ENG-26201). */
+export const COLD_EMAIL_TABS_NOTE = `${quotedList(COLD_EMAIL_TABS)} in "Settings" > "Acquisity Agent" are only on workspaces where the Cold Email Agent has been turned on: say so on every line naming either tab.`;
+
+/**
+ * A Help Centre page naming the agent settings' "Cold email" or "Blocklist"
+ * tab: its path, or the bold name followed by "tab". Home's bold "Cold email"
+ * view (dashboard/index.mdx) is neither.
+ */
+export const COLD_EMAIL_TAB_MENTION = new RegExp(
+  String.raw`\bAcquisity Agent\W{1,8}(?:${alternation(COLD_EMAIL_TABS)})\b|\b(?:${alternation(COLD_EMAIL_TABS)})\**\s+tabs?\b`,
+  "u"
+);
 
 /** A "Teach it something new" lesson line with no Acquisity Agent condition. */
 export const LESSON_UNSCOPED = new RegExp(
