@@ -293,3 +293,33 @@ test("a line naming the Cold email or Blocklist tab says the Cold Email Agent co
     assert.doesNotMatch(line, COLD_EMAIL_TABS_UNSCOPED, line);
   }
 });
+
+// The three Help Centre pages outside cold-email-agent/ that send a customer to
+// either tab, at Acquisity 6ad65dcbdd6 (ai-sdr/index.mdx:114,
+// what-is-add-to-dnc-in-the-ai-sdr-inbox.mdx:37,
+// how-do-i-disconnect-my-own-sending-account-from-acquisity.mdx:12; ENG-26201).
+const OUTSIDE_COLD_EMAIL = [
+  [
+    "ai-sdr",
+    '- Reply syncing on your own sending account: an owner or admin finds its card under "Settings" > "Acquisity Agent" > "Cold email", in the "Email sending" section.',
+  ],
+  [
+    "crm/faq/what-is-add-to-dnc-in-the-ai-sdr-inbox",
+    '- Confirmation required. Unblock in "Settings" > "Acquisity Agent" > "Blocklist".',
+  ],
+  [
+    "workspace-settings/faq/billing-subscriptions/how-do-i-disconnect-my-own-sending-account-from-acquisity",
+    '- For most workspaces, "Settings" > "Acquisity Agent" > "Cold email" controls the sending schedule and credits.',
+  ],
+];
+
+test("the pages outside the Cold Email section refuse a Cold email or Blocklist tab line without its Cold Email Agent condition (ENG-26201)", () => {
+  for (const [slug, line] of OUTSIDE_COLD_EMAIL) {
+    assert.notDeepEqual(wrongClaims(slug, section(slug, line)), [], slug);
+    const scoped = line.replace(
+      "- ",
+      "- Only on workspaces with the Cold Email Agent: "
+    );
+    assert.deepEqual(wrongClaims(slug, section(slug, scoped)), [], slug);
+  }
+});
