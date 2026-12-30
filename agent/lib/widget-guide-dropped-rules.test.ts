@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { GUIDE_CORRECTIONS } from "./widget-guide-correction-data.js";
 import type { GuideCorrection } from "./widget-guide-correction-type.js";
+import {
+  requiredSectionFacts,
+  requiredSummaryFacts,
+} from "./widget-guide-corrections.js";
 import {
   droppedReport,
   droppedRules,
@@ -117,7 +122,8 @@ ${OWN_CHATS}
 // The forced-rule tests pass their own corrections, so a PR changing a live
 // correction can't break them: Foreman#919 changed the options correction
 // while Foreman#920 tested it, and main failed once both merged (ENG-26254).
-// Each check is the live correction's at Foreman#920.
+// Each check is the live correction's at Foreman#920, but the options one,
+// which is its check before Foreman#919.
 const CLIENTS_OWN_CHATS =
   /(?:^|[.;])(?=[^.;\n]*\bClients?\b)(?=[^.;\n]*\bonly (?:their |its )?own\b)(?=[^.;\n]*\bshar)/imu;
 const CLIENTS_READ_ONLY =
@@ -129,22 +135,24 @@ const KEEP_GOING_OWNERS =
 const BELOW_80_ONCE = /^(?![\s\S]*\bbelow 80%[^\n]*\bbelow 80%)/iu;
 const CAMPAIGN_NOT_BILLED =
   /^### [^\n]*\n(?:Get here:[^\n]*\n)?(?=[^\n]*\bcampaign\b)[^\n]*\b(?:doesn['’]?t|does not|won['’]?t|never)\b[^\n]*\b(?:bill|billing|charges?)\b/iu;
-/** The options correction's check before Foreman#919 dropped it. */
 const DEFAULTS_NEW_ONLY =
-  /^[^\n]*\bdefaults?\b[^\n]*\bcreated after(?:wards?)?\b/imu;
-const AGENT_CORRECTIONS: GuideCorrection[] = [
-  {
-    require: [CLIENTS_OWN_CHATS, /\bAI credits\b/iu],
-    requireSummary: {
-      who: [
-        /(?:^|[.;])(?=[^.;\n]*\bOwners?\b)(?=[^.;\n]*\bAdmins?\b)(?=[^.;\n]*\bMembers?\b)(?=[^.;\n]*\bchat)/imu,
-        CLIENTS_READ_ONLY,
-        CLIENTS_OWN_CHATS,
-      ],
+  /^(?![^\n]*\b(?:never|not|no need to|[a-z]+n['’]t)\b[^\n]*\b(?:created after(?:wards?)?|campaigns (?:you )?create (?:later|afterwards?)|new campaigns)\b)[^\n]*\bdefaults?\b[^\n]*\b(?:created after(?:wards?)?|campaigns (?:you )?create (?:later|afterwards?)|new campaigns)\b/imu;
+const AGENT_CORRECTIONS = new Map<string, GuideCorrection>([
+  [
+    AGENT,
+    {
+      require: [CLIENTS_OWN_CHATS, /\bAI credits\b/iu],
+      requireSummary: {
+        who: [
+          /(?:^|[.;])(?=[^.;\n]*\bOwners?\b)(?=[^.;\n]*\bAdmins?\b)(?=[^.;\n]*\bMembers?\b)(?=[^.;\n]*\bchat)/imu,
+          CLIENTS_READ_ONLY,
+          CLIENTS_OWN_CHATS,
+        ],
+      },
+      slugs: [AGENT],
     },
-    slugs: [AGENT],
-  },
-];
+  ],
+]);
 
 test("a dropped line a correction's required fact keeps is a forced rule, and other dropped lines aren't", () => {
   const summaries = new Map([
@@ -216,7 +224,7 @@ const forcedChecks = (
     sections,
     [{ slug: page, text: after }],
     new Map([[page, before]]),
-    [{ ...correction, slugs: [page] }]
+    new Map([[page, { ...correction, slugs: [page] }]])
   ).map(({ check, line }) => [check.split(" ")[0], line]);
 
 test("a gated part's line its requireSummaryInPart fact keeps is forced", () => {
@@ -357,4 +365,18 @@ test("the log has the dropped and forced lines, and a forced= record the failure
     droppedRulesLog(summaries, new Map(), pages, new Map(), AGENT_CORRECTIONS),
     []
   );
+});
+
+test("without a fixture, the forced-rule checks read the guide's own corrections", () => {
+  for (const c of GUIDE_CORRECTIONS) {
+    for (const slug of c.slugs) {
+      assert.deepEqual(requiredSectionFacts(slug), c.require ?? []);
+      assert.deepEqual(
+        requiredSummaryFacts(slug)
+          .filter(({ check }) => check === "requireSummary")
+          .map(({ pattern }) => pattern),
+        [...(c.requireSummary?.who ?? []), ...(c.requireSummary?.cannot ?? [])]
+      );
+    }
+  }
 });

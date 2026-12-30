@@ -1,6 +1,6 @@
 import { type GuideLimits, wordShare, wordsOf } from "./widget-guide-cache.js";
-import type { GuideCorrection } from "./widget-guide-correction-type.js";
 import {
+  type CorrectionsBySlug,
   factLines,
   requiredSectionFacts,
   requiredSummaryFacts,
@@ -150,15 +150,14 @@ const keeps = (pattern: RegExp, line: string, lines: readonly string[]) =>
  * "defaults affect only new campaigns", which Foreman#917 kept though its PR
  * body already listed the line as dropped (ENG-26248). The checks are
  * written for guide wording, so they're read on the guide's lines, never the
- * page's. `corrections` defaults to the guide's own; tests pass a fixture,
- * so a change to one live correction can't break them (ENG-26254).
+ * page's. `corrections` defaults to the guide's own.
  */
 export const forcedRules = (
   summaries: ReadonlyMap<string, GuideLimits>,
   sections: ReadonlyMap<string, string>,
   pages: Pages,
   onMain: ReadonlyMap<string, string | undefined>,
-  corrections?: readonly GuideCorrection[]
+  corrections?: CorrectionsBySlug
 ): ForcedRule[] => {
   const fromSummary = droppedSummaryLines(summaries, pages, onMain).flatMap(
     ({ limits, line, page, part, sentence, slug }) =>
@@ -215,7 +214,7 @@ export function droppedRulesLog(
   sections: ReadonlyMap<string, string>,
   pages: Pages,
   onMain: ReadonlyMap<string, string | undefined>,
-  corrections?: readonly GuideCorrection[]
+  corrections?: CorrectionsBySlug
 ): string[] {
   const forced = forcedRules(summaries, sections, pages, onMain, corrections);
   return [
