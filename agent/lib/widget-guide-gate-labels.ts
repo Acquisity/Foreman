@@ -12,7 +12,7 @@ import { gateNoteFeatures } from "./widget-guide-gate-notes.js";
 import { GATED_PART, gateEndLine, partOf } from "./widget-guide-gates.js";
 import {
   AGENT_SETTINGS_PATH,
-  AGENT_SETTINGS_TABS,
+  AGENT_SETTINGS_TAB_FEATURES,
 } from "./widget-guide-part-gate-checks.js";
 import { escapeRegExp } from "./widget-guide-sidebar.js";
 import { quotedLabels } from "./widget-guide-validation.js";
@@ -129,23 +129,35 @@ const SHORTHAND = /^[-*\s]*"Where turned on"[^\n]*\bmeans\b[^\n]*$/imu;
  * its own feature (Acquisity's apps/web/lib/agent-settings/tabs.ts), not by
  * the gate a page names it in. permissions.mdx names "Cold email" only in its
  * cold_email_engine gate, and AGENT_SETTINGS_NOTE asks for the list
- * (ENG-26195). The page is its path or its name: run 52684055514 wrote `The
- * "Acquisity Agent" settings page has … tabs` (ENG-26198). Only the list: a
- * line naming one tab says something about it.
+ * (ENG-26195) and for each tab's own condition (ENG-26198). A list is two or
+ * more tabs with the page, by path or name, and the word "tabs"; all four
+ * tabs, however the page is worded (run 52684055514 wrote `The "Acquisity
+ * Agent" settings page has … tabs`); or tabs said with their own features.
+ * Only a list: a line naming one tab says something about it.
  */
 const AGENT_SETTINGS_PAGE = new RegExp(
-  String.raw`${AGENT_SETTINGS_PATH}|"?\bAcquisity Agent"? settings page\b`,
+  String.raw`${AGENT_SETTINGS_PATH}|\bAcquisity Agent"? settings page\b`,
   "iu"
 );
 const TABS_WORD = /\btabs\b/iu;
-const AGENT_SETTINGS_TAB = new Set(
-  AGENT_SETTINGS_TABS.map((tab) => tab.toLowerCase())
+const TAB_FEATURE = new Map(
+  AGENT_SETTINGS_TAB_FEATURES.flatMap(({ feature, tabs }) =>
+    tabs.map((tab) => [tab.toLowerCase(), feature] as const)
+  )
 );
-const tabList = (line: string, labels: Set<string>) =>
-  AGENT_SETTINGS_PAGE.test(line) &&
-  TABS_WORD.test(line) &&
-  [...labels].filter((label) => AGENT_SETTINGS_TAB.has(label.toLowerCase()))
-    .length > 1;
+const tabList = (line: string, labels: Set<string>) => {
+  const features = [...labels]
+    .map((label) => TAB_FEATURE.get(label.toLowerCase()))
+    .filter((feature) => feature !== undefined);
+  if (features.length < 2) {
+    return false;
+  }
+  return (
+    features.length === TAB_FEATURE.size ||
+    (AGENT_SETTINGS_PAGE.test(line) && TABS_WORD.test(line)) ||
+    features.every((feature) => states(line, { feature, not: false }))
+  );
+};
 
 /**
  * Whether `text` states the need: the feature named, and for a feature the
@@ -193,7 +205,7 @@ export const unconditionedGateLabels = (
     const listed = tabList(line, quotes);
     for (const quoted of quotes) {
       const label = quoted.toLowerCase();
-      if (listed && AGENT_SETTINGS_TAB.has(label)) {
+      if (listed && TAB_FEATURE.has(label)) {
         continue;
       }
       const needs = labels.get(label);

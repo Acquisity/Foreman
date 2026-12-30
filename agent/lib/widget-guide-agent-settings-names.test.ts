@@ -10,6 +10,7 @@ import {
 } from "./widget-guide-corrections.js";
 import {
   AGENT_SETTINGS_NOTE,
+  COLD_EMAIL_TABS_UNSCOPED,
   RENAMED_AGENT_SETTINGS,
 } from "./widget-guide-part-gate-checks.js";
 
@@ -251,7 +252,8 @@ test("a stored credits section that skips the Cold email tab is distilled again"
 });
 
 // apps/web/lib/agent-settings/tabs.ts at Acquisity 808d2324dd73: each tab and
-// the feature that shows it, in the guide's name for that feature.
+// the feature that shows it, in the guide's name for that feature. A hand
+// copy: it catches a wrong note, not a later change to tabs.ts.
 const TABS_TS = [
   ["Permissions", "Acquisity Agent"],
   ["Skills", "Acquisity Agent"],
@@ -269,5 +271,25 @@ test("the agent settings note gives each tab the feature the app shows it with (
       ),
       tab
     );
+  }
+});
+
+test("a line naming the Cold email or Blocklist tab says the Cold Email Agent condition, other than the four-tab list (ENG-26198)", () => {
+  for (const line of [
+    '- Members can still open the "Blocklist" tab.',
+    '- "Settings" > "Acquisity Agent" > "Cold email": sending schedule and credits.',
+    '- Only where the Acquisity Agent has been turned on, the same switch shows on the "Cold email" tab.',
+    '- "Cold email" and "Blocklist" are only on workspaces without the Cold Email Agent turned on.',
+  ]) {
+    assert.match(line, COLD_EMAIL_TABS_UNSCOPED, line);
+  }
+  for (const line of [
+    '- Only on workspaces where the Cold Email Agent has been turned on, Members can still open the "Blocklist" tab.',
+    '- Only on workspaces with the Cold Email Agent: "Settings" > "Acquisity Agent" > "Cold email".',
+    '- Only where Cold Email Engine and the Cold Email Agent are both turned on, the same switch shows on the "Cold email" tab.',
+    '- The "Acquisity Agent" settings page has "Permissions", "Skills", "Cold email" and "Blocklist" tabs.',
+    '- Open "Cold Email" > "Campaigns".',
+  ]) {
+    assert.doesNotMatch(line, COLD_EMAIL_TABS_UNSCOPED, line);
   }
 });

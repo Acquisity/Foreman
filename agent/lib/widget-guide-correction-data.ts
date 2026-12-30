@@ -18,6 +18,7 @@ import { LEAD_TEST_SIZE_CORRECTIONS } from "./widget-guide-lead-test-size-correc
 import { NARROWED_CORRECTIONS } from "./widget-guide-narrowed-corrections.js";
 import {
   AGENT_SETTINGS_NOTE,
+  COLD_EMAIL_TABS_UNSCOPED,
   KEEP_GOING,
   PHONE_COSTS_NOTE,
   PHONE_COSTS_SCOPED,
@@ -779,6 +780,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     reject: [
       SUMMARY_HEADING_IN_SECTION,
       AUTOPILOT_NEVER_ASKS,
+      COLD_EMAIL_TABS_UNSCOPED,
       KEEP_GOING_UNSCOPED,
       ONLY_BACKGROUND_PAUSE,
       LOWER_HAND_SET,
