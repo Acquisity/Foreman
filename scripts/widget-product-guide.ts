@@ -639,7 +639,8 @@ await inPool(batches, async (batch, index) => {
  * its own (ENG-20575), and so is any section, stored ones included, that lost
  * ground against main's: it dropped a UI label main's section quotes and the
  * page still names, a part the page gained (ENG-25142), a plain fact it still
- * states (ENG-25782), or most of main's words. That retry is asked for at least
+ * states (ENG-25782), a number it still gives (ENG-21957), or most of main's
+ * words. That retry is asked for at least
  * main's length, with main's section as a reference (ENG-21319) and what it
  * left out (ENG-25781), and at most RETRY_LIMIT of them run, worst first
  * (lossOrder), so a run that rewrites every section stays inside the

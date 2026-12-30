@@ -311,12 +311,42 @@ export const droppedFacts = (
     });
 };
 
+const NUMBER = /\d(?:[\d,.]*\d)?/gu;
+/** A number as written, keyed without its thousands commas, so "8000" keeps "8,000". */
+const numbersIn = (text: string) =>
+  new Map(
+    [...text.replace(LIST_MARKER, "").matchAll(NUMBER)].map((m) => [
+      m[0].replaceAll(",", ""),
+      m[0],
+    ])
+  );
+
+/**
+ * Numbers main's section (`before`) gives that the page (`source`) still
+ * gives and `after` doesn't. A limit, price or count is the fact a customer
+ * asks about, and a rewrite can drop it while keeping the words around it,
+ * which droppedFacts doesn't see: Foreman#435 lost the Campaign brief's
+ * "8,000 characters each" (ENG-21957).
+ */
+export const droppedNumbers = (
+  before: string,
+  source: string,
+  after: string
+): string[] => {
+  const stated = numbersIn(source);
+  const kept = numbersIn(after);
+  return [...numbersIn(before)]
+    .filter(([key]) => stated.has(key) && !kept.has(key))
+    .map(([, written]) => written);
+};
+
 export interface AnswerLoss {
   /**
    * Labels main's section quotes, roles it names ("role: Client"), that the
    * article still has and this one lacks, parts the page gained since main's
-   * guide that this one leaves out ("part: …", addedParts), and plain facts
-   * of main's the page still states ("fact: …", droppedFacts).
+   * guide that this one leaves out ("part: …", addedParts), plain facts
+   * of main's the page still states ("fact: …", droppedFacts), and numbers
+   * of main's the page still gives ("number: 8,000", droppedNumbers).
    */
   dropped: string[];
   now: number;
@@ -333,7 +363,9 @@ export interface AnswerLoss {
  * `sources` still names it. A part in `added` (addedParts) counts as dropped
  * while the section holds too few of its own words, and a fact of main's
  * while it holds none of the fact's words (droppedFacts, against `pages`,
- * main's copies of the pages). Articles main doesn't have are left out.
+ * main's copies of the pages), and a number of main's while it doesn't give
+ * it and the page does (droppedNumbers). Articles main doesn't have are left
+ * out.
  */
 export function answerLosses(
   text: string,
@@ -361,6 +393,7 @@ export function answerLosses(
       ...droppedFacts(main, source, pages.get(slug), facts).map(
         (fact) => `${FACT}${fact}`
       ),
+      ...droppedNumbers(main, source, facts).map((n) => `number: ${n}`),
     ];
     return [
       {
