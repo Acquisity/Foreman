@@ -9,6 +9,7 @@ import {
 import {
   AGENT_PERMISSIONS_UNSCOPED,
   AGENT_SETTINGS_NOTE,
+  COLD_EMAIL_TABS_UNSCOPED,
   ZOOM_RECORDING_OFF_UNSCOPED,
 } from "./widget-guide-part-gate-checks.js";
 import {
@@ -560,7 +561,11 @@ const BOOKS_WITHOUT_CALENDAR_UNSCOPED = new RegExp(
 export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   {
     note: `Without the Acquisity Agent it can't read your campaigns, CRM or call recordings: say to paste the exact campaign numbers, email copy, call notes or lead-list context in. It reads who you sell to, what you sell and your website from Acquisity Brain only on workspaces with the Cold Email Agent: say with the Cold Email Agent on every line naming the Brain (ENG-24353). The page's header no longer says "AI Consultant": never describe the header (ENG-26189). ${AGENT_PERMISSIONS_NOTE}`,
-    reject: [AGENT_PERMISSIONS_UNSCOPED, CONSULTANT_HEADER],
+    reject: [
+      AGENT_PERMISSIONS_UNSCOPED,
+      COLD_EMAIL_TABS_UNSCOPED,
+      CONSULTANT_HEADER,
+    ],
     rejectSummary: [
       /^(?![^\n]*(?:\bCold Email Agent\b|\bwhere (?:it (?:is|has been) |it['’]s )?turned on\b))[^\n]*\bAcquisity Brain\b/iu,
     ],
@@ -569,7 +574,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     note: AGENT_PERMISSIONS_NOTE,
-    reject: [AGENT_PERMISSIONS_UNSCOPED],
+    reject: [AGENT_PERMISSIONS_UNSCOPED, COLD_EMAIL_TABS_UNSCOPED],
     slugs: [
       "ai-consultant/faq",
       "ai-consultant/faq/what-are-the-ai-consultant-modes",
@@ -693,6 +698,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     note: `Keep: if nobody answers a question within 24 hours, the agent goes ahead with its plan only in "Autopilot" and only when that kind of change is set to "Run automatically", in one sentence. "Run actions when approvals expire" acts only when that switch is on. A new rule in "What you've taught it" is for your campaigns only by default, until you change who follows it. ${AGENT_PERMISSIONS_NOTE} There, only Owners and Admins can use "Undo" in "Settings" > "Acquisity Agent" > "Permissions", and only they see the "Undo in Permissions" link on the "Agent activity" page.`,
     reject: [
       AGENT_PERMISSIONS_UNSCOPED,
+      COLD_EMAIL_TABS_UNSCOPED,
       /^(?![^\n]*Run automatically)[^\n]*\bonly in "?Autopilot\b/imu,
       /^(?![^\n]*\b(?:until|by default|unless)\b)[^\n]*\bnew rules?\b[^.;\n]*\bonly\b[^.;\n]*\b(?:Cold Email Agent|campaigns?)\b/imu,
     ],

@@ -261,6 +261,20 @@ test("a Brain summary line about How you write needs no Agent layout condition",
 const COLD_EMAIL_UNGATED = /"Cold email" needs with Cold Email Engine/u;
 const AGENT_SETTINGS_TABS_LINE =
   '- The agent\'s settings are one page, "Settings" > "Acquisity Agent", with "Permissions", "Skills", "Cold email" and "Blocklist" tabs.';
+// Run 52684055514 wrote the page's name without its path, and the check
+// refused it (ENG-26198).
+const AGENT_SETTINGS_PAGE_LINE =
+  '- The "Acquisity Agent" settings page has "Permissions", "Skills", "Cold email" and "Blocklist" tabs.';
+// Other right ways to write the list, and the condition AGENT_SETTINGS_NOTE
+// asks for on its own line (ENG-26198).
+const RIGHT_TAB_LINES = [
+  AGENT_SETTINGS_TABS_LINE,
+  AGENT_SETTINGS_PAGE_LINE,
+  '- The agent\'s settings page has "Permissions", "Skills", "Cold email" and "Blocklist" tabs.',
+  '- "Acquisity Agent" settings has four tabs: "Permissions", "Skills", "Cold email" and "Blocklist".',
+  '- "Cold email" and "Blocklist" are only on workspaces where the Cold Email Agent has been turned on.',
+  '- Only on workspaces where the Cold Email Agent has been turned on: the "Cold email" and "Blocklist" tabs.',
+];
 
 test("the agent settings tab list needs no condition from the page's gate", () => {
   const gates = {
@@ -300,10 +314,14 @@ test("the agent settings tab list needs no condition from the page's gate", () =
       "**Only on workspaces where Cold Email Engine has been turned on**",
       '- The same switch shows on the "Cold email" tab.',
     ].join("\n");
-  assert.equal(refused(page, withLine(AGENT_SETTINGS_TABS_LINE)), "");
+  for (const line of RIGHT_TAB_LINES) {
+    assert.equal(refused(page, withLine(line)), "", line);
+  }
   for (const line of [
     '- The same switch shows on the "Cold email" tab.',
     '- The same switch shows in "Settings" > "Acquisity Agent" > "Cold email", so turning it on or off in one place changes both.',
+    '- Only on workspaces where the Cold Email Agent has been turned on, the same switch shows on the "Cold email" tab.',
+    '- "Cold email" and "Blocklist" hold the same switch.',
   ]) {
     assert.match(refused(page, withLine(line)), COLD_EMAIL_UNGATED, line);
   }

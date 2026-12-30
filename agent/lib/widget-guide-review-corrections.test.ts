@@ -43,6 +43,8 @@ const STILL_WRONG_ON_MAIN = [
   "cold-email-agent/campaigns/managing-campaigns",
   "workspace-settings/records-and-fields",
   "workspace-settings/members",
+  // Its "Blocklist" tab lines have no Cold Email Agent condition (ENG-26198).
+  "workspace-settings",
 ];
 
 const section = (slug: string, ...lines: string[]) =>
