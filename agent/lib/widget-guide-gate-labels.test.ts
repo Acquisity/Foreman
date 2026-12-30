@@ -301,8 +301,10 @@ test("the agent settings tab list needs no condition from the page's gate", () =
       '- The same switch shows on the "Cold email" tab.',
     ].join("\n");
   assert.equal(refused(page, withLine(AGENT_SETTINGS_TABS_LINE)), "");
-  assert.match(
-    refused(page, withLine('- The same switch shows on the "Cold email" tab.')),
-    COLD_EMAIL_UNGATED
-  );
+  for (const line of [
+    '- The same switch shows on the "Cold email" tab.',
+    '- The same switch shows in "Settings" > "Acquisity Agent" > "Cold email", so turning it on or off in one place changes both.',
+  ]) {
+    assert.match(refused(page, withLine(line)), COLD_EMAIL_UNGATED, line);
+  }
 });

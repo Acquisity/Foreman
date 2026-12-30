@@ -54,7 +54,7 @@ export const BRIEF_TAB_CONDITION =
  * 52679411290 wrote it as a bold label over the always-asks list (ENG-26195).
  */
 export const SUMMARY_HEADING_IN_SECTION =
-  /^\s*(?:[-*]\s+)?\**What Acquisity cannot do\b/imu;
+  /^\s*(?:#{1,6}\s+|[-*]\s+)?\**What Acquisity cannot do\b/imu;
 
 export const SUMMARY_HEADING_NOTE =
   'Never write "What Acquisity cannot do" in the section, as a heading, a bold label or the start of a line: that is the summary\'s heading, so in the section write each limit as a plain line.';

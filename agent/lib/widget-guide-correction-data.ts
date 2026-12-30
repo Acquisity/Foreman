@@ -135,7 +135,7 @@ const ONLY_LOW_SPACE = String.raw`[^.;\n]*(?<!\bnot )\bonly (?:(?:when|if|once|w
  * true, unless the step is one that always asks, and so is denying it:
  * '"Autopilot" does not mean it never asks' (ENG-26195).
  */
-const NEVER_ASKS = String.raw`(?<!\b(?:not|n['’]t) mean (?:that )?(?:it )?)\bnever (?:asks|pauses|waits|checks)\b`;
+const NEVER_ASKS = String.raw`(?<!(?:\bnot|n['’]t) mean (?:that )?(?:(?:it|"?Autopilot"?|the (?:Acquisity )?agent) )?)\bnever (?:asks|pauses|waits|checks)\b`;
 const ALWAYS_ASKED = String.raw`\b(?:guests?|mailbox|bug|SDR|webhooks?)\b`;
 const AUTOPILOT_NEVER_ASKS = new RegExp(
   CLAUSE +
@@ -159,6 +159,11 @@ const ALWAYS_ASKED_EACH = [
     String.raw`(?:\b(?:leads?|questions?)\b${near}{0,40}\bAI SDR\b|\bAI SDR\b${near}{0,20}\b(?:leads?|questions?)\b)`,
 ];
 const ASKS_FIRST = String.raw`\b(?:always asks?|asks? first)\b`;
+/**
+ * What may sit between an item and the "always asks" after it: a few words
+ * of glue such as "also", never a turn to another subject or a denial.
+ */
+const BEFORE_CLAIM = String.raw`(?:(?!\b(?:but|except|unless|apart from|can skip|go(?:es)? (?:ahead|out)|while|though|whereas|without|straight away|no longer|rest|others|everything else)\b)[^.;\n]){0,40}?`;
 /** A character after an "always asks" claim: on its line, or on an indented sub-bullet under it. */
 const UNDER_CLAIM = String.raw`(?:[^\n]|\n(?=[ \t]+[-*•]))`;
 /**
@@ -166,7 +171,7 @@ const UNDER_CLAIM = String.raw`(?:[^\n]|\n(?=[ \t]+[-*•]))`;
  * preset: after "always asks" or "asks first" on that line or an indented
  * sub-bullet under it, or in the clause of "cannot skip asking". Each item is
  * looked for on its own, so the four may share a line or take one each
- * (ENG-22702). An item may also come first in the claim's clause, as on a
+ * (ENG-22702). An item may also come just before "always asks", as on a
  * line of its own: "an email from your own mailbox also always asks first"
  * (ENG-26195). The AI SDR item is a lead's question.
  */
@@ -176,7 +181,7 @@ const ALWAYS_ASKS = new RegExp(
       (item) =>
         String.raw`(?=[\s\S]*?^(?=[^\n]*\b(?:always|(?:every|each|any) (?:preset|setting)|all (?:presets|settings))\b)[^\n]*?` +
         `(?:${NOT_NEGATED}${ASKS_FIRST}(?=${UNDER_CLAIM}{0,300}${item(String.raw`[^\n]`)})` +
-        `|${item(IN_LIST)}${IN_LIST}{0,300}?${NOT_NEGATED}${ASKS_FIRST}` +
+        `|${item(IN_LIST)}${BEFORE_CLAIM}${NOT_NEGATED}\\balways asks?\\b` +
         String.raw`|\b(?:can['’]?t|cannot|never)(?: do:?)? skips? asking\b(?=${IN_LIST}{0,300}${item(IN_LIST)})))`
     ).join(""),
   "imu"
@@ -554,7 +559,7 @@ const ROW_NOTE_MISREAD = [
 
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   {
-    note: `${CREDITS_NOTE} Domains are $18/year only when pre-warmed, so keep "Pre-warmed" on that price. Say in its own "What Acquisity cannot do" line that an invoice marked "Open" is unpaid and nothing was collected for it, and that "Void" or "Uncollectible" invoices weren't charged ("Open does not mean charged"). When calling is first turned on, calls and texts stay off until phone billing is set up, and they start on their own a few minutes after "Finish setup": say both. Keep "(Owners, Admins)" on "Phone costs". ${PHONE_COSTS_NOTE} Keep that in workspaces billed through a partner the plan row links to the partner's billing ("Manage subscription") and plan changes go through the partner, and what an invoice marked "Refunded" means: the payment went through, then the whole amount was returned to the card (ENG-24353). ${SUMMARY_HEADING_NOTE} Lead the auto top-up notes ("We couldn't take the payment", "Monthly limit reached", "Auto top-up is paused") with a line saying a note appears above the row when something stops it, so each note reads in context (ENG-25660).`,
+    note: `${CREDITS_NOTE} Domains are $18/year only when pre-warmed, so keep "Pre-warmed" on that price. Say as a plain line of the section, and in the summary as its own "What Acquisity cannot do" line, that an invoice marked "Open" is unpaid and nothing was collected for it, and that "Void" or "Uncollectible" invoices weren't charged ("Open does not mean charged"). When calling is first turned on, calls and texts stay off until phone billing is set up, and they start on their own a few minutes after "Finish setup": say both. Keep "(Owners, Admins)" on "Phone costs". ${PHONE_COSTS_NOTE} Keep that in workspaces billed through a partner the plan row links to the partner's billing ("Manage subscription") and plan changes go through the partner, and what an invoice marked "Refunded" means: the payment went through, then the whole amount was returned to the card (ENG-24353). ${SUMMARY_HEADING_NOTE} Lead the auto top-up notes ("We couldn't take the payment", "Monthly limit reached", "Auto top-up is paused") with a line saying a note appears above the row when something stops it, so each note reads in context (ENG-25660).`,
     reject: [
       ...CREDITS_CHECKS.reject,
       SUMMARY_HEADING_IN_SECTION,
