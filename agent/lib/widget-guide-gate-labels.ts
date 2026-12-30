@@ -10,6 +10,10 @@ import { splitGuideSections } from "./widget-guide-cache.js";
 import type { SectionCheck } from "./widget-guide-corrections.js";
 import { gateNoteFeatures } from "./widget-guide-gate-notes.js";
 import { GATED_PART, gateEndLine, partOf } from "./widget-guide-gates.js";
+import {
+  AGENT_SETTINGS_PATH,
+  AGENT_SETTINGS_TAB_FEATURES,
+} from "./widget-guide-part-gate-checks.js";
 import { escapeRegExp } from "./widget-guide-sidebar.js";
 import { quotedLabels } from "./widget-guide-validation.js";
 
@@ -121,6 +125,41 @@ export const WHERE_TURNED_ON = /\bwhere turned on\b/iu;
 const SHORTHAND = /^[-*\s]*"Where turned on"[^\n]*\bmeans\b[^\n]*$/imu;
 
 /**
+ * A line listing the agent settings page's tabs: the app gates each tab by
+ * its own feature (Acquisity's apps/web/lib/agent-settings/tabs.ts), not by
+ * the gate a page names it in. permissions.mdx names "Cold email" only in its
+ * cold_email_engine gate, and AGENT_SETTINGS_NOTE asks for the list
+ * (ENG-26195) and for each tab's own condition (ENG-26198). A list is two or
+ * more tabs with the page, by path or name, and the word "tabs"; all four
+ * tabs, however the page is worded (run 52684055514 wrote `The "Acquisity
+ * Agent" settings page has … tabs`); or tabs said with their own features.
+ * Only a list: a line naming one tab says something about it.
+ */
+const AGENT_SETTINGS_PAGE = new RegExp(
+  String.raw`${AGENT_SETTINGS_PATH}|\bAcquisity Agent"? settings page\b`,
+  "iu"
+);
+const TABS_WORD = /\btabs\b/iu;
+const TAB_FEATURE = new Map(
+  AGENT_SETTINGS_TAB_FEATURES.flatMap(({ feature, tabs }) =>
+    tabs.map((tab) => [tab.toLowerCase(), feature] as const)
+  )
+);
+const tabList = (line: string, labels: Set<string>) => {
+  const features = [...labels]
+    .map((label) => TAB_FEATURE.get(label.toLowerCase()))
+    .filter((feature) => feature !== undefined);
+  if (features.length < 2) {
+    return false;
+  }
+  return (
+    features.length === TAB_FEATURE.size ||
+    (AGENT_SETTINGS_PAGE.test(line) && TABS_WORD.test(line)) ||
+    features.every((feature) => states(line, { feature, not: false }))
+  );
+};
+
+/**
  * Whether `text` states the need: the feature named, and for a feature the
  * label needs on, not only as "without it" or "it has not been turned on". A
  * label a `not` gate shows passes on any mention of its feature: a line such
@@ -162,8 +201,13 @@ export const unconditionedGateLabels = (
     const read = WHERE_TURNED_ON.test(context)
       ? `${context}\n${shorthand}`
       : context;
-    for (const quoted of quotedLabels(line)) {
+    const quotes = quotedLabels(line);
+    const listed = tabList(line, quotes);
+    for (const quoted of quotes) {
       const label = quoted.toLowerCase();
+      if (listed && TAB_FEATURE.has(label)) {
+        continue;
+      }
       const needs = labels.get(label);
       if (needs?.some((need) => !states(read, need))) {
         found.set(

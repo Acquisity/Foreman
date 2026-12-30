@@ -36,13 +36,32 @@ export const AGENT_PERMISSIONS_UNSCOPED = new RegExp(
   "imu"
 );
 
-/** The agent settings page's tabs, as apps/web/lib/agent-settings/tabs.ts in Acquisity shows them. */
-const AGENT_SETTINGS_TABS = [
-  "Permissions",
-  "Skills",
-  "Cold email",
-  "Blocklist",
+/**
+ * PERMISSIONS_TAB with no Cold Email Engine condition on the line: the cold
+ * email settings page puts it in an acquisity_agent gate inside its
+ * cold_email_engine one, so it needs both (ENG-26189).
+ */
+export const AGENT_PERMISSIONS_WITHOUT_ENGINE = new RegExp(
+  String.raw`^(?![^\n]*\b(?:Cold Email Engine|Agent mode)\b)[^\n]*${PERMISSIONS_TAB}`,
+  "imu"
+);
+
+/**
+ * The agent settings page's tabs and the feature each needs, as
+ * apps/web/lib/agent-settings/tabs.ts in Acquisity shows them (ENG-26198).
+ */
+export const AGENT_SETTINGS_TAB_FEATURES = [
+  {
+    feature: "Acquisity Agent",
+    tabs: ["Permissions", "Skills"],
+    who: ", never for Client users",
+  },
+  { feature: "Cold Email Agent", tabs: ["Cold email", "Blocklist"], who: "" },
 ];
+
+export const AGENT_SETTINGS_TABS = AGENT_SETTINGS_TAB_FEATURES.flatMap(
+  ({ tabs }) => tabs
+);
 
 /** The "Permissions" tab's own tabs. */
 const PERMISSIONS_TABS = [
@@ -68,9 +87,9 @@ const alternation = (labels: readonly string[]) =>
  */
 const NOT_ONE_CAMPAIGN = String.raw`(?<!(?:\b(?:the|a|an|your|one|each|that|this)(?: existing)? campaign(?:['’]s)?\b(?!-)|"Campaigns?"\s*(?:>|→))[^\n.;]*)`;
 
-const STEP = "(?:>|→|,? then)";
+export const STEP = "(?:>|→|,? then)";
 
-const AGENT_SETTINGS_PATH = String.raw`${NOT_ONE_CAMPAIGN}\bSettings"?\s*${STEP}\s*"?Acquisity Agent"?`;
+export const AGENT_SETTINGS_PATH = String.raw`${NOT_ONE_CAMPAIGN}\bSettings"?\s*${STEP}\s*"?Acquisity Agent"?`;
 
 /** Words between a step and the label it opens: `then open the "Skills" tab`. */
 const OPENS = String.raw`\s*(?:(?:click|open|go to|choose|select)\s+)?(?:the\s+)?`;
@@ -124,7 +143,42 @@ export const RENAMED_AGENT_SETTINGS = [
   ...AGENT_SETTINGS_SKIPPED_TAB,
 ];
 
-export const AGENT_SETTINGS_NOTE = `The agent's settings are one page, "Settings" > "Acquisity Agent", with ${quotedList(AGENT_SETTINGS_TABS)} tabs. The "Permissions" tab has ${quotedList(PERMISSIONS_TABS)} tabs, and "Permissions" and "Skills" are only on workspaces where the Acquisity Agent has been turned on. A campaign's "Settings" tab has an "Acquisity Agent" section. Never name "Agent permissions", "Cold Email Agent" or "All agents" as a page, menu item, tab or section: the app renamed them.`;
+const tabConditions = AGENT_SETTINGS_TAB_FEATURES.map(
+  ({ feature, tabs, who }) =>
+    `${quotedList(tabs)} are only on workspaces where the ${feature} has been turned on${who}`
+).join(". ");
+
+export const AGENT_SETTINGS_NOTE = `The agent's settings are one page, "Settings" > "Acquisity Agent", with ${quotedList(AGENT_SETTINGS_TABS)} tabs. ${tabConditions}: say the Cold Email Agent condition on every line naming "Cold email" or "Blocklist", other than a list of all four tabs. The "Permissions" tab has ${quotedList(PERMISSIONS_TABS)} tabs. A campaign's "Settings" tab has an "Acquisity Agent" section. Never name "Agent permissions", "Cold Email Agent" or "All agents" as a page, menu item, tab or section: the app renamed them.`;
+
+/** A line that says which workspaces have the Cold Email Agent, not which lack it. */
+const WITH_COLD_EMAIL_AGENT = String.raw`(?:\b(?:with|where|that have|has) (?:the |your )?Cold Email Agent\b(?! (?:has not|hasn['’]t|is not|isn['’]t|was not|wasn['’]t)\b)|(?<!\bwithout (?:the |your )?)\bCold Email Agent"? (?:(?:is|are|has|have) (?:both )?(?:been )?)?(?:both )?(?:turned|switched) on\b)`;
+
+/**
+ * The agent settings' "Cold email" or "Blocklist" tab with no Cold Email Agent
+ * condition on the line, other than the list of the page's four tabs
+ * (Acquisity's apps/web/lib/agent-settings/tabs.ts, ENG-26198).
+ */
+export const COLD_EMAIL_TABS_UNSCOPED = new RegExp(
+  String.raw`^(?![^\n]*${WITH_COLD_EMAIL_AGENT})(?![^\n]*"(?:Permissions|Skills)"[^\n]*"(?:Cold email|Blocklist)"[^\n]*\btabs\b)[^\n]*"(?:Cold email|Blocklist)"`,
+  "mu"
+);
+
+const COLD_EMAIL_TABS = AGENT_SETTINGS_TAB_FEATURES.filter(
+  ({ feature }) => feature === "Cold Email Agent"
+).flatMap(({ tabs }) => tabs);
+
+/** The Cold Email Agent condition for a page that names either tab alone (ENG-26201). */
+export const COLD_EMAIL_TABS_NOTE = `${quotedList(COLD_EMAIL_TABS)} in "Settings" > "Acquisity Agent" are only on workspaces where the Cold Email Agent has been turned on: say so on every line naming either tab.`;
+
+/**
+ * A Help Centre page naming the agent settings' "Cold email" or "Blocklist"
+ * tab: its path, or the bold name followed by "tab". Home's bold "Cold email"
+ * view (dashboard/index.mdx) is neither.
+ */
+export const COLD_EMAIL_TAB_MENTION = new RegExp(
+  String.raw`\bAcquisity Agent\W{1,8}(?:${alternation(COLD_EMAIL_TABS)})\b|\b(?:${alternation(COLD_EMAIL_TABS)})\**\s+tabs?\b`,
+  "u"
+);
 
 /** A "Teach it something new" lesson line with no Acquisity Agent condition. */
 export const LESSON_UNSCOPED = new RegExp(

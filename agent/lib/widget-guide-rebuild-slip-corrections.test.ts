@@ -57,6 +57,7 @@ const CASES: { right: string[]; slug: string; wrong: string[] }[] = [
     slug: PERMISSIONS,
     wrong: [
       "- What Acquisity cannot do: skip asking, on any preset, before a guest meeting or a bug report.",
+      "#### What Acquisity cannot do",
     ],
   },
   {

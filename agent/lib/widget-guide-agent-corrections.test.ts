@@ -37,6 +37,9 @@ const section = (slug: string, ...lines: string[]) =>
     ...lines,
     ...(slug === PERMISSIONS ? [NEVER_ACTS_WHILE] : []),
   ].join("\n");
+/** The "What Acquisity cannot do" line the Acquisity Agent's summary keeps (ENG-26189). */
+const CREDITS_LINE = "- Each Acquisity Agent reply uses AI credits.";
+
 const summary = (who: string[], cannot: string[]) =>
   ["## Who can do what", ...who, "## What Acquisity cannot do", ...cannot].join(
     "\n"
@@ -196,10 +199,11 @@ test("the role summary must carry the access facts under Who can do what", () =>
   // A fact only under "What Acquisity cannot do" is not in the role reminder.
   const misplaced = summary(
     [ACCESS[0], ACCESS[1], ACCESS[3], ACCESS[6]].map(cite),
-    [cite(ACCESS[2])]
+    [cite(ACCESS[2]), cite(CREDITS_LINE)]
   );
   assert.equal(summaryOutcome(misplaced, [AGENT]).missing.length, 1);
   const right = summary(ACCESS.map(cite), [
+    cite(CREDITS_LINE),
     "- Deals can be dragged. {crm/deals}",
   ]);
   const outcome = summaryOutcome(right, [AGENT, "crm/deals"]);
@@ -376,8 +380,10 @@ test("Keep going summary lines must name their exceptions when they say it goes 
 
 test("a summary missing a required fact is asked again, and the last try is kept", async () => {
   const cite = (line: string) => `${line} {${AGENT}}`;
-  const short = summary([...ACCESS.slice(0, 3), ACCESS[6]].map(cite), []);
-  const full = summary(ACCESS.map(cite), []);
+  const short = summary([...ACCESS.slice(0, 3), ACCESS[6]].map(cite), [
+    cite(CREDITS_LINE),
+  ]);
+  const full = summary(ACCESS.map(cite), [cite(CREDITS_LINE)]);
   const run = (texts: string[]) =>
     checkedGuideCall(
       "summary",
