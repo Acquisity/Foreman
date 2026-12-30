@@ -56,7 +56,7 @@ const OLD_NAME = /`old_\d+`/gu;
 const OTHER_REFUSAL_LINE =
   /`planetscale-org`: Foreman's call to `list_organizations`, which `\.github\/executor\/apps\/planetscale-org\/policy\.ts` allows, came back without a usable answer \(`tool_error`\)/u;
 const NO_ANSWER_LINE =
-  /`linear-foreman`: Foreman's call to `GetCurrentUser`, which `\.github\/executor\/apps\/linear-foreman\/policy\.ts` allows, was sent twice and got no answer \(`execution_unavailable`\)\. Whether the app's rule refuses it is unknown/u;
+  /`linear-foreman`: Foreman's call to `GetCurrentUser`, which `\.github\/executor\/apps\/linear-foreman\/policy\.ts` allows, failed twice without an answer \(`execution_unavailable`\)\. Whether the app's rule refuses it is unknown/u;
 const RULE_LINE =
   /`linear-foreman`: the rule live in Executor refused Foreman's call to `GetCurrentUser` \(`ToolBlocked`\), which `\.github\/executor\/apps\/linear-foreman\/policy\.ts` allows, so the deployed rule is older than the repo's/u;
 const RULE_FIX =

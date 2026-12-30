@@ -97,7 +97,7 @@ export interface Expected {
  * allowing it). A probe passes only when it returns a payload that isn't a
  * denial: anything else is a finding, since a stale linear-foreman rule went
  * unseen on 29 and 30 Dec 2026 while its tools listed (ENG-25864), and the
- * shape of its refusal was never measured. A call that was sent but got no
+ * shape of its refusal was never measured. A call that fails without an
  * answer is tried once more and reported only if it fails again.
  */
 export const RULE_PROBES = [
@@ -108,13 +108,13 @@ export type RuleProbe = (typeof RULE_PROBES)[number];
 /** Executor's code for a call an app's rule refused (EXECUTOR-CONTRACT.md). */
 export const TOOL_BLOCKED = "ToolBlocked";
 
-/** A probe that didn't pass: refused or answered with no usable payload, or sent and never answered. */
+/** A probe that didn't pass: answered with no usable payload, or failed without an answer. */
 export interface ProbeMiss {
   answered: boolean;
   code: string;
 }
 
-const DENIED = /\bdenied\b/iu;
+const DENIED = /\bdenied\b|ToolBlocked/iu;
 
 /** The code a probe's answer fails with, or null when it carries a real payload. */
 const failureOf = (outcome: ExecutorOutcome): string | null => {
@@ -137,10 +137,6 @@ const callProbe = async (
     const code = failureOf(await invokeProvider(ctx, path, {}));
     return code ? { answered: true, code } : null;
   } catch (error) {
-    // A call that never left Foreman says nothing about the app's rule.
-    if (error instanceof ExecutorError && error.dispatched === false) {
-      return null;
-    }
     return {
       answered: false,
       code: error instanceof ExecutorError ? error.code : "probe_failed",
@@ -148,7 +144,7 @@ const callProbe = async (
   }
 };
 
-/** Calls one probe as the context's lane, once more when it got no answer: how it failed, or null when it passed. Every outcome is logged. */
+/** Calls one probe as the context's lane, once more when it failed without an answer: how it failed, or null when it passed. Every outcome is logged. */
 export const probeRule = async (
   ctx: ProviderContext,
   { app, tool }: RuleProbe
@@ -351,7 +347,7 @@ const APP_PROBLEMS: Record<string, string> = {
 const ruleLine = (finding: Extract<Finding, { kind: "rule" }>) => {
   const allowed = `\`.github/executor/apps/${finding.app}/policy.ts\``;
   if (!finding.answered) {
-    return `- ${code(finding.app)}: Foreman's call to ${code(finding.tool)}, which ${allowed} allows, was sent twice and got no answer (${code(finding.code)}). Whether the app's rule refuses it is unknown: run the tool from the app's Tools tab in Executor, or read its active version's source, before deploying anything.`;
+    return `- ${code(finding.app)}: Foreman's call to ${code(finding.tool)}, which ${allowed} allows, failed twice without an answer (${code(finding.code)}). Whether the app's rule refuses it is unknown: run the tool from the app's Tools tab in Executor, or read its active version's source, before deploying anything.`;
   }
   return finding.code === TOOL_BLOCKED
     ? `- ${code(finding.app)}: the rule live in Executor refused Foreman's call to ${code(finding.tool)} (${code(TOOL_BLOCKED)}), which ${allowed} allows, so the deployed rule is older than the repo's and refuses every name it doesn't list, though its tools still list.`

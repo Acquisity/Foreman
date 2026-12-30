@@ -77,7 +77,7 @@ describe("probeRule", () => {
     );
   });
 
-  it("tries a sent call that got no answer once more, and drops one that never left Foreman", async () => {
+  it("tries a call that failed without an answer once more, sent or not, and reports a second failure (ENG-25864)", async () => {
     const lost = () =>
       Promise.reject(new ExecutorError("execution_unavailable"));
     assert.deepEqual(await run([lost, lost]), {
@@ -85,16 +85,26 @@ describe("probeRule", () => {
       result: { answered: false, code: "execution_unavailable" },
     });
     assert.deepEqual(await run([lost, USER]), { calls: 2, result: null });
+    const unsent = () =>
+      Promise.reject(
+        new ExecutorError("http_error", 503, { dispatched: false })
+      );
+    assert.deepEqual(await run([unsent, unsent]), {
+      calls: 2,
+      result: { answered: false, code: "http_error" },
+    });
+  });
+
+  it("counts Executor's own refusal code returned as data", async () => {
     assert.deepEqual(
       await run([
         () =>
-          Promise.reject(
-            new ExecutorError("execution_not_dispatched", undefined, {
-              dispatched: false,
-            })
-          ),
+          Promise.resolve({
+            data: { structuredContent: { error: { code: "ToolBlocked" } } },
+            ok: true,
+          }),
       ]),
-      { calls: 1, result: null }
+      { calls: 1, result: { answered: true, code: "denied_result" } }
     );
   });
 
@@ -105,10 +115,16 @@ describe("probeRule", () => {
     await run([USER]);
     await run([text("denied")]);
     await run([lost, lost]);
+    await run([
+      () =>
+        Promise.reject(
+          new ExecutorError("rpc_error", undefined, { dispatched: false })
+        ),
+    ]);
     const lines = logged.mock.calls
       .map(({ arguments: [line] }) => String(line))
       .filter((line) => line.includes("executor_tool_check.probe"));
-    assert.equal(lines.length, 3);
+    assert.equal(lines.length, 4);
     assert.ok(lines[0]?.includes('"outcome":"ok"'), lines[0]);
     assert.ok(!lines[0]?.includes('"code"'), lines[0]);
     assert.ok(lines[0]?.includes("linear-foreman.GetCurrentUser"), lines[0]);
@@ -116,5 +132,7 @@ describe("probeRule", () => {
     assert.ok(lines[1]?.includes('"code":"denied_result"'), lines[1]);
     assert.ok(lines[2]?.includes('"outcome":"no_answer"'), lines[2]);
     assert.ok(lines[2]?.includes('"code":"execution_unavailable"'), lines[2]);
+    assert.ok(lines[3]?.includes('"outcome":"no_answer"'), lines[3]);
+    assert.ok(lines[3]?.includes('"code":"rpc_error"'), lines[3]);
   });
 });
