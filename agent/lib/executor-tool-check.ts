@@ -114,7 +114,7 @@ export interface ProbeMiss {
   code: string;
 }
 
-const DENIED = /\bdenied\b|ToolBlocked/iu;
+const DENIED = /\bdenied\b/iu;
 
 /** The code a probe's answer fails with, or null when it carries a real payload. */
 const failureOf = (outcome: ExecutorOutcome): string | null => {
@@ -125,6 +125,9 @@ const failureOf = (outcome: ExecutorOutcome): string | null => {
   const text = mcpResultText(outcome.data)?.trim();
   if (!text) {
     return "empty_result";
+  }
+  if (text.includes(TOOL_BLOCKED)) {
+    return TOOL_BLOCKED;
   }
   return DENIED.test(text) ? "denied_result" : null;
 };

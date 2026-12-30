@@ -104,7 +104,7 @@ describe("probeRule", () => {
             ok: true,
           }),
       ]),
-      { calls: 1, result: { answered: true, code: "denied_result" } }
+      { calls: 1, result: { answered: true, code: "ToolBlocked" } }
     );
   });
 
