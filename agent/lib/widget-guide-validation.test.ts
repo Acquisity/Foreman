@@ -468,6 +468,34 @@ test("a role-scoped fact counts, and a clause of only role names doesn't (ENG-25
   assert.deepEqual(loss.dropped, ["fact: Clients never get this"]);
 });
 
+test("a section that drops a number its page still gives has lost ground (ENG-21957)", () => {
+  // Foreman#435 rebuilt the Campaign brief section and lost its card limit.
+  const slug = "cold-email-agent/campaigns/managing-campaigns/campaign-brief";
+  const main = [
+    `### Campaign brief {slug: ${slug}}`,
+    '- Empty: "Fill it in from my setup" (free) or "Write it myself".',
+    "- First two cards: 8,000 characters each.",
+  ].join("\n");
+  const page =
+    "The first two cards (What it knows, Rules for this campaign) hold up to 8,000 characters each.";
+  const sources = new Map([[slug, page]]);
+  // A rewrite that keeps the cards and their names but not the limit.
+  const regenerated = [
+    `### Campaign brief {slug: ${slug}}`,
+    '- Empty brief: "Fill it in from my setup" (no credits) or "Write it myself".',
+    "- The first two cards are What it knows and Rules for this campaign.",
+  ].join("\n");
+  const [loss] = answerLosses(regenerated, main, sources);
+  assert.deepEqual(loss.dropped, ["number: 8,000"]);
+  assert.ok(lostGround(loss));
+  // Written without its comma, or as a numbered step, the limit is kept.
+  const kept = `${regenerated}\n1. Each holds up to 8000 characters.`;
+  assert.deepEqual(answerLosses(kept, main, sources)[0].dropped, []);
+  // A number the page no longer gives is the page's change, not a drop.
+  const changed = new Map([[slug, page.replace("8,000", "10,000")]]);
+  assert.deepEqual(answerLosses(regenerated, main, changed)[0].dropped, []);
+});
+
 test("a lost label is retried before a section that only dropped plain facts (ENG-25782)", () => {
   const facts = {
     dropped: ["fact: a b", "fact: c d", "fact: e f"],
