@@ -54,9 +54,9 @@ const LINEAR_MANIFEST_LINE =
   /^- `foreman` lane, the lane's toolkit manifest \(its models find these by search\): calls 5 tools `linear-foreman` no longer has \(of its 6\): `get_issue` \(closest: /u;
 const OLD_NAME = /`old_\d+`/gu;
 const OTHER_REFUSAL_LINE =
-  /`planetscale-org`: Foreman's call to `list_organizations`, which `\.github\/executor\/apps\/planetscale-org\/policy\.ts` allows, came back refused \(`tool_error`\)/u;
+  /`planetscale-org`: Foreman's call to `list_organizations`, which `\.github\/executor\/apps\/planetscale-org\/policy\.ts` allows, came back without a usable answer \(`tool_error`\)/u;
 const NO_ANSWER_LINE =
-  /`linear-foreman`: Foreman's call to `GetCurrentUser`, which `\.github\/executor\/apps\/linear-foreman\/policy\.ts` allows, got no answer \(`execution_unavailable`\), though the app's tools list\./u;
+  /`linear-foreman`: Foreman's call to `GetCurrentUser`, which `\.github\/executor\/apps\/linear-foreman\/policy\.ts` allows, was sent twice and got no answer \(`execution_unavailable`\)\. Whether the app's rule refuses it is unknown/u;
 const RULE_LINE =
   /`linear-foreman`: the rule live in Executor refused Foreman's call to `GetCurrentUser` \(`ToolBlocked`\), which `\.github\/executor\/apps\/linear-foreman\/policy\.ts` allows, so the deployed rule is older than the repo's/u;
 const RULE_FIX =
@@ -699,6 +699,9 @@ describe("rule probes", () => {
     assert.ok(
       !description.includes("deployed rule is older than the repo's and")
     );
+    assert.ok(description.includes("wasn't confirmed either way"));
+    assert.ok(!description.includes("fails that call every time"));
+    assert.ok(description.includes("* A probe that got no answer:"));
   });
 
   it("starts the probes beside the listing, so a slow listing can't run them out of time", async () => {
