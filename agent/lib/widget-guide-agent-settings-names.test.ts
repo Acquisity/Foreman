@@ -249,3 +249,25 @@ test("a stored credits section that skips the Cold email tab is distilled again"
     undefined
   );
 });
+
+// apps/web/lib/agent-settings/tabs.ts at Acquisity 808d2324dd73: each tab and
+// the feature that shows it, in the guide's name for that feature.
+const TABS_TS = [
+  ["Permissions", "Acquisity Agent"],
+  ["Skills", "Acquisity Agent"],
+  ["Cold email", "Cold Email Agent"],
+  ["Blocklist", "Cold Email Agent"],
+];
+
+test("the agent settings note gives each tab the feature the app shows it with (ENG-26198)", () => {
+  for (const [tab, feature] of TABS_TS) {
+    assert.match(
+      AGENT_SETTINGS_NOTE,
+      new RegExp(
+        `"${tab}"[^:,]* are only on workspaces where the ${feature} has been turned on`,
+        "u"
+      ),
+      tab
+    );
+  }
+});

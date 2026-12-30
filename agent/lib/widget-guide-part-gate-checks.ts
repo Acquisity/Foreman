@@ -46,13 +46,18 @@ export const AGENT_PERMISSIONS_WITHOUT_ENGINE = new RegExp(
   "imu"
 );
 
-/** The agent settings page's tabs, as apps/web/lib/agent-settings/tabs.ts in Acquisity shows them. */
-export const AGENT_SETTINGS_TABS = [
-  "Permissions",
-  "Skills",
-  "Cold email",
-  "Blocklist",
+/**
+ * The agent settings page's tabs and the feature each needs, as
+ * apps/web/lib/agent-settings/tabs.ts in Acquisity shows them (ENG-26198).
+ */
+const AGENT_SETTINGS_TAB_FEATURES = [
+  { feature: "Acquisity Agent", tabs: ["Permissions", "Skills"] },
+  { feature: "Cold Email Agent", tabs: ["Cold email", "Blocklist"] },
 ];
+
+export const AGENT_SETTINGS_TABS = AGENT_SETTINGS_TAB_FEATURES.flatMap(
+  ({ tabs }) => tabs
+);
 
 /** The "Permissions" tab's own tabs. */
 const PERMISSIONS_TABS = [
@@ -134,7 +139,12 @@ export const RENAMED_AGENT_SETTINGS = [
   ...AGENT_SETTINGS_SKIPPED_TAB,
 ];
 
-export const AGENT_SETTINGS_NOTE = `The agent's settings are one page, "Settings" > "Acquisity Agent", with ${quotedList(AGENT_SETTINGS_TABS)} tabs. The "Permissions" tab has ${quotedList(PERMISSIONS_TABS)} tabs, and "Permissions" and "Skills" are only on workspaces where the Acquisity Agent has been turned on. A campaign's "Settings" tab has an "Acquisity Agent" section. Never name "Agent permissions", "Cold Email Agent" or "All agents" as a page, menu item, tab or section: the app renamed them.`;
+const tabConditions = AGENT_SETTINGS_TAB_FEATURES.map(
+  ({ feature, tabs }) =>
+    `${quotedList(tabs)} are only on workspaces where the ${feature} has been turned on`
+).join(", and ");
+
+export const AGENT_SETTINGS_NOTE = `The agent's settings are one page, "Settings" > "Acquisity Agent", with ${quotedList(AGENT_SETTINGS_TABS)} tabs. ${tabConditions}: say the Cold Email Agent condition on every line naming the "Cold email" or "Blocklist" tab. The "Permissions" tab has ${quotedList(PERMISSIONS_TABS)} tabs. A campaign's "Settings" tab has an "Acquisity Agent" section. Never name "Agent permissions", "Cold Email Agent" or "All agents" as a page, menu item, tab or section: the app renamed them.`;
 
 /** A "Teach it something new" lesson line with no Acquisity Agent condition. */
 export const LESSON_UNSCOPED = new RegExp(

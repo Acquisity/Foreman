@@ -129,9 +129,14 @@ const SHORTHAND = /^[-*\s]*"Where turned on"[^\n]*\bmeans\b[^\n]*$/imu;
  * its own feature (Acquisity's apps/web/lib/agent-settings/tabs.ts), not by
  * the gate a page names it in. permissions.mdx names "Cold email" only in its
  * cold_email_engine gate, and AGENT_SETTINGS_NOTE asks for the list
- * (ENG-26195). Only the list: a line naming one tab says something about it.
+ * (ENG-26195). The page is its path or its name: run 52684055514 wrote `The
+ * "Acquisity Agent" settings page has … tabs` (ENG-26198). Only the list: a
+ * line naming one tab says something about it.
  */
-const AGENT_SETTINGS_PAGE = new RegExp(AGENT_SETTINGS_PATH, "iu");
+const AGENT_SETTINGS_PAGE = new RegExp(
+  String.raw`${AGENT_SETTINGS_PATH}|"?\bAcquisity Agent"? settings page\b`,
+  "iu"
+);
 const TABS_WORD = /\btabs\b/iu;
 const AGENT_SETTINGS_TAB = new Set(
   AGENT_SETTINGS_TABS.map((tab) => tab.toLowerCase())
