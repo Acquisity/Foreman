@@ -261,6 +261,10 @@ test("a Brain summary line about How you write needs no Agent layout condition",
 const COLD_EMAIL_UNGATED = /"Cold email" needs with Cold Email Engine/u;
 const AGENT_SETTINGS_TABS_LINE =
   '- The agent\'s settings are one page, "Settings" > "Acquisity Agent", with "Permissions", "Skills", "Cold email" and "Blocklist" tabs.';
+// Run 52684055514 wrote the page's name without its path, and the check
+// refused it (ENG-26198).
+const AGENT_SETTINGS_PAGE_LINE =
+  '- The "Acquisity Agent" settings page has "Permissions", "Skills", "Cold email" and "Blocklist" tabs.';
 
 test("the agent settings tab list needs no condition from the page's gate", () => {
   const gates = {
@@ -300,7 +304,9 @@ test("the agent settings tab list needs no condition from the page's gate", () =
       "**Only on workspaces where Cold Email Engine has been turned on**",
       '- The same switch shows on the "Cold email" tab.',
     ].join("\n");
-  assert.equal(refused(page, withLine(AGENT_SETTINGS_TABS_LINE)), "");
+  for (const line of [AGENT_SETTINGS_TABS_LINE, AGENT_SETTINGS_PAGE_LINE]) {
+    assert.equal(refused(page, withLine(line)), "", line);
+  }
   for (const line of [
     '- The same switch shows on the "Cold email" tab.',
     '- The same switch shows in "Settings" > "Acquisity Agent" > "Cold email", so turning it on or off in one place changes both.',
