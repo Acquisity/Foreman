@@ -227,6 +227,7 @@ const SUMMARY_CASES = [
   {
     patterns: [CALLING_NOW_LAG, DASH_NO_NUMBERS],
     pr900: [
+      "- Power Dialer sessions time out after 10 minutes; a dash in the list means no numbers were dialled. {crm/my-day@power_dialer}",
       '- "Listen" in "Calling now" is greyed out when the rep is on a direct call from a record (not a Power Dialer line) or isn\'t talking to anyone yet. {crm/my-day@power_dialer}',
     ],
     right: [

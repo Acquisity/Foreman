@@ -55,12 +55,19 @@ export const BALANCE_MATCH_FULL_PATHS = new RegExp(
 export const HOW_QUICKLY_NO_SETTING =
   /^(?=[^\n]*\b(?:Agent mode|Cold Email Engine)\b)(?=[^\n]*How quickly it acts)[^\n]*(?:\bno\b[^\n]*\bsetting\b|\b(?:can['’]?t|cannot) be (?:set|changed)\b|\b(?:not|isn['’]t) a setting\b)/imu;
 
+const CALLING_NOW = String.raw`^(?=[^\n]*\b(?:Calling now|Floor Command)\b)[^\n]*`;
+
 /** "Calling now"'s conversations and meetings can be about 10 minutes behind. */
-export const CALLING_NOW_LAG = /\b10 minutes\b/iu;
+export const CALLING_NOW_LAG = new RegExp(
+  String.raw`${CALLING_NOW}\b10 minutes\b`,
+  "imu"
+);
 
 /** A dash in "Calling now" means Floor Command has no numbers for that person. */
-export const DASH_NO_NUMBERS =
-  /\bdash\b[^\n]*\b(?:no numbers|(?:doesn['’]t|does not) have (?:any )?numbers)\b/iu;
+export const DASH_NO_NUMBERS = new RegExp(
+  String.raw`${CALLING_NOW}\bdash\b[^\n]*\b(?:no numbers|(?:doesn['’]t|does not) have (?:any )?numbers)\b`,
+  "imu"
+);
 
 /** Each Acquisity Agent reply uses AI credits. */
 export const REPLY_USES_CREDITS =
