@@ -50,11 +50,11 @@ const CASES: { right: string[]; slug: string; wrong: string[] }[] = [
   },
   {
     right: [
-      '- "Everywhere" leaves the campaign setting alone when the agent isn\'t set up for campaigns yet, is off or paused, isn\'t in your plan, or you\'re a Member (only Owners and Admins can change it). The page says which, so you know what changed.',
+      "- \"Everywhere\" leaves the campaign setting alone when the agent isn't set up for campaigns yet, is off or paused, isn't in your plan, or you're a Member (only Owners and Admins can change it). The page says which, so you know what changed.",
     ],
     slug: PERMISSIONS,
     wrong: [
-      '- "Everywhere" leaves the campaign setting alone when the agent isn\'t set up for campaigns yet, is off or paused, isn\'t in your plan, or you\'re a Member (only Owners and Admins can change it). The page says which, so you know what changed.\n- "AI SDR": links to the AI SDR Agent settings.\n- "Everywhere" also leaves the campaign setting alone when the agent isn\'t set up for campaigns yet, is off or paused, isn\'t in your plan, or you\'re a Member. The page says which.',
+      "- \"Everywhere\" leaves the campaign setting alone when the agent isn't set up for campaigns yet, is off or paused, isn't in your plan, or you're a Member (only Owners and Admins can change it). The page says which, so you know what changed.\n- \"AI SDR\": links to the AI SDR Agent settings.\n- \"Everywhere\" also leaves the campaign setting alone when the agent isn't set up for campaigns yet, is off or paused, isn't in your plan, or you're a Member. The page says which.",
     ],
   },
   {
@@ -131,9 +131,7 @@ test("the credits section gives both full paths on the balance line", () => {
 
 const summaryGaps = (slug: string, cannot: string[]) =>
   summaryOutcome(
-    ["## Who can do what", "## What Acquisity cannot do", ...cannot].join(
-      "\n"
-    ),
+    ["## Who can do what", "## What Acquisity cannot do", ...cannot].join("\n"),
     [slug]
   ).missing;
 
@@ -143,7 +141,8 @@ const SUMMARY_CASES = [
   {
     main: '- Only on workspaces with Cold Email Engine turned on, there is no "How quickly it acts" setting in the campaign\'s "Acquisity Agent" section. {cold-email-agent/campaigns/managing-campaigns/options}',
     pattern: HOW_QUICKLY_NO_SETTING,
-    pr900: "- The campaign can only send when it has working inboxes chosen. {cold-email-agent/campaigns/managing-campaigns/options}",
+    pr900:
+      "- The campaign can only send when it has working inboxes chosen. {cold-email-agent/campaigns/managing-campaigns/options}",
     slug: OPTIONS,
   },
   {

@@ -3,7 +3,7 @@
 
 const STEP = String.raw`\s*(?:>|→)\s*`;
 
-const PERMISSIONS_TABS = String.raw`"(?:Everywhere|In chat|On your campaigns|AI SDR)"`;
+const PERMISSIONS_TABS = `"(?:Everywhere|In chat|On your campaigns|AI SDR)"`;
 
 /**
  * Two of the "Permissions" tab's tab lines that each repeat the page's own

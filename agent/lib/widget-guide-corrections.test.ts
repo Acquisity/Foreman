@@ -419,7 +419,8 @@ test("credits never expiring is said only of plan credits and one-time packs", (
         CREDITS,
         "- Plan-included and one-time credits never reset or expire.",
         "- When your plan renews, credits don't reset.",
-        "- Monthly packs add on top each month while active; unused credits end with the pack."
+        "- Monthly packs add on top each month while active; unused credits end with the pack.",
+        '- The balance should match the lead finder badge, "Settings" > "Billing" > "Credits" and "Settings" > "Acquisity Agent" > "Cold email" > "Usage".'
       ),
     ],
   ];
