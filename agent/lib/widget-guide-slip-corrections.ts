@@ -29,9 +29,12 @@ import {
   TRY_LATER_LABEL,
 } from "./widget-guide-said-once-checks.js";
 import {
-  DEFAULTS_NEW_CAMPAIGNS_ONLY,
+  APPROVALS_FOLLOW_DEFAULTS,
+  DEFAULTS_ONLY_NEW_CAMPAIGNS,
+  DEFAULTS_UNTIL_OWN_SETTINGS,
   HIGH_VOLUME_FIRST_STEP,
   OFFER_NEVER_MADE_UP,
+  OWN_SETTINGS_KEPT,
   SIGN_OFF_WAITS,
   WHAT_GOES_WAITS,
 } from "./widget-guide-thin-slips-checks.js";
@@ -445,7 +448,7 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 60,
-    note: 'This page is the "Cold email" tab of "Settings" > "Acquisity Agent", and the blocklist is its "Blocklist" tab. Only on workspaces where the Acquisity Agent has been turned on, the same settings are also on that page\'s "Permissions" tab, on its "On your campaigns" tab; its "Everywhere" tab sets one preset for your campaigns and your chats together, with an "Undo". Those lines sit inside the page\'s Cold Email Engine part too, so the same settings are there only where Cold Email Engine and the Acquisity Agent are both turned on: say both on every line naming "Permissions", "Everywhere" or "On your campaigns" (ENG-25104, ENG-26088, ENG-26189). Keep these as "What Acquisity cannot do" lines: "Email sending" shows only for workspaces that send through, or can connect, their own sending account; custom speed thresholds and edits to "How your emails sign off" need "Save changes" on every workspace, so never say "only" those need it (ENG-25660), and on its own line "Only on workspaces where Cold Email Engine has been turned on, changes in "What goes in your emails" wait for "Save changes" too" (ENG-25718); "Sending schedule" keeps at least one day and needs the end time after the start; with "Agent mode", "Kind of campaign" keeps one kind on. A workspace on the newer agent sees "Agent mode" instead of "Agent automation" and "Approvals". "How your emails sign off" (job title, company and extra lines under the inbox\'s name) shows only when some inboxes are new rather than pre-warmed, and applies only to new campaigns: emails already written keep their sign-off. "Kind of campaign", and an agent-built campaign starting only once the AI SDR knows it, are only on the Agent mode version of the page: say "Agent mode" on every line about either. Keep these labels by name: "Your guarantee", "Other customers you can name", "Blocked", "Original", "Keep edits and refresh version", "Discard edits" and "Waiting for you". "Ask first" is the recommended choice for each of the other three actions, "Add more leads", "Start new campaigns" and "Pause underperforming campaigns", not only the last: say "others Ask first". Custom thresholds save with "Save changes" or by pressing Enter in either box (ENG-24518). "The agent does not pause a campaign by itself" is only without Agent mode: say "without Agent mode" on every no-pause line. The 8% bounce pause, its bounce alert and every other bounce fact are only in Agent mode: write them only in the cold_email_engine part and on lines citing only that part, never in the page\'s own section or on a no-pause line (ENG-25686). "Show 7 actions" is "or however many a group has": say so. The name under the sign-off is always the name of the inbox that sends the email (ENG-22419).',
+    note: 'This page is the "Cold email" tab of "Settings" > "Acquisity Agent", and the blocklist is its "Blocklist" tab. Only on workspaces where the Acquisity Agent has been turned on, the same settings are also on that page\'s "Permissions" tab, on its "On your campaigns" tab; its "Everywhere" tab sets one preset for your campaigns and your chats together, with an "Undo". Those lines sit inside the page\'s Cold Email Engine part too, so the same settings are there only where Cold Email Engine and the Acquisity Agent are both turned on: say both on every line naming "Permissions", "Everywhere" or "On your campaigns" (ENG-25104, ENG-26088, ENG-26189). Keep these as "What Acquisity cannot do" lines: "Email sending" shows only for workspaces that send through, or can connect, their own sending account; custom speed thresholds and edits to "How your emails sign off" need "Save changes" on every workspace, so never say "only" those need it (ENG-25660), and on its own line "Only on workspaces where Cold Email Engine has been turned on, changes in "What goes in your emails" wait for "Save changes" too" (ENG-25718); "Sending schedule" keeps at least one day and needs the end time after the start; with "Agent mode", "Kind of campaign" keeps one kind on. A workspace on the newer agent sees "Agent mode" instead of "Agent automation" and "Approvals". "How your emails sign off" (job title, company and extra lines under the inbox\'s name) shows only when some inboxes are new rather than pre-warmed, and applies only to new campaigns: emails already written keep their sign-off. "Kind of campaign", and an agent-built campaign starting only once the AI SDR knows it, are only on the Agent mode version of the page: say "Agent mode" on every line about either. Keep these labels by name: "Your guarantee", "Other customers you can name", "Blocked", "Original", "Keep edits and refresh version", "Discard edits" and "Waiting for you". "Ask first" is the recommended choice for each of the other three actions, "Add more leads", "Start new campaigns" and "Pause underperforming campaigns", not only the last: say "others Ask first". Custom thresholds save with "Save changes" or by pressing Enter in either box (ENG-24518). "The agent does not pause a campaign by itself" is only without Agent mode: say "without Agent mode" on every no-pause line. The 8% bounce pause, its bounce alert and every other bounce fact are only in Agent mode: write them only in the cold_email_engine part and on lines citing only that part, never in the page\'s own section or on a no-pause line (ENG-25686). "Show 7 actions" is "or however many a group has": say so. The name under the sign-off is always the name of the inbox that sends the email (ENG-22419). Never say changes to these defaults affect only campaigns created afterward: a campaign follows them until it has settings of its own, and even then its "Run automatically" and "Ask first" choices keep following them until that campaign\'s settings are saved (ENG-26245).',
     onlyInPart: { cold_email_engine: [BOUNCES] },
     partPaths: {
       big_daddy_agent:
@@ -455,7 +458,12 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     // Cold Email Engine workspaces (ENG-25714).
     path: '"Settings" > "Acquisity Agent" > "Cold email"',
     reject: [AGENT_PERMISSIONS_UNSCOPED, AGENT_PERMISSIONS_WITHOUT_ENGINE],
-    rejectSummary: [AGENT_MODE_ONLY, NEVER_PAUSES_ITSELF, ONLY_THESE_WAIT],
+    rejectSummary: [
+      AGENT_MODE_ONLY,
+      DEFAULTS_ONLY_NEW_CAMPAIGNS,
+      NEVER_PAUSES_ITSELF,
+      ONLY_THESE_WAIT,
+    ],
     require: [
       /"On your campaigns"/u,
       /"Everywhere"/u,
@@ -614,16 +622,22 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 40,
-    note: `Changing "Who takes the calls" only moves future bookings: a meeting already booked stays on the old salesperson's calendar, and you reassign it yourself in your calendar tool. Never say booked meetings can't be moved at all. With "Add a clickable unsubscribe link" on, each email the campaign sends ends with an "Unsubscribe" link: say so first, then that the "Sequence" preview shows it too and test emails leave it out. Never say it shows in the preview only. Keep both exceptions: an email that already has your own unsubscribe link gets no second one, and a campaign switched on before the line existed shows the switch on without it until you turn it off and on again (ENG-24706). Keep a "What Acquisity cannot do" line saying changes to the "Settings" > "Acquisity Agent" > "Cold email" defaults affect only campaigns created afterward (ENG-25714), and one saying that in Agent mode (Cold Email Engine turned on) "How quickly it acts" has no setting (ENG-26189). ${AGENT_MODE_NOTE} ${NEVER_ACTION_CHAT_NOTE}`,
+    note: `Changing "Who takes the calls" only moves future bookings: a meeting already booked stays on the old salesperson's calendar, and you reassign it yourself in your calendar tool. Never say booked meetings can't be moved at all. With "Add a clickable unsubscribe link" on, each email the campaign sends ends with an "Unsubscribe" link: say so first, then that the "Sequence" preview shows it too and test emails leave it out. Never say it shows in the preview only. Keep both exceptions: an email that already has your own unsubscribe link gets no second one, and a campaign switched on before the line existed shows the switch on without it until you turn it off and on again (ENG-24706). Keep "What Acquisity cannot do" lines saying a campaign follows the "Settings" > "Acquisity Agent" > "Cold email" defaults until it has settings of its own (saved, or set when Acquisity syncs it), and that once a campaign has its own settings, a default change doesn't change its "AI campaign management" switch, actions or speed, but its "Run automatically" and "Ask first" choices still follow the defaults until that campaign's settings are saved. Never say default changes affect only campaigns created afterward: the page dropped that (ENG-26245). Keep one saying that in Agent mode (Cold Email Engine turned on) "How quickly it acts" has no setting (ENG-26189). ${AGENT_MODE_NOTE} ${NEVER_ACTION_CHAT_NOTE}`,
     reject: [
       UNSUBSCRIBE_PREVIEW_ONLY,
       UNSUBSCRIBE_PREVIEW_WITHOUT_SENT,
       AGENT_MODE_HEADING_AS_LABEL,
       NEVER_ACTION_CHAT_UNSCOPED,
+      DEFAULTS_ONLY_NEW_CAMPAIGNS,
     ],
     require: [/\bcalendar tool\b/iu, UNSUBSCRIBE_ON_SENT_EMAILS],
     requireSummary: {
-      cannot: [DEFAULTS_NEW_CAMPAIGNS_ONLY, HOW_QUICKLY_NO_SETTING],
+      cannot: [
+        DEFAULTS_UNTIL_OWN_SETTINGS,
+        OWN_SETTINGS_KEPT,
+        APPROVALS_FOLLOW_DEFAULTS,
+        HOW_QUICKLY_NO_SETTING,
+      ],
     },
     requireSummaryInPart: {
       cold_email_engine: { who: [MEMBERS_SEE_NOTE] },
