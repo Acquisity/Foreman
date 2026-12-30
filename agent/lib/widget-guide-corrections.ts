@@ -38,9 +38,16 @@ import { droppedPrices } from "./widget-guide-prices.js";
 import { escapeRegExp } from "./widget-guide-sidebar.js";
 import { droppedRoles, withoutRoles } from "./widget-guide-validation.js";
 
-const bySlug = new Map(
-  GUIDE_CORRECTIONS.flatMap((c) => c.slugs.map((slug) => [slug, c] as const))
-);
+const slugMap = (corrections: readonly GuideCorrection[]) =>
+  new Map(
+    corrections.flatMap((c) => c.slugs.map((slug) => [slug, c] as const))
+  );
+
+const bySlug = slugMap(GUIDE_CORRECTIONS);
+
+/** `corrections` by slug: the guide's own map, or a test's fixture list. */
+const correctionsBySlug = (corrections: readonly GuideCorrection[]) =>
+  corrections === GUIDE_CORRECTIONS ? bySlug : slugMap(corrections);
 
 /**
  * A page's correction, for the page or one of its gated parts (ENG-25041): a
@@ -923,16 +930,18 @@ const factsOf = (
  */
 export function requiredSummaryFacts(
   slug: string,
-  sections?: ReadonlyMap<string, string>
+  sections?: ReadonlyMap<string, string>,
+  corrections: readonly GuideCorrection[] = GUIDE_CORRECTIONS
 ): SummaryFact[] {
+  const of = correctionsBySlug(corrections);
   const gated = partOf(slug);
   if (gated) {
     return factsOf(
       `requireSummaryInPart.${gated.feature}`,
-      pageCorrection(slug)?.requireSummaryInPart?.[gated.feature] ?? {}
+      of.get(gated.page)?.requireSummaryInPart?.[gated.feature] ?? {}
     );
   }
-  const c = bySlug.get(slug);
+  const c = of.get(slug);
   const gone = Object.entries(c?.requireSummaryInPart ?? {}).filter(
     ([feature]) => sections?.has(slug) && !sections.has(`${slug}@${feature}`)
   );
@@ -954,8 +963,10 @@ export const factLines = (fact: SummaryFact, limits: GuideLimits): string[] =>
     : limits[fact.part];
 
 /** The facts a correction requires of a page's section, read with its parts' sections. */
-export const requiredSectionFacts = (page: string): RegExp[] =>
-  bySlug.get(page)?.require ?? [];
+export const requiredSectionFacts = (
+  page: string,
+  corrections: readonly GuideCorrection[] = GUIDE_CORRECTIONS
+): RegExp[] => correctionsBySlug(corrections).get(page)?.require ?? [];
 
 /**
  * A summary refused for what its lines lack, each as summaryOutcome reports

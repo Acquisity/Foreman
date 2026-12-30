@@ -1,4 +1,5 @@
 import { type GuideLimits, wordShare, wordsOf } from "./widget-guide-cache.js";
+import type { GuideCorrection } from "./widget-guide-correction-type.js";
 import {
   factLines,
   requiredSectionFacts,
@@ -149,17 +150,19 @@ const keeps = (pattern: RegExp, line: string, lines: readonly string[]) =>
  * "defaults affect only new campaigns", which Foreman#917 kept though its PR
  * body already listed the line as dropped (ENG-26248). The checks are
  * written for guide wording, so they're read on the guide's lines, never the
- * page's.
+ * page's. `corrections` defaults to the guide's own; tests pass a fixture,
+ * so a change to one live correction can't break them (ENG-26254).
  */
 export const forcedRules = (
   summaries: ReadonlyMap<string, GuideLimits>,
   sections: ReadonlyMap<string, string>,
   pages: Pages,
-  onMain: ReadonlyMap<string, string | undefined>
+  onMain: ReadonlyMap<string, string | undefined>,
+  corrections?: readonly GuideCorrection[]
 ): ForcedRule[] => {
   const fromSummary = droppedSummaryLines(summaries, pages, onMain).flatMap(
     ({ limits, line, page, part, sentence, slug }) =>
-      requiredSummaryFacts(slug, sections)
+      requiredSummaryFacts(slug, sections, corrections)
         .filter((fact) => fact.part === part)
         .filter((fact) => {
           const lines = factLines(fact, limits);
@@ -177,7 +180,7 @@ export const forcedRules = (
   );
   const fromSections = [...pagesWithSections].flatMap((page) => {
     const changed = changedPage(page, pages, onMain);
-    const required = requiredSectionFacts(page);
+    const required = requiredSectionFacts(page, corrections);
     if (!(changed && required.length)) {
       return [];
     }
@@ -211,9 +214,10 @@ export function droppedRulesLog(
   summaries: ReadonlyMap<string, GuideLimits>,
   sections: ReadonlyMap<string, string>,
   pages: Pages,
-  onMain: ReadonlyMap<string, string | undefined>
+  onMain: ReadonlyMap<string, string | undefined>,
+  corrections?: readonly GuideCorrection[]
 ): string[] {
-  const forced = forcedRules(summaries, sections, pages, onMain);
+  const forced = forcedRules(summaries, sections, pages, onMain, corrections);
   return [
     ...droppedReport(summaries, pages, onMain),
     ...forced.map(forcedLine),
