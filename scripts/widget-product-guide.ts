@@ -54,6 +54,7 @@ import {
 } from "../agent/lib/widget-guide-cache.js";
 import {
   articleChecks,
+  checkColdEmailTabPages,
   checkSettingsPaths,
   correctionKeyInputs,
   correctionNotes,
@@ -327,6 +328,7 @@ const articles: GuideArticle[] = pagePaths.map((path) => {
 });
 
 checkSettingsPaths(SETTINGS_MENU, articles);
+checkColdEmailTabPages(articles);
 const available = articles;
 const namesOfParts = new Map(
   articles.flatMap((a) => Object.entries(a.partNames))

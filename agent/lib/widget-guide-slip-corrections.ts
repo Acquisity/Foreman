@@ -16,6 +16,8 @@ import {
   AGENT_PERMISSIONS_UNSCOPED,
   AGENT_PERMISSIONS_WITHOUT_ENGINE,
   BOUNCES,
+  COLD_EMAIL_TABS_NOTE,
+  COLD_EMAIL_TABS_UNSCOPED,
   NEVER_ACTION_CHAT_NOTE,
   NEVER_ACTION_CHAT_UNSCOPED,
 } from "./widget-guide-part-gate-checks.js";
@@ -803,14 +805,24 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["ai-consultant/acquisity-agent/skills"],
   },
   {
-    note: 'Say it as the page does: for a campaign with a salesperson, the AI SDR never picks another teammate automatically, apart from your default host when "Backup call host" is on. Keep "automatically": when the salesperson can\'t take bookings it books with the "Call host" first (ENG-25660). The free plan with no API access, and the higher plan reply syncing needs, are plans on the workspace\'s own sending account, never Acquisity plans: say "on your own sending account" on every line about them, as the troubleshooting does (ENG-25694).',
+    note: `Say it as the page does: for a campaign with a salesperson, the AI SDR never picks another teammate automatically, apart from your default host when "Backup call host" is on. Keep "automatically": when the salesperson can't take bookings it books with the "Call host" first (ENG-25660). The free plan with no API access, and the higher plan reply syncing needs, are plans on the workspace's own sending account, never Acquisity plans: say "on your own sending account" on every line about them, as the troubleshooting does (ENG-25694). ${COLD_EMAIL_TABS_NOTE}`,
+    reject: [COLD_EMAIL_TABS_UNSCOPED],
     rejectSummary: [NEVER_PICKS_TEAMMATE, SENDING_PLAN_UNSCOPED],
     require: [/\banother teammate automatically\b/iu],
     slugs: ["ai-sdr"],
   },
   {
-    note: 'The page has no "Try later" label: it only advises marking a reply asking to be contacted later as "Declined", or handling the thread by hand, with no DNC. Never quote "Try later" as if the app showed it (ENG-26189).',
-    reject: [TRY_LATER_LABEL],
+    note: `The page has no "Try later" label: it only advises marking a reply asking to be contacted later as "Declined", or handling the thread by hand, with no DNC. Never quote "Try later" as if the app showed it (ENG-26189). ${COLD_EMAIL_TABS_NOTE}`,
+    reject: [TRY_LATER_LABEL, COLD_EMAIL_TABS_UNSCOPED],
     slugs: ["crm/faq/what-is-add-to-dnc-in-the-ai-sdr-inbox"],
+  },
+  {
+    note: COLD_EMAIL_TABS_NOTE,
+    // The page's own path is the "Cold email" tab, so the condition rides on it (ENG-26201).
+    path: '"Settings" > "Acquisity Agent" > "Cold email" (only on workspaces with the Cold Email Agent)',
+    reject: [COLD_EMAIL_TABS_UNSCOPED],
+    slugs: [
+      "workspace-settings/faq/billing-subscriptions/how-do-i-disconnect-my-own-sending-account-from-acquisity",
+    ],
   },
 ];

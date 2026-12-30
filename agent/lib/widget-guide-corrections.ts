@@ -26,6 +26,8 @@ import { droppedGateNotes } from "./widget-guide-gate-notes.js";
 import { foldParts, partOf } from "./widget-guide-gates.js";
 import { OWNER_COUNT_NARROWED } from "./widget-guide-narrowed-corrections.js";
 import {
+  COLD_EMAIL_TAB_PATH,
+  COLD_EMAIL_TABS_UNSCOPED,
   RENAMED_AGENT_SETTINGS,
   SCOPED_TO,
 } from "./widget-guide-part-gate-checks.js";
@@ -213,6 +215,43 @@ export const checkSettingsPaths = (
   const stale = staleSettingsPaths(...args);
   if (stale.length) {
     throw new Error(`Stale correction paths: ${stale.join("; ")}`);
+  }
+};
+
+/**
+ * Each Help Centre page outside the Cold Email section, whose sidebar gate
+ * already holds the condition, that names the agent settings' "Cold email" or
+ * "Blocklist" tab while no correction refuses that tab without its Cold Email
+ * Agent condition. Three such pages went unchecked after ENG-26198 covered the
+ * rest (ENG-26201).
+ */
+export const uncheckedColdEmailTabPages = (
+  pages: readonly { slug: string; text: string }[],
+  corrections: readonly GuideCorrection[] = GUIDE_CORRECTIONS
+): string[] => {
+  const checked = new Set(
+    corrections
+      .filter((c) => c.reject?.includes(COLD_EMAIL_TABS_UNSCOPED))
+      .flatMap((c) => c.slugs)
+  );
+  return pages
+    .filter(
+      ({ slug, text }) =>
+        !(slug.startsWith("cold-email-agent/") || checked.has(slug)) &&
+        COLD_EMAIL_TAB_PATH.test(text)
+    )
+    .map(({ slug }) => slug);
+};
+
+/** Stops the run on any page uncheckedColdEmailTabPages finds, naming it. */
+export const checkColdEmailTabPages = (
+  pages: readonly { slug: string; text: string }[]
+) => {
+  const unchecked = uncheckedColdEmailTabPages(pages);
+  if (unchecked.length) {
+    throw new Error(
+      `Pages naming the "Cold email" or "Blocklist" tab with no correction rejecting COLD_EMAIL_TABS_UNSCOPED: ${unchecked.join(", ")}`
+    );
   }
 };
 

@@ -163,6 +163,13 @@ export const COLD_EMAIL_TABS_UNSCOPED = new RegExp(
   "mu"
 );
 
+/** The Cold Email Agent condition for a page that names either tab alone (ENG-26201). */
+export const COLD_EMAIL_TABS_NOTE = `"Cold email" and "Blocklist" in "Settings" > "Acquisity Agent" are only on workspaces where the Cold Email Agent has been turned on: say so on every line naming either tab.`;
+
+/** A Help Centre page's path into the agent settings' "Cold email" or "Blocklist" tab. */
+export const COLD_EMAIL_TAB_PATH =
+  /\bAcquisity Agent\W{1,8}(?:Cold email|Blocklist)\b/u;
+
 /** A "Teach it something new" lesson line with no Acquisity Agent condition. */
 export const LESSON_UNSCOPED = new RegExp(
   String.raw`^(?![^\n]*${WITH_ACQUISITY_AGENT})[^\n]*(?:\bTeach it something new\b|\blessons?\b)`,

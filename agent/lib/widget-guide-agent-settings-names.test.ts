@@ -7,6 +7,7 @@ import {
   refuseSummaryLines,
   reusableSection,
   staleSettingsPaths,
+  uncheckedColdEmailTabPages,
 } from "./widget-guide-corrections.js";
 import {
   AGENT_SETTINGS_NOTE,
@@ -322,4 +323,30 @@ test("the pages outside the Cold Email section refuse a Cold email or Blocklist 
     );
     assert.deepEqual(wrongClaims(slug, section(slug, scoped)), [], slug);
   }
+});
+
+test("a page outside the Cold Email section naming either tab with no Cold Email Agent check stops the run (ENG-26201)", () => {
+  const pages = [
+    ...OUTSIDE_COLD_EMAIL.map(([slug]) => ({
+      slug,
+      text: "open **Settings → Acquisity Agent → Cold email**",
+    })),
+    // Inside the sidebar's gated Cold Email section.
+    {
+      slug: SETTINGS,
+      text: "Reach it from **Settings → Acquisity Agent → Blocklist**.",
+    },
+    // Home's "Cold email" view and the workspace blocklist aren't the tabs.
+    { slug: "dashboard", text: "Switch to the **Cold email** view." },
+    { slug: "crm/people", text: "added to the workspace blocklist" },
+    {
+      slug: "crm/new-page",
+      text: "Go to **Settings > Acquisity Agent > Blocklist**.",
+    },
+  ];
+  assert.deepEqual(uncheckedColdEmailTabPages(pages), ["crm/new-page"]);
+  assert.deepEqual(uncheckedColdEmailTabPages(pages, []), [
+    ...OUTSIDE_COLD_EMAIL.map(([slug]) => slug),
+    "crm/new-page",
+  ]);
 });
