@@ -13,7 +13,7 @@ const BILLING = "workspace-settings/billing";
 const PAYMENTS = "crm/payments";
 const INBOX = "ai-sdr/inbox";
 const ANY_REFERENCE = /ENG-\d|SAN-\d|#\d/u;
-const BILLING_NOTE_END = /whole amount was returned to the card\. Never start/u;
+const BILLING_NOTE_END = /whole amount was returned to the card\. Never write/u;
 
 test("no review note gives the model a ticket or PR reference", () => {
   for (const slug of GUIDE_CORRECTIONS.flatMap((c) => c.slugs)) {

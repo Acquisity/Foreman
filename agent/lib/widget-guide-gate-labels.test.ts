@@ -258,6 +258,7 @@ test("a Brain summary line about How you write needs no Agent layout condition",
 // is on the agent settings page without that feature
 // (apps/web/lib/agent-settings/tabs.ts). Run 52679411290 refused this line,
 // which AGENT_SETTINGS_NOTE asks for (ENG-26195).
+const COLD_EMAIL_UNGATED = /"Cold email" needs with Cold Email Engine/u;
 const AGENT_SETTINGS_TABS_LINE =
   '- The agent\'s settings are one page, "Settings" > "Acquisity Agent", with "Permissions", "Skills", "Cold email" and "Blocklist" tabs.';
 
@@ -301,10 +302,7 @@ test("the agent settings tab list needs no condition from the page's gate", () =
     ].join("\n");
   assert.equal(refused(page, withLine(AGENT_SETTINGS_TABS_LINE)), "");
   assert.match(
-    refused(
-      page,
-      withLine('- The same switch shows on the "Cold email" tab.')
-    ),
-    /"Cold email" needs with Cold Email Engine/u
+    refused(page, withLine('- The same switch shows on the "Cold email" tab.')),
+    COLD_EMAIL_UNGATED
   );
 });

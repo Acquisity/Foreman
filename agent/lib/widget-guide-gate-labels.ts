@@ -10,6 +10,10 @@ import { splitGuideSections } from "./widget-guide-cache.js";
 import type { SectionCheck } from "./widget-guide-corrections.js";
 import { gateNoteFeatures } from "./widget-guide-gate-notes.js";
 import { GATED_PART, gateEndLine, partOf } from "./widget-guide-gates.js";
+import {
+  AGENT_SETTINGS_PATH,
+  AGENT_SETTINGS_TABS,
+} from "./widget-guide-part-gate-checks.js";
 import { escapeRegExp } from "./widget-guide-sidebar.js";
 import { quotedLabels } from "./widget-guide-validation.js";
 
@@ -117,6 +121,18 @@ export function lineContexts(
  * defines it as (the Acquisity Agent on acquisity-brain).
  */
 export const WHERE_TURNED_ON = /\bwhere turned on\b/iu;
+/**
+ * A line naming the agent settings page's tabs: the app gates each tab by its
+ * own feature (Acquisity's apps/web/lib/agent-settings/tabs.ts), not by the
+ * gate a page names it in. permissions.mdx names "Cold email" only in its
+ * cold_email_engine gate, and AGENT_SETTINGS_NOTE asks for the tab list
+ * (ENG-26195).
+ */
+const AGENT_SETTINGS_LINE = new RegExp(AGENT_SETTINGS_PATH, "iu");
+const AGENT_SETTINGS_TAB = new Set(
+  AGENT_SETTINGS_TABS.map((tab) => tab.toLowerCase())
+);
+
 /** The line defining the shorthand, which a line using it is read with. */
 const SHORTHAND = /^[-*\s]*"Where turned on"[^\n]*\bmeans\b[^\n]*$/imu;
 
@@ -162,8 +178,12 @@ export const unconditionedGateLabels = (
     const read = WHERE_TURNED_ON.test(context)
       ? `${context}\n${shorthand}`
       : context;
+    const tabList = AGENT_SETTINGS_LINE.test(line);
     for (const quoted of quotedLabels(line)) {
       const label = quoted.toLowerCase();
+      if (tabList && AGENT_SETTINGS_TAB.has(label)) {
+        continue;
+      }
       const needs = labels.get(label);
       if (needs?.some((need) => !states(read, need))) {
         found.set(

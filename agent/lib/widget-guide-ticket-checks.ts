@@ -50,13 +50,14 @@ export const BRIEF_TAB_CONDITION =
 /**
  * A section line opening with the summary's own heading. A note asking for a
  * "What Acquisity cannot do" line reaches the article call too, which copied
- * the heading into three sections as a label (ENG-24353).
+ * the heading into three sections as a label (ENG-24353), and run
+ * 52679411290 wrote it as a bold label over the always-asks list (ENG-26195).
  */
 export const SUMMARY_HEADING_IN_SECTION =
   /^\s*(?:[-*]\s+)?\**What Acquisity cannot do\b/imu;
 
 export const SUMMARY_HEADING_NOTE =
-  'Never start a line of the section with "What Acquisity cannot do": that is the summary\'s heading, so in the section write the limit as a plain line.';
+  'Never write "What Acquisity cannot do" in the section, as a heading, a bold label or the start of a line: that is the summary\'s heading, so in the section write each limit as a plain line.';
 
 const MULTI_START = String.raw`(?:\bmore than one start|\b(?:several|multiple|more|extra|other) starts\b|\b(?:several|multiple|extra) checks\b|\bmulti-start\b|"(?:And only if|Or when something else happens|More starts and checks)")`;
 const GATED_TO_SOME = String.raw`(?:\bonly (?:on|in|for) (?:some |certain )?workspaces\b|\b(?:some|certain) workspaces\b|(?:\bnot|n[’']t) (?:on |in |available (?:on |in )?)?(?:all|every) workspaces?\b|\b(?:turned|switched) on for (?:your|the|some) workspaces?\b|\bworkspaces? (?:where|that|with)\b[^.;\n]*\b(?:turned|switched) on\b|\b(?:if|when|once|only|unless)\b[^.;\n]{0,25}\b(?:enabled|turned on|switched on)\b|\bneeds? to be (?:enabled|turned on|switched on)\b|\bif your workspace has (?:it|this)\b|\b(?:may|might) not (?:be (?:available|there|on)|have (?:it|this))\b|\bon (?:some|certain|higher|paid) plans?\b|\bfeature flag|\bopt-in\b)`;
