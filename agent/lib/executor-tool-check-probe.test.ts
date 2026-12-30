@@ -29,9 +29,9 @@ describe("probeRule", () => {
   };
   const [probe] = RULE_PROBES;
 
-  it("returns the code a refused call came back with, and null for a call that ran or never got an answer", async () => {
+  it("returns a refusal's code, null for a call that ran, and the code of a call that never got an answer (ENG-25864)", async () => {
     const paths: string[] = [];
-    assert.equal(
+    assert.deepEqual(
       await withCall(
         ((_wire: unknown, path: string) => {
           paths.push(path);
@@ -39,7 +39,7 @@ describe("probeRule", () => {
         }) as never,
         () => probeRule(ctx, probe)
       ),
-      "ToolBlocked"
+      { answered: true, code: "ToolBlocked" }
     );
     assert.deepEqual(paths, ["linear-foreman.GetCurrentUser"]);
     assert.equal(
@@ -49,7 +49,7 @@ describe("probeRule", () => {
       ),
       null
     );
-    assert.equal(
+    assert.deepEqual(
       await withCall(
         (() =>
           Promise.reject(
@@ -57,7 +57,7 @@ describe("probeRule", () => {
           )) as never,
         () => probeRule(ctx, probe)
       ),
-      null
+      { answered: false, code: "execution_not_dispatched" }
     );
   });
 
@@ -70,7 +70,7 @@ describe("probeRule", () => {
       ),
       null
     );
-    assert.equal(
+    assert.deepEqual(
       await withCall(
         (() =>
           Promise.resolve({
@@ -82,15 +82,15 @@ describe("probeRule", () => {
           })) as never,
         () => probeRule(ctx, probe)
       ),
-      "tool_error"
+      { answered: true, code: "tool_error" }
     );
-    assert.equal(
+    assert.deepEqual(
       await withCall(
         (() =>
           Promise.reject(new ExecutorError("execution_unavailable"))) as never,
         () => probeRule(ctx, probe)
       ),
-      null
+      { answered: false, code: "execution_unavailable" }
     );
     const probeLines = logged.mock.calls
       .map(({ arguments: [text] }) => String(text))

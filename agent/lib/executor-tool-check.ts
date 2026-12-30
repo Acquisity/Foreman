@@ -92,8 +92,10 @@ export interface Expected {
 /**
  * One harmless read each Foreman copy's repo-kept rule allows
  * (`.github/executor/apps/<app>/policy.ts`; its test fails when the rule stops
- * allowing it). A call that comes back refused is a finding; one that never
- * ran (a timeout, Executor down) is not, since the listing reports those.
+ * allowing it). A call that comes back refused is a finding, and so is one
+ * that gets no answer: a stale linear-foreman rule ended the call that way,
+ * unseen, on 29 and 30 Dec 2026 (ENG-25864). The ticket is rewritten daily, so
+ * a one-off blip drops off the next day.
  */
 export const RULE_PROBES = [
   { app: "linear-foreman", tool: "GetCurrentUser" },
@@ -103,11 +105,17 @@ export type RuleProbe = (typeof RULE_PROBES)[number];
 /** Executor's code for a call an app's rule refused (EXECUTOR-CONTRACT.md). */
 export const TOOL_BLOCKED = "ToolBlocked";
 
-/** Calls one probe as the context's lane: the code it came back refused with, or null when it ran or never got an answer. Every outcome is logged, so a probe that misses a refusal shows why. */
+/** A probe that didn't run: refused with an answer, or with no answer at all. */
+export interface ProbeMiss {
+  answered: boolean;
+  code: string;
+}
+
+/** Calls one probe as the context's lane: how it failed, or null when it ran. Every outcome is logged. */
 export const probeRule = async (
   ctx: ProviderContext,
   { app, tool }: RuleProbe
-): Promise<string | null> => {
+): Promise<ProbeMiss | null> => {
   const path = `${app}.${tool}`;
   try {
     const refusal = refusalOf(await invokeProvider(ctx, path, {}));
@@ -116,20 +124,21 @@ export const probeRule = async (
       outcome: refusal ? "refused" : "ok",
       tool: path,
     });
-    return refusal;
+    return refusal ? { answered: true, code: refusal } : null;
   } catch (error) {
+    const code = error instanceof ExecutorError ? error.code : "probe_failed";
     logOpsEvent("executor_tool_check.probe", {
-      code: error instanceof ExecutorError ? error.code : "probe_failed",
+      code,
       outcome: "no_answer",
       tool: path,
     });
-    return null;
+    return { answered: false, code };
   }
 };
 
 export type Finding =
   | { kind: "lane"; lane: ExecutorToolkit; code: string }
-  | { kind: "rule"; app: string; tool: string; code: string }
+  | ({ kind: "rule"; app: string; tool: string } & ProbeMiss)
   | { kind: "bindings"; code: string }
   | { kind: "unbound"; operation: string }
   | {
@@ -309,6 +318,9 @@ const APP_PROBLEMS: Record<string, string> = {
 
 const ruleLine = (finding: Extract<Finding, { kind: "rule" }>) => {
   const allowed = `\`.github/executor/apps/${finding.app}/policy.ts\``;
+  if (!finding.answered) {
+    return `- ${code(finding.app)}: Foreman's call to ${code(finding.tool)}, which ${allowed} allows, got no answer (${code(finding.code)}), though the app's tools list. If this line is here again tomorrow, run the tool from the app's Tools tab in Executor or read its active version's source: a deployed rule older than the repo's can end the call this way.`;
+  }
   return finding.code === TOOL_BLOCKED
     ? `- ${code(finding.app)}: the rule live in Executor refused Foreman's call to ${code(finding.tool)} (${code(TOOL_BLOCKED)}), which ${allowed} allows, so the deployed rule is older than the repo's and refuses every name it doesn't list, though its tools still list.`
     : `- ${code(finding.app)}: Foreman's call to ${code(finding.tool)}, which ${allowed} allows, came back refused (${code(finding.code)}). If the app's Tools tab says "denied" for it, the deployed rule is older than the repo's; otherwise the code names what failed.`;
@@ -460,7 +472,7 @@ export const ticketDescription = (findings: Finding[], checkedAt: Date) =>
 /** Reads every lane as its own bot, and calls each rule probe beside them. A lane that can't be read, or root's missing bindings, is itself a finding. */
 export const checkLanes = async (
   read: (lane: ExecutorToolkit) => Promise<AppTools>,
-  refused?: (target: RuleProbe) => Promise<string | null>
+  refused?: (target: RuleProbe) => Promise<ProbeMiss | null>
 ): Promise<Finding[]> => {
   const findings: Finding[] = [];
   let bindings: Record<string, string> = {};
@@ -480,8 +492,8 @@ export const checkLanes = async (
   const expected = expectedPaths(bindings);
   const rules = Promise.all(
     RULE_PROBES.map(async (target): Promise<Finding[]> => {
-      const refusal = await refused?.(target);
-      return refusal ? [{ ...target, code: refusal, kind: "rule" }] : [];
+      const miss = await refused?.(target);
+      return miss ? [{ ...target, ...miss, kind: "rule" }] : [];
     })
   );
   const lanes = await Promise.all(
