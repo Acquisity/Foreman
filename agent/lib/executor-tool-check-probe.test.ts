@@ -10,14 +10,14 @@ describe("probeRule", () => {
   } as never;
   const withCall = async (
     call: typeof executorTransport.call,
-    run: () => Promise<unknown>
+    probing: () => Promise<unknown>
   ) => {
     const original = executorTransport.call;
     const connector = process.env.EXECUTOR_MCP_CONNECTOR_FOREMAN;
     process.env.EXECUTOR_MCP_CONNECTOR_FOREMAN = "executor.test/foreman";
     executorTransport.call = call;
     try {
-      return await run();
+      return await probing();
     } finally {
       executorTransport.call = original;
       if (connector === undefined) {
@@ -29,86 +29,110 @@ describe("probeRule", () => {
   };
   const [probe] = RULE_PROBES;
 
-  it("returns the code a refused call came back with, and null for a call that ran or never got an answer", async () => {
-    const paths: string[] = [];
-    assert.equal(
-      await withCall(
-        ((_wire: unknown, path: string) => {
-          paths.push(path);
-          return Promise.resolve({ error: { code: "ToolBlocked" }, ok: false });
-        }) as never,
-        () => probeRule(ctx, probe)
-      ),
-      "ToolBlocked"
+  /** Runs the probe against answers given in order, and counts the calls. */
+  const run = async (answers: (() => Promise<unknown>)[]) => {
+    let calls = 0;
+    const result = await withCall(
+      (() => {
+        const answer = answers[Math.min(calls, answers.length - 1)];
+        calls += 1;
+        return answer ? answer() : Promise.reject(new Error("no answer set"));
+      }) as never,
+      () => probeRule(ctx, probe)
     );
-    assert.deepEqual(paths, ["linear-foreman.GetCurrentUser"]);
-    assert.equal(
-      await withCall(
-        (() => Promise.resolve({ data: {}, ok: true })) as never,
-        () => probeRule(ctx, probe)
-      ),
-      null
+    return { calls, result };
+  };
+  const text = (value: string) => () =>
+    Promise.resolve({
+      data: { content: [{ text: value, type: "text" }] },
+      ok: true,
+    });
+  const USER = text('{"id":"user-1","name":"Foreman"}');
+
+  it("passes only a call that returns a real payload (ENG-25864)", async () => {
+    assert.deepEqual(await run([USER]), { calls: 1, result: null });
+    assert.deepEqual(
+      await run([() => Promise.resolve({ data: {}, ok: true })]),
+      { calls: 1, result: { answered: true, code: "empty_result" } }
     );
-    assert.equal(
-      await withCall(
-        (() =>
-          Promise.reject(
-            new ExecutorError("execution_not_dispatched")
-          )) as never,
-        () => probeRule(ctx, probe)
-      ),
-      null
+    assert.deepEqual(await run([text("Tool call denied by policy")]), {
+      calls: 1,
+      result: { answered: true, code: "denied_result" },
+    });
+    assert.deepEqual(
+      await run([
+        () =>
+          Promise.resolve({
+            data: { content: [{ text: "x", type: "text" }], isError: true },
+            ok: true,
+          }),
+      ]),
+      { calls: 1, result: { answered: true, code: "tool_error" } }
+    );
+    assert.deepEqual(
+      await run([
+        () => Promise.resolve({ error: { code: "ToolBlocked" }, ok: false }),
+      ]),
+      { calls: 1, result: { answered: true, code: "ToolBlocked" } }
     );
   });
 
-  it("counts an MCP tool error the app returned as a refusal, and logs every probe's outcome (ENG-25864)", async (t) => {
-    const logged = t.mock.method(console, "info", () => undefined);
-    assert.equal(
-      await withCall(
-        (() => Promise.resolve({ data: {}, ok: true })) as never,
-        () => probeRule(ctx, probe)
-      ),
-      null
-    );
-    assert.equal(
-      await withCall(
-        (() =>
+  it("tries a call that failed without an answer once more, sent or not, and reports a second failure (ENG-25864)", async () => {
+    const lost = () =>
+      Promise.reject(new ExecutorError("execution_unavailable"));
+    assert.deepEqual(await run([lost, lost]), {
+      calls: 2,
+      result: { answered: false, code: "execution_unavailable" },
+    });
+    assert.deepEqual(await run([lost, USER]), { calls: 2, result: null });
+    const unsent = () =>
+      Promise.reject(
+        new ExecutorError("http_error", 503, { dispatched: false })
+      );
+    assert.deepEqual(await run([unsent, unsent]), {
+      calls: 2,
+      result: { answered: false, code: "http_error" },
+    });
+  });
+
+  it("counts Executor's own refusal code returned as data", async () => {
+    assert.deepEqual(
+      await run([
+        () =>
           Promise.resolve({
-            data: {
-              content: [{ text: "denied", type: "text" }],
-              isError: true,
-            },
+            data: { structuredContent: { error: { code: "ToolBlocked" } } },
             ok: true,
-          })) as never,
-        () => probeRule(ctx, probe)
-      ),
-      "tool_error"
+          }),
+      ]),
+      { calls: 1, result: { answered: true, code: "ToolBlocked" } }
     );
-    assert.equal(
-      await withCall(
-        (() =>
-          Promise.reject(new ExecutorError("execution_unavailable"))) as never,
-        () => probeRule(ctx, probe)
-      ),
-      null
-    );
-    const probeLines = logged.mock.calls
-      .map(({ arguments: [text] }) => String(text))
-      .filter((text) => text.includes("executor_tool_check.probe"));
-    assert.equal(probeLines.length, 3);
-    assert.ok(probeLines[0]?.includes('"outcome":"ok"'), probeLines[0]);
-    assert.ok(!probeLines[0]?.includes('"code"'), probeLines[0]);
-    probeLines.shift();
-    assert.ok(probeLines[0]?.includes('"outcome":"refused"'), probeLines[0]);
-    assert.ok(probeLines[0]?.includes('"code":"tool_error"'), probeLines[0]);
-    assert.ok(
-      probeLines[0]?.includes("linear-foreman.GetCurrentUser"),
-      probeLines[0]
-    );
-    assert.ok(probeLines[1]?.includes('"outcome":"no_answer"'), probeLines[1]);
-    assert.ok(
-      probeLines[1]?.includes('"code":"execution_unavailable"'),
-      probeLines[1]
-    );
+  });
+
+  it("logs one line per probe with its outcome and code", async (t) => {
+    const logged = t.mock.method(console, "info", () => undefined);
+    const lost = () =>
+      Promise.reject(new ExecutorError("execution_unavailable"));
+    await run([USER]);
+    await run([text("denied")]);
+    await run([lost, lost]);
+    await run([
+      () =>
+        Promise.reject(
+          new ExecutorError("rpc_error", undefined, { dispatched: false })
+        ),
+    ]);
+    const lines = logged.mock.calls
+      .map(({ arguments: [line] }) => String(line))
+      .filter((line) => line.includes("executor_tool_check.probe"));
+    assert.equal(lines.length, 4);
+    assert.ok(lines[0]?.includes('"outcome":"ok"'), lines[0]);
+    assert.ok(!lines[0]?.includes('"code"'), lines[0]);
+    assert.ok(lines[0]?.includes("linear-foreman.GetCurrentUser"), lines[0]);
+    assert.ok(lines[1]?.includes('"outcome":"refused"'), lines[1]);
+    assert.ok(lines[1]?.includes('"code":"denied_result"'), lines[1]);
+    assert.ok(lines[2]?.includes('"outcome":"no_answer"'), lines[2]);
+    assert.ok(lines[2]?.includes('"code":"execution_unavailable"'), lines[2]);
+    assert.ok(lines[3]?.includes('"outcome":"no_answer"'), lines[3]);
+    assert.ok(lines[3]?.includes('"code":"rpc_error"'), lines[3]);
   });
 });

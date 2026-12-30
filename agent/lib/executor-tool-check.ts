@@ -23,6 +23,7 @@ import {
   unboundOperations,
 } from "./executor/catalog-check.js";
 import {
+  type ExecutorOutcome,
   invokeProvider,
   LINEAR_ISSUE_UPDATE_PATH,
   LINEAR_TICKET_PATH,
@@ -34,6 +35,7 @@ import {
   FOREMAN_TOOLKIT_SLUG,
   SUPPORT_TOOLKIT,
 } from "./executor/endpoint.js";
+import { mcpResultText } from "./executor/mcp-result.js";
 import type { AppTools } from "./executor/metadata.js";
 import { ExecutorError } from "./executor/transport.js";
 import {
@@ -92,8 +94,11 @@ export interface Expected {
 /**
  * One harmless read each Foreman copy's repo-kept rule allows
  * (`.github/executor/apps/<app>/policy.ts`; its test fails when the rule stops
- * allowing it). A call that comes back refused is a finding; one that never
- * ran (a timeout, Executor down) is not, since the listing reports those.
+ * allowing it). A probe passes only when it returns a payload that isn't a
+ * denial: anything else is a finding, since a stale linear-foreman rule went
+ * unseen on 29 and 30 Dec 2026 while its tools listed (ENG-25864), and the
+ * shape of its refusal was never measured. A call that fails without an
+ * answer is tried once more and reported only if it fails again.
  */
 export const RULE_PROBES = [
   { app: "linear-foreman", tool: "GetCurrentUser" },
@@ -103,33 +108,68 @@ export type RuleProbe = (typeof RULE_PROBES)[number];
 /** Executor's code for a call an app's rule refused (EXECUTOR-CONTRACT.md). */
 export const TOOL_BLOCKED = "ToolBlocked";
 
-/** Calls one probe as the context's lane: the code it came back refused with, or null when it ran or never got an answer. Every outcome is logged, so a probe that misses a refusal shows why. */
+/** A probe that didn't pass: answered with no usable payload, or failed without an answer. */
+export interface ProbeMiss {
+  answered: boolean;
+  code: string;
+}
+
+const DENIED = /\bdenied\b/iu;
+
+/** The code a probe's answer fails with, or null when it carries a real payload. */
+const failureOf = (outcome: ExecutorOutcome): string | null => {
+  const refusal = refusalOf(outcome);
+  if (refusal || !outcome.ok) {
+    return refusal;
+  }
+  const text = mcpResultText(outcome.data)?.trim();
+  if (!text) {
+    return "empty_result";
+  }
+  if (text.includes(TOOL_BLOCKED)) {
+    return TOOL_BLOCKED;
+  }
+  return DENIED.test(text) ? "denied_result" : null;
+};
+
+const callProbe = async (
+  ctx: ProviderContext,
+  path: string
+): Promise<ProbeMiss | null> => {
+  try {
+    const code = failureOf(await invokeProvider(ctx, path, {}));
+    return code ? { answered: true, code } : null;
+  } catch (error) {
+    return {
+      answered: false,
+      code: error instanceof ExecutorError ? error.code : "probe_failed",
+    };
+  }
+};
+
+/** Calls one probe as the context's lane, once more when it failed without an answer: how it failed, or null when it passed. Every outcome is logged. */
 export const probeRule = async (
   ctx: ProviderContext,
   { app, tool }: RuleProbe
-): Promise<string | null> => {
+): Promise<ProbeMiss | null> => {
   const path = `${app}.${tool}`;
-  try {
-    const refusal = refusalOf(await invokeProvider(ctx, path, {}));
-    logOpsEvent("executor_tool_check.probe", {
-      ...(refusal ? { code: refusal } : {}),
-      outcome: refusal ? "refused" : "ok",
-      tool: path,
-    });
-    return refusal;
-  } catch (error) {
-    logOpsEvent("executor_tool_check.probe", {
-      code: error instanceof ExecutorError ? error.code : "probe_failed",
-      outcome: "no_answer",
-      tool: path,
-    });
-    return null;
+  const first = await callProbe(ctx, path);
+  const miss = first && !first.answered ? await callProbe(ctx, path) : first;
+  let outcome = "ok";
+  if (miss) {
+    outcome = miss.answered ? "refused" : "no_answer";
   }
+  logOpsEvent("executor_tool_check.probe", {
+    ...(miss ? { code: miss.code } : {}),
+    outcome,
+    tool: path,
+  });
+  return miss;
 };
 
 export type Finding =
   | { kind: "lane"; lane: ExecutorToolkit; code: string }
-  | { kind: "rule"; app: string; tool: string; code: string }
+  | ({ kind: "rule"; app: string; tool: string } & ProbeMiss)
   | { kind: "bindings"; code: string }
   | { kind: "unbound"; operation: string }
   | {
@@ -309,9 +349,12 @@ const APP_PROBLEMS: Record<string, string> = {
 
 const ruleLine = (finding: Extract<Finding, { kind: "rule" }>) => {
   const allowed = `\`.github/executor/apps/${finding.app}/policy.ts\``;
+  if (!finding.answered) {
+    return `- ${code(finding.app)}: Foreman's call to ${code(finding.tool)}, which ${allowed} allows, failed twice without an answer (${code(finding.code)}). Whether the app's rule refuses it is unknown: run the tool from the app's Tools tab in Executor, or read its active version's source, before deploying anything.`;
+  }
   return finding.code === TOOL_BLOCKED
     ? `- ${code(finding.app)}: the rule live in Executor refused Foreman's call to ${code(finding.tool)} (${code(TOOL_BLOCKED)}), which ${allowed} allows, so the deployed rule is older than the repo's and refuses every name it doesn't list, though its tools still list.`
-    : `- ${code(finding.app)}: Foreman's call to ${code(finding.tool)}, which ${allowed} allows, came back refused (${code(finding.code)}). If the app's Tools tab says "denied" for it, the deployed rule is older than the repo's; otherwise the code names what failed.`;
+    : `- ${code(finding.app)}: Foreman's call to ${code(finding.tool)}, which ${allowed} allows, came back without a usable answer (${code(finding.code)}). If the app's Tools tab says "denied" for it, the deployed rule is older than the repo's; otherwise the code names what failed.`;
 };
 
 const findingLine = (finding: Finding): string => {
@@ -426,8 +469,10 @@ const impact = (findings: Finding[]) =>
         !WILDCARD_APPS.has(finding.app)
     ) &&
       "A model that finds a tool by search finds the new name, but Foreman's copies of apps refuse any name off their own list, so the model loses that data with no error anyone sees. Linear's rename in Dec 2026 left triage and critic with no Linear reads or writes this way (ENG-25443).",
-    findings.some(({ kind }) => kind === "rule") &&
-      "A copy whose live rule refuses a tool Foreman calls fails that call every time, though its tools still list. For example, Linear's rename left `linear-foreman` on its old rule from 21 to 28 Dec 2026, so the support widget filed no ticket (ENG-25864).",
+    findings.some((finding) => finding.kind === "rule" && finding.answered) &&
+      "A copy whose live rule refuses a tool Foreman calls fails that call every time, though its tools still list. For example, Linear's rename left `linear-foreman` on its old rule from 21 Dec 2026, so the support widget filed no ticket (ENG-25864).",
+    findings.some((finding) => finding.kind === "rule" && !finding.answered) &&
+      "A probe that got no answer twice wasn't confirmed either way, so whether Foreman's calls to that app fail is unknown.",
     findings.some(({ kind }) => kind === "app") &&
       "An app whose tools won't list, or whose account needs reconnecting, is likely to refuse Foreman's calls the same way; that's inferred from the listing, not from a failed call.",
     findings.some(({ kind }) => kind === "lane") &&
@@ -449,6 +494,7 @@ export const ticketDescription = (findings: Finding[], checkedAt: Date) =>
       "",
       "* A renamed tool: point its binding at the new name in Vercel's `EXECUTOR_OPERATION_BINDINGS` for Production (and `.github/executor/operation-bindings.json`), or update the path in `agent/lib/widget-catalog.ts`, `agent/lib/widget-policy.ts` and the manifests.",
       "* A renamed tool the models find by search, or an app that offers none of Foreman's names: update the names in `.github/executor/toolkit-manifest.json` (or the support manifest); when the app's copy allows only its own list, also in its rule, which lives in `.github/executor/apps/<app>/policy.ts` when the repo keeps it (else in the app's source in Executor); then in the tool guides that name them. Publishing the app's rule to Executor is a `Needs ticket owner: ` step when the run can't publish it.",
+      "* A probe that got no answer: run the tool from the app's Tools tab or read the app's active version's source first; if the live rule lacks the tool, treat it as the refused call below.",
       "* A refused call to a tool the repo's rule allows: deploy `index.ts` and `policy.ts` from `.github/executor/apps/<app>/` to that app in Executor and make it the active version (a `Needs ticket owner: ` step when the run can't deploy apps).",
       "* A lapsed sign-in: reconnect the account in the app's Accounts tab in Executor. Only a person can (a `Needs ticket owner: ` step).",
       "* Close this ticket once a run finds nothing; the next finding files a new one.",
@@ -460,7 +506,7 @@ export const ticketDescription = (findings: Finding[], checkedAt: Date) =>
 /** Reads every lane as its own bot, and calls each rule probe beside them. A lane that can't be read, or root's missing bindings, is itself a finding. */
 export const checkLanes = async (
   read: (lane: ExecutorToolkit) => Promise<AppTools>,
-  refused?: (target: RuleProbe) => Promise<string | null>
+  probe?: (target: RuleProbe) => Promise<ProbeMiss | null>
 ): Promise<Finding[]> => {
   const findings: Finding[] = [];
   let bindings: Record<string, string> = {};
@@ -480,8 +526,8 @@ export const checkLanes = async (
   const expected = expectedPaths(bindings);
   const rules = Promise.all(
     RULE_PROBES.map(async (target): Promise<Finding[]> => {
-      const refusal = await refused?.(target);
-      return refusal ? [{ ...target, code: refusal, kind: "rule" }] : [];
+      const miss = await probe?.(target);
+      return miss ? [{ ...target, ...miss, kind: "rule" }] : [];
     })
   );
   const lanes = await Promise.all(

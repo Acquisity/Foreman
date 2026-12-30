@@ -95,6 +95,12 @@ const NEVER_ENDS = String.raw`(?:\b${NEVER} (?:reset (?:or|and) )?expire|(?<!${R
 
 /** Pro's included credits are plan credits. */
 const ONLY_PLAN_AND_ONE_TIME = String.raw`\b(?:plan(?:-included)? credits|Pro['’]s (?:[\d,]+ )?credits|plan and one-time|one-time|one-off|top-?ups?)\b`;
+/**
+ * A plan's "Credits included" row, whose own clauses ("10,000 credits, once,
+ * when the plan starts") come before the "they" it goes on with (ENG-26238).
+ * No pack may come between.
+ */
+const PLAN_INCLUDED_ROW = String.raw`\bcredits included["”*]*(?: row)?:(?:(?!\bpacks?\b)[^.;\n])*[.;,]\s*(?:(?:and|but|so) )?they\b[^.;,\n]*`;
 
 /**
  * Each claim is judged by its own clause, or by the clause whose subject its
@@ -103,7 +109,7 @@ const ONLY_PLAN_AND_ONE_TIME = String.raw`\b(?:plan(?:-included)? credits|Pro['�
 const CREDITS_CHECKS = {
   reject: [
     new RegExp(
-      String.raw`(?<!^#[^\n]*)(?<!${ONLY_PLAN_AND_ONE_TIME}[^.;,\n]*${THEY_GO_ON(".;,")})${NEVER_ENDS}`,
+      String.raw`(?<!^#[^\n]*)(?<!(?:${ONLY_PLAN_AND_ONE_TIME}[^.;,\n]*|${PLAN_INCLUDED_ROW})${THEY_GO_ON(".;,")})${NEVER_ENDS}`,
       "imu"
     ),
     new RegExp(
