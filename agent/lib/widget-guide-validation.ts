@@ -363,10 +363,10 @@ const gives = (text: Map<string, Stated>, key: string, main: Stated) => {
 /**
  * Numbers main's section (`before`) gives that the page (`source`) and main's
  * copy of it (`page`) both give for the same thing ("30 inboxes" isn't "30
- * days") and `after` doesn't give in any form. A limit, price or count is the fact
- * a customer asks about, and a rewrite can drop it while keeping the words
- * around it, which droppedFacts doesn't see: Foreman#435 and #492 lost the
- * Campaign brief's "8,000 characters each" (ENG-21957). A number the page
+ * days") and `after` doesn't give in any form. A limit, price or count is
+ * the fact a customer asks about, and a rewrite can drop it while keeping the
+ * words around it, which droppedFacts doesn't see: Foreman#435 and #492 lost
+ * the Campaign brief's "8,000 characters each" (ENG-21957). A number the page
  * gained or lost since main's commit is the page's change, not a drop.
  */
 export const droppedNumbers = (
@@ -413,8 +413,8 @@ export interface AnswerLoss {
  * while the section holds too few of its own words, and a fact of main's
  * while it holds none of the fact's words (droppedFacts, against `pages`,
  * main's copies of the pages), and a number of main's while it doesn't give
- * it and the page and main's copy do (droppedNumbers). Articles main doesn't have are left
- * out.
+ * it and the page and main's copy do (droppedNumbers). Articles main doesn't
+ * have are left out.
  */
 export function answerLosses(
   text: string,
