@@ -47,6 +47,31 @@ test("a pronoun carries its sentence's subject into the credits checks", () => {
   );
 });
 
+// The Legacy Pro row the widget-guide run of 30 Dec 2026 refused (ENG-26238),
+// word for word from Acquisity 521500be7d66's billing page: the plan's included
+// credits are plan credits, with the row's own comma clauses before the claim.
+test("a plan's included credits row may say they never expire", () => {
+  holds(
+    CREDITS_PAGES,
+    [
+      "- Credits included: 10,000 credits, once, when the plan starts. They don't refill each month, but they never expire.",
+      '- Legacy Pro, "Credits included" row: 10,000 credits, once, when the plan starts. They don\'t refill each month, but they never expire.',
+    ],
+    [
+      "- Credits included: 10,000 credits, once, when the plan starts. Credits never expire or reset.",
+      "- Credits included: 10,000 credits, once, and monthly-pack credits never expire.",
+      "- Credits included: 10,000 credits. Monthly packs never expire.",
+      "- Credits included: 10,000 credits, once, and pack credits never expire.",
+      "- Credits included: 10,000 credits, once, when the plan starts, and credits never expire or reset.",
+      "- Credits included: 10,000 credits, plus monthly packs. They never expire.",
+      "- Included credits are monthly packs. They never expire.",
+      "- After your included credits, monthly packs add credits. They never expire.",
+      "- Buy more on top of your included credits, with monthly packs. They never expire.",
+      "- After your included credits run out, pack credits never expire.",
+    ]
+  );
+});
+
 // Pre-warmed domains are $18 a year (ENG-25656: the run wrote it quoted, and the
 // inbox prices page names pre-warmed once for both prices).
 test("a quoted Pre-warmed keeps its $18 domain price", () => {
