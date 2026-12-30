@@ -10,6 +10,10 @@ import { splitGuideSections } from "./widget-guide-cache.js";
 import type { SectionCheck } from "./widget-guide-corrections.js";
 import { gateNoteFeatures } from "./widget-guide-gate-notes.js";
 import { GATED_PART, gateEndLine, partOf } from "./widget-guide-gates.js";
+import {
+  AGENT_SETTINGS_PATH,
+  AGENT_SETTINGS_TABS,
+} from "./widget-guide-part-gate-checks.js";
 import { escapeRegExp } from "./widget-guide-sidebar.js";
 import { quotedLabels } from "./widget-guide-validation.js";
 
@@ -121,6 +125,24 @@ export const WHERE_TURNED_ON = /\bwhere turned on\b/iu;
 const SHORTHAND = /^[-*\s]*"Where turned on"[^\n]*\bmeans\b[^\n]*$/imu;
 
 /**
+ * A line listing the agent settings page's tabs: the app gates each tab by
+ * its own feature (Acquisity's apps/web/lib/agent-settings/tabs.ts), not by
+ * the gate a page names it in. permissions.mdx names "Cold email" only in its
+ * cold_email_engine gate, and AGENT_SETTINGS_NOTE asks for the list
+ * (ENG-26195). Only the list: a line naming one tab says something about it.
+ */
+const AGENT_SETTINGS_PAGE = new RegExp(AGENT_SETTINGS_PATH, "iu");
+const TABS_WORD = /\btabs\b/iu;
+const AGENT_SETTINGS_TAB = new Set(
+  AGENT_SETTINGS_TABS.map((tab) => tab.toLowerCase())
+);
+const tabList = (line: string, labels: Set<string>) =>
+  AGENT_SETTINGS_PAGE.test(line) &&
+  TABS_WORD.test(line) &&
+  [...labels].filter((label) => AGENT_SETTINGS_TAB.has(label.toLowerCase()))
+    .length > 1;
+
+/**
  * Whether `text` states the need: the feature named, and for a feature the
  * label needs on, not only as "without it" or "it has not been turned on". A
  * label a `not` gate shows passes on any mention of its feature: a line such
@@ -162,8 +184,13 @@ export const unconditionedGateLabels = (
     const read = WHERE_TURNED_ON.test(context)
       ? `${context}\n${shorthand}`
       : context;
-    for (const quoted of quotedLabels(line)) {
+    const quotes = quotedLabels(line);
+    const listed = tabList(line, quotes);
+    for (const quoted of quotes) {
       const label = quoted.toLowerCase();
+      if (listed && AGENT_SETTINGS_TAB.has(label)) {
+        continue;
+      }
       const needs = labels.get(label);
       if (needs?.some((need) => !states(read, need))) {
         found.set(

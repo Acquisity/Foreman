@@ -132,9 +132,10 @@ const ONLY_LOW_SPACE = String.raw`[^.;\n]*(?<!\bnot )\bonly (?:(?:when|if|once|w
 
 /**
  * Autopilot never asking at all. Never asking before or to do one step is
- * true, unless the step is one that always asks.
+ * true, unless the step is one that always asks, and so is denying it:
+ * '"Autopilot" does not mean it never asks' (ENG-26195).
  */
-const NEVER_ASKS = String.raw`\bnever (?:asks|pauses|waits|checks)\b`;
+const NEVER_ASKS = String.raw`(?<!(?:\bnot|n['’]t) mean (?:that )?(?:(?:it|"?Autopilot"?|the (?:Acquisity )?agent) )?)\bnever (?:asks|pauses|waits|checks)\b`;
 const ALWAYS_ASKED = String.raw`\b(?:guests?|mailbox|bug|SDR|webhooks?)\b`;
 const AUTOPILOT_NEVER_ASKS = new RegExp(
   CLAUSE +
@@ -157,6 +158,16 @@ const ALWAYS_ASKED_EACH = [
   (near: string) =>
     String.raw`(?:\b(?:leads?|questions?)\b${near}{0,40}\bAI SDR\b|\bAI SDR\b${near}{0,20}\b(?:leads?|questions?)\b)`,
 ];
+const ASKS_FIRST = String.raw`\b(?:always asks?|asks? first)\b`;
+/**
+ * What may sit between an item and the "always asks" after it: nothing,
+ * "also", or the mailbox item's My Day condition. A list of words it may not
+ * hold let rewordings through ("is sent at once, a bug report always asks
+ * first"), so only known glue counts.
+ */
+const BEFORE_CLAIM = String.raw`(?:,?\s\(?(?:only\s)?(?:on workspaces\s)?where\s"?My Day"?\s(?:has been|is)\sturned on\)?,?)?(?:\salso)?\s`;
+/** The claim after an item: "always asks", not scoped to one preset with "only". */
+const ALWAYS_ASKS_AFTER = String.raw`always asks?\b(?![^.;\n]*\bonly\b)`;
 /** A character after an "always asks" claim: on its line, or on an indented sub-bullet under it. */
 const UNDER_CLAIM = String.raw`(?:[^\n]|\n(?=[ \t]+[-*•]))`;
 /**
@@ -164,14 +175,17 @@ const UNDER_CLAIM = String.raw`(?:[^\n]|\n(?=[ \t]+[-*•]))`;
  * preset: after "always asks" or "asks first" on that line or an indented
  * sub-bullet under it, or in the clause of "cannot skip asking". Each item is
  * looked for on its own, so the four may share a line or take one each
- * (ENG-22702). The AI SDR item is a lead's question.
+ * (ENG-22702). An item may also come just before "always asks", as on a
+ * line of its own: "an email from your own mailbox also always asks first"
+ * (ENG-26195). The AI SDR item is a lead's question.
  */
 const ALWAYS_ASKS = new RegExp(
   String.raw`^(?<![\s\S])` +
     ALWAYS_ASKED_EACH.map(
       (item) =>
         String.raw`(?=[\s\S]*?^(?=[^\n]*\b(?:always|(?:every|each|any) (?:preset|setting)|all (?:presets|settings))\b)[^\n]*?` +
-        String.raw`(?:${NOT_NEGATED}\b(?:always asks?|asks? first)\b(?=${UNDER_CLAIM}{0,300}${item(String.raw`[^\n]`)})` +
+        `(?:${NOT_NEGATED}${ASKS_FIRST}(?=${UNDER_CLAIM}{0,300}${item(String.raw`[^\n]`)})` +
+        `|${item(IN_LIST)}${BEFORE_CLAIM}${ALWAYS_ASKS_AFTER}` +
         String.raw`|\b(?:can['’]?t|cannot|never)(?: do:?)? skips? asking\b(?=${IN_LIST}{0,300}${item(IN_LIST)})))`
     ).join(""),
   "imu"
@@ -549,7 +563,7 @@ const ROW_NOTE_MISREAD = [
 
 export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   {
-    note: `${CREDITS_NOTE} Domains are $18/year only when pre-warmed, so keep "Pre-warmed" on that price. Say in its own "What Acquisity cannot do" line that an invoice marked "Open" is unpaid and nothing was collected for it, and that "Void" or "Uncollectible" invoices weren't charged ("Open does not mean charged"). When calling is first turned on, calls and texts stay off until phone billing is set up, and they start on their own a few minutes after "Finish setup": say both. Keep "(Owners, Admins)" on "Phone costs". ${PHONE_COSTS_NOTE} Keep that in workspaces billed through a partner the plan row links to the partner's billing ("Manage subscription") and plan changes go through the partner, and what an invoice marked "Refunded" means: the payment went through, then the whole amount was returned to the card (ENG-24353). ${SUMMARY_HEADING_NOTE} Lead the auto top-up notes ("We couldn't take the payment", "Monthly limit reached", "Auto top-up is paused") with a line saying a note appears above the row when something stops it, so each note reads in context (ENG-25660).`,
+    note: `${CREDITS_NOTE} Domains are $18/year only when pre-warmed, so keep "Pre-warmed" on that price. Say as a plain line of the section, and in the summary as its own "What Acquisity cannot do" line, that an invoice marked "Open" is unpaid and nothing was collected for it, and that "Void" or "Uncollectible" invoices weren't charged ("Open does not mean charged"). When calling is first turned on, calls and texts stay off until phone billing is set up, and they start on their own a few minutes after "Finish setup": say both. Keep "(Owners, Admins)" on "Phone costs". ${PHONE_COSTS_NOTE} Keep that in workspaces billed through a partner the plan row links to the partner's billing ("Manage subscription") and plan changes go through the partner, and what an invoice marked "Refunded" means: the payment went through, then the whole amount was returned to the card (ENG-24353). ${SUMMARY_HEADING_NOTE} Lead the auto top-up notes ("We couldn't take the payment", "Monthly limit reached", "Auto top-up is paused") with a line saying a note appears above the row when something stops it, so each note reads in context (ENG-25660).`,
     reject: [
       ...CREDITS_CHECKS.reject,
       SUMMARY_HEADING_IN_SECTION,
@@ -760,7 +774,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   },
   {
     keepWords: 96,
-    note: `No preset skips everything: on every setting, "Ask me first", "Co-pilot" and "Autopilot" alike, the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a question a lead asked the AI SDR, and a new webhook waits for "Create webhook". Never write that Autopilot never asks. Keep that list, in the section and as a "What Acquisity cannot do" line. "Keep going if I'm busy" (Owners and Admins change it): in chat, the agent goes ahead after a day only when a background job asked to pause a campaign, switch off one email in a campaign, or lower a campaign's daily sending limits, all three in one sentence, and every other ask still waits, such as raising limits set by hand; never say pausing is the only one, and never say only hand-set limits are lowered: any lowering goes ahead; on your campaigns it goes ahead after a day, but asks to clear out old leads and locked actions still wait; it never goes ahead with an ask older than 7 days, while it asks before every change on your campaigns, isn't making changes there yet or is switched off, or when the campaign's agent settings say "Never" for that change: list every one of these on one line saying the agent doesn't go ahead (ENG-24397), and never give the 7-day limit to chat alone (ENG-25710). In chat it also waits when you're set to "Ask every time": that setting is the chat's alone, so say "in chat" on the line before "Ask every time", and never give it to your campaigns (ENG-25710). Say these exceptions on any line about "Keep going if I'm busy" going ahead. Also keep what each chat preset does ("Ask me first" asks before any change; "Co-pilot" asks before spending credits or deleting for good; "Autopilot" does everything else straight away), the "Permissions" tab's own tabs ("Everywhere", which sets one preset for chat and your campaigns together; "In chat", whose setting is yours alone, as its "Only you" row on "Everywhere" says, though everyone who opens the page sees the tab; "On your campaigns", which only Owners and Admins see; "AI SDR"), and that Client users don't see the "Permissions" tab. "Agent is on" is the campaigns' switch; chat has none. In "Who can do what", say the chat setting is each person's own, and the campaign setting is one setting shared with your team that only Owners and Admins change; never say the chat setting is shared (ENG-24404). List every case "Everywhere" leaves the campaign setting alone (the agent isn't set up for campaigns yet, is off or paused, isn't in your plan, or you're a Member) on one "Who can do what" line and on one "What Acquisity cannot do" line (ENG-24548): the page says them in one sentence, so the "Who can do what" line keeps all five, never the Member case alone (ENG-25714). Keep a "Who can do what" line saying Owners and Admins change "Keep going if I'm busy", with its Cold Email Engine condition (ENG-25714). Every "Keep going if I'm busy" fact, who changes it included, goes only in the cold_email_engine part, or on lines that say the Cold Email Engine condition when the page has no such part, never on other lines of the page (ENG-25104, ENG-25714). ${AGENT_SETTINGS_NOTE} The whole page is only on workspaces where the Acquisity Agent has been turned on, and the section says so once: never repeat that condition on each tab line. In the section, list only once the cases "Everywhere" leaves the campaign setting alone; the summary still keeps its "Who can do what" and "What Acquisity cannot do" lines (ENG-26189). ${SUMMARY_HEADING_NOTE}`,
+    note: `No preset skips everything: on every setting, "Ask me first", "Co-pilot" and "Autopilot" alike, the Acquisity Agent always asks first before a meeting that invites a guest, an email from your own mailbox, a bug report and an answer to a question a lead asked the AI SDR, and a new webhook waits for "Create webhook". Never write that Autopilot never asks. Keep that list as a plain line of the section, and in the summary as a "What Acquisity cannot do" line. "Keep going if I'm busy" (Owners and Admins change it): in chat, the agent goes ahead after a day only when a background job asked to pause a campaign, switch off one email in a campaign, or lower a campaign's daily sending limits, all three in one sentence, and every other ask still waits, such as raising limits set by hand; never say pausing is the only one, and never say only hand-set limits are lowered: any lowering goes ahead; on your campaigns it goes ahead after a day, but asks to clear out old leads and locked actions still wait; it never goes ahead with an ask older than 7 days, while it asks before every change on your campaigns, isn't making changes there yet or is switched off, or when the campaign's agent settings say "Never" for that change: list every one of these on one line saying the agent doesn't go ahead (ENG-24397), and never give the 7-day limit to chat alone (ENG-25710). In chat it also waits when you're set to "Ask every time": that setting is the chat's alone, so say "in chat" on the line before "Ask every time", and never give it to your campaigns (ENG-25710). Say these exceptions on any line about "Keep going if I'm busy" going ahead. Also keep what each chat preset does ("Ask me first" asks before any change; "Co-pilot" asks before spending credits or deleting for good; "Autopilot" does everything else straight away), the "Permissions" tab's own tabs ("Everywhere", which sets one preset for chat and your campaigns together; "In chat", whose setting is yours alone, as its "Only you" row on "Everywhere" says, though everyone who opens the page sees the tab; "On your campaigns", which only Owners and Admins see; "AI SDR"), and that Client users don't see the "Permissions" tab. "Agent is on" is the campaigns' switch; chat has none. In "Who can do what", say the chat setting is each person's own, and the campaign setting is one setting shared with your team that only Owners and Admins change; never say the chat setting is shared (ENG-24404). List every case "Everywhere" leaves the campaign setting alone (the agent isn't set up for campaigns yet, is off or paused, isn't in your plan, or you're a Member) on one "Who can do what" line and on one "What Acquisity cannot do" line (ENG-24548): the page says them in one sentence, so the "Who can do what" line keeps all five, never the Member case alone (ENG-25714). Keep a "Who can do what" line saying Owners and Admins change "Keep going if I'm busy", with its Cold Email Engine condition (ENG-25714). Every "Keep going if I'm busy" fact, who changes it included, goes only in the cold_email_engine part, or on lines that say the Cold Email Engine condition when the page has no such part, never on other lines of the page (ENG-25104, ENG-25714). ${AGENT_SETTINGS_NOTE} The whole page is only on workspaces where the Acquisity Agent has been turned on, and the section says so once: never repeat that condition on each tab line. In the section, list only once the cases "Everywhere" leaves the campaign setting alone; the summary still keeps its "Who can do what" and "What Acquisity cannot do" lines (ENG-26189). ${SUMMARY_HEADING_NOTE}`,
     onlyInPart: { cold_email_engine: [KEEP_GOING] },
     reject: [
       SUMMARY_HEADING_IN_SECTION,

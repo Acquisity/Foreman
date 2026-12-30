@@ -47,7 +47,7 @@ export const AGENT_PERMISSIONS_WITHOUT_ENGINE = new RegExp(
 );
 
 /** The agent settings page's tabs, as apps/web/lib/agent-settings/tabs.ts in Acquisity shows them. */
-const AGENT_SETTINGS_TABS = [
+export const AGENT_SETTINGS_TABS = [
   "Permissions",
   "Skills",
   "Cold email",
@@ -80,7 +80,7 @@ const NOT_ONE_CAMPAIGN = String.raw`(?<!(?:\b(?:the|a|an|your|one|each|that|this
 
 export const STEP = "(?:>|→|,? then)";
 
-const AGENT_SETTINGS_PATH = String.raw`${NOT_ONE_CAMPAIGN}\bSettings"?\s*${STEP}\s*"?Acquisity Agent"?`;
+export const AGENT_SETTINGS_PATH = String.raw`${NOT_ONE_CAMPAIGN}\bSettings"?\s*${STEP}\s*"?Acquisity Agent"?`;
 
 /** Words between a step and the label it opens: `then open the "Skills" tab`. */
 const OPENS = String.raw`\s*(?:(?:click|open|go to|choose|select)\s+)?(?:the\s+)?`;

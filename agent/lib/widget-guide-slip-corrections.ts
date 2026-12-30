@@ -479,7 +479,7 @@ export const HELP_CENTRE_SLIP_CORRECTIONS: GuideCorrection[] = [
     slugs: ["cold-email-agent/deliverability"],
   },
   {
-    note: `Unused time isn't credited: a domain you stop renewing keeps sending until its renewal date, and an inbox that stops part-way through a month isn't charged less for that month. Say both, in the section and as a "What Acquisity cannot do" line. ${SUMMARY_HEADING_NOTE}`,
+    note: `Unused time isn't credited: a domain you stop renewing keeps sending until its renewal date, and an inbox that stops part-way through a month isn't charged less for that month. Say both as plain lines of the section, and in the summary as a "What Acquisity cannot do" line. ${SUMMARY_HEADING_NOTE}`,
     reject: [SUMMARY_HEADING_IN_SECTION],
     require: [/\bunused\b/iu],
     slugs: ["cold-email-agent/settings/billing"],
