@@ -54,13 +54,30 @@ test("a denied never asks passes, in the wordings a retry may use", () => {
 });
 
 test("an item just before always asks first counts, and one that doesn't ask doesn't", () => {
-  assert.deepEqual(sectionProblems(PERMISSIONS, section(DENIAL, MAILBOX)), []);
+  for (const right of [
+    MAILBOX,
+    '- An email from your own mailbox, where "My Day" has been turned on, also always asks first, on every preset.',
+    '- An email from your own mailbox (only where "My Day" has been turned on) always asks first, on every preset.',
+  ]) {
+    assert.deepEqual(
+      sectionProblems(PERMISSIONS, section(DENIAL, right)),
+      [],
+      right
+    );
+  }
   for (const wrong of [
     '- On "Autopilot" an email from your own mailbox is sent straight away, while a bug report always asks first.',
     '- An email from your own mailbox goes out without asking on "Autopilot", and the rest always asks first.',
     '- An email from your own mailbox asks first on "Ask me first" only, and Autopilot always sends it.',
     "- An email from your own mailbox no longer always asks first.",
     "- An email from your own mailbox goes ahead, though the rest always asks first.",
+    "- An email from your own mailbox is sent at once, a bug report always asks first.",
+    "- An email from your own mailbox is sent on its own, and a bug report always asks first.",
+    "- An email from your own mailbox sends itself and a new webhook always asks first.",
+    "- An email from your own mailbox isn't one that always asks first.",
+    "- An email from your own mailbox is not on the list that always asks first.",
+    "- An email from your own mailbox almost always asks first.",
+    '- An email from your own mailbox always asks first on "Ask me first" only.',
   ]) {
     assert.notDeepEqual(
       sectionProblems(PERMISSIONS, section(DENIAL, wrong)),

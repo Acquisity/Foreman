@@ -160,10 +160,14 @@ const ALWAYS_ASKED_EACH = [
 ];
 const ASKS_FIRST = String.raw`\b(?:always asks?|asks? first)\b`;
 /**
- * What may sit between an item and the "always asks" after it: a few words
- * of glue such as "also", never a turn to another subject or a denial.
+ * What may sit between an item and the "always asks" after it: nothing,
+ * "also", or the mailbox item's My Day condition. A list of words it may not
+ * hold let rewordings through ("is sent at once, a bug report always asks
+ * first"), so only known glue counts.
  */
-const BEFORE_CLAIM = String.raw`(?:(?!\b(?:but|except|unless|apart from|can skip|go(?:es)? (?:ahead|out)|while|though|whereas|without|straight away|no longer|rest|others|everything else)\b)[^.;\n]){0,40}?`;
+const BEFORE_CLAIM = String.raw`(?:,?\s\(?(?:only\s)?(?:on workspaces\s)?where\s"?My Day"?\s(?:has been|is)\sturned on\)?,?)?(?:\salso)?\s`;
+/** The claim after an item: "always asks", not scoped to one preset with "only". */
+const ALWAYS_ASKS_AFTER = String.raw`always asks?\b(?![^.;\n]*\bonly\b)`;
 /** A character after an "always asks" claim: on its line, or on an indented sub-bullet under it. */
 const UNDER_CLAIM = String.raw`(?:[^\n]|\n(?=[ \t]+[-*•]))`;
 /**
@@ -181,7 +185,7 @@ const ALWAYS_ASKS = new RegExp(
       (item) =>
         String.raw`(?=[\s\S]*?^(?=[^\n]*\b(?:always|(?:every|each|any) (?:preset|setting)|all (?:presets|settings))\b)[^\n]*?` +
         `(?:${NOT_NEGATED}${ASKS_FIRST}(?=${UNDER_CLAIM}{0,300}${item(String.raw`[^\n]`)})` +
-        `|${item(IN_LIST)}${BEFORE_CLAIM}${NOT_NEGATED}\\balways asks?\\b` +
+        `|${item(IN_LIST)}${BEFORE_CLAIM}${ALWAYS_ASKS_AFTER}` +
         String.raw`|\b(?:can['’]?t|cannot|never)(?: do:?)? skips? asking\b(?=${IN_LIST}{0,300}${item(IN_LIST)})))`
     ).join(""),
   "imu"
