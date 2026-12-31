@@ -315,15 +315,22 @@ export const droppedFacts = (
 
 /** A number with its "$" or "%", never digits inside a word, id or path. */
 const NUMBER = /(?<![\w.,$/])\$?\d(?:[\d,.]*\d)?%?(?!\w)/gu;
-const MARKUP = /<[^>]*>|\]\([^)]*\)|https?:\/\/\S+/gu;
+const MARKUP = /<[^>]*>|\]\([^)]*\)|https?:\/\/\S+|\*+/gu;
 /** The word a number counts, after a space or a hyphen ("8,000-character"). */
 const UNIT = /^[\s-]+([a-z]+)/iu;
-const PLURAL = /e?s$/u;
+/** "messages", "message" and "50-message" count the same thing. */
+const ENDING = /(?:e?s|e)$/u;
 const SIGNS = /[$%]/gu;
+const SIGNED = /[$%]/u;
 /** A rewrite keeps "Winner PRR 2" when it writes "2%". */
 const digitsOf = (key: string) => key.replace(SIGNS, "");
-const unitOf = (word: string | undefined) =>
-  word?.toLowerCase().replace(PLURAL, "") ?? "";
+/** The word a number counts, or "" for none or filler ("of", "to"). */
+const unitOf = (word: string | undefined) => {
+  const lower = word?.toLowerCase() ?? "";
+  return lower.match(LONG_WORDS) && !COMMON.has(lower)
+    ? lower.replace(ENDING, "")
+    : "";
+};
 
 interface Stated {
   units: Set<string>;
@@ -332,31 +339,40 @@ interface Stated {
 
 /**
  * Each number in `text`, keyed without its thousands commas so "8000" keeps
- * "8,000", with the words it counts. Tags, link targets and URLs are left
- * out: a page's screenshot URLs hold digits it never states.
+ * "8,000", with the words it counts. Tags, link targets, URLs and bold marks
+ * are left out: a page's screenshot URLs hold digits it never states, and
+ * "**10,800** available" counts leads like "10,800 available".
  */
 const numbersIn = (text: string) => {
   const plain = text.replace(MARKUP, " ").replace(LIST_MARKER, "");
   const found = new Map<string, Stated>();
   for (const m of plain.matchAll(NUMBER)) {
     const word = UNIT.exec(plain.slice(m.index + m[0].length))?.[1];
+    const unit = unitOf(word);
     const key = m[0].replaceAll(",", "");
     const stated = found.get(key) ?? {
       units: new Set(),
-      written: word ? `${m[0]} ${word}` : m[0],
+      written: unit ? `${m[0]} ${word}` : m[0],
     };
-    stated.units.add(unitOf(word));
+    stated.units.add(unit);
     found.set(key, stated);
   }
   return found;
 };
 
-/** Whether `text` gives the number `key` counting the same thing as `main`. */
+/**
+ * Whether `text` gives the number `key` for what `main` counts: only two
+ * different words ("30 inboxes", "30 days") say it counts something else. A
+ * "$" or "%" already says what it counts, so "$129 a month" is "$129 per
+ * month".
+ */
 const gives = (text: Map<string, Stated>, key: string, main: Stated) => {
   const units = text.get(key)?.units;
   return (
     units !== undefined &&
-    [...main.units].some((unit) => unit === "" || units.has(unit))
+    (SIGNED.test(key) ||
+      units.has("") ||
+      [...main.units].some((unit) => unit === "" || units.has(unit)))
   );
 };
 

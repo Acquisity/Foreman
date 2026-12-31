@@ -539,6 +539,30 @@ test("a number only a page's markup or another unit holds is not a dropped numbe
   assert.deepEqual(added.dropped, []);
 });
 
+test("a number the page gives in bold, before another form of its word or a filler word, or with a sign is still stated (ENG-21957)", () => {
+  const slug = "leads/why-did-my-lead-search-count-drop-after-importing-leads";
+  const main = [
+    `### Lead search count {slug: ${slug}}`,
+    "- Shows 10,800 available, minus 4,000 imported.",
+    "- Inbox replies are capped at 50 messages.",
+    "- The plan costs $129 a month.",
+  ].join("\n");
+  const regenerated = `### Lead search count {slug: ${slug}}\n- The count drops after an import.`;
+  // Foreman#455 dropped 10,800 and 4,000 while the page still gave both in bold.
+  const page =
+    "It shows **10,800** available; import **4,000** of them and the count drops. There's a 50-message cap. The plan is $129 per month.";
+  const [loss] = answerLosses(regenerated, main, new Map([[slug, page]]));
+  assert.deepEqual(
+    loss.dropped.filter((d) => d.startsWith("number: ")),
+    [
+      "number: 10,800 available",
+      "number: 4,000 imported",
+      "number: 50 messages",
+      "number: $129",
+    ]
+  );
+});
+
 test("a lost role is retried before a section that only dropped numbers (ENG-21957)", () => {
   const numbers = {
     dropped: ["number: 8,000 characters", "number: 20 colleagues"],
