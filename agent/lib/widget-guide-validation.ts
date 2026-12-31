@@ -266,6 +266,8 @@ const carries = (facts: string, part: AddedPart) => {
 const CLAUSE_BREAK = /;|\.\s/u;
 /** How a dropped fact is listed in AnswerLoss.dropped. */
 const FACT = "fact: ";
+/** How a dropped number is listed in AnswerLoss.dropped. */
+const NUMBER_LOSS = "number: ";
 /** Own words a clause of main's section needs to count as a fact. */
 const FACT_WORDS = 2;
 
@@ -311,12 +313,107 @@ export const droppedFacts = (
     });
 };
 
+/** A number with its "$" or "%", never digits inside a word, id or path. */
+const NUMBER = /(?<![\w.,$/])\$?\d(?:[\d,.]*\d)?%?(?!\w)/gu;
+const MARKUP = /<[^>]*>|\]\([^)]*\)|https?:\/\/\S+|\*+/gu;
+/** The word a number counts, after a space or a hyphen ("8,000-character"). */
+const UNIT = /^[\s-]+([a-z]+)/iu;
+/** "messages", "message" and "50-message" count the same thing. */
+const ENDING = /(?:e?s|e)$/u;
+const SIGNS = /[$%]/gu;
+/** A rewrite keeps "Winner PRR 2" when it writes "2%". */
+const digitsOf = (key: string) => key.replace(SIGNS, "");
+const FILLER = new Set(
+  "a an and are at be by for in is it of on or per the to up".split(" ")
+);
+/** The word a number counts ("MB" isn't "GB"), or "" for none or filler. */
+const unitOf = (word: string | undefined) => {
+  const lower = word?.toLowerCase() ?? "";
+  return FILLER.has(lower) || COMMON.has(lower)
+    ? ""
+    : lower.replace(ENDING, "");
+};
+
+interface Stated {
+  units: Set<string>;
+  written: string;
+}
+
+/**
+ * Each number in `text`, keyed without its thousands commas so "8000" keeps
+ * "8,000", with the words it counts. Tags, link targets, URLs and bold marks
+ * are left out: a page's screenshot URLs hold digits it never states, and
+ * "**10,800** available" counts leads like "10,800 available".
+ */
+const numbersIn = (text: string) => {
+  const plain = text.replace(MARKUP, " ").replace(LIST_MARKER, "");
+  const found = new Map<string, Stated>();
+  for (const m of plain.matchAll(NUMBER)) {
+    const word = UNIT.exec(plain.slice(m.index + m[0].length))?.[1];
+    const unit = unitOf(word);
+    const key = m[0].replaceAll(",", "");
+    const stated = found.get(key) ?? {
+      units: new Set(),
+      written: unit ? `${m[0]} ${word}` : m[0],
+    };
+    stated.units.add(unit);
+    found.set(key, stated);
+  }
+  return found;
+};
+
+/**
+ * Whether `text` gives the number `key` for what `main` counts: only two
+ * different words ("30 inboxes", "30 days") say it counts something else. A
+ * "$" or "%" already says what it counts, so "$129 a month" is "$129 per
+ * month".
+ */
+const gives = (text: Map<string, Stated>, key: string, main: Stated) => {
+  const units = text.get(key)?.units;
+  return (
+    units !== undefined &&
+    (digitsOf(key) !== key ||
+      units.has("") ||
+      [...main.units].some((unit) => unit === "" || units.has(unit)))
+  );
+};
+
+/**
+ * Numbers main's section (`before`) gives that the page (`source`) and main's
+ * copy of it (`page`) both give for the same thing ("30 inboxes" isn't "30
+ * days") and `after` doesn't give in any form. A limit, price or count is
+ * the fact a customer asks about, and a rewrite can drop it while keeping the
+ * words around it, which droppedFacts doesn't see: Foreman#435 and #492 lost
+ * the Campaign brief's "8,000 characters each" (ENG-21957). A number the page
+ * gained or lost since main's commit is the page's change, not a drop.
+ */
+export const droppedNumbers = (
+  before: string,
+  source: string,
+  page: string | undefined,
+  after: string
+): string[] => {
+  const stated = numbersIn(source);
+  const had = page === undefined ? stated : numbersIn(page);
+  const kept = new Set([...numbersIn(after).keys()].map(digitsOf));
+  return [...numbersIn(before)]
+    .filter(
+      ([key, main]) =>
+        gives(stated, key, main) &&
+        gives(had, key, main) &&
+        !kept.has(digitsOf(key))
+    )
+    .map(([, main]) => main.written);
+};
+
 export interface AnswerLoss {
   /**
    * Labels main's section quotes, roles it names ("role: Client"), that the
    * article still has and this one lacks, parts the page gained since main's
-   * guide that this one leaves out ("part: …", addedParts), and plain facts
-   * of main's the page still states ("fact: …", droppedFacts).
+   * guide that this one leaves out ("part: …", addedParts), plain facts
+   * of main's the page still states ("fact: …", droppedFacts), and numbers
+   * of main's the page still gives ("number: 8,000 characters",
+   * droppedNumbers).
    */
   dropped: string[];
   now: number;
@@ -333,7 +430,9 @@ export interface AnswerLoss {
  * `sources` still names it. A part in `added` (addedParts) counts as dropped
  * while the section holds too few of its own words, and a fact of main's
  * while it holds none of the fact's words (droppedFacts, against `pages`,
- * main's copies of the pages). Articles main doesn't have are left out.
+ * main's copies of the pages), and a number of main's while it doesn't give
+ * it and the page and main's copy do (droppedNumbers). Articles main doesn't
+ * have are left out.
  */
 export function answerLosses(
   text: string,
@@ -361,6 +460,9 @@ export function answerLosses(
       ...droppedFacts(main, source, pages.get(slug), facts).map(
         (fact) => `${FACT}${fact}`
       ),
+      ...droppedNumbers(main, source, pages.get(slug), facts).map(
+        (n) => `${NUMBER_LOSS}${n}`
+      ),
     ];
     return [
       {
@@ -374,13 +476,15 @@ export function answerLosses(
 }
 
 /**
- * Worst first: most labels, roles and parts dropped, then most facts, then the
- * smallest share of main's words, so plain facts (ENG-25782) never push a lost
- * label past the retry limit.
+ * Worst first: most labels, roles and parts dropped, then most facts and
+ * numbers, then the smallest share of main's words, so plain facts
+ * (ENG-25782) and numbers (ENG-21957) never push a lost label or role past
+ * the retry limit.
  */
 export const lossOrder = (a: AnswerLoss, b: AnswerLoss): number => {
   const facts = (l: AnswerLoss) =>
-    l.dropped.filter((d) => d.startsWith(FACT)).length;
+    l.dropped.filter((d) => d.startsWith(FACT) || d.startsWith(NUMBER_LOSS))
+      .length;
   return (
     b.dropped.length - facts(b) - (a.dropped.length - facts(a)) ||
     facts(b) - facts(a) ||
@@ -392,15 +496,15 @@ export const lossOrder = (a: AnswerLoss, b: AnswerLoss): number => {
 export const describeLoss = (loss: AnswerLoss): string =>
   `${loss.slug} (${loss.now} words, ${loss.was} on main${loss.dropped.length ? `; dropped "${loss.dropped.join('", "')}"` : ""})`;
 
-/** A section that dropped one of main's labels, roles, parts or facts, or most of main's words. */
+/** A section that dropped one of main's labels, roles, parts, facts or numbers, or most of main's words. */
 export const lostGround = (loss: AnswerLoss): boolean =>
   loss.dropped.length > 0 || loss.now < loss.was * SHRUNK_SHARE;
 
 /**
  * A retry's section replaces the earlier one when it drops fewer of main's
- * labels, roles, parts or facts, even some the earlier one kept (ENG-21597), or
- * drops none the earlier one kept in more words, so an even swap of one for
- * another never wins.
+ * labels, roles, parts, facts or numbers, even some the earlier one kept
+ * (ENG-21597), or drops none the earlier one kept in more words, so an even
+ * swap of one for another never wins.
  */
 export const retryKeeps = (
   before: Pick<AnswerLoss, "dropped" | "now">,

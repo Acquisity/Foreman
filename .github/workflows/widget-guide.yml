@@ -134,7 +134,7 @@ jobs:
 
           Sections kept word for word though their correction changed, because their page didn't and they already pass every check of the new correction (check each against its correction's note; \`full\` redoes them): ${reused:-none}
 
-          Sections that still say much less than main's after a retry, or drop a label main's section quotes, a role it names (role: …) or a part the page gained since main's guide (part: …), and sections or role summaries missing a fact a correction requires (kept from the last try; the next run asks again): ${lost:-none}. Check each against its Help Centre page for dropped facts.
+          Sections that still say much less than main's after a retry, or drop a label main's section quotes, a role it names (role: …), a part the page gained since main's guide (part: …), a plain fact it states (fact: …) or a number it gives, with the word it counts (number: …), and sections or role summaries missing a fact a correction requires (kept from the last try; the next run asks again): ${lost:-none}. Check each against its Help Centre page for dropped facts.
 
           Corrections whose page changed since main's guide (re-check each correction's note and checks against its page, since a correction keeps the facts the page had when it was written): $recheck.
 
