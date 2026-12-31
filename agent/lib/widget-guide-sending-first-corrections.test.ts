@@ -34,6 +34,7 @@ test("a buying-inboxes summary line giving the sending rule for pre-warmed alone
     "- Either way, pre-warmed inboxes can't be bought until sending is set up.",
     "- You don't need sending set up for DFY inboxes, only for pre-warmed ones.",
     "- Pre-warmed inboxes require sending to be set up first.",
+    "- Pre-warmed inboxes need sending set up; done-for-you inboxes are available without sending set up.",
   ];
   for (const line of wrong) {
     assert.deepEqual(outcome(line).refused, [cited(line)], line);
@@ -42,6 +43,11 @@ test("a buying-inboxes summary line giving the sending rule for pre-warmed alone
 
 test("the buying-inboxes summary is asked again until one line says both kinds need sending set up", () => {
   assert.notDeepEqual(outcome(SENDING_927).missing, []);
+  assert.notDeepEqual(
+    outcome("- Both kinds of inboxes do not need sending to be set up.")
+      .missing,
+    []
+  );
   assert.notDeepEqual(
     outcome("- Done-for-you inboxes need sending set up first.").missing,
     []
@@ -55,6 +61,7 @@ test("the buying-inboxes summary is asked again until one line says both kinds n
     "- You can't buy pre-warmed or done-for-you inboxes until you set sending up.",
     "- Both pre-warmed and done-for-you inboxes require sending to be set up first.",
     "- Sending must be set up before buying either pre-warmed or done-for-you inboxes.",
+    "- Pre-warmed or done-for-you inboxes can't be bought without sending set up; done-for-you is not available until sending is set up.",
   ];
   for (const line of right) {
     const { missing, refused } = outcome(line);
