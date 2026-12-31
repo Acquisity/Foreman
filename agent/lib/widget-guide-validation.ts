@@ -323,12 +323,15 @@ const ENDING = /(?:e?s|e)$/u;
 const SIGNS = /[$%]/gu;
 /** A rewrite keeps "Winner PRR 2" when it writes "2%". */
 const digitsOf = (key: string) => key.replace(SIGNS, "");
-/** The word a number counts, or "" for none or filler ("of", "to"). */
+const FILLER = new Set(
+  "a an and are at be by for in is it of on or per the to up".split(" ")
+);
+/** The word a number counts ("MB" isn't "GB"), or "" for none or filler. */
 const unitOf = (word: string | undefined) => {
   const lower = word?.toLowerCase() ?? "";
-  return lower.length >= 4 && !COMMON.has(lower)
-    ? lower.replace(ENDING, "")
-    : "";
+  return FILLER.has(lower) || COMMON.has(lower)
+    ? ""
+    : lower.replace(ENDING, "");
 };
 
 interface Stated {

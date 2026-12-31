@@ -546,11 +546,13 @@ test("a number the page gives in bold, before another form of its word or a fill
     "- Shows 10,800 available, minus 4,000 imported.",
     "- Inbox replies are capped at 50 messages.",
     "- The plan costs $129 a month.",
+    // A short unit still counts something: the page's "2 GB" isn't "2 MB".
+    "- Files up to 2 MB.",
   ].join("\n");
   const regenerated = `### Lead search count {slug: ${slug}}\n- The count drops after an import.`;
   // Foreman#455 dropped 10,800 and 4,000 while the page still gave both in bold.
   const page =
-    "It shows **10,800** available; import **4,000** of them and the count drops. There's a 50-message cap. The plan is $129 per month.";
+    "It shows **10,800** available; import **4,000** of them and the count drops. There's a 50-message cap. The plan is $129 per month. Exports up to 2 GB.";
   const [loss] = answerLosses(regenerated, main, new Map([[slug, page]]));
   assert.deepEqual(
     loss.dropped.filter((d) => d.startsWith("number: ")),
