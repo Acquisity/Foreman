@@ -4,7 +4,7 @@
 // gave the rule for pre-warmed alone (ENG-26303).
 
 const DFY = String.raw`\b(?:DFY|done[- ]for[- ]you)\b`;
-const SENDING_SET_UP = String.raw`\bset(?:ting)? up sending\b|\bset sending up\b|\bsending (?:is |has been )?set up\b`;
+const SENDING_SET_UP = String.raw`\bset(?:ting)? up sending\b|\bset sending up\b|\bsending(?: \w+){0,3} set up\b`;
 /** Both kinds named as the rule's subject, not only mentioned on the line. */
 const BOTH_KINDS = String.raw`\b(?:both|either|neither|each) (?:kinds?|types?)\b|\bpre-warmed\W+(?:inboxes\W+)?(?:and|or|nor)\W+${DFY}|${DFY}\W+(?:inboxes\W+)?(?:and|or|nor)\W+pre-warmed\b`;
 const EXEMPT = String.raw`\b(?:stays?|remains?|is still|still) available\b|\beither way\b|\b(?:don['’]?t|doesn['’]?t|do not|does not|isn['’]?t|is not)\b`;
