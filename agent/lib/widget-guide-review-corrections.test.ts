@@ -1056,35 +1056,3 @@ test("the integrations section says MCP covers the Cold Email Agent", () => {
   assert.ok(committed);
   assert.deepEqual(claims(INTEGRATIONS, committed), []);
 });
-
-// Main's summary line and Foreman#927's both give the set-up-sending rule for
-// pre-warmed inboxes only, where the page (Acquisity#13449) blocks both kinds
-// until sending is set up (ENG-26303).
-const SENDING_MAIN = `- Pre-warmed inboxes can't be bought until sending is set up; the card says "Set up sending before you buy pre-warmed inboxes". "Choose done-for-you" stays available either way. {${BUYING}}`;
-const SENDING_927 = `- Pre-warmed inboxes can't be bought until sending is set up; if it isn't, the card says "Set up sending before you buy" and shows "Set up sending" instead. Once sending is ready, click "Add inboxes" again. {${BUYING}}`;
-const SENDING_BOTH = `- Pre-warmed and done-for-you inboxes can't be bought until sending is set up; if it isn't, each card says "Set up sending before you buy" and shows "Set up sending" instead. {${BUYING}}`;
-
-test("the buying-inboxes summary says both kinds of inbox need sending set up first", () => {
-  const summary = (...cannot: string[]) =>
-    ["## Who can do what", "## What Acquisity cannot do", ...cannot].join("\n");
-  const outcome = (...cannot: string[]) =>
-    summaryOutcome(summary(...cannot), [BUYING]);
-  assert.deepEqual(outcome(SENDING_MAIN).refused, [SENDING_MAIN]);
-  assert.deepEqual(outcome(SENDING_927).refused, [SENDING_927]);
-  assert.notDeepEqual(outcome(SENDING_927).missing, []);
-  const right = [
-    SENDING_BOTH,
-    `- Both kinds of inboxes need sending set up first; if it isn't, each card shows "Set up sending" instead. {${BUYING}}`,
-    `- You can't buy pre-warmed or DFY inboxes until sending is set up. {${BUYING}}`,
-  ];
-  for (const line of right) {
-    assert.deepEqual(outcome(line).refused, [], line);
-    assert.deepEqual(outcome(line).missing, [], line);
-  }
-  assert.deepEqual(
-    outcome(
-      `- If the countdown timer at pre-warmed checkout runs out, the domains go back into the pool. {${BUYING}}`
-    ).refused,
-    []
-  );
-});

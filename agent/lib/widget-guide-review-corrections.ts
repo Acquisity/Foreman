@@ -27,6 +27,11 @@ import {
   CONSULTANT_HEADER,
 } from "./widget-guide-said-once-checks.js";
 import {
+  BOTH_KINDS_NEED_SENDING,
+  DFY_EXEMPT_FROM_SENDING,
+  PRE_WARMED_ONLY_NEEDS_SENDING,
+} from "./widget-guide-sending-first-checks.js";
+import {
   FLOOR_COMMAND_SET_UP,
   LIVE_CALLS_GATED,
   LIVE_CALLS_ON_MY_DAY,
@@ -56,23 +61,6 @@ const SECOND_PERSON_EDITABLE =
  */
 const LINES_AT_ONCE_DROPS_NEAR_LIMIT =
   /(?:^|[.;])(?=[^.;\n]*(?:["“*]Lines at once["”*]*\s+(?:\w+\s+){0,2}?(?:drops?|lowers?|goes down|falls?|is (?:lowered|reduced))\b|\b(?:drops?|lowers?|reduces?)\s+["“*]Lines at once))(?=[^.;\n]*\b(?:limit|near|close to|3%))(?![^.;\n]*(?:\b(?:not|never|session|first 30|30th|after 30|own answers)\b|n['’]t\b|\b(?:unchanged|stays? (?:as (?:you )?set|the same))\b))/imu;
-
-const SENDING_SET_UP = String.raw`\bset(?:ting)? up sending\b|\bsending (?:is |has been )?set up\b`;
-const BOTH_KINDS = String.raw`\b(?:done-for-you|DFY|both|either|each card)\b`;
-/**
- * A line giving the set-up-sending rule for pre-warmed inboxes alone: since
- * Acquisity#13449 done-for-you needs sending set up too (ENG-26303).
- */
-const PRE_WARMED_ONLY_NEEDS_SENDING = new RegExp(
-  String.raw`^(?=[^\n]*\bpre-warmed\b)(?=[^\n]*(?:${SENDING_SET_UP}))(?![^\n]*(?:${BOTH_KINDS}))`,
-  "imu"
-);
-const BOTH_KINDS_NEED_SENDING = new RegExp(
-  String.raw`^(?=[^\n]*(?:${BOTH_KINDS}))(?=[^\n]*(?:${SENDING_SET_UP}))`,
-  "imu"
-);
-/** Main's old line: "Choose done-for-you" stays available without sending set up (ENG-26303). */
-const DFY_WITHOUT_SENDING = /\bdone-for-you\b[^.;\n]*\bstays? available\b/iu;
 
 const FIRST_TAB = String.raw`\b(?:(?:first|other|old|original|earlier) (?:tab|window|computer)|first one)\b`;
 const TAB_STOPS = String.raw`\b(?:stops?|stopped)\b`;
@@ -777,13 +765,12 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: ["crm/contact-hours-and-calling-settings"],
   },
   {
-    note: 'Keep both banners whole: "Provisioning failed" means setup stopped and isn\'t being retried automatically, so click "Retry". "We\'ve refunded your order" says how the money came back where we can confirm it: to your card (banks usually take 5-10 business days to show it), as account credit, or as a new credit in place of a discount you used. Say the refund rule in full: "Domains aren\'t refundable once registered." A past run cut it to "domains aren\'t once registered", which says nothing. The Acquisity Agent, and your own tools through an API key, buy pre-warmed domains and inboxes only: say "pre-warmed" on the lines about buying from the agent or API (ENG-24353). Keep the "Provider" column\'s fact in full: it shows a Google icon, because pre-warmed inboxes all use Google (ENG-25660). Both kinds of inbox, pre-warmed and done-for-you, need sending set up before you can buy them: say so on the summary line, never only "pre-warmed", and never that "Choose done-for-you" stays available (ENG-26303).',
+    note: 'Keep both banners whole: "Provisioning failed" means setup stopped and isn\'t being retried automatically, so click "Retry". "We\'ve refunded your order" says how the money came back where we can confirm it: to your card (banks usually take 5-10 business days to show it), as account credit, or as a new credit in place of a discount you used. Say the refund rule in full: "Domains aren\'t refundable once registered." A past run cut it to "domains aren\'t once registered", which says nothing. The Acquisity Agent, and your own tools through an API key, buy pre-warmed domains and inboxes only: say "pre-warmed" on the lines about buying from the agent or API (ENG-24353). Keep the "Provider" column\'s fact in full: it shows a Google icon, because pre-warmed inboxes all use Google (ENG-25660). Both kinds of inbox, pre-warmed and done-for-you, need sending set up before you can buy them: say so on one summary line that names both kinds, never only "pre-warmed", and never that done-for-you stays available without it (ENG-26303).',
     reject: [
       /\b(?:aren['’]?t|are not) once registered\b/iu,
       DOMAIN_18_NOT_PRE_WARMED,
-      DFY_WITHOUT_SENDING,
     ],
-    rejectSummary: [PRE_WARMED_ONLY_NEEDS_SENDING],
+    rejectSummary: [PRE_WARMED_ONLY_NEEDS_SENDING, DFY_EXEMPT_FROM_SENDING],
     require: [
       /\bretried automatically\b/iu,
       /\bbusiness days\b/iu,
