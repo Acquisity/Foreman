@@ -27,6 +27,11 @@ import {
   CONSULTANT_HEADER,
 } from "./widget-guide-said-once-checks.js";
 import {
+  BOTH_KINDS_NEED_SENDING,
+  DFY_EXEMPT_FROM_SENDING,
+  PRE_WARMED_ONLY_NEEDS_SENDING,
+} from "./widget-guide-sending-first-checks.js";
+import {
   FLOOR_COMMAND_SET_UP,
   LIVE_CALLS_GATED,
   LIVE_CALLS_ON_MY_DAY,
@@ -760,16 +765,18 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: ["crm/contact-hours-and-calling-settings"],
   },
   {
-    note: 'Keep both banners whole: "Provisioning failed" means setup stopped and isn\'t being retried automatically, so click "Retry". "We\'ve refunded your order" says how the money came back where we can confirm it: to your card (banks usually take 5-10 business days to show it), as account credit, or as a new credit in place of a discount you used. Say the refund rule in full: "Domains aren\'t refundable once registered." A past run cut it to "domains aren\'t once registered", which says nothing. The Acquisity Agent, and your own tools through an API key, buy pre-warmed domains and inboxes only: say "pre-warmed" on the lines about buying from the agent or API (ENG-24353). Keep the "Provider" column\'s fact in full: it shows a Google icon, because pre-warmed inboxes all use Google (ENG-25660).',
+    note: 'Keep both banners whole: "Provisioning failed" means setup stopped and isn\'t being retried automatically, so click "Retry". "We\'ve refunded your order" says how the money came back where we can confirm it: to your card (banks usually take 5-10 business days to show it), as account credit, or as a new credit in place of a discount you used. Say the refund rule in full: "Domains aren\'t refundable once registered." A past run cut it to "domains aren\'t once registered", which says nothing. The Acquisity Agent, and your own tools through an API key, buy pre-warmed domains and inboxes only: say "pre-warmed" on the lines about buying from the agent or API (ENG-24353). Keep the "Provider" column\'s fact in full: it shows a Google icon, because pre-warmed inboxes all use Google (ENG-25660). Both kinds of inbox, pre-warmed and done-for-you, need sending set up before you can buy them: say so on one summary line that names both kinds, never only "pre-warmed", and never that done-for-you stays available without it (ENG-26303).',
     reject: [
       /\b(?:aren['’]?t|are not) once registered\b/iu,
       DOMAIN_18_NOT_PRE_WARMED,
     ],
+    rejectSummary: [PRE_WARMED_ONLY_NEEDS_SENDING, DFY_EXEMPT_FROM_SENDING],
     require: [
       /\bretried automatically\b/iu,
       /\bbusiness days\b/iu,
       /\bpre-warmed\b[^\n]*\bGoogle\b|\bGoogle\b[^\n]*\bpre-warmed\b/iu,
     ],
+    requireSummary: { cannot: [BOTH_KINDS_NEED_SENDING] },
     slugs: ["cold-email-agent/email-accounts/buying-inboxes"],
   },
   {
