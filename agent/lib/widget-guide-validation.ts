@@ -321,13 +321,12 @@ const UNIT = /^[\s-]+([a-z]+)/iu;
 /** "messages", "message" and "50-message" count the same thing. */
 const ENDING = /(?:e?s|e)$/u;
 const SIGNS = /[$%]/gu;
-const SIGNED = /[$%]/u;
 /** A rewrite keeps "Winner PRR 2" when it writes "2%". */
 const digitsOf = (key: string) => key.replace(SIGNS, "");
 /** The word a number counts, or "" for none or filler ("of", "to"). */
 const unitOf = (word: string | undefined) => {
   const lower = word?.toLowerCase() ?? "";
-  return lower.match(LONG_WORDS) && !COMMON.has(lower)
+  return lower.length >= 4 && !COMMON.has(lower)
     ? lower.replace(ENDING, "")
     : "";
 };
@@ -370,7 +369,7 @@ const gives = (text: Map<string, Stated>, key: string, main: Stated) => {
   const units = text.get(key)?.units;
   return (
     units !== undefined &&
-    (SIGNED.test(key) ||
+    (digitsOf(key) !== key ||
       units.has("") ||
       [...main.units].some((unit) => unit === "" || units.has(unit)))
   );
