@@ -117,6 +117,21 @@ export const droppedReport = (
     ({ line, sentence }) => `dropped: ${line} (page dropped: "${sentence}")`
   );
 
+/**
+ * Whether main's summary `line` for `slug` may go back into the guide word for
+ * word: its page didn't drop the sentence the line states since main's guide.
+ * Foreman#746's Custom Field Changed line matches words the page still has
+ * after it reversed the rule (ENG-26424).
+ */
+export const mainLineStillStated =
+  (pages: Pages, onMain: ReadonlyMap<string, string | undefined>) =>
+  (slug: string, line: string): boolean =>
+    !droppedReport(
+      new Map([[slug, { cannot: [line], who: [] }]]),
+      pages,
+      onMain
+    ).length;
+
 /** A dropped rule a correction forces the guide to keep. */
 export interface ForcedRule extends DroppedRule {
   /** The correction's check the line satisfies, as `requireSummary.cannot /…/u`. */

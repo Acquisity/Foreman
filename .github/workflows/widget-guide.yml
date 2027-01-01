@@ -158,7 +158,7 @@ jobs:
 
           ${dropped:-none}
 
-          Summary lines main's guide had that this rebuild's summary no longer says, though the article's section still does. A rewrite that thins one keeps main's line as it was, so a line here is one a correction now refuses or a stored summary left out (the words after "rewrite lacks" are in none of its rewritten lines; check each against the article's section):
+          Summary lines main's guide had that this rebuild's summary no longer says, though the article's section still does. A rewrite that thins one keeps main's line as it was, so a line here is one it couldn't put back (a number the page changed, a sentence the page dropped, a gated rule or a correction refusing it) or one a reused stored summary lacks (the words after "rewrite lacks" are in none of its rewritten lines; check each against the article's section):
 
           ${thinned:-none}
 

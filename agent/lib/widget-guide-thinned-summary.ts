@@ -9,7 +9,8 @@ import { withoutRoles } from "./widget-guide-validation.js";
 
 /**
  * Main's summary lines whose rewrite lost words the article's section still
- * has, so the guide PR lists them for the reviewer. Foreman#768 rewrote
+ * has: each summary call is asked again for them and carries them over
+ * (summariseInBatches, ENG-26424), and the guide PR lists any still lost. Foreman#768 rewrote
  * "The "Do not contact" status blocks emails, texts and calls from Acquisity,
  * including the "Send Email" and "Schedule Email" workflow steps, but it
  * can't stop a call..." as only its exception, while the section still said
@@ -97,7 +98,8 @@ export interface ThinnedLine {
  * Each main line not kept as it was that loses at least MIN_LOST words its
  * page's sections still have: words in none of its rewrites, the rewritten
  * lines of its page sharing at least REWRITE_SHARE of its words or of their
- * own, and at least MIN_SHARED words.
+ * own, and at least MIN_SHARED words. A shorter line is lost when the
+ * sections have all its words and no rewritten line does.
  * A line with no rewrite was dropped, so all its words count. A page is
  * judged with its gated parts, since a rewrite may cite either.
  */
@@ -147,7 +149,14 @@ export function thinnedMainLines(
               section.has(key) && !rewrites.some((said) => said.has(key))
           )
           .map(([, word]) => word);
-        return lost.length >= MIN_LOST ? [{ ...main, lost }] : [];
+        // A line of fewer than MIN_LOST fact words ("Client logins see My
+        // Day too") is lost when no rewritten line holds them all.
+        const short =
+          keys.size > 0 &&
+          keys.size < MIN_LOST &&
+          lost.length === keys.size &&
+          !rewritten.some((said) => [...keys].every((key) => said.has(key)));
+        return lost.length >= MIN_LOST || short ? [{ ...main, lost }] : [];
       });
   });
 }

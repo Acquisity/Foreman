@@ -12,6 +12,7 @@ import {
   droppedRulesLog,
   forcedLine,
   forcedRules,
+  mainLineStillStated,
 } from "./widget-guide-dropped-rules.js";
 
 const FIELDS = "workspace-settings/records-and-fields";
@@ -379,4 +380,26 @@ test("without a fixture, the forced-rule checks read the guide's own corrections
       );
     }
   }
+});
+
+test("a main line repeating a sentence its page reversed can't go back word for word", () => {
+  // Foreman#746's line after Acquisity 3a127620b88c (ENG-25146, ENG-26424).
+  const stillStated = mainLineStillStated(
+    [{ slug: FIELDS, text: FIELDS_AFTER }],
+    new Map([[FIELDS, FIELDS_BEFORE]])
+  );
+  assert.equal(
+    stillStated(
+      FIELDS,
+      `- The "Contact Custom Field Changed" and "Company Custom Field Changed" triggers are not started by API updates, imports, bulk edits, CRM workflow steps or lead forms. {${FIELDS}}`
+    ),
+    false
+  );
+  assert.equal(
+    stillStated(
+      FIELDS,
+      `- Status fields don't start "Custom Field Changed": use "Status Changed". {${FIELDS}}`
+    ),
+    true
+  );
 });

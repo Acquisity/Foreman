@@ -97,3 +97,22 @@ test("plural and singular forms ending in -ing or -ss are one word", () => {
     []
   );
 });
+
+test("a short line no rewrite holds is listed, and one a rewrite holds is not", () => {
+  // Two fact words can't reach MIN_LOST: such lines vanished unlisted (ENG-26424).
+  const short = `- Owners export contacts. {${FIELDS}}`;
+  const main = {
+    limits: limits([...MAIN, short]),
+    sections: new Map([[FIELDS, `${SECTION}\n- Owners can export contacts.`]]),
+  };
+  assert.deepEqual(thinnedSummaryLines(limits(MAIN), main), [
+    `thinned: ${short} (rewrite lacks: export, contacts)`,
+  ]);
+  assert.deepEqual(
+    thinnedSummaryLines(
+      limits([...MAIN, `- Contacts can be exported by Owners. {${FIELDS}}`]),
+      main
+    ),
+    []
+  );
+});

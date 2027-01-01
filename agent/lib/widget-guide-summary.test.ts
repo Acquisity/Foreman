@@ -295,3 +295,156 @@ test("a main line whose facts the section dropped is not carried over", async ()
   );
   assert.deepEqual(outcome.kept.get(ACCOUNT)?.cannot, [DISCONNECT, ZOOM]);
 });
+
+test("a thinned line stays out when the page now gives a different number", async () => {
+  const limit = `- You can connect up to 5 accounts under "Email & Calendar" and sync them again after a minute. {${ACCOUNT}}`;
+  const previous = previousSummary(
+    summaryOf(limit, ZOOM),
+    [ACCOUNT],
+    new Map([
+      [
+        ACCOUNT,
+        `${ACCOUNT_SECTION}\n- You can connect up to 10 accounts under "Email & Calendar" and sync them again after a minute.`,
+      ],
+    ])
+  );
+  const asked: (readonly string[])[] = [];
+  const { outcome } = await summariseInBatches(
+    [[ACCOUNT]],
+    previous,
+    1,
+    (_batch, lacked) => {
+      asked.push(lacked);
+      return Promise.resolve({ fresh: true, text: summaryOf(ZOOM) });
+    },
+    inOrder
+  );
+  assert.equal(asked.length, 2);
+  assert.ok(asked[1].some((note) => note.endsWith(limit.slice(2))));
+  assert.deepEqual(outcome.kept.get(ACCOUNT)?.cannot, [ZOOM]);
+});
+
+test("a thinned line whose sentence the page dropped is not carried over", async () => {
+  const { outcome } = await summariseInBatches(
+    [[ACCOUNT]],
+    accountPrevious(),
+    1,
+    () => Promise.resolve({ fresh: true, text: summaryOf(ZOOM) }),
+    inOrder,
+    (_slug, line) => line !== OUTLOOK
+  );
+  assert.deepEqual(outcome.kept.get(ACCOUNT)?.cannot, [ZOOM, DISCONNECT]);
+});
+
+test("a main line a correction now refuses is neither asked for nor carried over", async () => {
+  const agent = PERMISSIONS;
+  const refused = `- Owners and Admins can change "Keep going if I'm busy". {${agent}}`;
+  const kept = `- Only Owners can turn the agent off for the whole workspace. {${agent}}`;
+  const previous = previousSummary(
+    `## Who can do what\n\n${refused}\n${kept}\n\n## What Acquisity cannot do\n`,
+    [agent],
+    new Map([
+      [
+        agent,
+        `### Acquisity Agent {slug: ${agent}}\n- Owners and Admins can change "Keep going if I'm busy" for every campaign.\n- Only Owners can turn the agent off for the whole workspace.`,
+      ],
+    ])
+  );
+  const asked: (readonly string[])[] = [];
+  const { outcome } = await summariseInBatches(
+    [[agent]],
+    previous,
+    1,
+    (_batch, lacked) => {
+      asked.push(lacked);
+      return Promise.resolve({
+        fresh: true,
+        text: "## Who can do what\n\n## What Acquisity cannot do\n",
+      });
+    },
+    inOrder
+  );
+  assert.ok(asked[1].some((note) => note.endsWith(kept.slice(2))));
+  assert.ok(!asked[1].some((note) => note.endsWith(refused.slice(2))));
+  assert.deepEqual(outcome.kept.get(agent)?.who, [kept]);
+});
+
+test("a thinned line joining a gated part's rule to the page is not carried onto the page", async () => {
+  // Foreman#798's settings line (ENG-25434), as in the part gate tests.
+  const page = "help/agent-settings";
+  const part = `${page}@cold_email_engine`;
+  const without = `Without Agent mode, the agent does not pause a campaign by itself: "Pause underperforming campaigns" applies only when the agent also has an enabled replacement-campaign action.`;
+  const bounce = `In Agent mode, when 8% or more of a campaign's new leads bounce on their first email, the agent pauses it, or asks first if that's how pausing is set; set to Never, it only shows the alert.`;
+  const joined = `- ${without} ${bounce} {${page}}`;
+  const previous = previousSummary(
+    summaryOf(joined),
+    [page, part],
+    new Map([
+      [
+        page,
+        `### Overview {slug: ${page}}\n- This page sets the defaults new campaigns start from.\n- ${without}`,
+      ],
+      [
+        part,
+        `### Agent mode {slug: ${part}}\n- Bounce alert: when 8% or more of a campaign's new leads bounce on their first email, the agent pauses that campaign without waiting for a replacement, or asks you first if that's how pausing is set, and shows an alert. Set to Never, it only shows the alert.`,
+      ],
+    ])
+  );
+  const { outcome } = await summariseInBatches(
+    [[page, part]],
+    previous,
+    1,
+    () =>
+      Promise.resolve({
+        fresh: true,
+        text: summaryOf(`- ${without} {${page}}`),
+      }),
+    inOrder
+  );
+  assert.deepEqual(outcome.kept.get(page)?.cannot, [`- ${without} {${page}}`]);
+  assert.ok(!outcome.log.some((line) => line.includes("carried over")));
+});
+
+test("a thinned-line retry that fails keeps the first summary and the run", async () => {
+  let calls = 0;
+  const { outcome } = await summariseInBatches(
+    [[ACCOUNT]],
+    accountPrevious(),
+    1,
+    () => {
+      calls += 1;
+      return calls === 1
+        ? Promise.resolve({ fresh: true, text: summaryOf(DISCONNECT, ZOOM) })
+        : Promise.reject(new Error("distill call ended with length"));
+    },
+    inOrder
+  );
+  assert.equal(calls, 2);
+  assert.deepEqual(outcome.kept.get(ACCOUNT)?.cannot, [
+    DISCONNECT,
+    ZOOM,
+    OUTLOOK,
+  ]);
+});
+
+test("a thinned-line retry that thins more keeps the first try", async () => {
+  let calls = 0;
+  const { outcome } = await summariseInBatches(
+    [[ACCOUNT]],
+    accountPrevious(),
+    1,
+    () => {
+      calls += 1;
+      return Promise.resolve({
+        fresh: true,
+        text: calls === 1 ? summaryOf(DISCONNECT, ZOOM) : summaryOf(ZOOM),
+      });
+    },
+    inOrder
+  );
+  assert.deepEqual(outcome.kept.get(ACCOUNT)?.cannot, [
+    DISCONNECT,
+    ZOOM,
+    OUTLOOK,
+  ]);
+});
