@@ -640,7 +640,7 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["cold-email-agent/campaigns/managing-campaigns/import-leads"],
   },
   {
-    note: 'Cancelling the subscription cancels only the domains and inboxes billed with your plan. Keep the words "billed with your plan" on the line that says what cancelling does to domains, and keep that domains billed on their own are cancelled from "Email domains and inboxes". If the article covers the emails sent on cancelling, say on that line that they go out only if you have domains billed with your plan. Say that deleting a workspace cancels its domains as "Deleting a workspace also cancels its domains and inboxes".',
+    note: 'Cancelling the subscription cancels only the domains and inboxes billed with your plan. Keep the words "billed with your plan" on the line that says what cancelling does to domains, and keep that domains billed on their own are cancelled from "Email domains and inboxes". If the article covers the emails sent on cancelling, say on that line that they go out only if you have domains billed with your plan. If the article says what deleting a workspace does to its domains, say it as "Deleting a workspace also cancels its domains and inboxes".',
     reject: [
       new RegExp(
         String.raw`^(?!#)(?=.*${NOT_BY_DELETING}\bcancel)(?=.*\bdomain)(?!.*(?:billed with (?:your|the) plan|plan-billed|${BILLED_ON_THEIR_OWN}|"Email domains and inboxes"|\b(?:one|a|single) domain\b|refund)).*$`,
