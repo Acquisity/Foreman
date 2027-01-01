@@ -448,3 +448,97 @@ test("a thinned-line retry that thins more keeps the first try", async () => {
     OUTLOOK,
   ]);
 });
+
+test("a thinned line the page now states the other way is not carried over", async () => {
+  // Main's guide line at agent/lib/widget-product-guide.ts, with the page
+  // reversed: the words match, the negation doesn't (ENG-26424).
+  const eu = `- Zoom accounts based in the EU can't connect to Acquisity yet. Use your personal link instead. {${ACCOUNT}}`;
+  const previous = previousSummary(
+    summaryOf(eu, ZOOM),
+    [ACCOUNT],
+    new Map([
+      [
+        ACCOUNT,
+        `${ACCOUNT_SECTION}\n- Zoom accounts based in the EU can connect to Acquisity now. Use your personal link if it fails.`,
+      ],
+    ])
+  );
+  const { outcome } = await summariseInBatches(
+    [[ACCOUNT]],
+    previous,
+    1,
+    () => Promise.resolve({ fresh: true, text: summaryOf(ZOOM) }),
+    inOrder
+  );
+  assert.deepEqual(outcome.kept.get(ACCOUNT)?.cannot, [ZOOM]);
+});
+
+const WEBHOOK = `- A new webhook waits for "Create webhook". {${PERMISSIONS}}`;
+const webhookPrevious = () =>
+  previousSummary(
+    summaryOf(
+      WEBHOOK,
+      `- Each teammate picks their own signature template. {${PERMISSIONS}}`
+    ),
+    [PERMISSIONS],
+    new Map([
+      [
+        PERMISSIONS,
+        `### Permissions {slug: ${PERMISSIONS}}\n- A new webhook waits for "Create webhook".\n- Each teammate picks their own signature template.`,
+      ],
+    ])
+  );
+
+test("a thinned-line retry that lacks a required fact the first try had keeps the first try", async () => {
+  const signature = `- Each teammate picks their own signature template. {${PERMISSIONS}}`;
+  const sync = `- Calendars sync again only after five minutes have passed. {${PERMISSIONS}}`;
+  const previous = previousSummary(
+    summaryOf(signature, sync),
+    [PERMISSIONS],
+    new Map([
+      [
+        PERMISSIONS,
+        `### Permissions {slug: ${PERMISSIONS}}\n- A new webhook waits for "Create webhook".\n- Each teammate picks their own signature template.\n- Calendars sync again only after five minutes have passed.`,
+      ],
+    ])
+  );
+  let calls = 0;
+  const { outcome } = await summariseInBatches(
+    [[PERMISSIONS]],
+    previous,
+    1,
+    () => {
+      calls += 1;
+      // The retry thins one line fewer but drops the required webhook fact.
+      return Promise.resolve({
+        fresh: true,
+        text: calls === 1 ? summaryOf(WEBHOOK) : summaryOf(signature),
+      });
+    },
+    inOrder
+  );
+  assert.equal(calls, 2);
+  assert.deepEqual(outcome.kept.get(PERMISSIONS)?.cannot, [
+    WEBHOOK,
+    signature,
+    sync,
+  ]);
+});
+
+test("a carried line that gives a required fact clears it from what's missing", async () => {
+  const { outcome } = await summariseInBatches(
+    [[PERMISSIONS]],
+    webhookPrevious(),
+    1,
+    () =>
+      Promise.resolve({
+        fresh: true,
+        text: summaryOf(
+          `- Each teammate picks their own signature template. {${PERMISSIONS}}`
+        ),
+      }),
+    inOrder
+  );
+  assert.ok(outcome.kept.get(PERMISSIONS)?.cannot.includes(WEBHOOK));
+  assert.ok(!outcome.missing.some((m) => m.includes("Create webhook")));
+});

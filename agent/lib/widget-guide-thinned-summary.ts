@@ -5,7 +5,7 @@ import {
   wordsOf,
 } from "./widget-guide-cache.js";
 import { partOf } from "./widget-guide-gates.js";
-import { withoutRoles } from "./widget-guide-validation.js";
+import { namedRoles, withoutRoles } from "./widget-guide-validation.js";
 
 /**
  * Main's summary lines whose rewrite lost words the article's section still
@@ -99,7 +99,7 @@ export interface ThinnedLine {
  * page's sections still have: words in none of its rewrites, the rewritten
  * lines of its page sharing at least REWRITE_SHARE of its words or of their
  * own, and at least MIN_SHARED words. A shorter line is lost when the
- * sections have all its words and no rewritten line does.
+ * sections have all its words and no rewritten line has them and its roles.
  * A line with no rewrite was dropped, so all its words count. A page is
  * judged with its gated parts, since a rewrite may cite either.
  */
@@ -129,6 +129,7 @@ export function thinnedMainLines(
       return limits ? linesOf(limits) : [];
     });
     const rewritten = now.map((line) => new Set(factWords(line).keys()));
+    const rolesNow = now.map(namedRoles);
     const section = factWords(
       slugs.map((slug) => previous.sections.get(slug) ?? "").join("\n")
     );
@@ -150,13 +151,22 @@ export function thinnedMainLines(
           )
           .map(([, word]) => word);
         // A line of fewer than MIN_LOST fact words ("Client logins see My
-        // Day too") is lost when no rewritten line holds them all.
+        // Day too") is lost when no rewritten line holds them all and its
+        // roles: main's Undo line holds "only" and "everything" too.
+        const roles = namedRoles(main.line);
         const short =
           keys.size > 0 &&
           keys.size < MIN_LOST &&
-          lost.length === keys.size &&
-          !rewritten.some((said) => [...keys].every((key) => said.has(key)));
-        return lost.length >= MIN_LOST || short ? [{ ...main, lost }] : [];
+          [...keys].every((key) => section.has(key)) &&
+          !rewritten.some(
+            (said, i) =>
+              [...keys].every((key) => said.has(key)) &&
+              [...roles].every((role) => rolesNow[i].has(role))
+          );
+        if (short) {
+          return [{ ...main, lost: [...words.values()] }];
+        }
+        return lost.length >= MIN_LOST ? [{ ...main, lost }] : [];
       });
   });
 }

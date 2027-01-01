@@ -143,9 +143,18 @@ export const droppedRoles = (
 };
 
 const ROLE_NAMES = /\b(?:owner|admin|member|client)s?\b/giu;
+const PLURAL = /s$/u;
 /** Text without the role names, so a line is matched on what it says. */
 export const withoutRoles = (text: string): string =>
   text.replace(ROLE_NAMES, "");
+
+/** The roles `text` names, singular and lowercase. */
+export const namedRoles = (text: string): Set<string> =>
+  new Set(
+    (text.toLowerCase().match(ROLE_NAMES) ?? []).map((role) =>
+      role.replace(PLURAL, "")
+    )
+  );
 
 /** Each section's fact lines, without its heading and "Get here:" line. */
 function factLines(text: string): Map<string, string> {

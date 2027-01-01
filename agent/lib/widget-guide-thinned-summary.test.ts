@@ -116,3 +116,17 @@ test("a short line no rewrite holds is listed, and one a rewrite holds is not", 
     []
   );
 });
+
+test("a short line is not held by a rewrite that lacks its roles", () => {
+  // Main's "Everything it did" line and its Undo line, which holds "only"
+  // and "everything" too, at agent/lib/widget-product-guide.ts (ENG-26424).
+  const everything = `- Only Owners and Admins see "Everything it did". {${FIELDS}}`;
+  const undo = `- Undo works only on the last change, not on everything in the run. {${FIELDS}}`;
+  const main = {
+    limits: limits([...MAIN, everything]),
+    sections: new Map([
+      [FIELDS, `${SECTION}\n- Only Owners and Admins see "Everything it did".`],
+    ]),
+  };
+  assert.equal(thinnedSummaryLines(limits([...MAIN, undo]), main).length, 1);
+});
