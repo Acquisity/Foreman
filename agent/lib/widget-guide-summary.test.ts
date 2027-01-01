@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { previousSummary, splitGuideSections } from "./widget-guide-cache.js";
+import { mainLineStillStated } from "./widget-guide-dropped-rules.js";
 import {
   consecutiveBatches,
   gatedPartNote,
@@ -450,27 +451,64 @@ test("a thinned-line retry that thins more keeps the first try", async () => {
 });
 
 test("a thinned line the page now states the other way is not carried over", async () => {
-  // Main's guide line at agent/lib/widget-product-guide.ts, with the page
-  // reversed: the words match, the negation doesn't (ENG-26424).
+  // Main's guide line, with the page reversed: the words match, the
+  // sentence it came from is gone (ENG-26424).
   const eu = `- Zoom accounts based in the EU can't connect to Acquisity yet. Use your personal link instead. {${ACCOUNT}}`;
-  const previous = previousSummary(
-    summaryOf(eu, ZOOM),
-    [ACCOUNT],
-    new Map([
-      [
-        ACCOUNT,
-        `${ACCOUNT_SECTION}\n- Zoom accounts based in the EU can connect to Acquisity now. Use your personal link if it fails.`,
-      ],
-    ])
+  const before =
+    "Zoom accounts based in the EU can't connect to Acquisity yet. Use your personal link instead. Recording to Zoom's cloud needs a paid Zoom plan.";
+  const after =
+    "Zoom accounts based in the EU can connect to Acquisity now. Use your personal link if it fails. Recording to Zoom's cloud needs a paid Zoom plan.";
+  const run = (page: string) =>
+    summariseInBatches(
+      [[ACCOUNT]],
+      previousSummary(
+        summaryOf(eu, ZOOM),
+        [ACCOUNT],
+        new Map([[ACCOUNT, `${ACCOUNT_SECTION}\n- ${page}`]])
+      ),
+      1,
+      () => Promise.resolve({ fresh: true, text: summaryOf(ZOOM) }),
+      inOrder,
+      mainLineStillStated(
+        [{ slug: ACCOUNT, text: page }],
+        new Map([[ACCOUNT, before]])
+      )
+    );
+  assert.deepEqual((await run(after)).outcome.kept.get(ACCOUNT)?.cannot, [
+    ZOOM,
+  ]);
+  assert.deepEqual((await run(before)).outcome.kept.get(ACCOUNT)?.cannot, [
+    ZOOM,
+    eu,
+  ]);
+});
+
+test("a thinned line with a thousands number is checked, not a crash", async () => {
+  const leads = `- Each import takes up to 5,000 leads from one file at a time. {${ACCOUNT}}`;
+  const run = (section: string) =>
+    summariseInBatches(
+      [[ACCOUNT]],
+      previousSummary(
+        summaryOf(leads, ZOOM),
+        [ACCOUNT],
+        new Map([[ACCOUNT, `${ACCOUNT_SECTION}\n- ${section}`]])
+      ),
+      1,
+      () => Promise.resolve({ fresh: true, text: summaryOf(ZOOM) }),
+      inOrder
+    );
+  assert.deepEqual(
+    (
+      await run("Each import takes up to 5,000 leads from one file at a time.")
+    ).outcome.kept.get(ACCOUNT)?.cannot,
+    [ZOOM, leads]
   );
-  const { outcome } = await summariseInBatches(
-    [[ACCOUNT]],
-    previous,
-    1,
-    () => Promise.resolve({ fresh: true, text: summaryOf(ZOOM) }),
-    inOrder
+  assert.deepEqual(
+    (
+      await run("Each import takes up to 10,000 leads from one file at a time.")
+    ).outcome.kept.get(ACCOUNT)?.cannot,
+    [ZOOM]
   );
-  assert.deepEqual(outcome.kept.get(ACCOUNT)?.cannot, [ZOOM]);
 });
 
 const WEBHOOK = `- A new webhook waits for "Create webhook". {${PERMISSIONS}}`;

@@ -1,4 +1,9 @@
-import { type GuideLimits, wordShare, wordsOf } from "./widget-guide-cache.js";
+import {
+  type GuideLimits,
+  uncited,
+  wordShare,
+  wordsOf,
+} from "./widget-guide-cache.js";
 import {
   type CorrectionsBySlug,
   factLines,
@@ -18,6 +23,7 @@ import { partOf } from "./widget-guide-gates.js";
 const MIN_WORDS = 4;
 const MATCHED = 0.8;
 const SENTENCE_END = /(?<=[.!?])\s+|\n+/u;
+const BULLET = /^- /u;
 /** A reversed rule flips its negation, so the words compared leave it out. */
 const NEGATION = /^(?:never|cannot|\w+n't)$/u;
 
@@ -117,20 +123,65 @@ export const droppedReport = (
     ({ line, sentence }) => `dropped: ${line} (page dropped: "${sentence}")`
   );
 
+/** Every sentence of a page, short ones too: "Client logins don't see My Day." */
+const pageSentences = (page: string): string[] =>
+  page
+    .replaceAll("**", "")
+    .split(SENTENCE_END)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
+
+/** A line's sentence sharing this share of a page sentence's words came from it. */
+const SOURCE_SHARE = 0.5;
+const LINE_SENTENCE_END = /(?<=[.!?])\s+/u;
+
 /**
  * Whether main's summary `line` for `slug` may go back into the guide word for
- * word: its page didn't drop the sentence the line states since main's guide.
- * Foreman#746's Custom Field Changed line matches words the page still has
- * after it reversed the rule (ENG-26424).
+ * word: its page is unchanged since main's guide, or each sentence of the
+ * line came from page sentences the page still has as they were. The page
+ * sentences it came from are those sharing at least SOURCE_SHARE of its
+ * words, the best match and every close one (MATCHED), compared without
+ * negation, so a rule the page reversed ("can't connect" to "can connect",
+ * "on by default" to "off") comes from a sentence the page no longer has.
+ * A word match against the page as it is now carried those back (ENG-26424).
  */
 export const mainLineStillStated =
   (pages: Pages, onMain: ReadonlyMap<string, string | undefined>) =>
-  (slug: string, line: string): boolean =>
-    !droppedReport(
-      new Map([[slug, { cannot: [line], who: [] }]]),
-      pages,
-      onMain
-    ).length;
+  (slug: string, line: string): boolean => {
+    const page = partOf(slug)?.page ?? slug;
+    const after = pages.find((p) => p.slug === page)?.text;
+    const before = onMain.get(page);
+    if (!(after && before)) {
+      return false;
+    }
+    if (before === after) {
+      return true;
+    }
+    const was = pageSentences(before);
+    const kept = new Set(pageSentences(after));
+    return uncited(line)
+      .replace(BULLET, "")
+      .split(LINE_SENTENCE_END)
+      .every((said) => {
+        const words = ruleWords(said);
+        if (!words.size) {
+          return true;
+        }
+        const sources = was
+          .map((sentence) => ({
+            sentence,
+            share: wordShare(words, ruleWords(sentence)),
+          }))
+          .filter(({ share }) => share >= SOURCE_SHARE)
+          .sort((x, y) => y.share - x.share);
+        return (
+          sources.length > 0 &&
+          sources
+            .filter(({ share }, i) => i === 0 || share >= MATCHED)
+            .every(({ sentence }) => kept.has(sentence))
+        );
+      });
+  };
 
 /** A dropped rule a correction forces the guide to keep. */
 export interface ForcedRule extends DroppedRule {

@@ -4,8 +4,6 @@ import {
   joinGuideLimits,
   type PreviousSummary,
   uncited,
-  wordShare,
-  wordsOf,
 } from "./widget-guide-cache.js";
 import {
   checkSummary,
@@ -188,49 +186,15 @@ const thinnedNote = ({ line }: ThinnedLine) =>
 const NUMBER = /\d+(?:[.,]\d+)*/gu;
 
 /** Whether every number `line` gives is in `sections`: word matches drop numbers, so "5 accounts" matches a page now saying 10. */
-const numbersStated = (line: string, sections: string) =>
-  (uncited(line).match(NUMBER) ?? []).every((n) =>
-    new RegExp(
-      `(?<![\\d.,])${n.replace(/[.,]/gu, "\\$&")}(?![\\d]|[.,]\\d)`,
-      "u"
-    ).test(sections)
-  );
-
-const NEGATED = /\b(?:not|never|no|cannot|\w+n['’]t)\b/iu;
-const SENTENCE = /(?<=[.;:!?])\s+|\n+/u;
-/** Share of a line's sentence's words one section sentence must hold to state it. */
-const STATED_SHARE = 0.6;
-/** Fewer words than this are a label or a fragment, which any section holds. */
-const SENTENCE_WORDS = 3;
-
-const sentencesOf = (text: string) =>
-  uncited(text)
-    .replace(/^- /gmu, "")
-    .split(SENTENCE)
-    .filter((sentence) => wordsOf(sentence).size >= SENTENCE_WORDS);
-
-/**
- * Whether one of `sections`' sentences states each sentence of `line`: most
- * of its words, and negated alike. The word test alone carried "EU Zoom
- * accounts can't connect" back after a page said they can.
- */
-const statedIn = (line: string, sections: string) => {
-  const page = sentencesOf(sections);
-  return sentencesOf(line).every((said) => {
-    const saidWords = wordsOf(said);
-    return page.some(
-      (sentence) =>
-        NEGATED.test(sentence) === NEGATED.test(said) &&
-        wordShare(saidWords, wordsOf(sentence)) >= STATED_SHARE
-    );
-  });
+const numbersStated = (line: string, sections: string) => {
+  const given = new Set(sections.match(NUMBER));
+  return (uncited(line).match(NUMBER) ?? []).every((n) => given.has(n));
 };
 
 /**
  * `outcome` with each thinned main line put back word for word, when the
- * line's numbers are all in its page's sections and a section sentence
- * states each of its sentences, its page didn't drop the sentence it states
- * (`stillStated`), and it crosses no gate. Checked again
+ * line's numbers are all in its page's sections, the page still has the
+ * sentences it came from (`stillStated`), and it crosses no gate. Checked again
  * as a whole, so what the carried lines give is no longer reported missing.
  */
 function carriedOver(
@@ -248,7 +212,6 @@ function carriedOver(
   const carried = thinned.filter(
     ({ line, slug }) =>
       numbersStated(line, sectionsOf(slug)) &&
-      statedIn(line, sectionsOf(slug)) &&
       stillStated(slug, line) &&
       !withoutRuleBehindGate(line, previous.sections, previous.names) &&
       !featureRuleOnPage(line, previous.sections, previous.names)

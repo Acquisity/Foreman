@@ -403,3 +403,61 @@ test("a main line repeating a sentence its page reversed can't go back word for 
     true
   );
 });
+
+test("a main line goes back only while the page sentences it came from are unchanged", () => {
+  // The reversals review round 3 carried back with a word match, and
+  // "Backup call host", which a page sentence still states (ENG-26424).
+  const slug = "help/page";
+  const still = (before: string, after: string, line: string) =>
+    mainLineStillStated([{ slug, text: after }], new Map([[slug, before]]))(
+      slug,
+      `${line} {${slug}}`
+    );
+  const other = "Recording to the cloud needs a paid plan.";
+  const cases: [string, string, string, boolean][] = [
+    [
+      "Client logins see My Day too.",
+      "Client logins don't see My Day.",
+      "- Client logins see My Day too.",
+      false,
+    ],
+    [
+      "Members see billing.",
+      "Members can't see billing.",
+      "- Members see billing.",
+      false,
+    ],
+    [
+      "Disconnecting an account stops its campaigns sending. You can undo it.",
+      "Disconnecting an account stops its campaigns sending. You can't undo it.",
+      "- Disconnecting an account stops its campaigns sending. You can undo it.",
+      false,
+    ],
+    [
+      "Automatic replies are on by default.",
+      "Automatic replies are off by default.",
+      "- Automatic replies are on by default.",
+      false,
+    ],
+    [
+      "You can reconnect the mailbox without losing campaign history.",
+      "You can reconnect the mailbox, losing campaign history.",
+      "- You can reconnect the mailbox without losing campaign history.",
+      false,
+    ],
+    [
+      "It is off by default and only owners and admins can change it.",
+      "It is off by default and only owners and admins can change it.",
+      '- Only owners and admins can change "Backup call host".',
+      true,
+    ],
+  ];
+  for (const [before, after, line, expected] of cases) {
+    assert.equal(
+      still(`${before} ${other}`, `${after} ${other} Zoom changed.`, line),
+      expected,
+      line
+    );
+  }
+  assert.equal(still(other, other, "- Anything at all."), true);
+});
