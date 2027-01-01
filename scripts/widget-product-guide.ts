@@ -64,7 +64,10 @@ import {
   storedArticleSection,
   withoutRefusedLines,
 } from "../agent/lib/widget-guide-corrections.js";
-import { droppedRulesLog } from "../agent/lib/widget-guide-dropped-rules.js";
+import {
+  droppedRulesLog,
+  mainLineStillStated,
+} from "../agent/lib/widget-guide-dropped-rules.js";
 import {
   foldParts,
   GATED_NOTE,
@@ -898,7 +901,8 @@ const { fresh: limitsFresh, outcome } = await summariseInBatches(
       LIMITS_MODEL,
       false
     ),
-  inPool
+  inPool,
+  mainLineStillStated(available, mainPages)
 );
 for (const line of outcome.log) {
   console.log(line);
