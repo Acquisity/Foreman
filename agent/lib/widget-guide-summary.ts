@@ -1,14 +1,24 @@
 import {
   checkedGuideCall,
   type GuideLimits,
+  joinGuideLimits,
   type PreviousSummary,
+  uncited,
 } from "./widget-guide-cache.js";
 import {
   checkSummary,
+  featureRuleOnPage,
   type SummaryOutcome,
   SummaryRefused,
+  summaryOutcome,
+  withoutRefusedLines,
+  withoutRuleBehindGate,
 } from "./widget-guide-corrections.js";
 import { partOf } from "./widget-guide-gates.js";
+import {
+  type ThinnedLine,
+  thinnedMainLines,
+} from "./widget-guide-thinned-summary.js";
 
 /**
  * Main's summary words per summary call. One call rewriting main's 20,000-word
@@ -150,9 +160,104 @@ export const refusedNote = (
 };
 
 /**
+ * Main's lines for `batch` that its rewrite `kept` thinned while the batch's
+ * sections still state them, leaving out any line a correction now refuses.
+ */
+const thinnedInBatch = (
+  batch: readonly string[],
+  kept: ReadonlyMap<string, GuideLimits>,
+  previous: PreviousSummary
+): ThinnedLine[] =>
+  thinnedMainLines(kept, {
+    ...previous,
+    limits: withoutRefusedLines(
+      new Map(
+        batch.flatMap((slug) => {
+          const was = previous.limits.get(slug);
+          return was ? [[slug, was]] : [];
+        })
+      )
+    ),
+  });
+
+const thinnedNote = ({ line }: ThinnedLine) =>
+  `This PREVIOUS LINE lost facts the article above still states: keep each of them, as PREVIOUS LINES asks, unless the article now says otherwise: ${line.replace(BULLET, "")}`;
+
+const NUMBER = /\d+(?:[.,]\d+)*/gu;
+
+/** Whether every number `line` gives is in `sections`: word matches drop numbers, so "5 accounts" matches a page now saying 10. */
+const numbersStated = (line: string, sections: string) => {
+  const given = new Set(sections.match(NUMBER));
+  return (uncited(line).match(NUMBER) ?? []).every((n) => given.has(n));
+};
+
+/**
+ * `outcome` with each thinned main line put back word for word, when the
+ * line's numbers are all in its page's sections, the page still has the
+ * sentences it came from (`stillStated`), and it crosses no gate. Checked again
+ * as a whole, so what the carried lines give is no longer reported missing.
+ */
+function carriedOver(
+  outcome: SummaryOutcome,
+  thinned: readonly ThinnedLine[],
+  batch: readonly string[],
+  previous: PreviousSummary,
+  stillStated: (slug: string, line: string) => boolean
+): SummaryOutcome {
+  const sectionsOf = (slug: string) =>
+    batch
+      .filter((other) => pageOf(other) === pageOf(slug))
+      .map((other) => previous.sections.get(other) ?? "")
+      .join("\n");
+  const carried = thinned.filter(
+    ({ line, slug }) =>
+      numbersStated(line, sectionsOf(slug)) &&
+      stillStated(slug, line) &&
+      !withoutRuleBehindGate(line, previous.sections, previous.names) &&
+      !featureRuleOnPage(line, previous.sections, previous.names)
+  );
+  if (!carried.length) {
+    return outcome;
+  }
+  const withCarried = (slug: string, part: keyof GuideLimits) => [
+    ...(outcome.kept.get(slug)?.[part] ?? []),
+    ...carried
+      .filter((c) => c.slug === slug && c.part === part)
+      .map((c) => c.line),
+  ];
+  const checked = summaryOutcome(
+    joinGuideLimits(
+      batch.map((slug) => ({
+        cannot: withCarried(slug, "cannot"),
+        who: withCarried(slug, "who"),
+      }))
+    ),
+    batch,
+    previous
+  );
+  return {
+    ...checked,
+    log: [
+      ...outcome.log,
+      ...carried.map(
+        ({ line, lost }) =>
+          `  summary line carried over from main: ${line} (rewrite lacked: ${lost.join(", ")})`
+      ),
+    ],
+    refused: outcome.refused,
+  };
+}
+
+/**
  * Writes each batch's summary lines with `ask` on `pool`, checked as one call
  * was, and merges the outcomes in batch order, so the run's report reads the
  * same whichever call finishes first. A retry gets what the last try lacked.
+ * A passing summary that thinned main's lines while the page still states
+ * them is asked once more with those lines quoted, the better of the two is
+ * kept, and a line still thinned goes back word for word (carriedOver):
+ * listing them only let each guide PR merge thinner, and Foreman#937 lost four
+ * account-settings lines to a Zoom change (ENG-26424). The extra call can't
+ * fail the run.
  */
 export async function summariseInBatches(
   batches: readonly string[][],
@@ -166,20 +271,23 @@ export async function summariseInBatches(
   pool: (
     items: readonly string[][],
     work: (batch: string[], index: number) => Promise<void>
-  ) => Promise<void>
+  ) => Promise<void>,
+  stillStated: (slug: string, line: string) => boolean = () => true
 ): Promise<{ fresh: boolean; outcome: SummaryOutcome }> {
   const outcomes: SummaryOutcome[] = [];
   const fresh: boolean[] = [];
   await pool(batches, async (batch, index) => {
+    const label = `role and limit summary ${index + 1}/${batches.length} ${batch[0]}`;
     let lacked: readonly string[] = [];
     let dropped: readonly string[] = [];
+    let outcome: SummaryOutcome | undefined;
     const out = await checkedGuideCall(
-      `role and limit summary ${index + 1}/${batches.length} ${batch[0]}`,
+      label,
       tries,
       () => ask(batch, lacked, dropped),
       (text, last) => {
         try {
-          outcomes[index] = checkSummary(text, batch, last, previous);
+          outcome = checkSummary(text, batch, last, previous);
         } catch (error) {
           if (error instanceof SummaryRefused) {
             lacked = error.missing;
@@ -191,6 +299,34 @@ export async function summariseInBatches(
       }
     );
     fresh[index] = out.fresh;
+    if (!outcome) {
+      return;
+    }
+    let thinned = thinnedInBatch(batch, outcome.kept, previous);
+    if (thinned.length) {
+      try {
+        const again = await ask(
+          batch,
+          [...outcome.missing, ...thinned.map(thinnedNote)],
+          outcome.refused
+        );
+        const retried = checkSummary(again.text, batch, true, previous);
+        const still = thinnedInBatch(batch, retried.kept, previous);
+        if (
+          retried.missing.length <= outcome.missing.length &&
+          still.length < thinned.length
+        ) {
+          outcome = retried;
+          thinned = still;
+        }
+      } catch (error) {
+        console.log(
+          `  thinned-line retry of ${label} failed: ${String(error).slice(0, 160)}`
+        );
+      }
+      outcome = carriedOver(outcome, thinned, batch, previous, stillStated);
+    }
+    outcomes[index] = outcome;
   });
   const merged: SummaryOutcome = {
     kept: new Map(),
