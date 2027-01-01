@@ -83,7 +83,7 @@ const RIGHT_SECTIONS: [string, string[]][] = [
     PAYMENTS,
     [
       'Get here: "Settings" > "Payments" under "CRM". Reps: "Payments" tab on person, company or deal.',
-      '- No "Payments"? Ask support chat. No Stripe.',
+      '- No "Payments"? Ask support chat.',
       "- If you don't see Payments in Settings or a Payments tab on a deal, they aren't on for your workspace yet: ask for a person in the support chat.",
       "- Payments go through your own Whop account.",
       // main's Stripe lines since Acquisity#13374 (ENG-26438).
