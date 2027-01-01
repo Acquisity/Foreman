@@ -146,7 +146,7 @@ const RIGHT_SECTIONS: [string, string[]][] = [
   [
     PAYMENTS,
     [
-      '- No Stripe. Payments count to deal owner. "Payments" missing: ask support chat.',
+      '- Payments count to deal owner. "Payments" missing: ask support chat.',
       '- "Record payment", "Deal", "Amount", "Currency", "Paid by". No money moves. "Record a refund" on any payment; "Reassign" (not link payments).',
       "- To log a refund you gave outside Acquisity, open the payment's three-dot menu and click Record a refund. It comes off the deal and the owner's cash. To move a manual payment to another deal, click Reassign in the same menu. Payments that came through a payment link can't be reassigned.",
     ],
