@@ -133,6 +133,7 @@ jobs:
           reused=$(grep -m1 '^reused=' "$RUNNER_TEMP/guide.log" | cut -d= -f2- | sed 's/,/, /g')
           recheck=$(cat "$RUNNER_TEMP/recheck.txt")
           dropped=$(grep '^dropped: ' "$RUNNER_TEMP/guide.log" | sed 's/^dropped: //' || true)
+          forced=$(grep '^forced: ' "$RUNNER_TEMP/guide.log" | sed 's/^forced: /- /' || true)
           thinned=$(grep '^thinned: ' "$RUNNER_TEMP/guide.log" | sed 's/^thinned: //' || true)
           calls=$(grep -o 'successful_calls=[0-9]*' "$RUNNER_TEMP/guide.log" | tail -1 | cut -d= -f2)
           attempts=$(grep -o 'attempts=[0-9]*' "$RUNNER_TEMP/guide.log" | tail -1 | cut -d= -f2)
@@ -140,6 +141,10 @@ jobs:
           title="chore(widget): regenerate the product guide from Acquisity ${commit:0:12}"
           cat > "$RUNNER_TEMP/body.md" <<EOF_BODY
           Regenerated from Acquisity [${commit:0:12}](https://github.com/Acquisity/Acquisity/commit/$commit) by [this run]($RUN_URL).
+
+          Hard errors: lines a correction forces that repeat a sentence their Help Centre page dropped since main's guide, so the correction keeps a rule the page reversed or removed. Don't merge while any is listed: fix the correction (this run files a fixy ticket for it), then dispatch the workflow again (ENG-26248):
+
+          ${forced:-none}
 
           Regenerated sections: $changed
 
@@ -178,6 +183,15 @@ jobs:
           GH_TOKEN: ${{ secrets.WIDGET_GUIDE_TOKEN }}
           LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
         run: scripts/generated-pr.sh ticket bot/widget-guide guide
+      # After the PR lists them, a correction keeping a rule its page dropped
+      # fails the run, so the failure ticket gets the correction fixed (ENG-26248).
+      - name: Fail on a correction keeping a dropped rule
+        id: fail-on-a-correction-keeping-a-dropped-rule
+        run: |
+          if grep '^forced: ' "$RUNNER_TEMP/guide.log"; then
+            echo "Error: a correction keeps a rule its Help Centre page dropped; see the forced lines above" >&2
+            exit 1
+          fi
       # A failed run files a fixy ticket naming the page or step, the rule and
       # the refused lines, or comments on the open one, so it isn't silent (ENG-25712).
       - name: File or update the failure ticket
@@ -187,8 +201,11 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           STEPS: ${{ toJSON(steps) }}
           REGENERATED: ${{ steps.regenerate-the-guide.outcome }}
+          FORCED: ${{ steps.fail-on-a-correction-keeping-a-dropped-rule.outcome }}
         run: |
           log=()
-          [[ "$REGENERATED" != failure ]] || log=(--log "$RUNNER_TEMP/guide.log")
+          if [[ "$REGENERATED" == failure || "$FORCED" == failure ]]; then
+            log=(--log "$RUNNER_TEMP/guide.log")
+          fi
           commit=$(git -C acquisity rev-parse HEAD 2>/dev/null || true)
           node_modules/.bin/tsx scripts/workflow-failure-ticket.ts --kind guide --steps "$STEPS" --run "$RUN_URL" --commit "$commit" "${log[@]}"

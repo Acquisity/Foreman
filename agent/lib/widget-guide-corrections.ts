@@ -35,10 +35,13 @@ import {
   leakProblem,
 } from "./widget-guide-part-labels.js";
 import { droppedPrices } from "./widget-guide-prices.js";
-import { escapeRegExp, labelsIn } from "./widget-guide-sidebar.js";
+import { escapeRegExp } from "./widget-guide-sidebar.js";
 import { droppedRoles, withoutRoles } from "./widget-guide-validation.js";
 
-const bySlug = new Map(
+/** Each correction by its slugs: the guide's own, or a test's fixture. */
+export type CorrectionsBySlug = ReadonlyMap<string, GuideCorrection>;
+
+const bySlug: CorrectionsBySlug = new Map(
   GUIDE_CORRECTIONS.flatMap((c) => c.slugs.map((slug) => [slug, c] as const))
 );
 
@@ -164,58 +167,6 @@ export const correctionPath = (slug: string): string | undefined => {
   return (feature && c?.partPaths?.[feature]) || c?.path;
 };
 
-const SETTINGS_PATH_START = '"Settings" > ';
-
-/**
- * Each correction whose pinned "Get here:" path opens a Settings page the
- * app's settings menu no longer has, or names a tab or section further along
- * that its Help Centre page no longer names. A pinned path is set with no
- * model call, so a renamed page stays in the guide until someone spots it:
- * the app renamed "Cold Email Agent" to "Acquisity Agent" and only the guide
- * review caught it (ENG-26088).
- */
-export const staleSettingsPaths = (
-  menu: string,
-  pages: readonly { slug: string; text: string }[],
-  corrections: readonly GuideCorrection[] = GUIDE_CORRECTIONS
-): string[] => {
-  const menuPages = new Set(labelsIn(menu).map(({ label }) => label));
-  const textOf = new Map(pages.map((p) => [p.slug, p.text.toLowerCase()]));
-  return corrections.flatMap((c) =>
-    [c.path, ...Object.values(c.partPaths ?? {})].flatMap((path) => {
-      if (!path?.startsWith(SETTINGS_PATH_START)) {
-        return [];
-      }
-      const [, page, ...further] = labelsIn(path).map(({ label }) => label);
-      const pinned = `the correction for ${c.slugs.join(", ")} pins ${path}`;
-      if (!menuPages.has(page)) {
-        return [`${pinned}, but the settings menu has no "${page}"`];
-      }
-      const texts = c.slugs.flatMap((slug) => textOf.get(slug) ?? []);
-      return texts.length
-        ? further
-            .filter(
-              (label) => !texts.some((t) => t.includes(label.toLowerCase()))
-            )
-            .map(
-              (label) =>
-                `${pinned}, but its Help Centre page never names "${label}"`
-            )
-        : [];
-    })
-  );
-};
-
-/** Stops the run on any stale pinned Settings path, naming its correction. */
-export const checkSettingsPaths = (
-  ...args: Parameters<typeof staleSettingsPaths>
-) => {
-  const stale = staleSettingsPaths(...args);
-  if (stale.length) {
-    throw new Error(`Stale correction paths: ${stale.join("; ")}`);
-  }
-};
-
 const DOCS_PAGE = /^apps\/web\/content\/docs\/(.+)\.mdx$/u;
 const INDEX_PAGE = /(^|\/)index$/u;
 
@@ -331,14 +282,34 @@ const ownSections = (slug: string, section: string) => {
   return own.size ? own : new Map([[slug, section]]);
 };
 
+const SECTION_SLUG = /^#+ .*\{slug: ([^}]+)\}/u;
+
+/**
+ * The section with each "Get here:" line a correction pins read as that
+ * path, which replaces it in the guide: the model's own line is never
+ * published, so a check must not refuse it (ENG-26201).
+ */
+const withPinnedPaths = (section: string) => {
+  let slug: string | undefined;
+  return section
+    .split("\n")
+    .map((line) => {
+      slug = SECTION_SLUG.exec(line)?.[1] ?? slug;
+      const path = line.startsWith("Get here:") && slug && correctionPath(slug);
+      return path ? `Get here: ${path}` : line;
+    })
+    .join("\n");
+};
+
 /**
  * The checks an article's distilled section fails; empty when it passes.
  * `section` is the page's with its parts' sections, headings and all: the
  * rejects and requires read them as one page, and an onlyInPart fact is
  * looked for in every section but its own part's.
  */
-export function failedChecks(slug: string, section: string): SectionCheck[] {
+export function failedChecks(slug: string, distilled: string): SectionCheck[] {
   const c = bySlug.get(slug);
+  const section = withPinnedPaths(distilled);
   const sections = ownSections(slug, section);
   const reads = (pattern: RegExp) =>
     pattern.test(checkedPage(c, section, sections, pattern));
@@ -474,8 +445,9 @@ export const matchedLines = (pattern: RegExp, text: string): string[] => {
  * may not appear in for an onlyInPart pattern, otherwise the page as the
  * check reads it, a part's lines opening with their condition.
  */
-const claimLines = (slug: string, section: string, pattern: RegExp) => {
+const claimLines = (slug: string, distilled: string, pattern: RegExp) => {
   const c = bySlug.get(slug);
+  const section = withPinnedPaths(distilled);
   const sections = ownSections(slug, section);
   const part = Object.entries(c?.onlyInPart ?? {}).find(([, patterns]) =>
     patterns.includes(pattern)
@@ -912,15 +884,11 @@ export function summaryOutcome(
     if (losses.length) {
       outcome.short.add(slug);
     }
-    const gated = partOf(slug);
-    const wanted =
-      (gated
-        ? pageCorrection(slug)?.requireSummaryInPart?.[gated.feature]
-        : bySlug.get(slug)?.requireSummary) ?? {};
-    const lacking = [
-      { lines: kept, wanted },
-      ...(gated || !previous ? [] : goneParts(slug, previous.sections, kept)),
-    ].flatMap((check) => lackedFacts(slug, check.lines, check.wanted));
+    const lacking = requiredSummaryFacts(slug, previous?.sections)
+      .filter((fact) => !fact.pattern.test(factLines(fact, kept).join("\n")))
+      .map(
+        ({ part, pattern }) => `${slug} summary ("${part}") lacks ${pattern}`
+      );
     outcome.missing.push(...lacking);
     if (lacking.length) {
       outcome.short.add(slug);
@@ -929,44 +897,69 @@ export function summaryOutcome(
   return outcome;
 }
 
-/** Each of `wanted`'s facts `lines` lack, as summaryOutcome reports it. */
-const lackedFacts = (
-  slug: string,
-  lines: GuideLimits,
-  wanted: Partial<Record<keyof GuideLimits, RegExp[]>>
-): string[] =>
+/** One fact a correction requires of an article's or gated part's summary lines. */
+export interface SummaryFact {
+  /** Where the correction keeps it, as `requireSummary` or `requireSummaryInPart.<feature>`. */
+  check: string;
+  part: keyof GuideLimits;
+  pattern: RegExp;
+  /** Asked only of the lines matching this: a gone part's facts, on its page's lines. */
+  scope?: RegExp;
+}
+
+const factsOf = (
+  check: string,
+  wanted: Partial<Record<keyof GuideLimits, RegExp[]>>,
+  scope?: RegExp
+): SummaryFact[] =>
   (["who", "cannot"] as const).flatMap((part) =>
-    (wanted[part] ?? [])
-      .filter((pattern) => !pattern.test(lines[part].join("\n")))
-      .map((pattern) => `${slug} summary ("${part}") lacks ${pattern}`)
+    (wanted[part] ?? []).map((pattern) => ({ check, part, pattern, scope }))
   );
 
 /**
- * The requireSummaryInPart facts of each part this run's finished `sections`
- * give `page` none of, asked of the page's lines that say the part's
- * condition: a version feature's gates stay in their page, so its facts go on
- * the page's lines (ENG-25714).
+ * The facts a correction requires of `slug`'s summary lines: its
+ * requireSummary, or a gated part's requireSummaryInPart, and, for a page,
+ * the requireSummaryInPart facts of each part this run's finished `sections`
+ * give none of, asked of the page's lines that say the part's condition: a
+ * version feature's gates stay in their page, so its facts go on the page's
+ * lines (ENG-25714).
  */
-const goneParts = (
-  page: string,
-  sections: ReadonlyMap<string, string>,
-  kept: GuideLimits
-): {
-  lines: GuideLimits;
-  wanted: Partial<Record<keyof GuideLimits, RegExp[]>>;
-}[] =>
-  Object.entries(bySlug.get(page)?.requireSummaryInPart ?? {})
-    .filter(
-      ([feature]) => sections.has(page) && !sections.has(`${page}@${feature}`)
-    )
-    .map(([feature, wanted]) => {
-      const scoped = saysPartCondition(feature);
-      const said = (lines: string[]) => lines.filter((l) => scoped.test(l));
-      return {
-        lines: { cannot: said(kept.cannot), who: said(kept.who) },
+export function requiredSummaryFacts(
+  slug: string,
+  sections?: ReadonlyMap<string, string>,
+  corrections = bySlug
+): SummaryFact[] {
+  const gated = partOf(slug);
+  if (gated) {
+    return factsOf(
+      `requireSummaryInPart.${gated.feature}`,
+      corrections.get(gated.page)?.requireSummaryInPart?.[gated.feature] ?? {}
+    );
+  }
+  const c = corrections.get(slug);
+  const gone = Object.entries(c?.requireSummaryInPart ?? {}).filter(
+    ([feature]) => sections?.has(slug) && !sections.has(`${slug}@${feature}`)
+  );
+  return [
+    ...factsOf("requireSummary", c?.requireSummary ?? {}),
+    ...gone.flatMap(([feature, wanted]) =>
+      factsOf(
+        `requireSummaryInPart.${feature}`,
         wanted,
-      };
-    });
+        saysPartCondition(feature)
+      )
+    ),
+  ];
+}
+
+export const factLines = (fact: SummaryFact, limits: GuideLimits): string[] =>
+  fact.scope
+    ? limits[fact.part].filter((line) => fact.scope?.test(line))
+    : limits[fact.part];
+
+/** The facts a correction requires of a page's section, read with its parts' sections. */
+export const requiredSectionFacts = (page: string, corrections = bySlug) =>
+  corrections.get(page)?.require ?? [];
 
 /**
  * A summary refused for what its lines lack, each as summaryOutcome reports

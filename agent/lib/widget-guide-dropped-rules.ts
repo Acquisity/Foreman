@@ -1,4 +1,10 @@
 import { type GuideLimits, wordShare, wordsOf } from "./widget-guide-cache.js";
+import {
+  type CorrectionsBySlug,
+  factLines,
+  requiredSectionFacts,
+  requiredSummaryFacts,
+} from "./widget-guide-corrections.js";
 import { partOf } from "./widget-guide-gates.js";
 
 /**
@@ -67,23 +73,153 @@ export function droppedRules(
   });
 }
 
+type Pages = readonly { slug: string; text: string }[];
+
+/** A page's text now and at main's guide commit, when it changed since. */
+const changedPage = (
+  page: string,
+  pages: Pages,
+  onMain: ReadonlyMap<string, string | undefined>
+) => {
+  const after = pages.find((p) => p.slug === page)?.text;
+  const before = onMain.get(page);
+  return after && before && before !== after ? { after, before } : undefined;
+};
+
+/** Each summary line droppedRules reports, with the article or part it cites, its part of the summary and that article's lines. */
+const droppedSummaryLines = (
+  summaries: ReadonlyMap<string, GuideLimits>,
+  pages: Pages,
+  onMain: ReadonlyMap<string, string | undefined>
+) =>
+  [...summaries].flatMap(([slug, limits]) => {
+    const page = partOf(slug)?.page ?? slug;
+    const changed = changedPage(page, pages, onMain);
+    return changed
+      ? (["who", "cannot"] as const).flatMap((part) =>
+          droppedRules(limits[part], changed.before, changed.after).map(
+            (rule) => ({ ...rule, limits, page, part, slug })
+          )
+        )
+      : [];
+  });
+
 /**
  * The report for every summarised article or gated part whose page changed
  * since main's guide, stored or rewritten this run, so a rerun keeps it.
  */
 export const droppedReport = (
   summaries: ReadonlyMap<string, GuideLimits>,
-  pages: readonly { slug: string; text: string }[],
+  pages: Pages,
   onMain: ReadonlyMap<string, string | undefined>
 ): string[] =>
-  [...summaries].flatMap(([slug, { cannot, who }]) => {
-    const page = partOf(slug)?.page ?? slug;
-    const after = pages.find((p) => p.slug === page)?.text;
-    const before = onMain.get(page);
-    return after && before && before !== after
-      ? droppedRules([...who, ...cannot], before, after).map(
-          ({ line, sentence }) =>
-            `dropped: ${line} (page dropped: "${sentence}")`
-        )
-      : [];
+  droppedSummaryLines(summaries, pages, onMain).map(
+    ({ line, sentence }) => `dropped: ${line} (page dropped: "${sentence}")`
+  );
+
+/** A dropped rule a correction forces the guide to keep. */
+export interface ForcedRule extends DroppedRule {
+  /** The correction's check the line satisfies, as `requireSummary.cannot /…/u`. */
+  check: string;
+  page: string;
+}
+
+/**
+ * Lines any check passes on, such as one that a fact is said at most once or
+ * that the section has a bullet: they require no fact a line could hold.
+ */
+const TRIVIAL = ["", "- ."];
+
+/**
+ * Whether `pattern`, read over `lines` as the correction's check reads them,
+ * keeps `line`: the line states the fact itself, or the lines stop stating
+ * it without the line, as a fact split over two lines does.
+ */
+const keeps = (pattern: RegExp, line: string, lines: readonly string[]) =>
+  pattern.test(lines.join("\n")) &&
+  ((pattern.test(line) && !TRIVIAL.some((text) => pattern.test(text))) ||
+    !pattern.test(lines.filter((other) => other !== line).join("\n")));
+
+/**
+ * Each line droppedRules reports that a fact its page's correction requires
+ * keeps (`keeps`): of a summary line (requiredSummaryFacts, gone parts'
+ * facts included) or of the page's section with its parts (require). A
+ * correction keeps the fact its page had when it was written, so a page that
+ * drops or reverses it leaves the correction forcing a wrong line on every
+ * rebuild: ENG-23028's "Keep going if I'm busy" rule and ENG-26245's
+ * "defaults affect only new campaigns", which Foreman#917 kept though its PR
+ * body already listed the line as dropped (ENG-26248). The checks are
+ * written for guide wording, so they're read on the guide's lines, never the
+ * page's. `corrections` defaults to the guide's own.
+ */
+export const forcedRules = (
+  summaries: ReadonlyMap<string, GuideLimits>,
+  sections: ReadonlyMap<string, string>,
+  pages: Pages,
+  onMain: ReadonlyMap<string, string | undefined>,
+  corrections?: CorrectionsBySlug
+): ForcedRule[] => {
+  const fromSummary = droppedSummaryLines(summaries, pages, onMain).flatMap(
+    ({ limits, line, page, part, sentence, slug }) =>
+      requiredSummaryFacts(slug, sections, corrections)
+        .filter((fact) => fact.part === part)
+        .filter((fact) => {
+          const lines = factLines(fact, limits);
+          return lines.includes(line) && keeps(fact.pattern, line, lines);
+        })
+        .map((fact) => ({
+          check: `${fact.check}.${part} ${fact.pattern}`,
+          line,
+          page,
+          sentence,
+        }))
+  );
+  const pagesWithSections = new Set(
+    [...sections.keys()].map((slug) => partOf(slug)?.page ?? slug)
+  );
+  const fromSections = [...pagesWithSections].flatMap((page) => {
+    const changed = changedPage(page, pages, onMain);
+    const required = requiredSectionFacts(page, corrections);
+    if (!(changed && required.length)) {
+      return [];
+    }
+    // A part's section can repeat its page's line.
+    const lines = [
+      ...new Set(
+        [...sections]
+          .filter(([slug]) => (partOf(slug)?.page ?? slug) === page)
+          .flatMap(([, text]) => text.split("\n"))
+      ),
+    ];
+    return droppedRules(lines, changed.before, changed.after).flatMap((rule) =>
+      required
+        .filter((pattern) => keeps(pattern, rule.line, lines))
+        .map((pattern) => ({ ...rule, check: `require ${pattern}`, page }))
+    );
   });
+  return [...fromSummary, ...fromSections];
+};
+
+/** The guide log's line for a forced rule, which the PR body reads. */
+export const forcedLine = ({ check, line, page, sentence }: ForcedRule) =>
+  `forced: ${page}'s correction (\`${check}\`) keeps ${JSON.stringify(line)}, though the page dropped "${sentence}"`;
+
+/**
+ * The guide log's dropped and forced lines, and the forced rules as one
+ * `forced=` record for the failure ticket. The workflow lists the forced
+ * lines in the PR body as hard errors, then fails the run (ENG-26248).
+ */
+export function droppedRulesLog(
+  summaries: ReadonlyMap<string, GuideLimits>,
+  sections: ReadonlyMap<string, string>,
+  pages: Pages,
+  onMain: ReadonlyMap<string, string | undefined>,
+  corrections?: CorrectionsBySlug
+): string[] {
+  const forced = forcedRules(summaries, sections, pages, onMain, corrections);
+  return [
+    ...droppedReport(summaries, pages, onMain),
+    ...forced.map(forcedLine),
+    ...(forced.length ? [`forced=${JSON.stringify(forced)}`] : []),
+  ];
+}

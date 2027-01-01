@@ -2,6 +2,7 @@
 // step of .github/workflows/widget-guide.yml, linear-issue-skill.yml and widget-tools.yml:
 //   LINEAR_API_KEY=... tsx scripts/workflow-failure-ticket.ts --kind guide|skill|tools --steps '<toJSON(steps)>'
 //     --run <run URL> [--commit <Acquisity SHA>] [--log <guide log>] [--dry-run]
+// A log with forced rules files or comments on one ticket per page they name (ENG-26248).
 // --dry-run prints the ticket instead of writing it, and needs no key.
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
@@ -11,6 +12,7 @@ import {
   type FailingWorkflow,
   failedStep,
   failureDescription,
+  failuresByPage,
   failureTitle,
   fileOrCommentFailure,
   guideLogFailure,
@@ -45,22 +47,26 @@ const failure: WorkflowFailure = {
   refusals: [],
   runUrl: values.run,
   step: failedStep(values.steps) ?? "setup",
-  // The workflow passes the guide rebuild's log only when that step failed.
+  // The workflow passes the guide rebuild's log only when that step or the forced-rule step failed.
   ...(values.log ? guideLogFailure(readFileSync(values.log, "utf8")) : {}),
 };
 
+const failures = failuresByPage(failure);
 if (values["dry-run"]) {
-  console.log(`${failureTitle(failure)}\n\n${failureDescription(failure)}`);
+  for (const one of failures) {
+    console.log(`${failureTitle(one)}\n\n${failureDescription(one)}`);
+  }
 } else {
   const key = process.env.LINEAR_API_KEY;
   if (!key) {
     throw new Error("LINEAR_API_KEY is not set");
   }
-  const { identifier, reused } = await fileOrCommentFailure(
-    linearRequest(key),
-    failure
+  const filed = await Promise.all(
+    failures.map((one) => fileOrCommentFailure(linearRequest(key), one))
   );
-  console.log(
-    `${reused ? "Commented on" : "Filed"} ${identifier}: ${failureTitle(failure)}`
-  );
+  failures.forEach((one, i) => {
+    console.log(
+      `${filed[i].reused ? "Commented on" : "Filed"} ${filed[i].identifier}: ${failureTitle(one)}`
+    );
+  });
 }

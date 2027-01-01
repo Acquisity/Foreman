@@ -54,7 +54,9 @@ const LINEAR_MANIFEST_LINE =
   /^- `foreman` lane, the lane's toolkit manifest \(its models find these by search\): calls 5 tools `linear-foreman` no longer has \(of its 6\): `get_issue` \(closest: /u;
 const OLD_NAME = /`old_\d+`/gu;
 const OTHER_REFUSAL_LINE =
-  /`planetscale-org`: Foreman's call to `list_organizations`, which `\.github\/executor\/apps\/planetscale-org\/policy\.ts` allows, came back refused \(`tool_error`\)/u;
+  /`planetscale-org`: Foreman's call to `list_organizations`, which `\.github\/executor\/apps\/planetscale-org\/policy\.ts` allows, came back without a usable answer \(`tool_error`\)/u;
+const NO_ANSWER_LINE =
+  /`linear-foreman`: Foreman's call to `GetCurrentUser`, which `\.github\/executor\/apps\/linear-foreman\/policy\.ts` allows, failed twice without an answer \(`execution_unavailable`\)\. Whether the app's rule refuses it is unknown/u;
 const RULE_LINE =
   /`linear-foreman`: the rule live in Executor refused Foreman's call to `GetCurrentUser` \(`ToolBlocked`\), which `\.github\/executor\/apps\/linear-foreman\/policy\.ts` allows, so the deployed rule is older than the repo's/u;
 const RULE_FIX =
@@ -641,7 +643,9 @@ describe("rule probes", () => {
     const findings = await checkLanes(listsEverything, (target) => {
       probed.push(`${target.app}.${target.tool}`);
       return Promise.resolve(
-        target.app === "linear-foreman" ? "ToolBlocked" : null
+        target.app === "linear-foreman"
+          ? { answered: true, code: "ToolBlocked" }
+          : null
       );
     });
     assert.deepEqual(probed, [
@@ -650,6 +654,7 @@ describe("rule probes", () => {
     ]);
     assert.deepEqual(rules(findings), [
       {
+        answered: true,
         app: "linear-foreman",
         code: "ToolBlocked",
         kind: "rule",
@@ -667,13 +672,36 @@ describe("rule probes", () => {
   it("names any other refusal's code without calling the rule stale", async () => {
     deploy(BINDINGS);
     const findings = await checkLanes(listsEverything, (target) =>
-      Promise.resolve(target.app === "planetscale-org" ? "tool_error" : null)
+      Promise.resolve(
+        target.app === "planetscale-org"
+          ? { answered: true, code: "tool_error" }
+          : null
+      )
     );
     const description = ticketDescription(rules(findings), NOW);
     assert.match(description, OTHER_REFUSAL_LINE);
     assert.ok(
       !description.includes("deployed rule is older than the repo's and")
     );
+  });
+
+  it("reports a probe that got no answer with its code, worded as unconfirmed (ENG-25864)", async () => {
+    deploy(BINDINGS);
+    const findings = await checkLanes(listsEverything, (target) =>
+      Promise.resolve(
+        target.app === "linear-foreman"
+          ? { answered: false, code: "execution_unavailable" }
+          : null
+      )
+    );
+    const description = ticketDescription(rules(findings), NOW);
+    assert.match(description, NO_ANSWER_LINE);
+    assert.ok(
+      !description.includes("deployed rule is older than the repo's and")
+    );
+    assert.ok(description.includes("wasn't confirmed either way"));
+    assert.ok(!description.includes("fails that call every time"));
+    assert.ok(description.includes("* A probe that got no answer:"));
   });
 
   it("starts the probes beside the listing, so a slow listing can't run them out of time", async () => {

@@ -6,10 +6,14 @@ import { section, wrongClaims } from "./widget-guide-corrections.fixture.js";
 import {
   refuseSummaryLines,
   reusableSection,
-  staleSettingsPaths,
 } from "./widget-guide-corrections.js";
 import {
+  staleSettingsPaths,
+  uncheckedColdEmailTabPages,
+} from "./widget-guide-page-checks.js";
+import {
   AGENT_SETTINGS_NOTE,
+  COLD_EMAIL_TABS_UNSCOPED,
   RENAMED_AGENT_SETTINGS,
 } from "./widget-guide-part-gate-checks.js";
 
@@ -108,7 +112,7 @@ test("the cold email settings and campaign settings pass in the Help Centre's wo
       section(
         `${SETTINGS}@cold_email_engine`,
         'Get here: "Settings" > "Acquisity Agent" > "Cold email"',
-        '- Only on workspaces where the Acquisity Agent has been turned on, the same settings are on "Settings" > "Acquisity Agent" > "Permissions", on the "On your campaigns" tab. Its "Everywhere" tab sets one preset for your campaigns and your chats together, with an "Undo".'
+        '- Only on workspaces where Cold Email Engine and the Acquisity Agent have both been turned on, the same settings are on "Settings" > "Acquisity Agent" > "Permissions", on the "On your campaigns" tab. Its "Everywhere" tab sets one preset for your campaigns and your chats together, with an "Undo".'
       )
     ),
     []
@@ -248,4 +252,141 @@ test("a stored credits section that skips the Cold email tab is distilled again"
     reusableSection(stored(SKIPPED_TAB), call, "", false),
     undefined
   );
+});
+
+// apps/web/lib/agent-settings/tabs.ts at Acquisity 808d2324dd73: each tab and
+// the feature that shows it, in the guide's name for that feature. A hand
+// copy: it catches a wrong note, not a later change to tabs.ts.
+const TABS_TS = [
+  ["Permissions", "Acquisity Agent"],
+  ["Skills", "Acquisity Agent"],
+  ["Cold email", "Cold Email Agent"],
+  ["Blocklist", "Cold Email Agent"],
+];
+
+test("the agent settings note gives each tab the feature the app shows it with (ENG-26198)", () => {
+  for (const [tab, feature] of TABS_TS) {
+    assert.match(
+      AGENT_SETTINGS_NOTE,
+      new RegExp(
+        `"${tab}"[^:,]* are only on workspaces where the ${feature} has been turned on`,
+        "u"
+      ),
+      tab
+    );
+  }
+});
+
+test("a line naming the Cold email or Blocklist tab says the Cold Email Agent condition, other than the four-tab list (ENG-26198)", () => {
+  for (const line of [
+    '- Members can still open the "Blocklist" tab.',
+    '- "Settings" > "Acquisity Agent" > "Cold email": sending schedule and credits.',
+    '- Only where the Acquisity Agent has been turned on, the same switch shows on the "Cold email" tab.',
+    '- "Cold email" and "Blocklist" are only on workspaces without the Cold Email Agent turned on.',
+  ]) {
+    assert.match(line, COLD_EMAIL_TABS_UNSCOPED, line);
+  }
+  for (const line of [
+    '- Only on workspaces where the Cold Email Agent has been turned on, Members can still open the "Blocklist" tab.',
+    '- Only on workspaces with the Cold Email Agent: "Settings" > "Acquisity Agent" > "Cold email".',
+    '- Only where Cold Email Engine and the Cold Email Agent are both turned on, the same switch shows on the "Cold email" tab.',
+    '- The "Acquisity Agent" settings page has "Permissions", "Skills", "Cold email" and "Blocklist" tabs.',
+    '- Open "Cold Email" > "Campaigns".',
+  ]) {
+    assert.doesNotMatch(line, COLD_EMAIL_TABS_UNSCOPED, line);
+  }
+});
+
+// The three Help Centre pages outside cold-email-agent/ that send a customer to
+// either tab, at Acquisity 6ad65dcbdd6 (ai-sdr/index.mdx:114,
+// what-is-add-to-dnc-in-the-ai-sdr-inbox.mdx:37,
+// how-do-i-disconnect-my-own-sending-account-from-acquisity.mdx:12; ENG-26201).
+const OUTSIDE_COLD_EMAIL = [
+  [
+    "ai-sdr",
+    '- Reply syncing on your own sending account: an owner or admin finds its card under "Settings" > "Acquisity Agent" > "Cold email", in the "Email sending" section.',
+  ],
+  [
+    "crm/faq/what-is-add-to-dnc-in-the-ai-sdr-inbox",
+    '- Confirmation required. Unblock in "Settings" > "Acquisity Agent" > "Blocklist".',
+  ],
+  [
+    "workspace-settings/faq/billing-subscriptions/how-do-i-disconnect-my-own-sending-account-from-acquisity",
+    '- For most workspaces, "Settings" > "Acquisity Agent" > "Cold email" controls the sending schedule and credits.',
+  ],
+];
+
+test("the pages outside the Cold Email section refuse a Cold email or Blocklist tab line without its Cold Email Agent condition (ENG-26201)", () => {
+  for (const [slug, line] of OUTSIDE_COLD_EMAIL) {
+    assert.notDeepEqual(wrongClaims(slug, section(slug, line)), [], slug);
+    const scoped = line.replace(
+      "- ",
+      "- Only on workspaces with the Cold Email Agent: "
+    );
+    assert.deepEqual(wrongClaims(slug, section(slug, scoped)), [], slug);
+  }
+});
+
+const [, , [DISCONNECT]] = OUTSIDE_COLD_EMAIL;
+
+test("the disconnect FAQ's own plain Get here line is read as its pinned path, which says the condition (ENG-26201)", () => {
+  const distilled = section(
+    DISCONNECT,
+    'Get here: "Settings" > "Acquisity Agent" > "Cold email"',
+    "- Ask support. Don't disconnect or replace it yourself."
+  );
+  assert.deepEqual(wrongClaims(DISCONNECT, distilled), []);
+  assert.notDeepEqual(
+    wrongClaims(
+      DISCONNECT,
+      `${distilled}\n- Default sending schedule: "Settings" > "Acquisity Agent" > "Cold email".`
+    ),
+    []
+  );
+});
+
+test("a page outside the Cold Email section naming either tab with no Cold Email Agent check stops the run (ENG-26201)", () => {
+  const pages = [
+    ...OUTSIDE_COLD_EMAIL.map(([slug]) => ({
+      slug,
+      text: "open **Settings → Acquisity Agent → Cold email**",
+    })),
+    // Inside the sidebar's gated Cold Email section, its index included.
+    {
+      slug: SETTINGS,
+      text: "Reach it from **Settings → Acquisity Agent → Blocklist**.",
+    },
+    { slug: "cold-email-agent", text: "Open the **Blocklist** tab." },
+    // Home's "Cold email" view and the workspace blocklist aren't the tabs.
+    {
+      slug: "dashboard",
+      text: "1. **Views**: **Cold email**, **Sales** and **Owner**.",
+    },
+    { slug: "crm/people", text: "added to the workspace blocklist" },
+    // A spelled-out gate already holds its lines to the condition.
+    {
+      slug: "crm/gated",
+      text: "Intro.\nNote: Only on workspaces with Cold Email Agent.\nOpen **Settings → Acquisity Agent → Blocklist**.\n(End of the part that is only on workspaces with Cold Email Agent.)\nOutro.",
+    },
+    {
+      slug: "crm/new-page",
+      text: "Go to **Settings > Acquisity Agent > Blocklist**.",
+    },
+    { slug: "crm/bare-tab", text: "Members can open the **Blocklist** tab." },
+    {
+      slug: "crm/without-gate",
+      text: "Note: Only on workspaces without Cold Email Agent.\nOpen the **Cold email** tab.\n(End of the part that is only on workspaces without Cold Email Agent.)",
+    },
+  ];
+  assert.deepEqual(uncheckedColdEmailTabPages(pages), [
+    "crm/new-page",
+    "crm/bare-tab",
+    "crm/without-gate",
+  ]);
+  assert.deepEqual(uncheckedColdEmailTabPages(pages, []), [
+    ...OUTSIDE_COLD_EMAIL.map(([slug]) => slug),
+    "crm/new-page",
+    "crm/bare-tab",
+    "crm/without-gate",
+  ]);
 });

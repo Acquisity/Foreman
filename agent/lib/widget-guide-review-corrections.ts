@@ -9,6 +9,7 @@ import {
 import {
   AGENT_PERMISSIONS_UNSCOPED,
   AGENT_SETTINGS_NOTE,
+  COLD_EMAIL_TABS_UNSCOPED,
   ZOOM_RECORDING_OFF_UNSCOPED,
 } from "./widget-guide-part-gate-checks.js";
 import {
@@ -21,6 +22,15 @@ import {
   RECORDS_FIELDS_NOTE,
   RECORDS_FIELDS_SHAPE_NOTE,
 } from "./widget-guide-records-fields-checks.js";
+import {
+  BELOW_80_ONCE,
+  CONSULTANT_HEADER,
+} from "./widget-guide-said-once-checks.js";
+import {
+  BOTH_KINDS_NEED_SENDING,
+  DFY_EXEMPT_FROM_SENDING,
+  PRE_WARMED_ONLY_NEEDS_SENDING,
+} from "./widget-guide-sending-first-checks.js";
 import {
   FLOOR_COMMAND_SET_UP,
   LIVE_CALLS_GATED,
@@ -555,8 +565,12 @@ const BOOKS_WITHOUT_CALENDAR_UNSCOPED = new RegExp(
  */
 export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   {
-    note: `Without the Acquisity Agent it can't read your campaigns, CRM or call recordings: say to paste the exact campaign numbers, email copy, call notes or lead-list context in. It reads who you sell to, what you sell and your website from Acquisity Brain only on workspaces with the Cold Email Agent: say with the Cold Email Agent on every line naming the Brain (ENG-24353). ${AGENT_PERMISSIONS_NOTE}`,
-    reject: [AGENT_PERMISSIONS_UNSCOPED],
+    note: `Without the Acquisity Agent it can't read your campaigns, CRM or call recordings: say to paste the exact campaign numbers, email copy, call notes or lead-list context in. It reads who you sell to, what you sell and your website from Acquisity Brain only on workspaces with the Cold Email Agent: say with the Cold Email Agent on every line naming the Brain (ENG-24353). The page's header no longer says "AI Consultant": never describe the header (ENG-26189). ${AGENT_PERMISSIONS_NOTE}`,
+    reject: [
+      AGENT_PERMISSIONS_UNSCOPED,
+      COLD_EMAIL_TABS_UNSCOPED,
+      CONSULTANT_HEADER,
+    ],
     rejectSummary: [
       /^(?![^\n]*(?:\bCold Email Agent\b|\bwhere (?:it (?:is|has been) |it['’]s )?turned on\b))[^\n]*\bAcquisity Brain\b/iu,
     ],
@@ -565,7 +579,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     note: AGENT_PERMISSIONS_NOTE,
-    reject: [AGENT_PERMISSIONS_UNSCOPED],
+    reject: [AGENT_PERMISSIONS_UNSCOPED, COLD_EMAIL_TABS_UNSCOPED],
     slugs: [
       "ai-consultant/faq",
       "ai-consultant/faq/what-are-the-ai-consultant-modes",
@@ -574,9 +588,10 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
   },
   {
     keepWords: 100,
-    note: 'Keep the burnt-inbox steps in order: remove the inbox from active campaigns (switching "Enabled" off also stops warmup); check the list, the copy, whether it sent before it was ready, and SPF, DKIM and DMARC; buy a pre-warmed inbox (fastest) or a DFY inbox; swap the inboxes on each affected campaign\'s "Settings" tab; let the old inbox rest for weeks, or cancel its domain in "Settings" > "Billing" > "Email domains and inboxes". Keep the whole cold email agent pause rule: only if the cold email agent is on, while a third or more inboxes can\'t send it stops adding leads and building new campaigns; leads or a new campaign you ask the agent for aren\'t held back; it starts again after a daily check finds fewer than a third not sending, or when you mark the alert as fixed. Keep one line in the limits list with the whole pause rule: the agent on, a third or more, leads and new campaigns stopped, asked-for leads and campaigns going through, and both ways it starts again. On "Error" with no "Reconnect": an inbox you connected from your own email provider is fixed in that provider; otherwise ask for a person in the support chat. Never "fix it in your email provider or ask support" for every inbox (ENG-24587).',
+    note: 'Keep the burnt-inbox steps in order: remove the inbox from active campaigns (switching "Enabled" off also stops warmup); check the list, the copy, whether it sent before it was ready, and SPF, DKIM and DMARC; buy a pre-warmed inbox (fastest) or a DFY inbox; swap the inboxes on each affected campaign\'s "Settings" tab; let the old inbox rest for weeks, or cancel its domain in "Settings" > "Billing" > "Email domains and inboxes". Keep the whole cold email agent pause rule: only if the cold email agent is on, while a third or more inboxes can\'t send it stops adding leads and building new campaigns; leads or a new campaign you ask the agent for aren\'t held back; it starts again after a daily check finds fewer than a third not sending, or when you mark the alert as fixed. Keep one line in the limits list with the whole pause rule: the agent on, a third or more, leads and new campaigns stopped, asked-for leads and campaigns going through, and both ways it starts again. On "Error" with no "Reconnect": an inbox you connected from your own email provider is fixed in that provider; otherwise ask for a person in the support chat. Never "fix it in your email provider or ask support" for every inbox (ENG-24587). Say "Replace if it drops below 80%" once, not again as its own "Below 80%" rule (ENG-26189).',
     rejectSummary: [AGENT_PAUSE_PARTIAL, PROVIDER_OR_SUPPORT],
     require: [
+      BELOW_80_ONCE,
       /\bSettings"?\s+tab\b/iu,
       /\bweeks\b/iu,
       OWN_PROVIDER_FIXED,
@@ -688,6 +703,7 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     note: `Keep: if nobody answers a question within 24 hours, the agent goes ahead with its plan only in "Autopilot" and only when that kind of change is set to "Run automatically", in one sentence. "Run actions when approvals expire" acts only when that switch is on. A new rule in "What you've taught it" is for your campaigns only by default, until you change who follows it. ${AGENT_PERMISSIONS_NOTE} There, only Owners and Admins can use "Undo" in "Settings" > "Acquisity Agent" > "Permissions", and only they see the "Undo in Permissions" link on the "Agent activity" page.`,
     reject: [
       AGENT_PERMISSIONS_UNSCOPED,
+      COLD_EMAIL_TABS_UNSCOPED,
       /^(?![^\n]*Run automatically)[^\n]*\bonly in "?Autopilot\b/imu,
       /^(?![^\n]*\b(?:until|by default|unless)\b)[^\n]*\bnew rules?\b[^.;\n]*\bonly\b[^.;\n]*\b(?:Cold Email Agent|campaigns?)\b/imu,
     ],
@@ -749,16 +765,18 @@ export const REVIEW_CORRECTIONS: GuideCorrection[] = [
     slugs: ["crm/contact-hours-and-calling-settings"],
   },
   {
-    note: 'Keep both banners whole: "Provisioning failed" means setup stopped and isn\'t being retried automatically, so click "Retry". "We\'ve refunded your order" says how the money came back where we can confirm it: to your card (banks usually take 5-10 business days to show it), as account credit, or as a new credit in place of a discount you used. Say the refund rule in full: "Domains aren\'t refundable once registered." A past run cut it to "domains aren\'t once registered", which says nothing. The Acquisity Agent, and your own tools through an API key, buy pre-warmed domains and inboxes only: say "pre-warmed" on the lines about buying from the agent or API (ENG-24353). Keep the "Provider" column\'s fact in full: it shows a Google icon, because pre-warmed inboxes all use Google (ENG-25660).',
+    note: 'Keep both banners whole: "Provisioning failed" means setup stopped and isn\'t being retried automatically, so click "Retry". "We\'ve refunded your order" says how the money came back where we can confirm it: to your card (banks usually take 5-10 business days to show it), as account credit, or as a new credit in place of a discount you used. Say the refund rule in full: "Domains aren\'t refundable once registered." A past run cut it to "domains aren\'t once registered", which says nothing. The Acquisity Agent, and your own tools through an API key, buy pre-warmed domains and inboxes only: say "pre-warmed" on the lines about buying from the agent or API (ENG-24353). Keep the "Provider" column\'s fact in full: it shows a Google icon, because pre-warmed inboxes all use Google (ENG-25660). Both kinds of inbox, pre-warmed and done-for-you, need sending set up before you can buy them: say so on one summary line that names both kinds, never only "pre-warmed", and never that done-for-you stays available without it (ENG-26303).',
     reject: [
       /\b(?:aren['’]?t|are not) once registered\b/iu,
       DOMAIN_18_NOT_PRE_WARMED,
     ],
+    rejectSummary: [PRE_WARMED_ONLY_NEEDS_SENDING, DFY_EXEMPT_FROM_SENDING],
     require: [
       /\bretried automatically\b/iu,
       /\bbusiness days\b/iu,
       /\bpre-warmed\b[^\n]*\bGoogle\b|\bGoogle\b[^\n]*\bpre-warmed\b/iu,
     ],
+    requireSummary: { cannot: [BOTH_KINDS_NEED_SENDING] },
     slugs: ["cold-email-agent/email-accounts/buying-inboxes"],
   },
   {

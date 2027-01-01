@@ -583,12 +583,12 @@ test("the Skills section says the shortcut is typed in the chat box", () => {
   const wrong = section(
     skills,
     "- Teaches the agent a task your way; run via shortcut like /today.",
-    "- Starter skills: Today, Meeting prep, Deal summary."
+    "- Starter skills, such as Today, Meeting prep and Deal summary."
   );
   const right = section(
     skills,
     "- Teaches the agent a task your way; type its shortcut, such as /today, in the chat box.",
-    "- Starter skills: Today, Meeting prep, Deal summary."
+    "- Starter skills, such as Today, Meeting prep and Deal summary."
   );
   assert.equal(failedChecks(skills, wrong).length, 1);
   assert.deepEqual(failedChecks(skills, right), []);

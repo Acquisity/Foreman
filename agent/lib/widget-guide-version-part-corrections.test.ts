@@ -1,11 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { previousSummary } from "./widget-guide-cache.js";
-import { correctionPath, summaryOutcome } from "./widget-guide-corrections.js";
+import {
+  correctionPath,
+  failedChecks,
+  refuseSummaryLines,
+  summaryOutcome,
+} from "./widget-guide-corrections.js";
 import { refusedNote, summariseInBatches } from "./widget-guide-summary.js";
 import {
+  APPROVALS_FOLLOW_DEFAULTS,
   CLEAR_OUT_EXCEPTION,
-  DEFAULTS_NEW_CAMPAIGNS_ONLY,
+  DEFAULTS_ONLY_NEW_CAMPAIGNS,
+  DEFAULTS_UNTIL_OWN_SETTINGS,
+  OWN_SETTINGS_KEPT,
   SIGN_OFF_WAITS,
   WHAT_GOES_WAITS,
 } from "./widget-guide-thin-slips-checks.js";
@@ -238,21 +246,107 @@ test("both lead FAQs keep the Cold Email Engine Clear out old leads exception", 
   }
 });
 
-test("campaign settings keep that default changes reach only campaigns created afterward", () => {
+// Foreman#917's lines (from Acquisity bd054bdf6f0a), still saying what
+// ENG-25714 required after the options page reversed it (ENG-26245).
+const STALE_OPTIONS = `- Changes to the "Settings" > "Acquisity Agent" > "Cold email" defaults affect only campaigns created afterward. Existing campaigns keep their setup until you open the campaign's "Settings" tab and save campaign-specific settings. {${OPTIONS}}`;
+const STALE_SETTINGS = `- Changes to the "Settings" > "Acquisity Agent" > "Cold email" defaults affect only campaigns created afterward. {${SETTINGS}}`;
+const STALE_SECTION_LINE = `- What Acquisity cannot do: changes to the "Settings" > "Acquisity Agent" > "Cold email" defaults affect only campaigns created afterward. Once a campaign has its own settings, changing a default doesn't change its "AI campaign management" switch, actions or speed.`;
+const FOLLOWS_UNTIL_OWN =
+  "- A campaign follows these defaults until it has settings of its own. It can get its own settings in several ways, such as when you save them or when Acquisity syncs the campaign.";
+const OWN_SETTINGS_SAY = `- Once a campaign has its own settings, changing a default doesn't change its "AI campaign management" switch, actions or speed.`;
+const APPROVALS_STILL_FOLLOW = `- That campaign's "Run automatically" and "Ask first" choices still follow the workspace defaults until you save its own settings.`;
+const cited = (line: string, slug: string) => `${line} {${slug}}`;
+/** The note's rule written as one sentence. */
+const NOTE_RULE = `- A campaign follows the "Settings" > "Acquisity Agent" > "Cold email" defaults until it has settings of its own, and once a campaign has its own settings, a default change doesn't change its "AI campaign management" switch, actions or speed, but its "Run automatically" and "Ask first" choices still follow the defaults.`;
+const DEFAULT_CHANGE_FACTS = [
+  DEFAULTS_UNTIL_OWN_SETTINGS,
+  OWN_SETTINGS_KEPT,
+  APPROVALS_FOLLOW_DEFAULTS,
+];
+
+test("default changes reaching only new campaigns is refused where the page dropped it (ENG-26245)", () => {
+  const { refused } = refuseSummaryLines({
+    cannot: [STALE_OPTIONS, STALE_SETTINGS],
+    who: [],
+  });
+  assert.deepEqual(refused, [STALE_OPTIONS, STALE_SETTINGS]);
+  const refuses = (...lines: string[]) =>
+    failedChecks(
+      OPTIONS,
+      [`### Campaign settings {slug: ${OPTIONS}}`, ...lines].join("\n")
+    ).some((c) => c.pattern === DEFAULTS_ONLY_NEW_CAMPAIGNS);
+  assert.ok(refuses(FOLLOWS_UNTIL_OWN, STALE_SECTION_LINE));
+  assert.ok(!refuses(FOLLOWS_UNTIL_OWN, APPROVALS_STILL_FOLLOW));
+  for (const line of [
+    "- Changing the defaults affects only campaigns created later.",
+    "- Default changes apply only to campaigns you create after that.",
+    "- Changes to the defaults only reach campaigns started afterward.",
+    "- Changes to the defaults only affect new campaigns.",
+    "- Default changes apply to new campaigns only.",
+  ]) {
+    assert.match(line, DEFAULTS_ONLY_NEW_CAMPAIGNS, line);
+  }
+});
+
+test("the page's own lines on defaults and new campaigns aren't refused (ENG-26245)", () => {
+  for (const line of [
+    '- Use "Settings" > "Acquisity Agent" > "Cold email" to set workspace defaults for future campaigns.',
+    "- New campaigns start from the saved defaults.",
+    '- Only on workspaces where Cold Email Engine has been turned on, "Kind of campaign" sets which kinds new campaigns use by default.',
+    "- Saved email templates become the default only for new campaigns in your workspace. Existing campaigns stay the same.",
+    "- Only owners and admins can change these defaults for future campaigns.",
+    '- Only workspace owners and admins can open "Settings" > "Acquisity Agent" > "Cold email", which sets the defaults new campaigns start from.',
+    "- New campaigns follow the defaults only until they have their own settings.",
+  ]) {
+    assert.doesNotMatch(line, DEFAULTS_ONLY_NEW_CAMPAIGNS, line);
+  }
+});
+
+test("campaign settings keep which campaigns follow a default change (ENG-26245)", () => {
   const thin = [
     `- Changing "Campaign type" after launch does not rewrite emails already created. {${OPTIONS}}`,
   ];
-  assert.ok(asks(OPTIONS, thin, DEFAULTS_NEW_CAMPAIGNS_ONLY));
+  for (const fact of DEFAULT_CHANGE_FACTS) {
+    assert.ok(asks(OPTIONS, thin, fact), String(fact));
+  }
+  // The approvals line alone doesn't say the campaign itself follows them.
   assert.ok(
-    !asks(
+    asks(
       OPTIONS,
-      [
-        ...thin,
-        `- Saved campaign-specific settings win over the "Settings" > "Acquisity Agent" > "Cold email" defaults, and changes to those defaults affect only campaigns created afterward. {${OPTIONS}}`,
-      ],
-      DEFAULTS_NEW_CAMPAIGNS_ONLY
+      [...thin, cited(APPROVALS_STILL_FOLLOW, OPTIONS)],
+      DEFAULTS_UNTIL_OWN_SETTINGS
     )
   );
+  const kept = [
+    ...thin,
+    cited(FOLLOWS_UNTIL_OWN, OPTIONS),
+    cited(OWN_SETTINGS_SAY, OPTIONS),
+    cited(APPROVALS_STILL_FOLLOW, OPTIONS),
+  ];
+  for (const fact of DEFAULT_CHANGE_FACTS) {
+    assert.ok(!asks(OPTIONS, kept, fact), String(fact));
+  }
+});
+
+test("the note's and the FAQ's wording meet the facts the note asks for (ENG-26245)", () => {
+  for (const [fact, line] of [
+    [
+      DEFAULTS_UNTIL_OWN_SETTINGS,
+      '- A campaign follows the "Settings" > "Acquisity Agent" > "Cold email" defaults until it has settings of its own (saved, or set when Acquisity syncs it).',
+    ],
+    [
+      DEFAULTS_UNTIL_OWN_SETTINGS,
+      "- A campaign follows the defaults until it has settings of its own, and after that its switch, actions and speed don't follow them.",
+    ],
+    [DEFAULTS_UNTIL_OWN_SETTINGS, NOTE_RULE],
+    [OWN_SETTINGS_KEPT, NOTE_RULE],
+    [
+      OWN_SETTINGS_KEPT,
+      "- Existing campaigns: one with its own settings keeps its AI campaign management switch, actions and speed.",
+    ],
+  ] as const) {
+    assert.match(line, fact, line);
+  }
 });
 
 test("Cold Email Agent settings keep which edits wait for Save changes", () => {
@@ -279,8 +373,28 @@ test("a line saying the opposite doesn't count as the required fact", () => {
       '- "Clear out old leads" never removes leads that replied.',
     ],
     [
-      DEFAULTS_NEW_CAMPAIGNS_ONLY,
-      "- Changes to the defaults never affect new campaigns.",
+      APPROVALS_FOLLOW_DEFAULTS,
+      '- Its "Run automatically" and "Ask first" choices don\'t follow the defaults any more, and it still follows its own settings.',
+    ],
+    [
+      DEFAULTS_UNTIL_OWN_SETTINGS,
+      "- A campaign does not follow the defaults until it has settings of its own.",
+    ],
+    [
+      DEFAULTS_UNTIL_OWN_SETTINGS,
+      "- A campaign never follows the defaults until it has settings of its own.",
+    ],
+    [
+      DEFAULTS_UNTIL_OWN_SETTINGS,
+      "- Existing campaigns don't automatically follow the defaults until they have their own settings.",
+    ],
+    [
+      OWN_SETTINGS_KEPT,
+      '- A campaign with its own settings doesn\'t keep its "AI campaign management" switch, actions and speed.',
+    ],
+    [
+      OWN_SETTINGS_KEPT,
+      '- Existing campaigns with settings of their own keep their "AI campaign management" switch and speed.',
     ],
     [
       SIGN_OFF_WAITS,

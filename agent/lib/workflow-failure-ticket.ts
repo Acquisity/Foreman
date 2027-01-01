@@ -15,6 +15,7 @@ import {
 import type { IssueFields } from "./linear-issue-fields.js";
 import { SUPPORT_OWNER } from "./owner-map.js";
 import type { PageRefusal } from "./widget-guide-corrections.js";
+import type { ForcedRule } from "./widget-guide-dropped-rules.js";
 
 const TYPE_LABEL = "Bug";
 /** The Foreman project, whose code the fix goes in; its lead gets the ticket. */
@@ -60,6 +61,8 @@ export interface WorkflowFailure {
   commit?: string;
   /** The first error line of the failed step's log. */
   error?: string;
+  /** Lines a correction keeps though their page dropped them (ENG-26248). */
+  forced?: ForcedRule[];
   kind: FailingWorkflow;
   page?: string;
   refusals: PageRefusal[];
@@ -78,6 +81,7 @@ export const failedStep = (steps: string): string | undefined => {
 const ERROR_LINE = /^Error: .+/mu;
 const BATCH_ERROR = /^Error: batch \d+\/\d+ (\S+): (.*)$/u;
 const REFUSED_LINE = /^refused=(.+)$/gmu;
+const FORCED_LINE = /^forced=(.+)$/mu;
 const ERROR_LIMIT = 2000;
 
 /**
@@ -87,10 +91,21 @@ const ERROR_LIMIT = 2000;
  * that ran alongside are left out. Without a refusal, the batch's page counts
  * only when the error's cause names it again, as an unexpected slug does; a
  * transport error names the batch by its first page, which isn't at fault.
+ * A rebuild that finished with a correction forcing a line its page dropped
+ * names that correction's pages instead.
  */
 export const guideLogFailure = (
   log: string
-): Pick<WorkflowFailure, "error" | "page" | "refusals"> => {
+): Pick<WorkflowFailure, "error" | "forced" | "page" | "refusals"> => {
+  const forcedJson = FORCED_LINE.exec(log)?.[1];
+  if (forcedJson) {
+    const forced = JSON.parse(forcedJson) as ForcedRule[];
+    return {
+      forced,
+      page: [...new Set(forced.map((rule) => rule.page))].join(" and "),
+      refusals: [],
+    };
+  }
   const error = ERROR_LINE.exec(log)?.[0].slice(0, ERROR_LIMIT);
   const latest = new Map<string, PageRefusal[]>();
   for (const [, json] of log.matchAll(REFUSED_LINE)) {
@@ -111,9 +126,29 @@ export const guideLogFailure = (
   return { error, page, refusals };
 };
 
+/** One failure per page its forced rules name, so each correction keeps one ticket however the set of pages changes. */
+export const failuresByPage = (failure: WorkflowFailure): WorkflowFailure[] => {
+  const { forced } = failure;
+  return forced?.length
+    ? [...new Set(forced.map((rule) => rule.page))].map((page) => ({
+        ...failure,
+        forced: forced.filter((rule) => rule.page === page),
+        page,
+      }))
+    : [failure];
+};
+
 /** The title, which is also how a later failure finds the open ticket for the same page or step. */
-export const failureTitle = ({ kind, page, step }: WorkflowFailure): string => {
+export const failureTitle = ({
+  forced,
+  kind,
+  page,
+  step,
+}: WorkflowFailure): string => {
   const { stopped, subject } = FAILING_WORKFLOWS[kind];
+  if (forced?.length) {
+    return `The support widget guide keeps a rule its Help Centre page dropped: fix the ${page} correction`;
+  }
   return page
     ? `${stopped}: ${subject} fails on the ${page} page`
     : `${stopped}: ${subject} fails at the "${step}" step`;
@@ -143,15 +178,53 @@ const refusalBullets = (refusals: readonly PageRefusal[]): string[] =>
         ]),
   ]);
 
+/** Each forced line with the correction's check and the sentence its page dropped, as bullets. */
+const forcedBullets = (forced: readonly ForcedRule[]): string[] =>
+  forced.flatMap(({ check, line, page, sentence }) => [
+    `* ${page}: ${code(check)} keeps ${code(line)}`,
+    `  * The page dropped: ${code(sentence)}`,
+  ]);
+
 const happening = (failure: WorkflowFailure) => {
-  const { refusals, error } = failure;
+  const { forced, refusals, error } = failure;
+  if (forced?.length) {
+    return `${run(failure)}: the correction for the ${failure.page} page requires a fact its page no longer states, so the guide keeps a line repeating a sentence the page dropped. The run's log lists it under \`forced:\`, and the guide PR's body lists it as a hard error when this run wrote that body. The guide must not merge with it.`;
+  }
   if (refusals.length) {
     return `${run(failure)}: Foreman's correction rules refused ${refusals.length === 1 ? "a line" : "lines"} on the ${failure.page} page on every try.`;
   }
   return `${run(failure)}${error ? `, with ${code(error)}` : ""}.`;
 };
 
+/** The ticket for a correction forcing a line its page dropped (ENG-26248). */
+const forcedDescription = (
+  failure: WorkflowFailure,
+  forced: readonly ForcedRule[]
+): string =>
+  [
+    `**Background:** ${FAILING_WORKFLOWS.guide.background} A correction can also require a fact of a page's section or summary lines, and it keeps the fact as the page had it when the correction was written.`,
+    `**What's happening:** ${happening(failure)}`,
+    "**What should happen:** The correction follows its page, so the guide says what the Help Centre says now.",
+    "**Who it hits and how bad:** Every support widget customer who asks about this rule. Once the guide PR merges, the widget tells them the rule the page dropped.",
+    "**How to see it:** open the run and read the regenerate step's log from its `forced:` lines, or the guide PR body's hard errors.",
+    "**What we know so far:** the workflow filed this ticket itself (ENG-26248); a later run that fails the same way comments here. Nobody has checked the page yet.",
+    [
+      "+++ For whoever builds it",
+      "",
+      "Forced, by correction check:",
+      "",
+      ...forcedBullets(forced),
+      "",
+      "Read each page at that commit. When the page changed the rule, change the correction's note and check to the page's new rule, or remove them, with the old line as a refused case in its tests. When the page still says it, the sentence was only reworded: narrow the check or say so on the guide PR. Then dispatch the workflow again.",
+      "",
+      "+++",
+    ].join("\n"),
+  ].join("\n\n");
+
 export const failureDescription = (failure: WorkflowFailure): string => {
+  if (failure.forced?.length) {
+    return forcedDescription(failure, failure.forced);
+  }
   const { background, hits, should } = FAILING_WORKFLOWS[failure.kind];
   const bullets = refusalBullets(failure.refusals);
   return [
@@ -187,6 +260,7 @@ export const failureComment = (failure: WorkflowFailure): string =>
     ...(failure.refusals.length
       ? ["", ...refusalBullets(failure.refusals)]
       : []),
+    ...(failure.forced?.length ? ["", ...forcedBullets(failure.forced)] : []),
   ].join("\n");
 
 /** Comments on the open ticket with this failure's title, or files one. */
