@@ -203,3 +203,95 @@ test("a stale page's gated parts are summarised again with it, and its call is t
   assert.deepEqual([...summarised.keys()], ["q", "q@one"]);
   assert.match(gatedPartNote(["p", "p@one"]), PART_SLUG_NOTE);
 });
+
+// Foreman#937 rewrote account-settings for a Zoom change and lost these
+// lines, though the section still said them (ENG-26424).
+const ACCOUNT = "account-settings";
+const DISCONNECT = `- Disconnecting a connected account removes it from all your workspaces, not just the current one. {${ACCOUNT}}`;
+const OUTLOOK = `- Outlook accounts show their email sync status without a switch. {${ACCOUNT}}`;
+const ZOOM = `- Recording to Zoom's cloud needs a paid Zoom plan. {${ACCOUNT}}`;
+const ACCOUNT_SECTION = `### Manage your personal account {slug: ${ACCOUNT}}
+- Disconnecting a connected account removes it from all your workspaces, not just the current one.
+- Outlook accounts show their email sync status; there is no switch for it.
+- Recording to Zoom's cloud needs a paid Zoom plan.`;
+const summaryOf = (...lines: string[]) =>
+  `## Who can do what\n\n## What Acquisity cannot do\n\n${lines.join("\n")}`;
+const accountPrevious = (section = ACCOUNT_SECTION) =>
+  previousSummary(
+    summaryOf(DISCONNECT, OUTLOOK, ZOOM),
+    [ACCOUNT],
+    new Map([[ACCOUNT, section]])
+  );
+const inOrder: Parameters<typeof summariseInBatches>[4] = async (
+  items,
+  work
+) => {
+  for (const [index, item] of items.entries()) {
+    // biome-ignore lint/performance/noAwaitInLoops: one batch at a time.
+    await work(item, index);
+  }
+};
+
+test("a rewrite that drops a main line its section still states is asked again with the line", async () => {
+  const notes: (readonly string[])[] = [];
+  const { outcome } = await summariseInBatches(
+    [[ACCOUNT]],
+    accountPrevious(),
+    2,
+    (_batch, lacked) => {
+      notes.push(lacked);
+      return Promise.resolve({
+        fresh: true,
+        text:
+          notes.length === 1
+            ? summaryOf(ZOOM)
+            : summaryOf(DISCONNECT, OUTLOOK, ZOOM),
+      });
+    },
+    inOrder
+  );
+  assert.equal(notes.length, 2);
+  assert.deepEqual(notes[0], []);
+  assert.ok(notes[1].some((note) => note.endsWith(DISCONNECT)));
+  assert.ok(notes[1].some((note) => note.endsWith(OUTLOOK)));
+  assert.deepEqual(outcome.kept.get(ACCOUNT)?.cannot, [
+    DISCONNECT,
+    OUTLOOK,
+    ZOOM,
+  ]);
+  assert.deepEqual(outcome.missing, []);
+});
+
+test("a last try that still drops a main line its section states carries the line over word for word", async () => {
+  const { outcome } = await summariseInBatches(
+    [[ACCOUNT]],
+    accountPrevious(),
+    1,
+    () => Promise.resolve({ fresh: true, text: summaryOf(ZOOM) }),
+    inOrder
+  );
+  assert.deepEqual(outcome.kept.get(ACCOUNT)?.cannot, [
+    ZOOM,
+    DISCONNECT,
+    OUTLOOK,
+  ]);
+  assert.ok(
+    outcome.log.some((line) => line.includes(`from main: ${DISCONNECT}`))
+  );
+  assert.deepEqual(outcome.missing, []);
+  assert.deepEqual([...outcome.short], []);
+});
+
+test("a main line whose facts the section dropped is not carried over", async () => {
+  const section = ACCOUNT_SECTION.split("\n")
+    .filter((line) => !line.startsWith("- Outlook"))
+    .join("\n");
+  const { outcome } = await summariseInBatches(
+    [[ACCOUNT]],
+    accountPrevious(section),
+    1,
+    () => Promise.resolve({ fresh: true, text: summaryOf(DISCONNECT, ZOOM) }),
+    inOrder
+  );
+  assert.deepEqual(outcome.kept.get(ACCOUNT)?.cannot, [DISCONNECT, ZOOM]);
+});
