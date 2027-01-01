@@ -53,7 +53,7 @@ const RIGHT = [
   ),
   ...cite(
     PAYMENTS,
-    "Stripe is not supported yet.",
+    "Only owners and admins can connect Stripe.",
     "A buyer whose payment is declined or doesn't finish stays on the confirmation page and is never sent on.",
     '"Reassign" doesn\'t work for payments that came through a payment link.',
     "The buyer's name and email are never added to the after-payment web address.",

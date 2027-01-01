@@ -14,6 +14,8 @@ const MANAGE_PORTAL = /manage the whole partner portal/u;
 const CRM_PAYMENTS_OFF = /CRM payments aren't turned on/u;
 const RECORD_A_REFUND = /"Record a refund"/u;
 const START_FROM = /"Start from"/u;
+const CONNECT_STRIPE = /"Connect Stripe"/u;
+const STRIPE_UNSUPPORTED = /Stripe (?:is not|isn't) supported/u;
 
 const section = (slug: string, ...lines: string[]) =>
   [`### Title {slug: ${slug}}`, ...lines].join("\n");
@@ -35,7 +37,8 @@ const RIGHT_SUMMARY = [
   `- Don't give clients partner-level access unless they should help manage the whole partner portal. {${PARTNERS}}`,
   `- Don't make an end client a "Member" as a workaround for app visibility. {${PARTNERS}}`,
   `- "Reassign" is blocked for payments that came through a payment link. {${PAYMENTS}}`,
-  `- No "Payments" tab means CRM payments aren't on for the workspace; ask support chat. Stripe isn't supported. {${PAYMENTS}}`,
+  `- No "Payments" tab means CRM payments aren't on for the workspace; ask support chat. {${PAYMENTS}}`,
+  `- Only owners and admins can connect Stripe. {${PAYMENTS}}`,
 ];
 
 test("Foreman#492's wrong lines are dropped and the right ones kept", () => {
@@ -82,7 +85,11 @@ const RIGHT_SECTIONS: [string, string[]][] = [
       'Get here: "Settings" > "Payments" under "CRM". Reps: "Payments" tab on person, company or deal.',
       '- No "Payments"? Ask support chat. No Stripe.',
       "- If you don't see Payments in Settings or a Payments tab on a deal, they aren't on for your workspace yet: ask for a person in the support chat.",
-      "- Payments go through your own Whop account. Stripe is not supported yet.",
+      "- Payments go through your own Whop account.",
+      // main's Stripe lines since Acquisity#13374 (ENG-26438).
+      '- Open "Settings" > "Payments" > "Connect Stripe".',
+      "- Use the live restricted key, publishable key and price ID from the same Stripe account. The form lists the permissions the key needs.",
+      "- Take payments on deals with payment links. You connect your workspace's Whop, Commas or Stripe account.",
       '- The "Payments" tab appears once CRM payments are on, with no Stripe needed.',
       '- Stripe isn\'t needed: payments show in the "Payments" tab once Whop is connected.',
       '- "Record payment", "Deal", "Amount", "Currency", "Paid by"; optional "Product", "Note". "Record a refund" works on every payment. "Reassign" not for link payments.',
@@ -104,4 +111,6 @@ test("each corrected article tells the model what it misread", () => {
   assert.match(payments ?? "", CRM_PAYMENTS_OFF);
   assert.match(payments ?? "", RECORD_A_REFUND);
   assert.match(payments ?? "", START_FROM);
+  assert.match(payments ?? "", CONNECT_STRIPE);
+  assert.doesNotMatch(payments ?? "", STRIPE_UNSUPPORTED);
 });
