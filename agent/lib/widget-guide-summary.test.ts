@@ -252,8 +252,8 @@ test("a rewrite that drops a main line its section still states is asked again w
   );
   assert.equal(notes.length, 2);
   assert.deepEqual(notes[0], []);
-  assert.ok(notes[1].some((note) => note.endsWith(DISCONNECT)));
-  assert.ok(notes[1].some((note) => note.endsWith(OUTLOOK)));
+  assert.ok(notes[1].some((note) => note.endsWith(DISCONNECT.slice(2))));
+  assert.ok(notes[1].some((note) => note.endsWith(OUTLOOK.slice(2))));
   assert.deepEqual(outcome.kept.get(ACCOUNT)?.cannot, [
     DISCONNECT,
     OUTLOOK,

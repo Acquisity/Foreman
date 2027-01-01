@@ -5,10 +5,12 @@ import {
 } from "./widget-guide-cache.js";
 import {
   checkSummary,
+  refuseSummaryLines,
   type SummaryOutcome,
   SummaryRefused,
 } from "./widget-guide-corrections.js";
 import { partOf } from "./widget-guide-gates.js";
+import { thinnedMainLines } from "./widget-guide-thinned-summary.js";
 
 /**
  * Main's summary words per summary call. One call rewriting main's 20,000-word
@@ -150,9 +152,31 @@ export const refusedNote = (
 };
 
 /**
+ * Main's lines for `batch` that its rewrite `kept` thinned while the batch's
+ * sections still state them, leaving out any line a correction now refuses.
+ */
+const thinnedInBatch = (
+  batch: readonly string[],
+  kept: ReadonlyMap<string, GuideLimits>,
+  previous: PreviousSummary
+) =>
+  thinnedMainLines(kept, {
+    ...previous,
+    limits: new Map(
+      batch.flatMap((slug) => {
+        const was = previous.limits.get(slug);
+        return was ? [[slug, refuseSummaryLines(was).kept]] : [];
+      })
+    ),
+  });
+
+/**
  * Writes each batch's summary lines with `ask` on `pool`, checked as one call
  * was, and merges the outcomes in batch order, so the run's report reads the
- * same whichever call finishes first. A retry gets what the last try lacked.
+ * same whichever call finishes first. A retry gets what the last try lacked,
+ * and main's lines it thinned while the page still states them; the last try
+ * keeps each such line word for word, since rewrites kept dropping them
+ * (Foreman#937 lost four account-settings lines to a Zoom change; ENG-26424).
  */
 export async function summariseInBatches(
   batches: readonly string[][],
@@ -179,7 +203,27 @@ export async function summariseInBatches(
       () => ask(batch, lacked, dropped),
       (text, last) => {
         try {
-          outcomes[index] = checkSummary(text, batch, last, previous);
+          const outcome = checkSummary(text, batch, last, previous);
+          const thinned = thinnedInBatch(batch, outcome.kept, previous);
+          if (thinned.length && !last) {
+            throw new SummaryRefused(
+              [
+                ...outcome.missing,
+                ...thinned.map(
+                  ({ line }) =>
+                    `This previous line lost facts its article still states: keep every one of them: ${line.replace(BULLET, "")}`
+                ),
+              ],
+              outcome.refused
+            );
+          }
+          for (const { line, lost, part, slug } of thinned) {
+            outcome.kept.get(slug)?.[part].push(line);
+            outcome.log.push(
+              `  summary line carried over from main: ${line} (rewrite lacked: ${lost.join(", ")})`
+            );
+          }
+          outcomes[index] = outcome;
         } catch (error) {
           if (error instanceof SummaryRefused) {
             lacked = error.missing;

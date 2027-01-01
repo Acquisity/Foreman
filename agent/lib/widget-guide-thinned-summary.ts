@@ -84,6 +84,15 @@ const factWords = (text: string): Map<string, string> =>
 
 const linesOf = ({ cannot, who }: GuideLimits) => [...who, ...cannot];
 
+/** A main line a rewrite thinned, filed where main's summary had it. */
+export interface ThinnedLine {
+  line: string;
+  /** Words of the line its page's sections still have and no rewrite does. */
+  lost: string[];
+  part: keyof GuideLimits;
+  slug: string;
+}
+
 /**
  * Each main line not kept as it was that loses at least MIN_LOST words its
  * page's sections still have: words in none of its rewrites, the rewritten
@@ -92,10 +101,10 @@ const linesOf = ({ cannot, who }: GuideLimits) => [...who, ...cannot];
  * A line with no rewrite was dropped, so all its words count. A page is
  * judged with its gated parts, since a rewrite may cite either.
  */
-export function thinnedSummaryLines(
+export function thinnedMainLines(
   summarised: ReadonlyMap<string, GuideLimits>,
   previous: PreviousSummary
-): string[] {
+): ThinnedLine[] {
   const pages = new Map<string, string[]>();
   for (const slug of new Set([
     ...previous.limits.keys(),
@@ -105,21 +114,26 @@ export function thinnedSummaryLines(
     pages.set(page, [...(pages.get(page) ?? []), slug]);
   }
   return [...pages.values()].flatMap((slugs) => {
-    const lines = (from: ReadonlyMap<string, GuideLimits>) =>
-      slugs.flatMap((slug) => {
-        const limits = from.get(slug);
-        return limits ? linesOf(limits) : [];
-      });
-    const was = lines(previous.limits);
-    const now = lines(summarised);
+    const was = slugs.flatMap((slug) => {
+      const limits = previous.limits.get(slug);
+      return limits
+        ? (["who", "cannot"] as const).flatMap((part) =>
+            limits[part].map((line) => ({ line, part, slug }))
+          )
+        : [];
+    });
+    const now = slugs.flatMap((slug) => {
+      const limits = summarised.get(slug);
+      return limits ? linesOf(limits) : [];
+    });
     const rewritten = now.map((line) => new Set(factWords(line).keys()));
     const section = factWords(
       slugs.map((slug) => previous.sections.get(slug) ?? "").join("\n")
     );
     return was
-      .filter((line) => !now.includes(line))
-      .flatMap((line) => {
-        const words = factWords(line);
+      .filter(({ line }) => !now.includes(line))
+      .flatMap((main) => {
+        const words = factWords(main.line);
         const keys = new Set(words.keys());
         const rewrites = rewritten.filter(
           (said) =>
@@ -133,9 +147,16 @@ export function thinnedSummaryLines(
               section.has(key) && !rewrites.some((said) => said.has(key))
           )
           .map(([, word]) => word);
-        return lost.length >= MIN_LOST
-          ? [`thinned: ${line} (rewrite lacks: ${lost.join(", ")})`]
-          : [];
+        return lost.length >= MIN_LOST ? [{ ...main, lost }] : [];
       });
   });
 }
+
+/** thinnedMainLines as the guide PR lists them. */
+export const thinnedSummaryLines = (
+  summarised: ReadonlyMap<string, GuideLimits>,
+  previous: PreviousSummary
+): string[] =>
+  thinnedMainLines(summarised, previous).map(
+    ({ line, lost }) => `thinned: ${line} (rewrite lacks: ${lost.join(", ")})`
+  );
