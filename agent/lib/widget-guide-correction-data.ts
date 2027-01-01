@@ -402,6 +402,9 @@ const CHAT_SHARING_SETTING = new RegExp(
   "imu"
 );
 
+/** A cancel told of deleting a workspace, which cancels every domain (ENG-26396). */
+const NOT_BY_DELETING = String.raw`(?<!\bdelet\w* (?:a|the|your|this) workspace\b[^.;\n]*)`;
+
 /**
  * Cancelling the plan said to leave domains and inboxes running, with no word
  * that only those billed on their own stay (ENG-22976).
@@ -637,10 +640,10 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
     slugs: ["cold-email-agent/campaigns/managing-campaigns/import-leads"],
   },
   {
-    note: 'Cancelling the subscription cancels only the domains and inboxes billed with your plan. Keep the words "billed with your plan" on the line that says what cancelling does to domains, and keep that domains billed on their own are cancelled from "Email domains and inboxes".',
+    note: 'Cancelling the subscription cancels only the domains and inboxes billed with your plan. Keep the words "billed with your plan" on the line that says what cancelling does to domains, and keep that domains billed on their own are cancelled from "Email domains and inboxes". The emails sent on cancelling go out only if you have domains billed with your plan: say so on that line.',
     reject: [
       new RegExp(
-        String.raw`^(?!#)(?=.*\bcancel)(?=.*\bdomain)(?!.*(?:billed with (?:your|the) plan|plan-billed|${BILLED_ON_THEIR_OWN}|"Email domains and inboxes"|\b(?:one|a|single) domain\b|refund)).*$`,
+        String.raw`^(?!#)(?=.*${NOT_BY_DELETING}\bcancel)(?=.*\bdomain)(?!.*(?:billed with (?:your|the) plan|plan-billed|${BILLED_ON_THEIR_OWN}|"Email domains and inboxes"|\b(?:one|a|single) domain\b|refund)).*$`,
         "imu"
       ),
     ],
