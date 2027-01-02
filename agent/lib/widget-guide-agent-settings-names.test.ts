@@ -406,6 +406,10 @@ const WRONG_TAB_LINES = [
   // Run 52692124484's line at 06:13:04, refused then only for another line.
   '- The agent\'s settings are one page, "Settings" > "Acquisity Agent", with "Permissions", "Skills", "Cold email" and "Blocklist" tabs. "Permissions" and "Skills" are only on workspaces where Acquisity Agent has been turned on, never for Client users. "Cold email" and "Blocklist" are only on workspaces where Cold Email Engine has been turned on.',
   '- "Acquisity Agent" is one page with the tabs "Permissions", "Skills", "Cold email" and "Blocklist". "Permissions" and "Skills" are never shown to Client users.',
+  // A condition around the list that names no tab again.
+  '- Every workspace has the "Permissions", "Skills", "Cold email" and "Blocklist" tabs.',
+  '- Only on workspaces where Cold Email Engine has been turned on: the "Permissions", "Skills", "Cold email" and "Blocklist" tabs.',
+  '- The agent\'s settings have "Permissions", "Skills", "Cold email" and "Blocklist" tabs. "Everywhere" sets one preset for chat and campaigns.',
   // A partial list is not the list the note asks for.
   '- "Settings" > "Acquisity Agent" has "Skills" and "Cold email" tabs.',
   '- "Settings" > "Acquisity Agent" > "Permissions" sets it everywhere at once.',

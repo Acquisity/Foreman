@@ -38,15 +38,17 @@ export const AGENT_SETTINGS_TABS = AGENT_SETTINGS_TAB_FEATURES.flatMap(
 
 /**
  * A line that is only the list of the agent settings' four tabs, which
- * AGENT_SETTINGS_NOTE asks for: four quoted tab names in a row, in any order,
- * with no tab named again before or after them. A line that goes on to say
- * which workspaces have a tab still needs that tab's own condition: run
+ * AGENT_SETTINGS_NOTE asks for: four quoted tab names in a row, in any order.
+ * Text around the list that names a tab again, says which workspaces have
+ * them, or matches `also`, is a claim that needs its condition: run
  * 52692124484 wrote the list, then gave "Cold email" and "Blocklist" to Cold
  * Email Engine (ENG-26198).
  */
 const TAB_NAME = `"(?:${AGENT_SETTINGS_TABS.map(escapeRegExp).join("|")})"`;
-const NO_TAB_NAME = String.raw`(?:(?!${TAB_NAME})[^\n])*`;
-const ONLY_TAB_LIST = `${NO_TAB_NAME}${TAB_NAME}(?:(?:,|,? and) ${TAB_NAME}){${AGENT_SETTINGS_TABS.length - 1}}${NO_TAB_NAME}$`;
+const onlyTabList = (also = "(?!)") => {
+  const around = String.raw`(?:(?!${TAB_NAME}|\bworkspaces?\b|${also})[^\n])*`;
+  return `${around}${TAB_NAME}(?:(?:,|,? and) ${TAB_NAME}){${AGENT_SETTINGS_TABS.length - 1}}${around}$`;
+};
 
 /**
  * Agent permissions, the Help Centre's name for the feature, or the agent
@@ -62,7 +64,7 @@ const PERMISSIONS_TAB = String.raw`(?:\bAgent permissions\b|(?<!Roles & )"Permis
  * ENG-26088).
  */
 export const AGENT_PERMISSIONS_UNSCOPED = new RegExp(
-  String.raw`^(?![^\n]*${WITH_ACQUISITY_AGENT})(?!${ONLY_TAB_LIST})[^\n]*${PERMISSIONS_TAB}`,
+  String.raw`^(?![^\n]*${WITH_ACQUISITY_AGENT})(?!${onlyTabList(PERMISSIONS_TAB)})[^\n]*${PERMISSIONS_TAB}`,
   "imu"
 );
 
@@ -172,7 +174,7 @@ const WITH_COLD_EMAIL_AGENT = String.raw`(?:\b(?:with|where|that have|has) (?:th
  * (Acquisity's apps/web/lib/agent-settings/tabs.ts, ENG-26198).
  */
 export const COLD_EMAIL_TABS_UNSCOPED = new RegExp(
-  String.raw`^(?![^\n]*${WITH_COLD_EMAIL_AGENT})(?!${ONLY_TAB_LIST})[^\n]*"(?:Cold email|Blocklist)"`,
+  String.raw`^(?![^\n]*${WITH_COLD_EMAIL_AGENT})(?!${onlyTabList()})[^\n]*"(?:Cold email|Blocklist)"`,
   "mu"
 );
 
