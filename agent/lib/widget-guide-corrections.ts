@@ -62,7 +62,7 @@ const REFERENCE = String.raw`(?:(?:ENG|SAN)-\d[\d_]*|(?:Acquisity|Foreman)#\d+)`
  * said not to be usable while it shows "Warming up" (ENG-25964), and the
  * agent settings menus, tabs and sections the app renamed (ENG-26088).
  */
-const GUIDE_WIDE_REJECT = [
+export const GUIDE_WIDE_REJECT = [
   new RegExp(String.raw`\b${REFERENCE}`, "u"),
   /\bAcquisition\b/u,
   OWNER_COUNT_NARROWED,
