@@ -6,6 +6,7 @@ import {
 } from "./widget-guide-campaign-states-corrections.js";
 import { CLAUSE, IN_CLAUSE, NOT } from "./widget-guide-clause.js";
 import type { GuideCorrection } from "./widget-guide-correction-type.js";
+import { CUSTOM_APPS_CORRECTIONS } from "./widget-guide-custom-apps-corrections.js";
 import { DFY_CORRECTIONS } from "./widget-guide-dfy-corrections.js";
 import { GAP_CORRECTIONS } from "./widget-guide-gap-corrections.js";
 import {
@@ -968,4 +969,5 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   ...SENDING_ORDER_CORRECTIONS,
   ...SHARED_DOMAIN_CORRECTIONS,
   ...LEAD_MAGNET_CORRECTIONS,
+  ...CUSTOM_APPS_CORRECTIONS,
 ];

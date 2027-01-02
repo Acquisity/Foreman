@@ -1,6 +1,10 @@
 import { CLAUSE, IN_CLAUSE, NOT } from "./widget-guide-clause.js";
 import type { GuideCorrection } from "./widget-guide-correction-type.js";
 import { REPLY_USES_CREDITS } from "./widget-guide-said-once-checks.js";
+import {
+  SUMMARY_HEADING_IN_SECTION,
+  SUMMARY_HEADING_NOTE,
+} from "./widget-guide-ticket-checks.js";
 
 const SEES = String.raw`\b(?:sees?|shows?)\b`;
 /** White-label named as where Clients don't get the Agent. */
@@ -77,8 +81,12 @@ const AGENT_ACCESS = [
 export const AGENT_ACCESS_CORRECTIONS: GuideCorrection[] = [
   {
     keepWords: 25,
-    note: 'Keep the "Who Has It" and "Good to Know" facts, each on its own plain line of the section, and in the summary as "Who can do what" lines: Owners, Admins and Members can chat with the Agent in "Chat" and in the "Ask Acquisity" panel; Clients get the read-only Agent in "Chat" only, with no "Ask Acquisity" panel, and never on a white-label partner workspace; never say everyone in the workspace can chat with it (ENG-25228); Clients always see only their own chats, even when chats are shared with the team; it only sees the workspace you\'re in, and only what your role can see; a Member sees only the CRM records, tasks and notes the CRM screens show them. Keep "Each reply uses AI credits" as a plain line of the section, and in the summary as a "What Acquisity cannot do" line (ENG-26189). Keep the ways to open the Agent: "Chat" at the top of the left sidebar opens the full chat page; "Ask Acquisity" in the top bar, or Ctrl+J (Cmd+J on a Mac), opens it in a panel on any page (ENG-24353).',
-    reject: [EVERYONE_CHATS, CLIENTS_ON_WHITE_LABEL],
+    note: `Keep the "Who Has It" and "Good to Know" facts, each on its own plain line of the section, and in the summary as "Who can do what" lines: Owners, Admins and Members can chat with the Agent in "Chat" and in the "Ask Acquisity" panel; Clients get the read-only Agent in "Chat" only, with no "Ask Acquisity" panel, and never on a white-label partner workspace; never say everyone in the workspace can chat with it (ENG-25228); Clients always see only their own chats, even when chats are shared with the team; it only sees the workspace you're in, and only what your role can see; a Member sees only the CRM records, tasks and notes the CRM screens show them. Keep "Each reply uses AI credits" as a plain line of the section under "Good to Know", and in the summary as a "What Acquisity cannot do" line (ENG-26189). ${SUMMARY_HEADING_NOTE} (ENG-26443) Keep the ways to open the Agent: "Chat" at the top of the left sidebar opens the full chat page; "Ask Acquisity" in the top bar, or Ctrl+J (Cmd+J on a Mac), opens it in a panel on any page (ENG-24353).`,
+    reject: [
+      EVERYONE_CHATS,
+      CLIENTS_ON_WHITE_LABEL,
+      SUMMARY_HEADING_IN_SECTION,
+    ],
     require: [...AGENT_ACCESS, /\bAI credits\b/iu, /\bAsk Acquisity\b/u],
     requireSummary: { cannot: [REPLY_USES_CREDITS], who: AGENT_ACCESS },
     slugs: ["ai-consultant/acquisity-agent"],
