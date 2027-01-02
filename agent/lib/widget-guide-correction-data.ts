@@ -6,6 +6,7 @@ import {
 } from "./widget-guide-campaign-states-corrections.js";
 import { CLAUSE, IN_CLAUSE, NOT } from "./widget-guide-clause.js";
 import type { GuideCorrection } from "./widget-guide-correction-type.js";
+import { CUSTOM_APPS_CORRECTIONS } from "./widget-guide-custom-apps-corrections.js";
 import { DFY_CORRECTIONS } from "./widget-guide-dfy-corrections.js";
 import { GAP_CORRECTIONS } from "./widget-guide-gap-corrections.js";
 import {
@@ -51,7 +52,6 @@ import {
 import { SENDING_ORDER_CORRECTIONS } from "./widget-guide-sending-order-corrections.js";
 import { SHARED_DOMAIN_CORRECTIONS } from "./widget-guide-shared-domain-corrections.js";
 import { HELP_CENTRE_SLIP_CORRECTIONS } from "./widget-guide-slip-corrections.js";
-import { SNAPSHOT_CORRECTIONS } from "./widget-guide-snapshots-corrections.js";
 import {
   ASK_EVERY_TIME_NOT_CHAT,
   CLEAR_OUT_EXCEPTION,
@@ -969,5 +969,5 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   ...SENDING_ORDER_CORRECTIONS,
   ...SHARED_DOMAIN_CORRECTIONS,
   ...LEAD_MAGNET_CORRECTIONS,
-  ...SNAPSHOT_CORRECTIONS,
+  ...CUSTOM_APPS_CORRECTIONS,
 ];
