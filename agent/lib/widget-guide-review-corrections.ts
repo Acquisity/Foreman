@@ -535,7 +535,7 @@ const ACCOUNT_MANAGER_ONLY_AI =
  * acquisity_agent gate on every page that is shown without that feature
  * (ENG-25501, ENG-26088).
  */
-const AGENT_PERMISSIONS_NOTE = `${AGENT_SETTINGS_NOTE} The "Permissions" tab is only on workspaces where the Acquisity Agent has been turned on: say that condition on every line naming it or its tabs, sub-points included, never only on a heading above them (ENG-25501).`;
+const AGENT_PERMISSIONS_NOTE = `${AGENT_SETTINGS_NOTE} The "Permissions" tab is only on workspaces where the Acquisity Agent has been turned on: say that condition on every line naming it or its tabs, sub-points included, never only on a heading above them, other than a list of all four of the agent settings' tabs (ENG-25501, ENG-26198).`;
 
 /**
  * "I don't know yet" tied to the Acquisity Brain in one clause: the button

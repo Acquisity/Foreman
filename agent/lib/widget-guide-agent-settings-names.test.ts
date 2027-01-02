@@ -390,3 +390,55 @@ test("a page outside the Cold Email section naming either tab with no Cold Email
     "crm/without-gate",
   ]);
 });
+
+// Run 52692124484, the first after Foreman#908, refused the list of the four
+// tabs on workspace-settings and on every try of the campaign AI Agent page,
+// and on that page wrote the list followed by the wrong feature (ENG-26198).
+const AI_AGENT = "cold-email-agent/campaigns/managing-campaigns/ai-agent";
+const WORKSPACE_SETTINGS = "workspace-settings";
+const FOUR_TAB_LISTS = [
+  '- "Acquisity Agent" is one page with the tabs "Permissions", "Skills", "Cold email" and "Blocklist".',
+  '- The agent\'s settings are one page, "Settings" > "Acquisity Agent", with "Permissions", "Skills", "Cold email" and "Blocklist" tabs.',
+  '- "Settings" > "Acquisity Agent" has "Blocklist", "Cold email", "Skills" and "Permissions".',
+  '- The agent\'s settings are one page, "Settings" > "Acquisity Agent", with "Permissions", "Skills", "Cold email" and "Blocklist" tabs. "Permissions" and "Skills" are only on workspaces where the Acquisity Agent has been turned on, never for Client users. "Cold email" and "Blocklist" are only on workspaces where the Cold Email Agent has been turned on.',
+];
+const WRONG_TAB_LINES = [
+  // Run 52692124484's line at 06:13:04, refused then only for another line.
+  '- The agent\'s settings are one page, "Settings" > "Acquisity Agent", with "Permissions", "Skills", "Cold email" and "Blocklist" tabs. "Permissions" and "Skills" are only on workspaces where Acquisity Agent has been turned on, never for Client users. "Cold email" and "Blocklist" are only on workspaces where Cold Email Engine has been turned on.',
+  '- "Acquisity Agent" is one page with the tabs "Permissions", "Skills", "Cold email" and "Blocklist". "Permissions" and "Skills" are never shown to Client users.',
+  // A condition around the list that names no tab again.
+  '- Every workspace has the "Permissions", "Skills", "Cold email" and "Blocklist" tabs.',
+  '- Only on workspaces where Cold Email Engine has been turned on: the "Permissions", "Skills", "Cold email" and "Blocklist" tabs.',
+  '- The agent\'s settings have "Permissions", "Skills", "Cold email" and "Blocklist" tabs. "Everywhere" sets one preset for chat and campaigns.',
+  // A partial list is not the list the note asks for.
+  '- "Settings" > "Acquisity Agent" has "Skills" and "Cold email" tabs.',
+  '- "Settings" > "Acquisity Agent" > "Permissions" sets it everywhere at once.',
+];
+
+test("the list of the agent settings' four tabs passes in any order, and a line that goes on about the tabs still needs their conditions", () => {
+  for (const slug of [AI_AGENT, WORKSPACE_SETTINGS]) {
+    for (const line of FOUR_TAB_LISTS) {
+      assert.deepEqual(
+        wrongClaims(slug, section(slug, line)),
+        [],
+        `${slug}: ${line}`
+      );
+    }
+    for (const line of WRONG_TAB_LINES) {
+      assert.notDeepEqual(
+        wrongClaims(slug, section(slug, line)),
+        [],
+        `${slug}: ${line}`
+      );
+    }
+  }
+});
+
+test("the four-tab list passes as a cited summary line, and a cited workspace claim is still refused (ENG-26198)", () => {
+  const list = `${FOUR_TAB_LISTS[0]} {${WORKSPACE_SETTINGS}}`;
+  assert.deepEqual(refuseSummaryLines({ cannot: [list], who: [] }).refused, []);
+  const wrong = `- Every workspace has the "Permissions", "Skills", "Cold email" and "Blocklist" tabs. {${WORKSPACE_SETTINGS}}`;
+  assert.deepEqual(refuseSummaryLines({ cannot: [wrong], who: [] }).refused, [
+    wrong,
+  ]);
+});
