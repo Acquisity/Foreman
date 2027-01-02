@@ -8,7 +8,21 @@ import { featureMark, partOf } from "./widget-guide-gates.js";
 const GROUP_IDS_BLOCK = /SIDEBAR_GROUP_IDS = \{([\s\S]*?)\}/u;
 const GROUPS_BLOCK = /SIDEBAR_CATALOG_GROUPS[^=]*= \[([\s\S]*?)\n\];/u;
 const CRM_BLOCK = /CRM_V2_PAGE_SPECS[^=]*= \[([\s\S]*?)\n\];/u;
-const PAGES_BLOCK = /SIDEBAR_CATALOG_PAGES[^=]*= \[([\s\S]*?)\n\];/u;
+/**
+ * `SIDEBAR_CATALOG_PAGES` is either the pages array itself or, since
+ * Acquisity 01a14215c8f, another array mapped to hide pages a particular
+ * user may not open, which the guide's default sidebar ignores (ENG-26441).
+ */
+const MAPPED_PAGES_ARRAY = /SIDEBAR_CATALOG_PAGES[^=]*= (\w+)\.map\(/u;
+const ARRAY_START = /^\s*(?:export\s+)?(?:const|let)\s+(\w+)\b[^=]*=\s*\[/gmu;
+const ARRAY_BODY = /([\s\S]*?)\n\];/u;
+const readPagesBlock = (source: string) => {
+  const name = MAPPED_PAGES_ARRAY.exec(source)?.[1] ?? "SIDEBAR_CATALOG_PAGES";
+  const start = [...source.matchAll(ARRAY_START)].find((m) => m[1] === name);
+  return start
+    ? (ARRAY_BODY.exec(source.slice(start.index + start[0].length))?.[1] ?? "")
+    : "";
+};
 const GROUP_ID = /(\w+): '([^']+)'/gu;
 const GROUP = /id: SIDEBAR_GROUP_IDS\.(\w+),\s*label: '([^']*)'/gu;
 const CRM_LABEL = /label: '([^']+)'/u;
@@ -464,7 +478,7 @@ export function parseGuideSidebar(
     }
   }
   const labelOfKey = new Map<string, string>();
-  const pagesBlock = source.match(PAGES_BLOCK)?.[1] ?? "";
+  const pagesBlock = readPagesBlock(source);
   const entries = topLevelEntries(pagesBlock);
   checkEveryKeyRead(pagesBlock, entries);
   for (const entry of entries) {
