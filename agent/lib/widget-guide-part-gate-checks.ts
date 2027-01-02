@@ -20,33 +20,6 @@ const WITH_ANOTHER_FEATURE = String.raw`\b(?:with|where) (?:both )?"?[^"\n:;,.]{
 const WITH_ACQUISITY_AGENT = String.raw`(?:\b(?:(?<!\bstart(?:s|ed|ing)? )with|where|that have|has) (?:the |your )?Acquisity Agent\b(?! (?:has not|hasn['’]t|is not|isn['’]t|was not|wasn['’]t)\b)|\bAcquisity Agent (?:is |has been )?(?:turned|switched) on\b|${WITH_ANOTHER_FEATURE})`;
 
 /**
- * Agent permissions, the Help Centre's name for the feature, or the agent
- * settings' "Permissions" tab, one of its own tabs or its Undo link, but not
- * the workspace's "Roles & Permissions" page.
- */
-const PERMISSIONS_TAB = String.raw`(?:\bAgent permissions\b|(?<!Roles & )"Permissions"|(?<!Roles & )\bPermissions"? tab\b|"Everywhere"|"On your campaigns"|\bUndo in Permissions\b)`;
-
-/**
- * PERMISSIONS_TAB with no Acquisity Agent condition on the line: the cold
- * email settings page, the AI Agent tab and the workspace settings list put
- * it in an acquisity_agent gate (ENG-25501, ENG-26088).
- */
-export const AGENT_PERMISSIONS_UNSCOPED = new RegExp(
-  String.raw`^(?![^\n]*${WITH_ACQUISITY_AGENT})[^\n]*${PERMISSIONS_TAB}`,
-  "imu"
-);
-
-/**
- * PERMISSIONS_TAB with no Cold Email Engine condition on the line: the cold
- * email settings page puts it in an acquisity_agent gate inside its
- * cold_email_engine one, so it needs both (ENG-26189).
- */
-export const AGENT_PERMISSIONS_WITHOUT_ENGINE = new RegExp(
-  String.raw`^(?![^\n]*\b(?:Cold Email Engine|Agent mode)\b)[^\n]*${PERMISSIONS_TAB}`,
-  "imu"
-);
-
-/**
  * The agent settings page's tabs and the feature each needs, as
  * apps/web/lib/agent-settings/tabs.ts in Acquisity shows them (ENG-26198).
  */
@@ -61,6 +34,43 @@ export const AGENT_SETTINGS_TAB_FEATURES = [
 
 export const AGENT_SETTINGS_TABS = AGENT_SETTINGS_TAB_FEATURES.flatMap(
   ({ tabs }) => tabs
+);
+
+/**
+ * A line listing all four of the agent settings' tabs, in any order, which
+ * AGENT_SETTINGS_NOTE asks for: each tab's condition is said on its own line
+ * (ENG-26198, run 52692124484).
+ */
+const FOUR_TAB_LIST =
+  AGENT_SETTINGS_TABS.map((tab) => String.raw`(?=[^\n]*"${tab}")`).join("") +
+  String.raw`(?=[^\n]*\btabs\b)`;
+
+/**
+ * Agent permissions, the Help Centre's name for the feature, or the agent
+ * settings' "Permissions" tab, one of its own tabs or its Undo link, but not
+ * the workspace's "Roles & Permissions" page.
+ */
+const PERMISSIONS_TAB = String.raw`(?:\bAgent permissions\b|(?<!Roles & )"Permissions"|(?<!Roles & )\bPermissions"? tab\b|"Everywhere"|"On your campaigns"|\bUndo in Permissions\b)`;
+
+/**
+ * PERMISSIONS_TAB with no Acquisity Agent condition on the line, other than
+ * the four-tab list: the cold email settings page, the AI Agent tab and the
+ * workspace settings list put it in an acquisity_agent gate (ENG-25501,
+ * ENG-26088).
+ */
+export const AGENT_PERMISSIONS_UNSCOPED = new RegExp(
+  String.raw`^(?![^\n]*${WITH_ACQUISITY_AGENT})(?!${FOUR_TAB_LIST})[^\n]*${PERMISSIONS_TAB}`,
+  "imu"
+);
+
+/**
+ * PERMISSIONS_TAB with no Cold Email Engine condition on the line: the cold
+ * email settings page puts it in an acquisity_agent gate inside its
+ * cold_email_engine one, so it needs both (ENG-26189).
+ */
+export const AGENT_PERMISSIONS_WITHOUT_ENGINE = new RegExp(
+  String.raw`^(?![^\n]*\b(?:Cold Email Engine|Agent mode)\b)[^\n]*${PERMISSIONS_TAB}`,
+  "imu"
 );
 
 /** The "Permissions" tab's own tabs. */
@@ -159,7 +169,7 @@ const WITH_COLD_EMAIL_AGENT = String.raw`(?:\b(?:with|where|that have|has) (?:th
  * (Acquisity's apps/web/lib/agent-settings/tabs.ts, ENG-26198).
  */
 export const COLD_EMAIL_TABS_UNSCOPED = new RegExp(
-  String.raw`^(?![^\n]*${WITH_COLD_EMAIL_AGENT})(?![^\n]*"(?:Permissions|Skills)"[^\n]*"(?:Cold email|Blocklist)"[^\n]*\btabs\b)[^\n]*"(?:Cold email|Blocklist)"`,
+  String.raw`^(?![^\n]*${WITH_COLD_EMAIL_AGENT})(?!${FOUR_TAB_LIST})[^\n]*"(?:Cold email|Blocklist)"`,
   "mu"
 );
 
