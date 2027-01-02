@@ -51,6 +51,7 @@ import {
 import { SENDING_ORDER_CORRECTIONS } from "./widget-guide-sending-order-corrections.js";
 import { SHARED_DOMAIN_CORRECTIONS } from "./widget-guide-shared-domain-corrections.js";
 import { HELP_CENTRE_SLIP_CORRECTIONS } from "./widget-guide-slip-corrections.js";
+import { SNAPSHOT_CORRECTIONS } from "./widget-guide-snapshots-corrections.js";
 import {
   ASK_EVERY_TIME_NOT_CHAT,
   CLEAR_OUT_EXCEPTION,
@@ -968,4 +969,5 @@ export const GUIDE_CORRECTIONS: readonly GuideCorrection[] = [
   ...SENDING_ORDER_CORRECTIONS,
   ...SHARED_DOMAIN_CORRECTIONS,
   ...LEAD_MAGNET_CORRECTIONS,
+  ...SNAPSHOT_CORRECTIONS,
 ];
