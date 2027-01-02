@@ -40,13 +40,14 @@ export const AGENT_SETTINGS_TABS = AGENT_SETTINGS_TAB_FEATURES.flatMap(
  * A line that is only the list of the agent settings' four tabs, which
  * AGENT_SETTINGS_NOTE asks for: four quoted tab names in a row, in any order.
  * Text around the list that names a tab again, says which workspaces have
- * them, or matches `also`, is a claim that needs its condition: run
+ * them (a page citation such as {workspace-settings} doesn't), or matches
+ * `also`, is a claim that needs its condition: run
  * 52692124484 wrote the list, then gave "Cold email" and "Blocklist" to Cold
  * Email Engine (ENG-26198).
  */
 const TAB_NAME = `"(?:${AGENT_SETTINGS_TABS.map(escapeRegExp).join("|")})"`;
 const onlyTabList = (also = "(?!)") => {
-  const around = String.raw`(?:(?!${TAB_NAME}|\bworkspaces?\b|${also})[^\n])*`;
+  const around = String.raw`(?:(?!${TAB_NAME}|(?<![{/])\bworkspaces?\b(?![-/])|${also})[^\n])*`;
   return `${around}${TAB_NAME}(?:(?:,|,? and) ${TAB_NAME}){${AGENT_SETTINGS_TABS.length - 1}}${around}$`;
 };
 

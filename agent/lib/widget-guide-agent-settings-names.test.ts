@@ -433,3 +433,12 @@ test("the list of the agent settings' four tabs passes in any order, and a line 
     }
   }
 });
+
+test("the four-tab list passes as a cited summary line, and a cited workspace claim is still refused (ENG-26198)", () => {
+  const list = `${FOUR_TAB_LISTS[0]} {${WORKSPACE_SETTINGS}}`;
+  assert.deepEqual(refuseSummaryLines({ cannot: [list], who: [] }).refused, []);
+  const wrong = `- Every workspace has the "Permissions", "Skills", "Cold email" and "Blocklist" tabs. {${WORKSPACE_SETTINGS}}`;
+  assert.deepEqual(refuseSummaryLines({ cannot: [wrong], who: [] }).refused, [
+    wrong,
+  ]);
+});
