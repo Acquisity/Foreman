@@ -10,17 +10,18 @@ const GROUPS_BLOCK = /SIDEBAR_CATALOG_GROUPS[^=]*= \[([\s\S]*?)\n\];/u;
 const CRM_BLOCK = /CRM_V2_PAGE_SPECS[^=]*= \[([\s\S]*?)\n\];/u;
 /**
  * `SIDEBAR_CATALOG_PAGES` is either the pages array itself or, since
- * Acquisity 01a14215c8f, another array mapped to narrow each page's
- * `isVisible` for users held to some pages (ENG-26441).
+ * Acquisity 01a14215c8f, another array mapped to hide pages a particular
+ * user may not open, which the guide's default sidebar ignores (ENG-26441).
  */
-const PAGES_SOURCE = /SIDEBAR_CATALOG_PAGES[^=]*= (\w+)\.map\(/u;
-const pagesBlock = (source: string) => {
-  const name = PAGES_SOURCE.exec(source)?.[1] ?? "SIDEBAR_CATALOG_PAGES";
-  return (
-    source.match(
-      new RegExp(`\\b${name}[^=]*= \\[([\\s\\S]*?)\\n\\];`, "u")
-    )?.[1] ?? ""
-  );
+const MAPPED_PAGES_ARRAY = /SIDEBAR_CATALOG_PAGES[^=]*= (\w+)\.map\(/u;
+const ARRAY_START = /^(?:export )?const (\w+)\b[^=\n]*= \[/gmu;
+const ARRAY_BODY = /([\s\S]*?)\n\];/u;
+const readPagesBlock = (source: string) => {
+  const name = MAPPED_PAGES_ARRAY.exec(source)?.[1] ?? "SIDEBAR_CATALOG_PAGES";
+  const start = [...source.matchAll(ARRAY_START)].find((m) => m[1] === name);
+  return start
+    ? (ARRAY_BODY.exec(source.slice(start.index + start[0].length))?.[1] ?? "")
+    : "";
 };
 const GROUP_ID = /(\w+): '([^']+)'/gu;
 const GROUP = /id: SIDEBAR_GROUP_IDS\.(\w+),\s*label: '([^']*)'/gu;
@@ -477,9 +478,9 @@ export function parseGuideSidebar(
     }
   }
   const labelOfKey = new Map<string, string>();
-  const pagesSource = pagesBlock(source);
-  const entries = topLevelEntries(pagesSource);
-  checkEveryKeyRead(pagesSource, entries);
+  const pagesBlock = readPagesBlock(source);
+  const entries = topLevelEntries(pagesBlock);
+  checkEveryKeyRead(pagesBlock, entries);
   for (const entry of entries) {
     const page = readPage(entry, groups, groupIds);
     if (!page) {

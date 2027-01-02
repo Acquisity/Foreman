@@ -399,10 +399,11 @@ test("a catalog page written in another layout is still listed", () => {
 
 test("a catalog that builds its pages from another array is still read (ENG-26441)", () => {
   // Shaped like Acquisity's catalog.ts at 01a14215c8f: the entries moved to
-  // EVERY_PAGE and SIDEBAR_CATALOG_PAGES wraps each one's isVisible.
+  // EVERY_PAGE and SIDEBAR_CATALOG_PAGES wraps each one's isVisible. An array
+  // named with the same prefix comes first.
   const mapped = `${CATALOG.replace(
     "export const SIDEBAR_CATALOG_PAGES: SidebarCatalogPage[] = [",
-    "const EVERY_PAGE: SidebarCatalogPage[] = ["
+    "const EVERY_PAGE_KEYS = [\n  { key: 'sites' },\n];\n\nconst EVERY_PAGE: SidebarCatalogPage[] = ["
   )}
 export const SIDEBAR_CATALOG_PAGES: SidebarCatalogPage[] = EVERY_PAGE.map(
   (page) => ({
