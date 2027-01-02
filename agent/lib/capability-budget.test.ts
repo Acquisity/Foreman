@@ -698,8 +698,8 @@ describe("capability report", () => {
       (skill) => skill.sourceId === "skills/linear-issue/SKILL.md"
     )?.description.length;
     assert.ok(syncedDescription, "the synced linear-issue skill is measured");
-    assert.equal(slack.catalogChars - syncedDescription, 71_434);
-    assert.equal(repository.catalogChars - syncedDescription, 97_017);
+    assert.equal(slack.catalogChars - syncedDescription, 71_431);
+    assert.equal(repository.catalogChars - syncedDescription, 97_014);
     assert.equal(slack.catalogChars, intake.catalogChars);
     assert.ok(repository.catalogChars > slack.catalogChars);
 
