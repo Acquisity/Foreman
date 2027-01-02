@@ -92,6 +92,7 @@ import {
   retiredFor,
   startsAtSidebarPage,
   UNLABELLED,
+  withoutHeadingClicks,
   withoutHeadings,
   withoutRetiredStart,
   withRealGroups,
@@ -961,7 +962,7 @@ ${limits}
 ${body}
 `;
 rmSync(dir, { force: true, recursive: true });
-const plain = plainDashes(guide);
+const plain = plainDashes(withoutHeadingClicks(GUIDE_SIDEBAR, guide));
 const vendors = plain.match(VENDOR_LEFT) ?? [];
 if (vendors.length) {
   throw new Error(`vendor names left in the guide: ${vendors.join(", ")}`);

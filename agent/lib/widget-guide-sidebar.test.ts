@@ -13,6 +13,7 @@ import {
   withoutRetiredStart,
   withRealGroups,
 } from "./widget-guide-sidebar.js";
+import { PRODUCT_GUIDE } from "./widget-product-guide.js";
 
 const page = (key: string, label: string, group: string, extra = "") => `  {
     key: '${key}',
@@ -223,9 +224,50 @@ test("a heading written as a click is taken out of the path", () => {
   const placed =
     'Click "Email accounts" under "Cold Email", then "Domain forwarding"';
   assert.equal(withoutHeadings(sidebar, placed), placed);
+  const tab =
+    'Click "Phone & dialling" under "CRM" > "Team calls" tab, then "Open"';
+  assert.equal(withoutHeadings(sidebar, tab), tab);
   assert.equal(
     withoutHeadings(sidebar, 'Go to "Build" > "Sites"'),
     'Go to "Sites"'
+  );
+  assert.equal(
+    withoutHeadings(sidebar, 'Open "Cold Email" and click "Email accounts"'),
+    'Open "Email accounts"'
+  );
+  const settingsTab =
+    '"Settings" > "Acquisity Agent" > "Cold email" > "Usage" > "Credits"';
+  assert.equal(withoutHeadings(sidebar, settingsTab), settingsTab);
+  const notAPage = 'Open "Cold Email" > "Usage"';
+  assert.equal(withoutHeadings(sidebar, notAPage), notAPage);
+});
+
+test("no line of the guide tells a customer to click a sidebar heading", () => {
+  const headings = new Set(
+    [...PRODUCT_GUIDE.matchAll(/^- Under the "([^"]+)" heading:/gmu)].map(
+      (m) => m[1]
+    )
+  );
+  assert.ok(headings.has("Cold Email") && headings.has("CRM"));
+  const pages = [
+    ...PRODUCT_GUIDE.matchAll(/^- Under the "[^"]+" heading: (.*)$/gmu),
+  ].flatMap((m) => [...m[1].matchAll(/"([^"]+)"/gu)].map((p) => p[1]));
+  const heading = `"(?:${[...headings].join("|")})"`;
+  const sidebarPage = `"(?:${pages.join("|")})"`;
+  // Written apart from withoutHeadings, so a form it misses still fails here.
+  // Labels match case: the "Cold email" tab in Settings is not the heading.
+  const click = new RegExp(
+    `(?<!\\bunder )(?:\\b(?:[Cc]lick|[Oo]pen|[Gg]o to|[Ss]elect|[Tt]ap)(?: the)? ${heading}|${heading}(?: >|, then| and (?:click|open|then)) ${sidebarPage})`,
+    "u"
+  );
+  assert.ok(click.test('Open "Cold Email" and click "Email accounts"'));
+  assert.ok(!click.test('Click "Phone & dialling" under "CRM" > "Numbers"'));
+  assert.ok(
+    !click.test('"Settings" > "Acquisity Agent" > "Cold email" > "Usage"')
+  );
+  assert.deepEqual(
+    PRODUCT_GUIDE.split("\n").filter((line) => click.test(line)),
+    []
   );
 });
 
