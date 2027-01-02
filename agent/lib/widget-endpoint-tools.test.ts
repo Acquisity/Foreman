@@ -382,6 +382,154 @@ test("refusals come back as results, and anything else as unavailable", async (c
   );
 });
 
+// ENG-23934: production run wrun_41M9AKG6KT0GGXJ0YDQFT4T31R asked lead-pipeline
+// with no campaign, so every campaign section came back null while the
+// workspace sections named only one campaign (ids replaced).
+const leadTool = {
+  name: "widget_lead_pipeline",
+  path: "/api/internal/foreman/lead-pipeline",
+};
+const ONLY = "11111111-1111-4111-8111-111111111111";
+const OTHER = "22222222-2222-4222-8222-222222222222";
+const workspaceRead = (
+  ids: { failed?: string; running?: string; searched?: string[] } = {},
+  truncated = false
+) => ({
+  endpoint: "lead-pipeline",
+  sections: {
+    capacity: { limit: 25_000, status: "ok", used: 2447 },
+    failureReason: [
+      {
+        campaignId: ids.failed ?? ONLY,
+        error: "Email verification timed out.",
+      },
+    ],
+    inProgressCampaigns: {
+      campaigns: [{ campaignId: ids.running ?? ONLY, source: "manual" }],
+      standaloneSources: [],
+      truncated: false,
+    },
+    searches: {
+      searches: (ids.searched ?? [ONLY, ONLY]).map((campaignId) => ({
+        campaignId,
+        leadCount: 0,
+        source: "manual",
+        status: "completed",
+      })),
+      truncated,
+    },
+    target: {
+      campaign: null,
+      campaignIds: null,
+      notFound: null,
+      scrapeRun: null,
+    },
+    uploadSkips: null,
+  },
+  status: "ok",
+  unavailable: [],
+  version: 1,
+});
+const campaignRead = {
+  endpoint: "lead-pipeline",
+  sections: {
+    target: { campaign: { id: ONLY, name: "M & A Campaign" } },
+    uploadSkips: {
+      csvUpload: { crossCampaignSkipCount: 2, mimecastSkipCount: 1 },
+    },
+  },
+  status: "ok",
+  unavailable: [],
+  version: 1,
+};
+const leadCalls = async (
+  input: Record<string, unknown>,
+  first: unknown,
+  second: unknown = campaignRead
+) => {
+  const bodies: Record<string, unknown>[] = [];
+  const result = await callWidgetEndpoint(
+    toolCtx(),
+    leadTool,
+    input,
+    (_url, init) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      return Promise.resolve(
+        Response.json(bodies.length === 1 ? first : second)
+      );
+    }
+  );
+  return { bodies, result };
+};
+
+test("a lead read that names no campaign reads again for the one campaign its results name", async (context) => {
+  configure(context);
+  const { bodies, result } = await leadCalls(
+    { sinceDays: 30 },
+    workspaceRead()
+  );
+  assert.equal(bodies.length, 2);
+  assert.equal(bodies[1].campaignId, ONLY);
+  assert.equal(bodies[1].sinceDays, 30);
+  assert.deepEqual(result, campaignRead);
+});
+
+test("a lead read reads once when a campaign was named, several or none were found, or the list is cut", async (context) => {
+  configure(context);
+  const once = [
+    await leadCalls({ campaignName: "M & A Campaign" }, workspaceRead()),
+    await leadCalls({ campaignId: ONLY }, workspaceRead()),
+    await leadCalls({ scrapeRunId: OTHER }, workspaceRead()),
+    await leadCalls({}, workspaceRead({ searched: [ONLY, OTHER] })),
+    await leadCalls({}, workspaceRead({ failed: OTHER })),
+    await leadCalls({}, workspaceRead({ running: OTHER })),
+    await leadCalls({}, workspaceRead({}, true)),
+    await leadCalls({}, { status: "feature_off" }),
+  ];
+  assert.deepEqual(
+    once.map(({ bodies }) => bodies.length),
+    [1, 1, 1, 1, 1, 1, 1, 1]
+  );
+  const empty = workspaceRead({ searched: [] });
+  empty.sections.failureReason = [];
+  empty.sections.inProgressCampaigns.campaigns = [];
+  assert.equal((await leadCalls({}, empty)).bodies.length, 1);
+});
+
+test("a lead read reads once when a search outside any campaign is running", async (context) => {
+  configure(context);
+  const standalone = workspaceRead();
+  Object.assign(standalone.sections.inProgressCampaigns, {
+    standaloneSources: [{ source: "apollo", status: "pending" }],
+  });
+  const { bodies, result } = await leadCalls({}, standalone);
+  assert.equal(bodies.length, 1);
+  assert.deepEqual(result, standalone);
+});
+
+test("a lead read reads once, keeping what could not be checked, when a section it picks by was unreadable", async (context) => {
+  configure(context);
+  for (const missing of ["failureReason", "inProgressCampaigns"] as const) {
+    const partial = workspaceRead();
+    delete (partial.sections as Partial<typeof partial.sections>)[missing];
+    Object.assign(partial, {
+      unavailable: [{ reason: "timeout", section: missing }],
+    });
+    // biome-ignore lint/performance/noAwaitInLoops: each case is its own read.
+    const { bodies, result } = await leadCalls({}, partial);
+    assert.equal(bodies.length, 1, missing);
+    assert.deepEqual(result, partial);
+  }
+});
+
+test("a lead read keeps the workspace result when the campaign read fails", async (context) => {
+  configure(context);
+  const first = workspaceRead();
+  const { bodies, result } = await leadCalls({}, first, { status: "denied" });
+  assert.equal(bodies.length, 2);
+  assert.deepEqual(result, first);
+});
+
 test("a call without the shared secret reads nothing", async (context) => {
   configure(context);
   process.env.FOREMAN_DIAGNOSTICS_SECRET = "short";

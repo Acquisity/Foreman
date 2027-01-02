@@ -160,16 +160,85 @@ const ENDPOINT_TIMEOUT_MS = 45_000;
 // Acquisity's handler answers each of these with a JSON status body.
 const ANSWERED = new Set([200, 400, 401, 403, 503]);
 
+const LEAD_PIPELINE_TOOL = endpointToolName("lead-pipeline");
+const campaignRows = z.array(
+  z.looseObject({ campaignId: z.string().nullish() })
+);
+const workspaceLeadRead = z.looseObject({
+  sections: z.looseObject({
+    failureReason: campaignRows,
+    inProgressCampaigns: z.looseObject({
+      campaigns: campaignRows,
+      standaloneSources: z.tuple([]),
+      truncated: z.literal(false),
+    }),
+    searches: z.looseObject({
+      searches: campaignRows,
+      truncated: z.literal(false),
+    }),
+  }),
+  status: z.literal("ok"),
+});
+
+/**
+ * ENG-23934: lead-pipeline's campaign sections (upload skips, lead check, leads
+ * not pushed) are null when the call names no campaign. When everything the
+ * workspace-wide read lists belongs to one campaign, with no search outside a
+ * campaign, that is the campaign the customer means.
+ */
+const soleCampaign = (input: Record<string, unknown>, body: unknown) => {
+  if (input.campaignId || input.campaignName || input.scrapeRunId) {
+    return null;
+  }
+  const read = workspaceLeadRead.safeParse(body);
+  if (!read.success) {
+    return null;
+  }
+  const { failureReason, inProgressCampaigns, searches } = read.data.sections;
+  const ids = new Set(
+    [
+      ...searches.searches,
+      ...failureReason,
+      ...inProgressCampaigns.campaigns,
+    ].map((row) => row.campaignId ?? null)
+  );
+  const [only] = ids;
+  return ids.size === 1 && only ? only : null;
+};
+
 /**
  * Calls one support endpoint for the verified chat and returns its body as it
  * came, so a status or field Foreman has never seen reaches the model instead
- * of failing the read. Refusals come back as results, never throws.
+ * of failing the read. Refusals come back as results, never throws. A
+ * lead-pipeline read that names no campaign is read again for the one campaign
+ * it found, when it found exactly one.
  */
 export async function callWidgetEndpoint(
   ctx: WidgetAppContext,
   tool: { name: string; path: string },
   input: Record<string, unknown>,
   request: typeof fetch = fetch
+): Promise<Record<string, unknown>> {
+  const body = await readEndpoint(ctx, tool, input, request);
+  const campaignId =
+    tool.name === LEAD_PIPELINE_TOOL ? soleCampaign(input, body) : null;
+  if (!campaignId) {
+    return body;
+  }
+  const campaign = await readEndpoint(
+    ctx,
+    tool,
+    { ...input, campaignId },
+    request
+  );
+  return campaign.status === "ok" ? campaign : body;
+}
+
+async function readEndpoint(
+  ctx: WidgetAppContext,
+  tool: { name: string; path: string },
+  input: Record<string, unknown>,
+  request: typeof fetch
 ): Promise<Record<string, unknown>> {
   const { conversationId } = requireWidgetContext(ctx.session?.auth.initiator);
   let outcome = "error";
