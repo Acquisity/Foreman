@@ -37,13 +37,16 @@ export const AGENT_SETTINGS_TABS = AGENT_SETTINGS_TAB_FEATURES.flatMap(
 );
 
 /**
- * A line listing all four of the agent settings' tabs, in any order, which
- * AGENT_SETTINGS_NOTE asks for: each tab's condition is said on its own line
- * (ENG-26198, run 52692124484).
+ * A line that is only the list of the agent settings' four tabs, which
+ * AGENT_SETTINGS_NOTE asks for: four quoted tab names in a row, in any order,
+ * with no tab named again before or after them. A line that goes on to say
+ * which workspaces have a tab still needs that tab's own condition: run
+ * 52692124484 wrote the list, then gave "Cold email" and "Blocklist" to Cold
+ * Email Engine (ENG-26198).
  */
-const FOUR_TAB_LIST =
-  AGENT_SETTINGS_TABS.map((tab) => String.raw`(?=[^\n]*"${tab}")`).join("") +
-  String.raw`(?=[^\n]*\btabs\b)`;
+const TAB_NAME = `"(?:${AGENT_SETTINGS_TABS.map(escapeRegExp).join("|")})"`;
+const NO_TAB_NAME = String.raw`(?:(?!${TAB_NAME})[^\n])*`;
+const ONLY_TAB_LIST = `${NO_TAB_NAME}${TAB_NAME}(?:(?:,|,? and) ${TAB_NAME}){${AGENT_SETTINGS_TABS.length - 1}}${NO_TAB_NAME}$`;
 
 /**
  * Agent permissions, the Help Centre's name for the feature, or the agent
@@ -59,7 +62,7 @@ const PERMISSIONS_TAB = String.raw`(?:\bAgent permissions\b|(?<!Roles & )"Permis
  * ENG-26088).
  */
 export const AGENT_PERMISSIONS_UNSCOPED = new RegExp(
-  String.raw`^(?![^\n]*${WITH_ACQUISITY_AGENT})(?!${FOUR_TAB_LIST})[^\n]*${PERMISSIONS_TAB}`,
+  String.raw`^(?![^\n]*${WITH_ACQUISITY_AGENT})(?!${ONLY_TAB_LIST})[^\n]*${PERMISSIONS_TAB}`,
   "imu"
 );
 
@@ -169,7 +172,7 @@ const WITH_COLD_EMAIL_AGENT = String.raw`(?:\b(?:with|where|that have|has) (?:th
  * (Acquisity's apps/web/lib/agent-settings/tabs.ts, ENG-26198).
  */
 export const COLD_EMAIL_TABS_UNSCOPED = new RegExp(
-  String.raw`^(?![^\n]*${WITH_COLD_EMAIL_AGENT})(?!${FOUR_TAB_LIST})[^\n]*"(?:Cold email|Blocklist)"`,
+  String.raw`^(?![^\n]*${WITH_COLD_EMAIL_AGENT})(?!${ONLY_TAB_LIST})[^\n]*"(?:Cold email|Blocklist)"`,
   "mu"
 );
 
