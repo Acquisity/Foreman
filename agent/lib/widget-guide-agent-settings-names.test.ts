@@ -12,6 +12,7 @@ import {
   uncheckedColdEmailTabPages,
 } from "./widget-guide-page-checks.js";
 import {
+  AGENT_PERMISSIONS_UNSCOPED,
   AGENT_SETTINGS_NOTE,
   COLD_EMAIL_TABS_UNSCOPED,
   RENAMED_AGENT_SETTINGS,
@@ -389,4 +390,30 @@ test("a page outside the Cold Email section naming either tab with no Cold Email
     "crm/bare-tab",
     "crm/without-gate",
   ]);
+});
+
+// Run 52692124484, the first after Foreman#908, refused the list of the four
+// tabs on workspace-settings and on every try of the campaign AI Agent page:
+// "tabs" came before the names, and the "Permissions" check didn't know the
+// list (ENG-26198).
+const FOUR_TAB_LISTS = [
+  '- "Acquisity Agent" is one page with the tabs "Permissions", "Skills", "Cold email" and "Blocklist".',
+  '- The agent\'s settings are one page, "Settings" > "Acquisity Agent", with "Permissions", "Skills", "Cold email" and "Blocklist" tabs.',
+];
+
+test("the list of the agent settings' four tabs passes both tab condition checks, in any order", () => {
+  for (const line of FOUR_TAB_LISTS) {
+    assert.doesNotMatch(line, AGENT_PERMISSIONS_UNSCOPED, line);
+    assert.doesNotMatch(line, COLD_EMAIL_TABS_UNSCOPED, line);
+  }
+  for (const line of [
+    '- "Settings" > "Acquisity Agent" > "Permissions" sets it everywhere at once.',
+    '- The "Permissions" and "Skills" tabs set what the agent does.',
+  ]) {
+    assert.match(line, AGENT_PERMISSIONS_UNSCOPED, line);
+  }
+  assert.match(
+    '- The "Cold email" and "Blocklist" tabs hold your sending defaults.',
+    COLD_EMAIL_TABS_UNSCOPED
+  );
 });
