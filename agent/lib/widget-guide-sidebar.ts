@@ -14,7 +14,7 @@ const CRM_BLOCK = /CRM_V2_PAGE_SPECS[^=]*= \[([\s\S]*?)\n\];/u;
  * user may not open, which the guide's default sidebar ignores (ENG-26441).
  */
 const MAPPED_PAGES_ARRAY = /SIDEBAR_CATALOG_PAGES[^=]*= (\w+)\.map\(/u;
-const ARRAY_START = /^(?:export )?const (\w+)\b[^=\n]*= \[/gmu;
+const ARRAY_START = /^\s*(?:export\s+)?(?:const|let)\s+(\w+)\b[^=]*=\s*\[/gmu;
 const ARRAY_BODY = /([\s\S]*?)\n\];/u;
 const readPagesBlock = (source: string) => {
   const name = MAPPED_PAGES_ARRAY.exec(source)?.[1] ?? "SIDEBAR_CATALOG_PAGES";

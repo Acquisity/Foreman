@@ -424,6 +424,14 @@ const PAGES_BY_KEY = new Map(SIDEBAR_CATALOG_PAGES.map((p) => [p.key, p]));
     parseGuideSidebar(mapped, FEATURES, NAV_ACCESS).lines,
     sidebar.lines
   );
+  const wrapped = CATALOG.replace(
+    "export const SIDEBAR_CATALOG_PAGES: SidebarCatalogPage[] = [",
+    "  export const SIDEBAR_CATALOG_PAGES:\n    SidebarCatalogPage[] =\n  ["
+  );
+  assert.equal(
+    parseGuideSidebar(wrapped, FEATURES, NAV_ACCESS).lines,
+    sidebar.lines
+  );
 });
 
 test("a sidebar path that opens at a retired label starts again at its first sidebar page", () => {
