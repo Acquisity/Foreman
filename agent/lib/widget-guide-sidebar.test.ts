@@ -397,6 +397,34 @@ test("a catalog page written in another layout is still listed", () => {
   assert.equal(leads(oneLine), expected);
 });
 
+test("a catalog that builds its pages from another array is still read (ENG-26441)", () => {
+  // Shaped like Acquisity's catalog.ts at 01a14215c8f: the entries moved to
+  // EVERY_PAGE and SIDEBAR_CATALOG_PAGES wraps each one's isVisible.
+  const mapped = `${CATALOG.replace(
+    "export const SIDEBAR_CATALOG_PAGES: SidebarCatalogPage[] = [",
+    "const EVERY_PAGE: SidebarCatalogPage[] = ["
+  )}
+export const SIDEBAR_CATALOG_PAGES: SidebarCatalogPage[] = EVERY_PAGE.map(
+  (page) => ({
+    ...page,
+    isVisible: (ctx) =>
+      (onlyPages(ctx)?.includes(page.key) ?? true) &&
+      !ctx.allowedFeatures?.withoutPages?.includes(\`\${WITHOUT}\${page.key}\`) &&
+      page.isVisible(ctx),
+  })
+);
+
+const PAGES_BY_KEY = new Map(SIDEBAR_CATALOG_PAGES.map((p) => [p.key, p]));
+`;
+  assert.ok(
+    !mapped.includes("SIDEBAR_CATALOG_PAGES: SidebarCatalogPage[] = [")
+  );
+  assert.equal(
+    parseGuideSidebar(mapped, FEATURES, NAV_ACCESS).lines,
+    sidebar.lines
+  );
+});
+
 test("a sidebar path that opens at a retired label starts again at its first sidebar page", () => {
   const repaired = (path: string) =>
     fromFirstSidebarPage(sidebar, ENTRIES, path);

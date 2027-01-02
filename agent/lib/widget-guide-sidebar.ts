@@ -8,7 +8,20 @@ import { featureMark, partOf } from "./widget-guide-gates.js";
 const GROUP_IDS_BLOCK = /SIDEBAR_GROUP_IDS = \{([\s\S]*?)\}/u;
 const GROUPS_BLOCK = /SIDEBAR_CATALOG_GROUPS[^=]*= \[([\s\S]*?)\n\];/u;
 const CRM_BLOCK = /CRM_V2_PAGE_SPECS[^=]*= \[([\s\S]*?)\n\];/u;
-const PAGES_BLOCK = /SIDEBAR_CATALOG_PAGES[^=]*= \[([\s\S]*?)\n\];/u;
+/**
+ * `SIDEBAR_CATALOG_PAGES` is either the pages array itself or, since
+ * Acquisity 01a14215c8f, another array mapped to narrow each page's
+ * `isVisible` for users held to some pages (ENG-26441).
+ */
+const PAGES_SOURCE = /SIDEBAR_CATALOG_PAGES[^=]*= (\w+)\.map\(/u;
+const pagesBlock = (source: string) => {
+  const name = PAGES_SOURCE.exec(source)?.[1] ?? "SIDEBAR_CATALOG_PAGES";
+  return (
+    source.match(
+      new RegExp(`\\b${name}[^=]*= \\[([\\s\\S]*?)\\n\\];`, "u")
+    )?.[1] ?? ""
+  );
+};
 const GROUP_ID = /(\w+): '([^']+)'/gu;
 const GROUP = /id: SIDEBAR_GROUP_IDS\.(\w+),\s*label: '([^']*)'/gu;
 const CRM_LABEL = /label: '([^']+)'/u;
@@ -464,9 +477,9 @@ export function parseGuideSidebar(
     }
   }
   const labelOfKey = new Map<string, string>();
-  const pagesBlock = source.match(PAGES_BLOCK)?.[1] ?? "";
-  const entries = topLevelEntries(pagesBlock);
-  checkEveryKeyRead(pagesBlock, entries);
+  const pagesSource = pagesBlock(source);
+  const entries = topLevelEntries(pagesSource);
+  checkEveryKeyRead(pagesSource, entries);
   for (const entry of entries) {
     const page = readPage(entry, groups, groupIds);
     if (!page) {
