@@ -8,8 +8,10 @@ const OFF = String.raw`(?:has not|hasn['’]t|is not|isn['’]t|is off|(?:is |ha
  * A line naming workspaces with Custom apps on. The name may be quoted, and
  * the off check sits before the closing quote, since SCOPED_TO's own check
  * reads the quote as the next word and misses `"Custom apps" has not`.
+ * SCOPED_TO needs "only" or "workspaces" before the name, or "turned on"
+ * after it, so a plain `Where "Custom apps" is on` is added.
  */
-const WITH_CUSTOM_APPS = SCOPED_TO(`"?Custom apps(?!"? ${OFF})"?`);
+const WITH_CUSTOM_APPS = String.raw`(?:${SCOPED_TO(`"?Custom apps(?!"? ${OFF})"?`)}|\bwhere (?:the )?"?Custom apps"? is on\b)`;
 
 /** A line naming workspaces without Custom apps. */
 const WITHOUT_CUSTOM_APPS = String.raw`(?:\bwithout (?:the )?"?Custom apps\b|"?Custom apps"? ${OFF}|\bunless (?:the )?"?Custom apps\b|\bworkspaces? that (?:don['’]t|do not) have (?:the )?"?Custom apps\b)`;

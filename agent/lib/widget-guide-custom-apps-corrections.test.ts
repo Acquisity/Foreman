@@ -54,6 +54,7 @@ test("the one-sided facts pass once they say their side", () => {
     `Where "Custom apps" is turned off, funnels are skipped.`,
     `Where Custom apps isn't turned on, cold email campaigns in a snapshot are skipped for now.`,
     `Only on workspaces where "Custom apps" has been turned on: a saved snapshot does not include people, companies or deals.`,
+    `Where "Custom apps" is on, a saved snapshot does not include deals.`,
     `On workspaces where "Custom apps" is on, a saved snapshot does not include deals.`,
     "On workspaces with Custom apps, what stays here when you save a snapshot: records, files and mailboxes."
   );
